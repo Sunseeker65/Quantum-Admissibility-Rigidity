@@ -385,7 +385,9 @@ theorem family_line_rigidity (M : PoleModel V ι)
     T d ∈ M.trivial := by
   apply interval_rigidity M (f := family f T p) hab
   intro t ha hb
-  exact (family_line f T p d t) ▸ h t ha hb
+  unfold Allowed
+  rw [← family_line f T p d t]
+  exact h t ha hb
 
 /-- Three points on any parameter-space line suffice under the same
 arithmetic obstruction. -/
@@ -397,9 +399,15 @@ theorem family_three_parameter_rigidity (M : PoleModel V ι)
     (h1 : M.admissible (family f T (p + x1 • d)))
     (h2 : M.admissible (family f T (p + x2 • d))) : T d ∈ M.trivial := by
   apply three_parameter_rigidity M (f := family f T p) h01 hr
-  · exact (family_line f T p d x0) ▸ h0
-  · exact (family_line f T p d x1) ▸ h1
-  · exact (family_line f T p d x2) ▸ h2
+  · unfold Allowed
+    rw [← family_line f T p d x0]
+    exact h0
+  · unfold Allowed
+    rw [← family_line f T p d x1]
+    exact h1
+  · unfold Allowed
+    rw [← family_line f T p d x2]
+    exact h2
 
 /-- If the entire segment between two parameter points is admissible,
 the induced change of potential is trivial. -/
@@ -424,8 +432,15 @@ theorem family_line_separation (M : PoleModel V ι)
   obtain ⟨ε, hε, hh⟩ := allowed_uniform_separation M (f := family f T p) hd
   refine ⟨ε, hε, ?_⟩
   intro x y hx hy hxy
-  exact hh x y ((family_line f T p d x) ▸ hx)
-    ((family_line f T p d y) ▸ hy) hxy
+  have hx' : Allowed M (family f T p) (T d) x := by
+    unfold Allowed
+    rw [← family_line f T p d x]
+    exact hx
+  have hy' : Allowed M (family f T p) (T d) y := by
+    unfold Allowed
+    rw [← family_line f T p d y]
+    exact hy
+  exact hh x y hx' hy' hxy
 
 end VectorModel
 
