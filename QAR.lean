@@ -771,7 +771,9 @@ theorem qar_entire_local_factor (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f 
   have hcast : analyticOrderAt f p = (analyticOrderNatAt f p : ℕ∞) :=
     (Nat.cast_analyticOrderNatAt hn).symm
   obtain ⟨u,hu,hun,he⟩ := ((hf p).analyticOrderAt_eq_natCast).1 hcast
-  exact ⟨u,hu,hun,by simpa only [smul_eq_mul] using he⟩
+  refine ⟨u,hu,hun,?_⟩
+  filter_upwards [he] with z hz
+  simpa only [smul_eq_mul] using hz
 
 /-- Nonzero entire functions have isolated zeros, including a nonzero centre. -/
 theorem qar_entire_punctured_nonzero (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
@@ -885,7 +887,7 @@ theorem qar_entire_zero_free_circles (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt �
   classical
   let B := max 1 M
   let Z := {z ∈ Metric.closedBall (0:ℂ) (B+1) | f z = 0}
-  have hZ : Z.Finite := qar_entire_zeros_compact_finite f hf h0 _ (by first | exact Metric.isCompact_closedBall | exact isCompact_closedBall)
+  have hZ : Z.Finite := qar_entire_zeros_compact_finite f hf h0 _ (by exact isCompact_closedBall (0 : ℂ) (B+1))
   have hfin : (Norm.norm '' Z : Set ℝ).Finite := hZ.image _
   have hlt : B < B+1 := by linarith
   have hinf : (Set.Ioo B (B+1)).Infinite := by
@@ -932,7 +934,9 @@ theorem qar_actual_logJet_product (f g : ℂ → ℂ) (p : ℂ)
       (hf.differentiableAt.hasDerivAt.mul hg.deriv.differentiableAt.hasDerivAt)).deriv
   have h2' : deriv (deriv (fun z => f z*g z)) p =
       deriv (deriv f) p*g p+2*deriv f p*deriv g p+f p*deriv (deriv g) p := by
-    rw [he.deriv_eq,h2]
+    rw [he.deriv_eq]
+    change deriv (deriv f * g + f * deriv g) p = _
+    rw [h2]
     ring
   unfold actualLogJet
   rw [h1,h2']
@@ -969,7 +973,8 @@ theorem qar_monomial_actual_logJet (p z : ℂ) (n : ℕ) (hz : z ≠ p) :
     ha.differentiableAt.hasDerivAt ha.deriv.differentiableAt.hasDerivAt hn
   have h2 := (hasDerivAt_const z (n:ℂ)).div ((hasDerivAt_id z).sub_const p) (sub_ne_zero.mpr hz)
   have h2' : HasDerivAt (fun w : ℂ => (n:ℂ)/(w-p)) (-(n:ℂ)/(z-p)^2) z := by
-    convert h2 using 1 <;> simp
+    change HasDerivAt (fun w : ℂ => (n:ℂ)/(w-p)) _ z at h2
+    simpa using h2
   exact (h1.congr_of_eventuallyEq he.symm).unique h2'
 
 /-- The actual second logarithmic derivative respects equality of analytic germs. -/
@@ -1066,7 +1071,9 @@ theorem qar_continuous_log_analytic (U H : ℂ → ℂ)
       have hch : ContinuousAt H z := hH.continuousAt
       have ht := hch ha
       filter_upwards [ht] with w hw
-      simpa only [he] using hw
+      change A (Complex.exp (H w)) = H w at hw
+      rw [he w] at hw
+      exact hw
     have hc : DifferentiableAt ℂ A (U z) := by
       rw [← he z]
       exact hA.hasDerivAt.differentiableAt
@@ -1081,8 +1088,8 @@ theorem qar_zero_free_entire_log (U : ℂ → ℂ) (hU : ∀ z, AnalyticAt ℂ U
   have hsc : IsSimplyConnected (Set.univ : Set ℂ) := by
     change SimplyConnectedSpace (Set.univ : Set ℂ)
     letI : ContractibleSpace (Set.univ : Set ℂ) :=
-      (convex_univ : Convex ℝ (Set.univ : Set ℂ)).contractibleSpace Set.nonempty_univ
-    exact SimplyConnectedSpace.ofContractible
+      (convex_univ : Convex ℝ (Set.univ : Set ℂ)).contractibleSpace (show (Set.univ : Set ℂ).Nonempty from ⟨0, Set.mem_univ 0⟩)
+    exact SimplyConnectedSpace.ofContractible (Set.univ : Set ℂ)
   have hzero : (0:ℂ) ∉ U '' (Set.univ : Set ℂ) := by
     rintro ⟨z,_,hz⟩
     exact hn z hz
@@ -1135,10 +1142,11 @@ theorem qar_jensen_term_nonneg (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z
   by_cases hz : z ∈ closedBall (0:ℂ) |R|
   · by_cases hzero : z=0
     · subst z
-      rw [ha.divisor_apply (by simp),((hf 0).analyticOrderAt_eq_zero).2 hf0]
       simp
     · apply mul_nonneg
-      · exact_mod_cast ha.divisor_nonneg z
+      · have hd : 0 ≤ MeromorphicOn.divisor f (closedBall (0:ℂ) |R|) z := by
+          first | exact AnalyticOnNhd.divisor_nonneg ha z | exact (AnalyticOnNhd.divisor_nonneg ha) z | exact?
+        exact_mod_cast hd
       · have hzn : 0 < ‖z‖ := norm_pos_iff.mpr hzero
         have hle : ‖z‖ ≤ R := by simpa [mem_closedBall,dist_zero_right,abs_of_pos hR] using hz
         apply Real.log_nonneg
@@ -1192,9 +1200,9 @@ theorem qar_log_ratio_circle_L1 (f g H : ℂ → ℂ)
   have hB : CircleIntegrable B 0 R := qar_entire_log_circleIntegrable g hg R
   have hC : CircleIntegrable C 0 R := by
     unfold C
-    exact continuous_const.circleIntegrable
+    exact (continuous_const : Continuous (fun _ : ℂ => 2*M)).continuousOn.circleIntegrable' 
   have hcont : Continuous H := continuous_iff_continuousAt.mpr fun z => (hH z).continuousAt
-  have hD : CircleIntegrable D 0 R := (continuous_abs.comp (Complex.continuous_re.comp hcont)).circleIntegrable
+  have hD : CircleIntegrable D 0 R := (continuous_abs.comp (Complex.continuous_re.comp hcont)).continuousOn.circleIntegrable'
   have hineq : ∀ z ∈ sphere (0:ℂ) |R|, D z ≤ (C-A-B) z := by
     intro z hz
     have hz' : ‖z‖=R := by simpa [mem_sphere,dist_zero_right,abs_of_pos hR] using hz
@@ -1255,7 +1263,7 @@ theorem qar_poisson_real_from_L1 (H : ℂ → ℂ) (hH : ∀ z, AnalyticAt ℂ H
     Complex.continuous_re.comp_continuousOn (continuousOn_herglotzRieszKernel_sphere hws)
   have hKF : CircleIntegrable (K • F) 0 R :=
     (hK.smul hF.continuousOn).circleIntegrable'
-  have h3D : CircleIntegrable ((3:ℝ) • D) 0 R := (hD.const_smul (3:ℝ)).circleIntegrable
+  have h3D : CircleIntegrable ((3:ℝ) • D) 0 R := (hD.const_smul (3:ℝ)).continuousOn.circleIntegrable'
   have hineq : ∀ z ∈ sphere (0:ℂ) |R|, (K • F) z ≤ ((3:ℝ) • D) z := by
     intro z hz
     obtain ⟨hk0,hk3⟩ := qar_poisson_half_bound R hR w z hw hz
@@ -1502,7 +1510,10 @@ theorem qar_theta_common_order_difference (f g : ℂ → ℂ) (C0 C1 : ℂ)
   let E : ℂ → ℂ := fun w => Complex.exp (H w)
   have hH (w : ℂ) : AnalyticAt ℂ H w :=
     ((analyticAt_const.mul (analyticAt_id.pow 2)).add (analyticAt_const.mul analyticAt_id)).add analyticAt_const
-  have hE (w : ℂ) : AnalyticAt ℂ E w := Complex.analyticAt_exp.comp (hH w)
+  have hE (w : ℂ) : AnalyticAt ℂ E w := by
+    apply Differentiable.analyticAt (f := E)
+    intro z
+    exact ((Complex.hasDerivAt_exp (H z)).comp z (hH z).differentiableAt.hasDerivAt).differentiableAt
   have hEq : g = fun w => f w*E w := funext he
   refine ⟨C1-C0-4*a,?_⟩
   intro z hz
@@ -1678,6 +1689,7 @@ theorem qar_theta_parameter_lattice (f g : ℝ → ℝ) (x0 x1 : ℝ)
   have hm : m1 ≠ m0 := by
     intro h
     apply hp
+    change (analyticOrderNatAt F1 p : ℝ) = (analyticOrderNatAt F0 p : ℝ) at h
     exact_mod_cast h.symm
   refine ⟨s,div_ne_zero (sub_ne_zero.mpr hm) (sub_ne_zero.mpr hne),?_⟩
   intro x hx
