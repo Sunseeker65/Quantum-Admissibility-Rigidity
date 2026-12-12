@@ -597,21 +597,21 @@ theorem principalPart_local_form {v R : ℂ → ℂ} {p c : ℂ}
   simpa using principalPart_add (principalPart_inverse_square p c) (principalPart_regular hR)
 
 /-- The second logarithmic derivative, expressed without a branch of log. -/
-def logJet (u du ddu : ℂ) : ℂ := ddu/u - (du/u)^2
+noncomputable def logJet (u du ddu : ℂ) : ℂ := ddu/u - (du/u)^2
 
 theorem logJet_product (u du ddu v dv ddv : ℂ) (hu : u ≠ 0) (hv : v ≠ 0) :
     logJet (u*v) (du*v+u*dv) (ddu*v+2*du*dv+u*ddv) =
       logJet u du ddu + logJet v dv ddv := by
   unfold logJet
   field_simp [hu,hv]
-  <;> ring
+  ring
 
 theorem logJet_monomial (w : ℂ) (hw : w ≠ 0) (n : ℕ) :
     logJet (w^n) ((n:ℂ)*w^n/w) ((n:ℂ)*((n:ℂ)-1)*w^n/w^2) =
       -(n:ℂ)/w^2 := by
   unfold logJet
   field_simp [hw, pow_ne_zero n hw]
-  <;> ring
+  ring
 
 theorem logJet_regular_continuous (u du ddu : ℂ → ℂ) (p : ℂ)
     (hu : ContinuousAt u p) (hd : ContinuousAt du p)
@@ -680,7 +680,7 @@ theorem logJet_quadratic_exponential (A B z E : ℂ) (hE : E ≠ 0) :
     logJet E ((2*A*z+B)*E) ((2*A+(2*A*z+B)^2)*E) = 2*A := by
   unfold logJet
   field_simp [hE]
-  <;> ring
+  ring
 
 end ComplexPrincipalParts
 
@@ -695,7 +695,6 @@ theorem logJet_hasDerivAt (u du : ℂ → ℂ) (p ddu : ℂ)
   convert hd.div hu hn using 1
   unfold logJet
   field_simp [hn]
-  <;> ring
 
 /-- The product identity transfers the quadratic exponential quotient to the
 actual potential difference at every point with nonzero theta factors. -/
