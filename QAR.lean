@@ -4848,10 +4848,12 @@ theorem qar_a5_primitive_coeff (c : ℕ → ℂ) (n i : ℕ) (hi : i<n) :
   unfold qarA5Primitive
   rw [Polynomial.finsetSum_coeff]
   rw [Finset.sum_eq_single i]
-  · simp
+  · rw [mul_assoc, Polynomial.coeff_C_mul, Polynomial.coeff_C_mul]
+    simp
   · intro j hj hji
     have hne : i+1≠j+1 := by omega
-    simp [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,hne,Ne.symm hne]
+    rw [mul_assoc, Polynomial.coeff_C_mul, Polynomial.coeff_C_mul]
+    simp [Polynomial.coeff_X_pow,hne,Ne.symm hne]
   · intro h
     exact (h (Finset.mem_range.mpr hi)).elim
 
@@ -4932,6 +4934,7 @@ theorem qar_a5_column_independent (f g : ℝ → ℂ) (hg : atSmooth g)
   rw [← hc t]
   apply Finset.sum_congr rfl
   intro j hj
+  change c j * qarA5Leading g j t = c j * (qarA5Column f g n j t).coeff n
   rw [qar_a5_column_top f g n j (Finset.mem_range.mp hj) t]
 
 theorem qar_a5_affine_rank_certificate (f g : ℝ → ℂ) (hg : atSmooth g)
