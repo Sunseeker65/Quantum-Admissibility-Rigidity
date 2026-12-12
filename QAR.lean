@@ -2363,4 +2363,2279 @@ theorem qar_ebp_stationary_excludes_theta (g d C u0 : ℂ) (u W tau f : ℂ → 
 
 end CrossProjectA3
 
+
+/-! A4: EBP's all-order differential polynomial and Lenard coefficient machinery.
+The selected declarations are transferred from the supplied EBP source,
+without importing EBP or changing the verified A3 declarations. -/
+section EBPAlgebraA4
+open Filter Topology
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+noncomputable def agActual (V : ℝ → ℂ) : ℕ → ℝ → ℂ
+  | 0 => V
+  | n+1 => deriv (agActual V n)
+
+noncomputable def agActualMon (V : ℝ → ℂ) : List ℕ → ℝ → ℂ
+  | [] => fun _ => 1
+  | j::js => fun r => agActual V j r*agActualMon V js r
+
+abbrev ajPoly := List (ℂ × List ℕ)
+
+def ajDMon : List ℕ → List (List ℕ)
+  | [] => []
+  | j :: js => ((j+1) :: js) :: (ajDMon js).map (fun ks => j :: ks)
+
+noncomputable def ajDiff (p : ajPoly) : ajPoly :=
+  p.flatMap (fun x => (ajDMon x.2).map (fun js => (x.1,js)))
+
+noncomputable def ajProd (p q : ajPoly) : ajPoly :=
+  p.flatMap (fun x => q.map (fun y => (x.1*y.1,x.2++y.2)))
+
+noncomputable def ajScale (c : ℂ) (p : ajPoly) : ajPoly :=
+  p.map (fun x => (c*x.1,x.2))
+
+def ajGrade (k m : ℕ) (p : ajPoly) : Prop :=
+  ∀ x ∈ p, k ≤ x.2.length ∧ 2*x.2.length+x.2.sum=m
+
+theorem aj_dmon_stats (js ks : List ℕ) (h : ks ∈ ajDMon js) :
+    ks.length=js.length ∧ ks.sum=js.sum+1 := by
+  induction js generalizing ks with
+  | nil => simp [ajDMon] at h
+  | cons j js ih =>
+    simp only [ajDMon,List.mem_cons,List.mem_map] at h
+    rcases h with h | ⟨ls,hl,rfl⟩
+    · subst ks
+      constructor
+      · rfl
+      · change (j+1)+js.sum=j+js.sum+1
+        omega
+    · obtain ⟨h₁,h₂⟩ := ih ls hl
+      simp only [List.length_cons,List.sum_cons]
+      omega
+
+theorem aj_grade_append (k m : ℕ) (p q : ajPoly)
+    (hp : ajGrade k m p) (hq : ajGrade k m q) : ajGrade k m (p++q) := by
+  intro x hx
+  rcases List.mem_append.mp hx with h | h
+  · exact hp x h
+  · exact hq x h
+
+theorem aj_grade_weaken (k l m : ℕ) (p : ajPoly) (hkl : k≤l)
+    (hp : ajGrade l m p) : ajGrade k m p := by
+  intro x hx
+  exact ⟨le_trans hkl (hp x hx).1,(hp x hx).2⟩
+
+theorem aj_grade_scale (k m : ℕ) (c : ℂ) (p : ajPoly)
+    (hp : ajGrade k m p) : ajGrade k m (ajScale c p) := by
+  intro x hx
+  unfold ajScale at hx
+  obtain ⟨y,hy,rfl⟩ := List.mem_map.mp hx
+  exact hp y hy
+
+theorem aj_grade_prod (k l m n : ℕ) (p q : ajPoly)
+    (hp : ajGrade k m p) (hq : ajGrade l n q) :
+    ajGrade (k+l) (m+n) (ajProd p q) := by
+  intro x hx
+  unfold ajProd at hx
+  obtain ⟨y,hy,hx⟩ := List.mem_flatMap.mp hx
+  obtain ⟨z,hz,rfl⟩ := List.mem_map.mp hx
+  obtain ⟨hy₁,hy₂⟩ := hp y hy
+  obtain ⟨hz₁,hz₂⟩ := hq z hz
+  change k+l ≤ (y.2++z.2).length ∧ 2*(y.2++z.2).length+(y.2++z.2).sum=m+n
+  rw [List.length_append,List.sum_append]
+  omega
+
+theorem aj_grade_diff (k m : ℕ) (p : ajPoly) (hp : ajGrade k m p) :
+    ajGrade k (m+1) (ajDiff p) := by
+  intro x hx
+  unfold ajDiff at hx
+  obtain ⟨y,hy,hx⟩ := List.mem_flatMap.mp hx
+  obtain ⟨js,hjs,rfl⟩ := List.mem_map.mp hx
+  obtain ⟨hl,hs⟩ := aj_dmon_stats y.2 js hjs
+  obtain ⟨hy₁,hy₂⟩ := hp y hy
+  change k≤js.length ∧ 2*js.length+js.sum=m+1
+  omega
+
+theorem aj_grade_flatMap (k m : ℕ) (is : List ℕ) (f : ℕ → ajPoly)
+    (h : ∀ i ∈ is, ajGrade k m (f i)) : ajGrade k m (is.flatMap f) := by
+  intro x hx
+  obtain ⟨i,hi,hx⟩ := List.mem_flatMap.mp hx
+  exact h i hi x hx
+
+theorem aj_diff_cons_linear (c : ℂ) (j : ℕ) (p : ajPoly) :
+    ajDiff ((c,[j])::p)=(c,[j+1])::ajDiff p := by
+  rfl
+
+theorem aj_grade_linear (j : ℕ) (c : ℂ) : ajGrade 1 (j+2) [(c,[j])] := by
+  intro x hx
+  have h : x=(c,[j]) := by simpa using hx
+  subst x
+  simp only [List.length_cons,List.length_nil,List.sum_cons,List.sum_nil]
+  omega
+
+noncomputable def ajV : ajPoly := [(1,[0])]
+
+noncomputable def ajRest (n : ℕ) (f : ℕ → ajPoly) : ajPoly :=
+  (ajScale (-4) (ajProd ajV (f (n+1))) ++
+  (List.range n).flatMap (fun i =>
+    (ajProd (f (i+1)) (ajDiff (ajDiff (f (n-i)))) ++
+    ajScale (-(1:ℂ)/2) (ajProd (ajDiff (f (i+1))) (ajDiff (f (n-i))))) ++
+    ajScale (-2) (ajProd ajV (ajProd (f (i+1)) (f (n-i)))))) ++
+  (List.range (n+1)).flatMap (fun i =>
+    ajScale (-(1:ℂ)/2) (ajProd (f (i+1)) (f (n+1-i))))
+
+noncomputable def ajStep (n : ℕ) (f : ℕ → ajPoly) : ajPoly :=
+  ajDiff (ajDiff (f (n+1))) ++ ajRest n f
+
+noncomputable def ajGD : ℕ → ajPoly
+  | 0 => [(1,[])]
+  | 1 => [(-2,[0])]
+  | n+2 => ajStep n (fun i => if _h : i<n+2 then ajGD i else [])
+termination_by n => n
+decreasing_by omega
+
+theorem aj_rest_grade (n : ℕ) (f : ℕ → ajPoly)
+    (hf : ∀ i, 0 < i → i≤n+1 → ajGrade 1 (2*i) (f i)) :
+    ajGrade 2 (2*(n+2)) (ajRest n f) := by
+  have hV : ajGrade 1 2 ajV := by simpa [ajV] using aj_grade_linear 0 (1:ℂ)
+  unfold ajRest
+  apply aj_grade_append
+  · apply aj_grade_append
+    · apply aj_grade_scale
+      have h := aj_grade_prod 1 1 2 (2*(n+1)) ajV (f (n+1)) hV (hf _ (by omega) (by omega))
+      convert h using 1 ; omega
+    · apply aj_grade_flatMap
+      intro i hi
+      have hin := List.mem_range.mp hi
+      have h₁ := hf (i+1) (by omega) (by omega)
+      have h₂ := hf (n-i) (by omega) (by omega)
+      have hd₁ := aj_grade_diff _ _ _ h₁
+      have hd₂ := aj_grade_diff _ _ _ h₂
+      have hdd₂ := aj_grade_diff _ _ _ hd₂
+      apply aj_grade_append
+      · apply aj_grade_append
+        · have h := aj_grade_prod _ _ _ _ _ _ h₁ hdd₂
+          convert h using 1 ; omega
+        · apply aj_grade_scale
+          have h := aj_grade_prod _ _ _ _ _ _ hd₁ hd₂
+          convert h using 1 ; omega
+      · apply aj_grade_scale
+        have hp := aj_grade_prod _ _ _ _ _ _ h₁ h₂
+        have h := aj_grade_prod _ _ _ _ _ _ hV hp
+        have h' := aj_grade_weaken 2 3 _ _ (by omega) h
+        convert h' using 1 ; omega
+  · apply aj_grade_flatMap
+    intro i hi
+    have hin := List.mem_range.mp hi
+    apply aj_grade_scale
+    have h := aj_grade_prod _ _ _ _ _ _ (hf (i+1) (by omega) (by omega))
+      (hf (n+1-i) (by omega) (by omega))
+    convert h using 1 ; omega
+
+theorem aj_gd_normal (n : ℕ) (hn : 0<n) :
+    ∃ p : ajPoly, ajGD n=(-2,[2*n-2])::p ∧ ajGrade 2 (2*n) p := by
+  revert hn
+  induction n using Nat.strong_induction_on
+  rename_i n ih
+  intro hn
+  by_cases h1 : n=1
+  · subst n
+    refine ⟨[],?_,?_⟩
+    · simp [ajGD]
+    · intro x hx
+      simp at hx
+  · obtain ⟨k,rfl⟩ : ∃ k : ℕ, n=k+2 := ⟨n-2,by omega⟩
+    let f : ℕ → ajPoly := fun i => if _h : i<k+2 then ajGD i else []
+    have hfn (i : ℕ) (hi : i≤k+1) : f i=ajGD i := by
+      have he : i<k+2 := by omega
+      simp [f,he]
+    have hf (i : ℕ) (hi : 0 < i) (hil : i≤k+1) : ajGrade 1 (2*i) (f i) := by
+      obtain ⟨p,hp,hg⟩ := ih i (by omega) hi
+      rw [hfn i hil,hp]
+      have hh := aj_grade_linear (2*i-2) (-2:ℂ)
+      have hl : 2*i-2+2=2*i := by omega
+      rw [hl] at hh
+      exact aj_grade_append _ _ [(-2,[2*i-2])] p hh (aj_grade_weaken 1 2 _ _ (by omega) hg)
+    obtain ⟨p,hp,hg⟩ := ih (k+1) (by omega) (by omega)
+    refine ⟨ajDiff (ajDiff p) ++ ajRest k f,?_,?_⟩
+    · rw [ajGD]
+      change ajStep k f = _
+      unfold ajStep
+      rw [hfn (k+1) (by omega),hp,aj_diff_cons_linear,aj_diff_cons_linear]
+      have he : 2*(k+1)-2+1+1=2*(k+2)-2 := by omega
+      simp only [List.cons_append,he]
+    · apply aj_grade_append
+      · have h := aj_grade_diff _ _ _ (aj_grade_diff _ _ _ hg)
+        convert h using 1 ; omega
+      · exact aj_rest_grade k f hf
+
+theorem aj_gd_flow_normal (n : ℕ) (hn : 0<n) :
+    ∃ p : ajPoly, ajDiff (ajGD n)=(-2,[2*n-1])::p ∧ ajGrade 2 (2*n+1) p := by
+  obtain ⟨p,hp,hg⟩ := aj_gd_normal n hn
+  refine ⟨ajDiff p,?_,aj_grade_diff _ _ _ hg⟩
+  rw [hp,aj_diff_cons_linear]
+  have he : 2*n-2+1=2*n-1 := by omega
+  rw [he]
+
+theorem aj_nonlinear_flow_weight (n : ℕ) (p : ajPoly)
+    (hg : ajGrade 2 (2*n+1) p) (x : ℂ × List ℕ) (hx : x∈p) :
+    2≤x.2.length ∧ 2*x.2.length+x.2.sum≤2+(2*n-1) := by
+  obtain ⟨h₁,h₂⟩ := hg x hx
+  exact ⟨h₁,by omega⟩
+
+theorem aj_lower_flow_weight (m n : ℕ) (hm : 0 < m) (hmn : m < n)
+    (x : ℂ × List ℕ) (hx : x∈ajDiff (ajGD m)) :
+    (x.2.length=1 ∧ x.2.sum<2*n-1) ∨
+    (2≤x.2.length ∧ 2*x.2.length+x.2.sum≤2+(2*n-1)) := by
+  obtain ⟨p,hp,hg⟩ := aj_gd_flow_normal m hm
+  rw [hp] at hx
+  rcases List.mem_cons.mp hx with h | h
+  · subst x
+    left
+    simp only [List.length_cons,List.length_nil,List.sum_cons,List.sum_nil,add_zero]
+    exact ⟨True.intro, by omega⟩
+  · right
+    obtain ⟨h₁,h₂⟩ := hg x h
+    exact ⟨h₁,by omega⟩
+
+noncomputable def ajValue (V : ℝ → ℂ) (p : ajPoly) (r : ℝ) : ℂ :=
+  (p.map (fun x => x.1*agActualMon V x.2 r)).sum
+
+noncomputable def ajStationary (n : ℕ) (c : ℕ → ℂ) : ajPoly :=
+  ajDiff (ajGD n) ++ (List.range (n-1)).flatMap
+    (fun i => ajScale (c (i+1)) (ajDiff (ajGD (i+1))))
+
+theorem aj_value_cons (V : ℝ → ℂ) (x : ℂ × List ℕ) (p : ajPoly) (r : ℝ) :
+    ajValue V (x::p) r=x.1*agActualMon V x.2 r+ajValue V p r := by
+  rfl
+
+theorem aj_value_fin (V : ℝ → ℂ) (p : ajPoly) (r : ℝ) :
+    ajValue V p r=∑ i : Fin p.length, (p[i]).1*agActualMon V (p[i]).2 r := by
+  induction p with
+  | nil => simp [ajValue]
+  | cons x p ih =>
+    rw [aj_value_cons]
+    simp only [List.length_cons,Fin.sum_univ_succ]
+    change x.1*agActualMon V x.2 r+ajValue V p r=
+      x.1*agActualMon V x.2 r+∑ i : Fin p.length, (p[i]).1*agActualMon V (p[i]).2 r
+    rw [ih]
+
+theorem aj_stationary_normal (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) :
+    ∃ p : ajPoly, ajStationary n c=(-2,[2*n-1])::p ∧
+      ∀ x∈p, (x.2.length=1 ∧ x.2.sum<2*n-1) ∨
+        (2≤x.2.length ∧ 2*x.2.length+x.2.sum≤2+(2*n-1)) := by
+  obtain ⟨p,hp,hg⟩ := aj_gd_flow_normal n hn
+  refine ⟨p++(List.range (n-1)).flatMap (fun i => ajScale (c (i+1)) (ajDiff (ajGD (i+1)))),?_,?_⟩
+  · unfold ajStationary
+    rw [hp]
+    rfl
+  · intro x hx
+    rcases List.mem_append.mp hx with h | h
+    · exact Or.inr (aj_nonlinear_flow_weight n p hg x h)
+    · obtain ⟨i,hi,hx⟩ := List.mem_flatMap.mp h
+      unfold ajScale at hx
+      obtain ⟨y,hy,rfl⟩ := List.mem_map.mp hx
+      have hin := List.mem_range.mp hi
+      exact aj_lower_flow_weight (i+1) n (by omega) (by omega) y hy
+
+theorem aj_list_sum_mul {α : Type*} (xs : List α) (f : α → ℂ) (c : ℂ) :
+    (xs.map (fun x => c*f x)).sum=c*(xs.map f).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.map_cons,List.sum_cons,ih]
+    ring
+
+theorem aj_monomial_derivative (V : ℝ → ℂ) (r : ℝ)
+    (h : ∀ j : ℕ, DifferentiableAt ℝ (agActual V j) r) (js : List ℕ) :
+    HasDerivAt (agActualMon V js)
+      (((ajDMon js).map (fun ks => agActualMon V ks r)).sum) r := by
+  induction js with
+  | nil =>
+    exact hasDerivAt_const r (1:ℂ)
+  | cons j js ih =>
+    have hd : HasDerivAt (agActual V j) (agActual V (j+1) r) r := (h j).hasDerivAt
+    have hm := hd.mul ih
+    have he : agActual V j*agActualMon V js=agActualMon V (j::js) := by funext x; rfl
+    rw [he] at hm
+    apply hm.congr_deriv
+    change agActual V (j+1) r*agActualMon V js r+
+      agActual V j r*((ajDMon js).map (fun ks => agActualMon V ks r)).sum=
+      agActual V (j+1) r*agActualMon V js r+
+      (((ajDMon js).map (fun ks => j::ks)).map (fun ks => agActualMon V ks r)).sum
+    rw [List.map_map]
+    change _=agActual V (j+1) r*agActualMon V js r+
+      ((ajDMon js).map (fun ks => agActual V j r*agActualMon V ks r)).sum
+    rw [aj_list_sum_mul]
+
+theorem aj_value_append (V : ℝ → ℂ) (p q : ajPoly) (r : ℝ) :
+    ajValue V (p++q) r=ajValue V p r+ajValue V q r := by
+  unfold ajValue
+  rw [List.map_append,List.sum_append]
+
+theorem aj_value_diff (V : ℝ → ℂ) (r : ℝ)
+    (h : ∀ j : ℕ, DifferentiableAt ℝ (agActual V j) r) (p : ajPoly) :
+    HasDerivAt (fun x => ajValue V p x) (ajValue V (ajDiff p) r) r := by
+  induction p with
+  | nil => exact hasDerivAt_const r (0:ℂ)
+  | cons x p ih =>
+    have hd := ((aj_monomial_derivative V r h x.2).const_mul x.1).add ih
+    have he : (fun y => x.1*agActualMon V x.2 y)+(fun r => ajValue V p r)=
+        (fun r => ajValue V (x::p) r) := by
+      funext y
+      rfl
+    change HasDerivAt ((fun y => x.1*agActualMon V x.2 y)+(fun r => ajValue V p r)) _ r at hd
+    rw [he] at hd
+    apply hd.congr_deriv
+    have hf : ajDiff (x::p)=(ajDMon x.2).map (fun js => (x.1,js))++ajDiff p := by rfl
+    rw [hf,aj_value_append]
+    have hscale : ajValue V ((ajDMon x.2).map (fun js => (x.1,js))) r=
+        x.1*((ajDMon x.2).map (fun ks => agActualMon V ks r)).sum := by
+      unfold ajValue
+      rw [List.map_map]
+      exact aj_list_sum_mul _ _ _
+    rw [hscale]
+
+theorem ao_resolvent_cancellation {A : Type*} [CommRing A]
+    (q R R1 R2 R3 V V1 : A) (hR : IsUnit R) (h2 : IsUnit (2:A))
+    (hd : 2*R*R1=q*(2*R1*R2+2*R*R3-2*R1*R2-4*V1*R^2-8*V*R*R1)) :
+    R1=q*(R3-4*V*R1-2*V1*R) := by
+  have h : (2*R)*(R1-q*(R3-4*V*R1-2*V1*R))=0 := by
+    linear_combination hd
+  have hu := h2.mul hR
+  obtain ⟨u,hu⟩ := hu
+  rw [← hu] at h
+  have he := congrArg (fun x : A => (↑(u⁻¹):A)*x) h
+  exact sub_eq_zero.mp (by simpa [← mul_assoc] using he)
+
+theorem ao_lax_commutator_jet (f f1 f2 f3 V V1 ψ ψ1 ψ2 ψ3 : ℂ) :
+    -(f2*ψ1+2*f1*ψ2+f*ψ3-(f3*ψ+2*f2*ψ1+f1*ψ2)/2)
+      +V*(f*ψ1-f1*ψ/2)
+      -(f*(-ψ3+V1*ψ+V*ψ1)-f1*(-ψ2+V*ψ)/2)
+    = -2*f1*ψ2+(f3/2-f*V1)*ψ := by ring
+
+theorem ao_lax_eigenfunction_reduction (f f1 f3 V V1 E ψ ψ2 : ℂ)
+    (h : ψ2=(V-E)*ψ) :
+    -2*f1*ψ2+(f3/2-f*V1)*ψ =
+      ((f3-4*V*f1-2*V1*f)/2+2*E*f1)*ψ := by
+  rw [h]; ring
+
+theorem ao_lenard_lax_step (f f1 f3 V V1 next E : ℂ)
+    (h : next=f3-4*V*f1-2*V1*f) :
+    (f3/2-f*V1)-2*f1*(V-E)=next/2+2*E*f1 := by rw [h]; ring
+
+theorem ao_lax_telescoping (n : ℕ) (E : ℂ) (d : ℕ → ℂ) (h0 : d 0=0) :
+    (∑ j ∈ Finset.range n, (-(4*E))^(n-1-j)*(d (j+1)/2+2*E*d j))=d n/2 := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [Finset.sum_range_succ]
+    have hsum : (∑ j ∈ Finset.range n, (-(4*E))^(n+1-1-j)*(d (j+1)/2+2*E*d j))=
+        (-(4*E))*(∑ j ∈ Finset.range n, (-(4*E))^(n-1-j)*(d (j+1)/2+2*E*d j)) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j hj
+      have hj' := Finset.mem_range.mp hj
+      have he : n+1-1-j=(n-1-j)+1 := by omega
+      rw [he,pow_succ]; ring
+    rw [hsum,ih]
+    rw [show n+1-1-n=0 by omega,pow_zero,one_mul]; ring
+
+theorem ao_monomial_append (V : ℝ → ℂ) (xs ys : List ℕ) (r : ℝ) :
+    agActualMon V (xs++ys) r=agActualMon V xs r*agActualMon V ys r := by
+  induction xs with
+  | nil => simp [agActualMon]
+  | cons j js ih =>
+    change agActual V j r*agActualMon V (js++ys) r=
+      (agActual V j r*agActualMon V js r)*agActualMon V ys r
+    rw [ih,mul_assoc]
+
+theorem ao_value_scale (V : ℝ → ℂ) (c : ℂ) (p : ajPoly) (r : ℝ) :
+    ajValue V (ajScale c p) r=c*ajValue V p r := by
+  induction p with
+  | nil => simp [ajValue,ajScale]
+  | cons x p ih =>
+    change ajValue V ((c*x.1,x.2)::ajScale c p) r=c*ajValue V (x::p) r
+    rw [aj_value_cons,aj_value_cons,ih]; ring
+
+theorem ao_value_map_prod (V : ℝ → ℂ) (x : ℂ × List ℕ) (p : ajPoly) (r : ℝ) :
+    ajValue V (p.map (fun y => (x.1*y.1,x.2++y.2))) r=
+      (x.1*agActualMon V x.2 r)*ajValue V p r := by
+  induction p with
+  | nil => simp [ajValue]
+  | cons y p ih =>
+    rw [List.map_cons,aj_value_cons,aj_value_cons,ih,ao_monomial_append]; ring
+
+theorem ao_value_prod (V : ℝ → ℂ) (p q : ajPoly) (r : ℝ) :
+    ajValue V (ajProd p q) r=ajValue V p r*ajValue V q r := by
+  induction p with
+  | nil => simp [ajValue,ajProd]
+  | cons x p ih =>
+    change ajValue V ((q.map (fun y => (x.1*y.1,x.2++y.2)))++ajProd p q) r=
+      ajValue V (x::p) r*ajValue V q r
+    rw [aj_value_append,ao_value_map_prod,ih,aj_value_cons]; ring
+
+theorem ao_value_flat_range (V : ℝ → ℂ) (f : ℕ → ajPoly) (n : ℕ) (r : ℝ) :
+    ajValue V ((List.range n).flatMap f) r=∑ i ∈ Finset.range n, ajValue V (f i) r := by
+  induction n with
+  | zero => simp [ajValue]
+  | succ n ih =>
+    rw [List.range_succ,List.flatMap_append]
+    simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,aj_value_append,ih,Finset.sum_range_succ]
+
+noncomputable def aoIter (j : ℕ) (p : ajPoly) : ajPoly :=
+  match j with
+  | 0 => p
+  | j+1 => ajDiff (aoIter j p)
+
+noncomputable def aoF (V : ℝ → ℂ) (j n : ℕ) (r : ℝ) : ℂ := ajValue V (aoIter j (ajGD n)) r
+
+theorem ao_f_derivative (V : ℝ → ℂ) (j n : ℕ) (r : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) :
+    HasDerivAt (aoF V j n) (aoF V (j+1) n r) r :=
+  aj_value_diff V r h (aoIter j (ajGD n))
+
+theorem ao_f_initial (V : ℝ → ℂ) (r : ℝ) :
+    aoF V 0 0 r=1 ∧ aoF V 1 0 r=0 ∧ aoF V 2 0 r=0 ∧ aoF V 3 0 r=0 ∧
+    aoF V 0 1 r=-2*V r := by
+  simp [aoF,aoIter,ajGD,ajDiff,ajDMon,ajValue,agActualMon,agActual]
+
+noncomputable def aoConv (f g : ℕ → ℂ) (n : ℕ) : ℂ :=
+  ∑ i ∈ Finset.range (n+1), f i*g (n-i)
+
+theorem ao_conv_split (f g : ℕ → ℂ) (n : ℕ) :
+    aoConv f g (n+1)=f 0*g (n+1)+(∑ i ∈ Finset.range n, f (i+1)*g (n-i))+
+      f (n+1)*g 0 := by
+  unfold aoConv
+  rw [Finset.sum_range_succ,Finset.sum_range_succ']
+  have he : (∑ i ∈ Finset.range n, f (i+1)*g (n+1-(i+1)))=
+      ∑ i ∈ Finset.range n, f (i+1)*g (n-i) := by
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [show n+1-(i+1)=n-i by omega]
+  rw [he]
+  simp only [Nat.sub_zero,Nat.sub_self]
+  ring
+
+set_option maxHeartbeats 4000000 in
+theorem ao_evaluated_step (V : ℝ → ℂ) (r : ℝ) (n : ℕ) :
+    aoF V 0 (n+2) r=aoF V 2 (n+1) r-4*V r*aoF V 0 (n+1) r+
+    (∑ i ∈ Finset.range n, (aoF V 0 (i+1) r*aoF V 2 (n-i) r-
+      aoF V 1 (i+1) r*aoF V 1 (n-i) r/2-
+      2*V r*aoF V 0 (i+1) r*aoF V 0 (n-i) r))-
+    (∑ i ∈ Finset.range (n+1), aoF V 0 (i+1) r*aoF V 0 (n+1-i) r)/2 := by
+  let f : ℕ → ajPoly := fun i => if i<n+2 then ajGD i else []
+  have hf (i : ℕ) (hi : i<n+2) : f i=ajGD i := by simp [f,hi]
+  have hV : ajValue V ajV r=V r := by simp [ajV,ajValue,agActualMon,agActual]
+  change ajValue V (ajGD (n+2)) r=_
+  rw [ajGD]
+  change ajValue V (ajStep n f) r=_
+  unfold ajStep ajRest
+  rw [aj_value_append,aj_value_append,aj_value_append,ao_value_scale,ao_value_prod,hV,hf (n+1) (by omega),
+    ao_value_flat_range,ao_value_flat_range]
+  have hsum : (∑ i ∈ Finset.range n, ajValue V
+      (ajProd (f (i+1)) (ajDiff (ajDiff (f (n-i)))) ++
+       ajScale (-(1:ℂ)/2) (ajProd (ajDiff (f (i+1))) (ajDiff (f (n-i)))) ++
+       ajScale (-2) (ajProd ajV (ajProd (f (i+1)) (f (n-i))))) r)=
+      ∑ i ∈ Finset.range n, (aoF V 0 (i+1) r*aoF V 2 (n-i) r-
+      aoF V 1 (i+1) r*aoF V 1 (n-i) r/2-
+      2*V r*aoF V 0 (i+1) r*aoF V 0 (n-i) r) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hi' := Finset.mem_range.mp hi
+    simp only [aj_value_append,ao_value_scale,ao_value_prod,hV,hf (i+1) (by omega),hf (n-i) (by omega),aoF,aoIter]
+    ring
+  have hsum₂ : (∑ i ∈ Finset.range (n+1), ajValue V
+      (ajScale (-(1:ℂ)/2) (ajProd (f (i+1)) (f (n+1-i)))) r)=
+      (-(1:ℂ)/2)*(∑ i ∈ Finset.range (n+1), aoF V 0 (i+1) r*aoF V 0 (n+1-i) r) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hi' := Finset.mem_range.mp hi
+    rw [ao_value_scale,ao_value_prod,hf (i+1) (by omega),hf (n+1-i) (by omega)]
+    rfl
+  rw [hsum,hsum₂]
+  simp only [aoF,aoIter]
+  ring
+
+theorem ao_resolvent_coeff (V : ℝ → ℂ) (r : ℝ) (n : ℕ) :
+    aoConv (fun i => aoF V 0 i r) (fun i => aoF V 0 i r) (n+1)=
+      2*aoConv (fun i => aoF V 0 i r) (fun i => aoF V 2 i r) n-
+      aoConv (fun i => aoF V 1 i r) (fun i => aoF V 1 i r) n-
+      4*V r*aoConv (fun i => aoF V 0 i r) (fun i => aoF V 0 i r) n := by
+  obtain ⟨h0,h1,h2,_,h01⟩ := ao_f_initial V r
+  cases n with
+  | zero => simp [aoConv,Finset.sum_range_succ,h0,h1,h2,h01]; ring
+  | succ n =>
+    rw [ao_conv_split,ao_conv_split,ao_conv_split,ao_conv_split]
+    simp only [h0,h1,h2,one_mul,mul_one,mul_zero,zero_mul,add_zero,zero_add]
+    have h := ao_evaluated_step V r n
+    have hsum : (∑ i ∈ Finset.range n, (aoF V 0 (i+1) r*aoF V 2 (n-i) r-
+      aoF V 1 (i+1) r*aoF V 1 (n-i) r/2-
+      2*V r*aoF V 0 (i+1) r*aoF V 0 (n-i) r)) =
+      (∑ i ∈ Finset.range n, aoF V 0 (i+1) r*aoF V 2 (n-i) r)-
+      (∑ i ∈ Finset.range n, aoF V 1 (i+1) r*aoF V 1 (n-i) r)/2-
+      2*V r*(∑ i ∈ Finset.range n, aoF V 0 (i+1) r*aoF V 0 (n-i) r) := by
+      have hB : (∑ i ∈ Finset.range n, aoF V 1 (i+1) r*aoF V 1 (n-i) r/2)=
+          (∑ i ∈ Finset.range n, aoF V 1 (i+1) r*aoF V 1 (n-i) r)/2 := by
+        simp only [div_eq_mul_inv,Finset.sum_mul]
+      have hC : (∑ i ∈ Finset.range n, 2*V r*aoF V 0 (i+1) r*aoF V 0 (n-i) r)=
+          2*V r*(∑ i ∈ Finset.range n, aoF V 0 (i+1) r*aoF V 0 (n-i) r) := by
+        rw [Finset.mul_sum]
+        apply Finset.sum_congr rfl
+        intro i _; ring
+      rw [Finset.sum_sub_distrib,Finset.sum_sub_distrib,hB,hC]
+    rw [hsum] at h
+    linear_combination 2*h
+
+theorem ao_conv_derivative (V : ℝ → ℂ) (j k n : ℕ) (r : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) :
+    HasDerivAt (fun t => aoConv (fun i => aoF V j i t) (fun i => aoF V k i t) n)
+      (aoConv (fun i => aoF V (j+1) i r) (fun i => aoF V k i r) n+
+       aoConv (fun i => aoF V j i r) (fun i => aoF V (k+1) i r) n) r := by
+  unfold aoConv
+  rw [← Finset.sum_add_distrib]
+  apply HasDerivAt.fun_sum
+  intro i _
+  exact (ao_f_derivative V j i r h).mul (ao_f_derivative V k (n-i) r h)
+
+noncomputable def aoSeries (V : ℝ → ℂ) (j : ℕ) (r : ℝ) : PowerSeries ℂ :=
+  PowerSeries.mk (fun i => aoF V j i r)
+
+theorem ao_series_conv (V : ℝ → ℂ) (j k n : ℕ) (r : ℝ) :
+    PowerSeries.coeff n (aoSeries V j r*aoSeries V k r)=
+      aoConv (fun i => aoF V j i r) (fun i => aoF V k i r) n := by
+  rw [PowerSeries.coeff_mul,Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  simp [aoSeries,aoConv]
+
+theorem ao_differentiated_coeff (V : ℝ → ℂ) (r : ℝ) (n : ℕ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) :
+    aoConv (fun i => aoF V 1 i r) (fun i => aoF V 0 i r) (n+1)+
+    aoConv (fun i => aoF V 0 i r) (fun i => aoF V 1 i r) (n+1)=
+    2*(aoConv (fun i => aoF V 1 i r) (fun i => aoF V 2 i r) n+
+       aoConv (fun i => aoF V 0 i r) (fun i => aoF V 3 i r) n)-
+    (aoConv (fun i => aoF V 2 i r) (fun i => aoF V 1 i r) n+
+       aoConv (fun i => aoF V 1 i r) (fun i => aoF V 2 i r) n)-
+    (4*agActual V 1 r*aoConv (fun i => aoF V 0 i r) (fun i => aoF V 0 i r) n+
+     4*V r*(aoConv (fun i => aoF V 1 i r) (fun i => aoF V 0 i r) n+
+       aoConv (fun i => aoF V 0 i r) (fun i => aoF V 1 i r) n)) := by
+  have hv : HasDerivAt V (agActual V 1 r) r := (h 0).hasDerivAt
+  have hl := ao_conv_derivative V 0 0 (n+1) r h
+  have hr := (((ao_conv_derivative V 0 2 n r h).const_mul 2).sub
+    (ao_conv_derivative V 1 1 n r h)).sub
+      ((hv.const_mul 4).mul (ao_conv_derivative V 0 0 n r h))
+  have he : (fun t => aoConv (fun i => aoF V 0 i t) (fun i => aoF V 0 i t) (n+1))=
+      (fun t => 2*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 2 i t) n-
+      aoConv (fun i => aoF V 1 i t) (fun i => aoF V 1 i t) n-
+      4*V t*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 0 i t) n) :=
+    funext (fun t => ao_resolvent_coeff V t n)
+  change HasDerivAt (fun t => 2*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 2 i t) n-
+      aoConv (fun i => aoF V 1 i t) (fun i => aoF V 1 i t) n-
+      4*V t*aoConv (fun i => aoF V 0 i t) (fun i => aoF V 0 i t) n) _ r at hr
+  rw [← he] at hr
+  exact hl.unique hr
+
+theorem ao_differentiated_series (V : ℝ → ℂ) (r : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) :
+    aoSeries V 1 r*aoSeries V 0 r+aoSeries V 0 r*aoSeries V 1 r=
+      PowerSeries.X*(PowerSeries.C (2:ℂ)*(aoSeries V 1 r*aoSeries V 2 r+
+        aoSeries V 0 r*aoSeries V 3 r)-
+        (aoSeries V 2 r*aoSeries V 1 r+aoSeries V 1 r*aoSeries V 2 r)-
+        (PowerSeries.C (4*agActual V 1 r)*(aoSeries V 0 r*aoSeries V 0 r)+
+        PowerSeries.C (4*V r)*(aoSeries V 1 r*aoSeries V 0 r+
+          aoSeries V 0 r*aoSeries V 1 r))) := by
+  apply PowerSeries.ext
+  intro n
+  cases n with
+  | zero =>
+    have h0 := ao_f_initial V r
+    simp [map_add,ao_series_conv,aoConv,h0.1,h0.2.1]
+  | succ n =>
+    simpa only [map_add,map_sub,PowerSeries.coeff_succ_X_mul,PowerSeries.coeff_C_mul,
+      ao_series_conv] using ao_differentiated_coeff V r n h
+
+set_option maxHeartbeats 4000000 in
+theorem ao_lenard_all_orders (V : ℝ → ℂ) (r : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) r) (n : ℕ) :
+    aoF V 1 (n+1) r=aoF V 3 n r-4*V r*aoF V 1 n r-2*agActual V 1 r*aoF V 0 n r := by
+  let R := aoSeries V 0 r
+  let R1 := aoSeries V 1 r
+  let R3 := aoSeries V 3 r
+  let W : PowerSeries ℂ := PowerSeries.C (V r)
+  let W1 : PowerSeries ℂ := PowerSeries.C (agActual V 1 r)
+  have hd := ao_differentiated_series V r h
+  have h4 : PowerSeries.C (4*V r)=4*W := by simp only [W,map_mul,map_ofNat]
+  have h4' : PowerSeries.C (4*agActual V 1 r)=4*W1 := by simp only [W1,map_mul,map_ofNat]
+  have h2 : PowerSeries.C (2:ℂ)=(2:PowerSeries ℂ) := by simp only [map_ofNat]
+  rw [h4,h4',h2] at hd
+  have he : (2*R)*(R1-PowerSeries.X*(R3-4*W*R1-2*W1*R))=0 := by
+    dsimp [R,R1,R3,W,W1]
+    linear_combination hd
+  have hR0 : R≠0 := by
+    intro hz
+    have hc := congrArg (PowerSeries.coeff 0) hz
+    have hf := (ao_f_initial V r).1
+    simp [R,aoSeries,hf] at hc
+  have htwo : (2:PowerSeries ℂ) ≠ 0 := by
+    rw [← h2]
+    intro hz
+    have hc := congrArg (PowerSeries.coeff 0) hz
+    simp at hc
+  have hr : R1=PowerSeries.X*(R3-4*W*R1-2*W1*R) :=
+    sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero htwo hR0))
+  have hcoef := congrArg (PowerSeries.coeff (n+1)) hr
+  have hw4 : 4*W=PowerSeries.C (4*V r) := h4.symm
+  have hw2 : 2*W1=PowerSeries.C (2*agActual V 1 r) := by simp only [W1,map_mul,map_ofNat]
+  rw [hw4,hw2] at hcoef
+  simpa only [R,R1,R3,aoSeries,PowerSeries.coeff_mk,PowerSeries.coeff_succ_X_mul,
+    map_sub,PowerSeries.coeff_C_mul,mul_assoc] using hcoef
+
+theorem ao_actual_lax_telescoping (V : ℝ → ℂ) (E : ℂ) (t : ℝ)
+    (h : ∀ i : ℕ, DifferentiableAt ℝ (agActual V i) t) (n : ℕ) :
+    (∑ j ∈ Finset.range n, (-(4*E))^(n-1-j)*
+      (aoF V 3 j t/2-aoF V 0 j t*agActual V 1 t-
+        2*aoF V 1 j t*(V t-E)))=aoF V 1 n t/2 := by
+  rw [← ao_lax_telescoping n E (fun j => aoF V 1 j t) (ao_f_initial V t).2.1]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [ao_lenard_all_orders V t h j]
+  ring
+
+theorem ao_operator_telescoping {A : Type*} [Ring A] (L : A) (d : ℕ → A)
+    (h0 : d 0=0) (n : ℕ) :
+    (∑ j ∈ Finset.range n, (d (j+1)+4*d j*L)*(-4*L)^(n-1-j))=d n := by
+  induction n with
+  | zero => simp [h0]
+  | succ n ih =>
+    rw [Finset.sum_range_succ]
+    have he : (∑ j ∈ Finset.range n, (d (j+1)+4*d j*L)*(-4*L)^(n+1-1-j))=
+        (∑ j ∈ Finset.range n, (d (j+1)+4*d j*L)*(-4*L)^(n-1-j))*(-4*L) := by
+      rw [Finset.sum_mul]
+      apply Finset.sum_congr rfl
+      intro j hj
+      have hj' := Finset.mem_range.mp hj
+      rw [show n+1-1-j=(n-1-j)+1 by omega,pow_succ]
+      exact (mul_assoc _ _ _).symm
+    rw [he,ih,show n+1-1-n=0 by omega,pow_zero,mul_one]
+    noncomm_ring
+
+theorem ao_operator_power_commute {A : Type*} [Ring A] (L : A) (n : ℕ) :
+    (-4*L)^n*L=L*(-4*L)^n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ]
+    calc
+      (-4*L)^n*(-4*L)*L = (-4*L)^n*L*(-4*L) := by noncomm_ring
+      _ = L*((-4*L)^n*(-4*L)) := by rw [ih,mul_assoc]
+
+theorem ao_operator_lax_sum {A : Type*} [Ring A] (L : A) (P d : ℕ → A)
+    (h0 : d 0=0) (n : ℕ)
+    (h : ∀ j<n, L*P j-P j*L=d (j+1)+4*d j*L) :
+    L*(∑ j ∈ Finset.range n, P j*(-4*L)^(n-1-j))-
+      (∑ j ∈ Finset.range n, P j*(-4*L)^(n-1-j))*L=d n := by
+  rw [Finset.mul_sum,Finset.sum_mul,← Finset.sum_sub_distrib,← ao_operator_telescoping L d h0 n]
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [← h j (Finset.mem_range.mp hj),mul_assoc,ao_operator_power_commute L (n-1-j),sub_mul]
+  noncomm_ring
+
+abbrev atSmooth (f : ℝ → ℂ) : Prop := ContDiff ℝ ((⊤ : ENat) : WithTop ENat) f
+
+theorem at_jet_derivative (f : ℝ → ℂ) (n : ℕ) (t : ℝ)
+    (h : DifferentiableAt ℝ (agActual f n) t) :
+    HasDerivAt (agActual f n) (agActual f (n+1) t) t := h.hasDerivAt
+
+theorem at_smooth_deriv (f : ℝ → ℂ) (hf : atSmooth f) : atSmooth (deriv f) := by
+  exact (contDiff_infty_iff_deriv.mp hf).2
+
+theorem at_smooth_actual (f : ℝ → ℂ) (hf : atSmooth f) (n : ℕ) : atSmooth (agActual f n) := by
+  induction n with
+  | zero => exact hf
+  | succ n ih => exact at_smooth_deriv _ ih
+
+theorem at_smooth_all_jets (f : ℝ → ℂ) (hf : atSmooth f) (n : ℕ) (t : ℝ) :
+    DifferentiableAt ℝ (agActual f n) t :=
+  ((contDiff_infty_iff_deriv.mp (at_smooth_actual f hf n)).1 t)
+
+theorem ax30_stationary_sum (V : ℝ → ℂ) (n : ℕ) (c : ℕ → ℂ) (t : ℝ) :
+    ajValue V (ajStationary n c) t = aoF V 1 n t+
+      ∑ i ∈ Finset.range (n-1), c (i+1)*aoF V 1 (i+1) t := by
+  unfold ajStationary
+  rw [aj_value_append,ao_value_flat_range]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i _
+  exact ao_value_scale V (c (i+1)) (ajDiff (ajGD (i+1))) t
+
+noncomputable def ax32Mix (V : ℝ → ℂ) (c : ℕ → ℂ) (j n : ℕ) (t : ℝ) : ℂ :=
+  ∑ i ∈ Finset.range (n+1), c (n-i)*aoF V j i t
+
+theorem ax32_mix_derivative (V : ℝ → ℂ) (c : ℕ → ℂ) (j n : ℕ) (t : ℝ)
+    (hV : atSmooth V) : HasDerivAt (ax32Mix V c j n) (ax32Mix V c (j+1) n t) t := by
+  unfold ax32Mix
+  apply HasDerivAt.fun_sum
+  intro i _
+  exact (ao_f_derivative V j i t (fun k => at_smooth_all_jets V hV k t)).const_mul _
+
+theorem ax32_mix_initial (V : ℝ → ℂ) (c : ℕ → ℂ) (t : ℝ) :
+    ax32Mix V c 0 0 t=c 0 := by
+  simp [ax32Mix,(ao_f_initial V t).1]
+
+theorem ax32_mix_lenard (V : ℝ → ℂ) (c : ℕ → ℂ) (n : ℕ) (t : ℝ)
+    (hV : atSmooth V) :
+    ax32Mix V c 1 (n+1) t=ax32Mix V c 3 n t-4*V t*ax32Mix V c 1 n t-
+      2*agActual V 1 t*ax32Mix V c 0 n t := by
+  unfold ax32Mix
+  rw [Finset.sum_range_succ']
+  rw [(ao_f_initial V t).2.1,mul_zero,add_zero]
+  simp only [Finset.mul_sum,← Finset.sum_sub_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [show n+1-(i+1)=n-i by omega,
+    ao_lenard_all_orders V t (fun k => at_smooth_all_jets V hV k t) i]
+  ring
+
+theorem ax32_mix_congr (V : ℝ → ℂ) (c d : ℕ → ℂ) (j n : ℕ) (t : ℝ)
+    (h : ∀ k≤n, c k=d k) : ax32Mix V c j n t=ax32Mix V d j n t := by
+  unfold ax32Mix
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [h (n-i) (Nat.sub_le _ _)]
+
+theorem ax32_mix_update (V : ℝ → ℂ) (c : ℕ → ℂ) (n : ℕ) (a : ℂ) (t : ℝ) :
+    ax32Mix V (Function.update c n (c n+a)) 0 n t=ax32Mix V c 0 n t+a := by
+  unfold ax32Mix
+  rw [Finset.sum_range_succ',Finset.sum_range_succ']
+  simp only [Nat.sub_zero,Function.update_self,(ao_f_initial V t).1,mul_one]
+  have he : (∑ i ∈ Finset.range n, Function.update c n (c n+a) (n-(i+1))*aoF V 0 (i+1) t)=
+      ∑ i ∈ Finset.range n, c (n-(i+1))*aoF V 0 (i+1) t := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hn := Finset.mem_range.mp hi
+    rw [Function.update_of_ne (show n-(i+1)≠n by omega)]
+  rw [he]
+  ring
+
+def ax32Chain (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ) : Prop :=
+  (∀ t, F 0 t=1) ∧ (∀ k≤N, atSmooth (F k)) ∧
+    ∀ k<N, ∀ t, agActual (F (k+1)) 1 t=agActual (F k) 3 t-
+      4*V t*agActual (F k) 1 t-2*agActual V 1 t*F k t
+
+theorem ax32_mix_jets (V : ℝ → ℂ) (c : ℕ → ℂ) (n j : ℕ) (hV : atSmooth V) :
+    agActual (ax32Mix V c 0 n) j=ax32Mix V c j n := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (agActual (ax32Mix V c 0 n) j)=_
+    rw [ih]
+    funext t
+    exact (ax32_mix_derivative V c j n t hV).deriv
+
+theorem ax32_chain_normalization (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (N : ℕ)
+    (hV : atSmooth V) (hF : ax32Chain V F N) :
+    ∃ c : ℕ → ℂ, c 0=1 ∧ ∀ k≤N, F k=ax32Mix V c 0 k := by
+  induction N with
+  | zero =>
+    refine ⟨fun _ => 1,rfl,?_⟩
+    intro k hk
+    have he : k=0 := by omega
+    subst k
+    funext t
+    rw [ax32_mix_initial,hF.1]
+  | succ N ih =>
+    have hp : ax32Chain V F N := ⟨hF.1,fun k hk => hF.2.1 k (by omega),
+      fun k hk => hF.2.2 k (by omega)⟩
+    obtain ⟨c,hc,hrep⟩ := ih hp
+    have hprev := hrep N le_rfl
+    have hd (t : ℝ) : HasDerivAt (fun r => F (N+1) r-ax32Mix V c 0 (N+1) r) 0 t := by
+      have hrec := hF.2.2 N (by omega) t
+      rw [hprev,ax32_mix_jets V c N 3 hV,ax32_mix_jets V c N 1 hV] at hrec
+      have he := ax32_mix_lenard V c N t hV
+      have hder := at_jet_derivative (F (N+1)) 0 t (at_smooth_all_jets _ (hF.2.1 _ le_rfl) 0 t)
+      apply (hder.sub (ax32_mix_derivative V c 0 (N+1) t hV)).congr_deriv
+      change agActual (F (N+1)) 1 t-ax32Mix V c 1 (N+1) t=0
+      rw [hrec,he]
+      ring
+    let a := F (N+1) 0-ax32Mix V c 0 (N+1) 0
+    have ha (t : ℝ) : F (N+1) t-ax32Mix V c 0 (N+1) t=a :=
+      is_const_of_deriv_eq_zero (fun r => (hd r).differentiableAt) (fun r => (hd r).deriv) t 0
+    let d := Function.update c (N+1) (c (N+1)+a)
+    refine ⟨d,?_,?_⟩
+    · dsimp [d]
+      rw [Function.update_of_ne (by omega : 0≠N+1),hc]
+    · intro k hk
+      by_cases he : k=N+1
+      · subst k
+        funext t
+        dsimp only [d]
+        rw [ax32_mix_update]
+        linear_combination ha t
+      · have hk' : k≤N := by omega
+        rw [hrep k hk']
+        funext t
+        apply ax32_mix_congr
+        intro i hi
+        dsimp [d]
+        rw [Function.update_of_ne (by omega : i≠N+1)]
+
+theorem ax32_mix_stationary (V : ℝ → ℂ) (c : ℕ → ℂ) (n : ℕ) (hn : 0<n)
+    (hc : c 0=1) (t : ℝ) : ax32Mix V c 1 n t=ajValue V (ajStationary n (fun i => c (n-i))) t := by
+  rw [ax30_stationary_sum]
+  unfold ax32Mix
+  rw [Finset.sum_range_succ, Nat.sub_self,hc,one_mul]
+  have hnEq : n = (n-1)+1 := by omega
+  have hs : (∑ i ∈ Finset.range n, c (n-i)*aoF V 1 i t) =
+      (∑ i ∈ Finset.range (n-1), c (n-(i+1))*aoF V 1 (i+1) t) := by
+    conv_lhs => rw [show Finset.range n = Finset.range ((n-1)+1) by rw [← hnEq], Finset.sum_range_succ']
+    rw [(ao_f_initial V t).2.1,mul_zero,add_zero]
+  rw [hs]
+  ring
+
+theorem ax32_chain_terminal_stationary (V : ℝ → ℂ) (F : ℕ → ℝ → ℂ) (n : ℕ)
+    (hn : 0<n) (hV : atSmooth V) (hF : ax32Chain V F n)
+    (hz : ∀ t, agActual (F n) 1 t=0) :
+    ∃ c : ℕ → ℂ, ∀ t, ajValue V (ajStationary n c) t=0 := by
+  obtain ⟨c,hc,hr⟩ := ax32_chain_normalization V F n hV hF
+  refine ⟨fun i => c (n-i),fun t => ?_⟩
+  rw [← ax32_mix_stationary V c n hn hc t,← ax32_mix_jets V c n 1 hV,← hr n le_rfl]
+  exact hz t
+
+end EBPAlgebraA4
+
+/-! A4: algebraic double-cover obstruction transferred from EBP. -/
+section EBPCoverA4
+open Filter Topology
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+theorem r_complex_centered (g L C K u z : ℂ)
+    (hf : g*(z^2+K)^2-u*(z^2+K)+L*u^2+C=0) :
+    (2*g*(z^2+K)-u)^2=(1-4*g*L)*u^2-4*g*C := by
+  linear_combination 4*g*hf
+
+theorem r_collision_nonzero_discriminant (g L C u : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (h : (1-4*g*L)*u^2=4*g*C) :
+    u ≠ 0 ∧ 1-4*g*L ≠ 0 := by
+  have hn : 4*g*C ≠ 0 := mul_ne_zero (mul_ne_zero (by norm_num) hg) hC
+  constructor
+  · intro hu
+    apply hn
+    rw [hu] at h
+    simpa using h.symm
+  · intro hd
+    apply hn
+    rw [hd] at h
+    simpa using h.symm
+
+theorem r_complex_tensor_centered (g L C K u z du dz V : ℂ)
+    (hf : g*(z^2+K)^2-u*(z^2+K)+L*u^2+C=0) (hn : z ≠ 0)
+    (hd : du=2*u*z) (hz : dz=V-z^2-K)
+    (ht : (2*L*u-z^2-K)*du+(2*g*(z^2+K)-u)*(2*z*dz)=0) :
+    (2*g*(z^2+K)-u)*(g*V-u)=(1-4*g*L)*u^2-2*g*C := by
+  rw [hd,hz] at ht
+  have h : (2*z)*((2*g*(z^2+K)-u)*V-2*g*(z^2+K)^2+2*L*u^2)=0 := by
+    linear_combination ht
+  have hv := (mul_eq_zero.mp h).resolve_left (mul_ne_zero (by norm_num) hn)
+  linear_combination g*hv+2*g*hf
+
+theorem s_collision_opposite_nonstationary (g K u : ℂ) (hu : u ≠ 0) :
+    u ≠ 2*g*K ∨ -u ≠ 2*g*K := by
+  by_cases h : u=2*g*K
+  · right
+    intro hneg
+    apply hu
+    linear_combination (h-hneg)/2
+  · exact Or.inl h
+
+theorem u_ordinary_complex_collision_exists (g L C K : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : 1-4*g*L ≠ 0) :
+    ∃ u z : ℂ, u ≠ 0 ∧ z ≠ 0 ∧
+      g*(z^2+K)^2-u*(z^2+K)+L*u^2+C=0 ∧ 2*g*(z^2+K)-u=0 := by
+  obtain ⟨r,hr⟩ := IsAlgClosed.exists_pow_nat_eq (4*g*C/(1-4*g*L)) (n := 2) (by norm_num)
+  have hrc : (1-4*g*L)*r^2=4*g*C := by
+    rw [hr,← mul_div_assoc,mul_div_cancel_left₀ _ hd]
+  have hr0 := (r_collision_nonzero_discriminant g L C r hg hC hrc).1
+  have hx : ∃ u : ℂ, (1-4*g*L)*u^2=4*g*C ∧ u ≠ 0 ∧ u ≠ 2*g*K := by
+    rcases s_collision_opposite_nonstationary g K r hr0 with h | h
+    · exact ⟨r,hrc,hr0,h⟩
+    · refine ⟨-r,?_,neg_ne_zero.mpr hr0,h⟩
+      simpa using hrc
+  obtain ⟨u,hu,hu0,huK⟩ := hx
+  have hg2 : 2*g ≠ 0 := mul_ne_zero (by norm_num) hg
+  obtain ⟨z,hz⟩ := IsAlgClosed.exists_pow_nat_eq (u/(2*g)-K) (n := 2) (by norm_num)
+  have hW : 2*g*(z^2+K)-u=0 := by
+    rw [hz,sub_add_cancel,← mul_div_assoc,mul_div_cancel_left₀ u hg2,sub_self]
+  have hz0 : z ≠ 0 := by
+    intro h
+    apply huK
+    rw [h] at hW
+    linear_combination -hW
+  refine ⟨u,z,hu0,hz0,?_,hW⟩
+  have h : 4*g*(g*(z^2+K)^2-u*(z^2+K)+L*u^2+C)=0 := by
+    linear_combination (2*g*(z^2+K)-u)*hW-hu
+  exact (mul_eq_zero.mp h).resolve_left (mul_ne_zero (by norm_num) hg)
+
+theorem v_conic_parameter_product (b g C u W : ℂ)
+    (h : W^2=b^2*u^2-4*g*C) : (W+b*u)*(b*u-W)=4*g*C := by
+  linear_combination -h
+
+theorem v_conic_parameter_nonzero (b g C u W : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (h : W^2=b^2*u^2-4*g*C) : W+b*u ≠ 0 := by
+  intro hz
+  have he := v_conic_parameter_product b g C u W h
+  rw [hz,zero_mul] at he
+  exact (mul_ne_zero (mul_ne_zero (by norm_num : (4:ℂ) ≠ 0) hg) hC) he.symm
+
+theorem v_conic_parameter_inverse (b g C u W t : ℂ)
+    (hb : b ≠ 0) (ht : t ≠ 0) (he : t=W+b*u)
+    (h : W^2=b^2*u^2-4*g*C) :
+    u=(t+4*g*C/t)/(2*b) ∧ W=(t-4*g*C/t)/2 := by
+  have hp : t*(b*u-W)=4*g*C := by
+    rw [he]
+    exact v_conic_parameter_product b g C u W h
+  have hq : 4*g*C/t=b*u-W := by
+    apply (div_eq_iff ht).2
+    linear_combination -hp
+  rw [hq,he]
+  constructor
+  · apply (eq_div_iff (mul_ne_zero (by norm_num) hb)).2
+    ring
+  · apply (eq_div_iff (by norm_num : (2:ℂ) ≠ 0)).2
+    ring
+
+theorem v_double_cover_equation (b g C K u W t z : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (ht : t ≠ 0) (he : t=W+b*u)
+    (h : W^2=b^2*u^2-4*g*C) (hz : W=2*g*(z^2+K)-u) :
+    z^2=(b+1)*t/(4*g*b)+(1-b)*C/(b*t)-K := by
+  obtain ⟨hu,hw⟩ := v_conic_parameter_inverse b g C u W t hb ht he h
+  have h1 : 2*g*(z^2+K)=W+u := by linear_combination -hz
+  rw [hu,hw] at h1
+  have heq : 2*g*((b+1)*t/(4*g*b)+(1-b)*C/(b*t)-K+K)=
+      (t-4*g*C/t)/2+(t+4*g*C/t)/(2*b) := by
+    field_simp
+    ring
+  have hp : 2*g*(z^2-((b+1)*t/(4*g*b)+(1-b)*C/(b*t)-K))=0 := by
+    linear_combination h1-heq
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hp).resolve_left (mul_ne_zero (by norm_num) hg))
+
+theorem v_cover_pole_coefficient_nonzero (b g C : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) :
+    (b+1)/(4*g*b) ≠ 0 ∨ (1-b)*C/b ≠ 0 := by
+  by_cases h : b+1=0
+  · right
+    apply div_ne_zero _ hb
+    apply mul_ne_zero _ hC
+    intro he
+    have hf : (2:ℂ)=0 := by linear_combination h+he
+    norm_num at hf
+  · exact Or.inl (div_ne_zero h (mul_ne_zero (mul_ne_zero (by norm_num) hg) hb))
+
+noncomputable def aaCoverNumerator (A B K : ℂ) : Polynomial ℂ :=
+  Polynomial.monomial 2 A + Polynomial.monomial 1 (-K) + Polynomial.C B
+
+theorem aa_cover_numerator_eval (A B K t : ℂ) :
+    (aaCoverNumerator A B K).eval t = A*t^2-K*t+B := by
+  simp only [aaCoverNumerator, Polynomial.eval_add, Polynomial.eval_monomial, Polynomial.eval_C, pow_one]
+  ring
+
+theorem aa_cover_numerator_degree (A B K : ℂ) (hA : A ≠ 0) :
+    (aaCoverNumerator A B K).natDegree = 2 := by
+  apply Polynomial.natDegree_eq_of_le_of_coeff_ne_zero
+  · unfold aaCoverNumerator
+    have h2 : (Polynomial.monomial 2 A).natDegree ≤ 2 := by
+      exact Polynomial.natDegree_monomial_le _
+    have h1 : (Polynomial.monomial 1 (-K)).natDegree ≤ 1 := by
+      exact Polynomial.natDegree_monomial_le _
+    have h0 : (Polynomial.C B).natDegree ≤ 0 := by simp
+    have h21 := Polynomial.natDegree_add_le_of_le h2 h1
+    have h210 := Polynomial.natDegree_add_le_of_le h21 h0
+    simpa using h210
+  · simpa [aaCoverNumerator, Polynomial.coeff_monomial] using hA
+
+theorem aa_cover_numerator_trailing (A B K : ℂ) (hB : B ≠ 0) :
+    (aaCoverNumerator A B K).natTrailingDegree = 0 := by
+  apply Polynomial.natTrailingDegree_eq_zero.mpr
+  right
+  simpa [aaCoverNumerator, Polynomial.coeff_monomial] using hB
+
+theorem aa_cover_numerator_nonzero (A B K : ℂ) (h : A ≠ 0 ∨ B ≠ 0) :
+    aaCoverNumerator A B K ≠ 0 := by
+  intro hz
+  rcases h with hA | hB
+  · have hd := aa_cover_numerator_degree A B K hA
+    rw [hz, Polynomial.natDegree_zero] at hd
+    omega
+  · have hc := congrArg (fun P : Polynomial ℂ => P.coeff 0) hz
+    exact hB (by simpa [aaCoverNumerator, Polynomial.coeff_monomial] using hc)
+
+theorem aa_cover_norm_trivial (A B K : ℂ) (P Q : Polynomial ℂ)
+    (h : A ≠ 0 ∨ B ≠ 0)
+    (he : Polynomial.X * P^2 = aaCoverNumerator A B K * Q^2) : P=0 ∧ Q=0 := by
+  have hN := aa_cover_numerator_nonzero A B K h
+  by_cases hQ : Q=0
+  · refine ⟨?_,hQ⟩
+    by_contra hP
+    have hn := mul_ne_zero (Polynomial.X_ne_zero : (Polynomial.X : Polynomial ℂ) ≠ 0) (pow_ne_zero 2 hP)
+    apply hn
+    simpa [hQ] using he
+  · have hP : P ≠ 0 := by
+      intro hp
+      apply mul_ne_zero hN (pow_ne_zero 2 hQ)
+      simpa [hp] using he.symm
+    exfalso
+    rcases h with hA | hB
+    · have hd := congrArg Polynomial.natDegree he
+      rw [Polynomial.natDegree_mul Polynomial.X_ne_zero (pow_ne_zero 2 hP),
+        Polynomial.natDegree_mul hN (pow_ne_zero 2 hQ), Polynomial.natDegree_X,
+        Polynomial.natDegree_pow, Polynomial.natDegree_pow,
+        aa_cover_numerator_degree A B K hA] at hd
+      omega
+    · have hd := congrArg Polynomial.natTrailingDegree he
+      rw [Polynomial.natTrailingDegree_mul Polynomial.X_ne_zero (pow_ne_zero 2 hP),
+        Polynomial.natTrailingDegree_mul hN (pow_ne_zero 2 hQ),
+        Polynomial.natTrailingDegree_X, aa_cover_numerator_trailing A B K hB] at hd
+      rw [pow_two, pow_two, Polynomial.natTrailingDegree_mul hP hP,
+        Polynomial.natTrailingDegree_mul hQ hQ] at hd
+      omega
+
+theorem aa_global_cover_identity (A B K : ℂ) (P Q : Polynomial ℂ)
+    (h : A ≠ 0 ∨ B ≠ 0)
+    (hi : {t : ℂ | ∃ z : ℂ, t*z^2=(aaCoverNumerator A B K).eval t ∧
+      P.eval t+z*Q.eval t=0}.Infinite) : P=0 ∧ Q=0 := by
+  let R := Polynomial.X*P^2-aaCoverNumerator A B K*Q^2
+  have hr : {t : ℂ | R.IsRoot t}.Infinite := by
+    apply hi.mono
+    intro t ht
+    obtain ⟨z,hz,he⟩ := ht
+    change R.eval t=0
+    simp only [R, Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_pow, Polynomial.eval_X]
+    have hp : P.eval t = -(z*Q.eval t) := by linear_combination he
+    rw [hp, ← hz]
+    ring
+  have hR := Polynomial.eq_zero_of_infinite_isRoot R hr
+  exact aa_cover_norm_trivial A B K P Q h (sub_eq_zero.mp hR)
+
+theorem aa_base_time_jet (b u W t z du dW dt : ℂ)
+    (ht : t=W+b*u) (hdu : du=2*u*z)
+    (hW : W*dW=b^2*u*du) (hdt : dt=dW+b*du) :
+    W*dt=2*b*u*z*t := by
+  rw [hdt,ht]
+  linear_combination hW + (W+b*u)*b*hdu
+
+abbrev agPair := Polynomial ℂ × Polynomial ℂ
+
+noncomputable def agEval (F : agPair) (t w : ℂ) : ℂ := F.1.eval t+w*F.2.eval t
+
+noncomputable def agScale (H : Polynomial ℂ) (F : agPair) : agPair := (H*F.1,H*F.2)
+
+noncomputable def agMul (M : Polynomial ℂ) (F G : agPair) : agPair :=
+  (F.1*G.1+M*F.2*G.2,F.1*G.2+F.2*G.1)
+
+noncomputable def agDelta (M S R : Polynomial ℂ) (F : agPair) : agPair :=
+  (S*M*F.2.derivative+R*F.2,S*F.1.derivative)
+
+noncomputable def agNext (M H S R : Polynomial ℂ) (n : ℕ) (F : agPair) : agPair :=
+  agScale H (agDelta M S R F) -
+    agScale (Polynomial.C (2*(n:ℂ)+1)) (agMul M (0,H.derivative*S) F)
+
+noncomputable def agNum (M H S R : Polynomial ℂ) (F : agPair) : ℕ → agPair
+  | 0 => F
+  | n+1 => agNext M H S R n (agNum M H S R F n)
+
+noncomputable def agMon (M H S R : Polynomial ℂ) (F : agPair) : List ℕ → agPair
+  | [] => (1,0)
+  | j::js => agMul M (agNum M H S R F j) (agMon M H S R F js)
+
+def agWeight (js : List ℕ) : ℕ := js.length+2*js.sum
+
+theorem ag_eval_add (F G : agPair) (t w : ℂ) :
+    agEval (F+G) t w=agEval F t w+agEval G t w := by
+  change (F.1+G.1).eval t+w*(F.2+G.2).eval t=_
+  simp only [Polynomial.eval_add,agEval]
+  ring
+
+theorem ag_eval_sub (F G : agPair) (t w : ℂ) :
+    agEval (F-G) t w=agEval F t w-agEval G t w := by
+  change (F.1-G.1).eval t+w*(F.2-G.2).eval t=_
+  simp only [Polynomial.eval_sub,agEval]
+  ring
+
+theorem ag_eval_scale (H : Polynomial ℂ) (F : agPair) (t w : ℂ) :
+    agEval (agScale H F) t w=H.eval t*agEval F t w := by
+  simp only [agEval,agScale,Polynomial.eval_mul]
+  ring
+
+theorem ag_eval_mul (M : Polynomial ℂ) (F G : agPair) (t w : ℂ)
+    (hw : w^2=M.eval t) :
+    agEval (agMul M F G) t w=agEval F t w*agEval G t w := by
+  simp only [agEval,agMul,Polynomial.eval_add,Polynomial.eval_mul]
+  linear_combination -(F.2.eval t)*(G.2.eval t)*hw
+
+theorem ag_eval_sum {ι : Type*} (s : Finset ι) (F : ι → agPair) (t w : ℂ) :
+    agEval (∑ i ∈ s, F i) t w=∑ i ∈ s, agEval (F i) t w := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [agEval]
+  | @insert i s hi ih => rw [Finset.sum_insert hi,Finset.sum_insert hi,ag_eval_add,ih]
+
+theorem ag_global_pair_identity (A B K : ℂ) (F : agPair)
+    (h : A ≠ 0 ∨ B ≠ 0)
+    (hi : {t : ℂ | ∃ w : ℂ, t ≠ 0 ∧ w^2=t*(aaCoverNumerator A B K).eval t ∧
+      agEval F t w=0}.Infinite) : F=(0,0) := by
+  have he : {t : ℂ | ∃ z : ℂ, t*z^2=(aaCoverNumerator A B K).eval t ∧
+      F.1.eval t+z*(Polynomial.X*F.2).eval t=0}.Infinite := by
+    apply hi.mono
+    intro t ht
+    obtain ⟨w,ht0,hw,hf⟩ := ht
+    refine ⟨w/t,?_,?_⟩
+    · have hdiv : w^2/t=(aaCoverNumerator A B K).eval t := by
+        apply (div_eq_iff ht0).2
+        linear_combination hw
+      calc
+        t*(w/t)^2=w^2/t := by
+          field_simp [ht0]
+        _ = _ := hdiv
+    · rw [Polynomial.eval_mul,Polynomial.eval_X]
+      have hwt : w/t*t=w := div_mul_cancel₀ _ ht0
+      calc
+        F.1.eval t+w/t*(t*F.2.eval t) = F.1.eval t+(w/t*t)*F.2.eval t := by ring
+        _ = 0 := by rw [hwt]; exact hf
+  obtain ⟨hp,hq⟩ := aa_global_cover_identity A B K F.1 (Polynomial.X*F.2) h he
+  exact Prod.ext hp ((mul_eq_zero.mp hq).resolve_left Polynomial.X_ne_zero)
+
+theorem ag_collision_jet_nonzero (M H S R : Polynomial ℂ) (F : agPair) (t w : ℂ)
+    (hw : w^2=M.eval t) (hh : H.eval t=0)
+    (hd : H.derivative.eval t*S.eval t*w ≠ 0) (hf : agEval F t w ≠ 0) (n : ℕ) :
+    agEval (agNum M H S R F n) t w ≠ 0 := by
+  induction n with
+  | zero => exact hf
+  | succ n ih =>
+    simp only [agNum,agNext,ag_eval_sub,ag_eval_scale,ag_eval_mul M _ _ t w hw,hh,
+      zero_mul,zero_sub,Polynomial.eval_C]
+    have he : agEval (0,H.derivative*S) t w = H.derivative.eval t*S.eval t*w := by
+      simp [agEval,Polynomial.eval_mul]
+      ring
+    rw [he]
+    have hn : (2*(n:ℂ)+1) ≠ 0 := by exact_mod_cast (show 2*n+1 ≠ 0 by omega)
+    exact neg_ne_zero.mpr (mul_ne_zero hn (mul_ne_zero hd ih))
+
+theorem ag_weight_gap (N : ℕ) (js : List ℕ)
+    (hw : (js.length=0 ∧ js.sum=0) ∨ (js.length=1 ∧ js.sum<N) ∨
+      (2≤js.length ∧ 2*js.length+js.sum≤2+N)) : agWeight js<2*N+1 := by
+  unfold agWeight
+  omega
+
+noncomputable def agCleared {ι : Type*} (M H S R : Polynomial ℂ) (F : agPair)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ) : agPair :=
+  agNum M H S R F N + ∑ i ∈ s,
+    agScale (Polynomial.C (c i)*H^(2*N+1-agWeight (js i)))
+      (agMon M H S R F (js i))
+
+theorem ag_cleared_collision_nonzero {ι : Type*} (M H S R : Polynomial ℂ) (F : agPair)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ) (t w : ℂ)
+    (hw : w^2=M.eval t) (hh : H.eval t=0)
+    (hd : H.derivative.eval t*S.eval t*w ≠ 0) (hf : agEval F t w ≠ 0)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N) :
+    agEval (agCleared M H S R F N s js c) t w ≠ 0 := by
+  unfold agCleared
+  rw [ag_eval_add,ag_eval_sum]
+  have hs : (∑ i ∈ s, agEval (agScale (Polynomial.C (c i)*H^(2*N+1-agWeight (js i)))
+      (agMon M H S R F (js i))) t w)=0 := by
+    apply Finset.sum_eq_zero
+    intro i hi
+    have hp : 2*N+1-agWeight (js i) ≠ 0 := by
+      have h := ag_weight_gap N (js i) (hweight i hi)
+      omega
+    rw [ag_eval_scale,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,hh,zero_pow hp,
+      mul_zero,zero_mul]
+  rw [hs,add_zero]
+  exact ag_collision_jet_nonzero M H S R F t w hw hh hd hf N
+
+theorem ag_global_weighted_obstruction {ι : Type*} (A B K : ℂ)
+    (H S R : Polynomial ℂ) (F : agPair) (N : ℕ) (s : Finset ι)
+    (js : ι → List ℕ) (c : ι → ℂ) (t0 w0 : ℂ)
+    (hAB : A ≠ 0 ∨ B ≠ 0)
+    (hw : w0^2=t0*(aaCoverNumerator A B K).eval t0) (hh : H.eval t0=0)
+    (hd : H.derivative.eval t0*S.eval t0*w0 ≠ 0) (hf : agEval F t0 w0 ≠ 0)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N) :
+    ¬ {t : ℂ | ∃ w : ℂ, t ≠ 0 ∧ w^2=t*(aaCoverNumerator A B K).eval t ∧
+      agEval (agCleared (Polynomial.X*aaCoverNumerator A B K) H S R F N s js c) t w=0}.Infinite := by
+  intro hi
+  let M := Polynomial.X*aaCoverNumerator A B K
+  have hm : w0^2=M.eval t0 := by simpa [M,Polynomial.eval_mul,Polynomial.eval_X] using hw
+  have hn := ag_cleared_collision_nonzero M H S R F N s js c t0 w0 hm hh hd hf hweight
+  have he := ag_global_pair_identity A B K (agCleared M H S R F N s js c) hAB hi
+  rw [he] at hn
+  exact hn (by simp [agEval])
+
+noncomputable def agH (D : ℂ) : Polynomial ℂ :=
+  Polynomial.X*(Polynomial.X^2-Polynomial.C D)
+
+noncomputable def agS (D : ℂ) : Polynomial ℂ :=
+  Polynomial.C 2*Polynomial.X*(Polynomial.X^2+Polynomial.C D)
+
+noncomputable def agR (D A B K : ℂ) : Polynomial ℂ :=
+  Polynomial.X*(Polynomial.X^2+Polynomial.C D)*
+    (Polynomial.C (3*A)*Polynomial.X^2-Polynomial.C (2*K)*Polynomial.X+Polynomial.C B)
+
+noncomputable def agF (b g D : ℂ) : agPair :=
+  (Polynomial.C (1/(2*b*g))*(Polynomial.X^2+Polynomial.C D)*(Polynomial.X^2-Polynomial.C D)+
+    Polynomial.C (1/(2*g))*(Polynomial.X^4+Polynomial.C (D^2)),0)
+
+theorem ag_physical_collision_data (b g D t w : ℂ)
+    (hg : g ≠ 0) (hD : D ≠ 0) (ht : t ≠ 0) (hw : w ≠ 0) (he : t^2=D) :
+    (agH D).eval t=0 ∧ (agH D).derivative.eval t*(agS D).eval t*w ≠ 0 ∧
+      agEval (agF b g D) t w ≠ 0 := by
+  have hH : (agH D).eval t=0 := by simp [agH,he]
+  have hHd : (agH D).derivative.eval t=2*D := by
+    simp [agH,Polynomial.derivative_mul,Polynomial.derivative_sub,Polynomial.derivative_pow,he]
+    linear_combination 2*he
+  have hS : (agS D).eval t=4*t*D := by simp [agS,he]; ring
+  have hF : agEval (agF b g D) t w=D^2/g := by
+    have h4 : t^4=D^2 := by calc
+      t^4=(t^2)^2 := by ring
+      _=D^2 := by rw [he]
+    simp [agEval,agF,he,h4]
+    field_simp [hg]
+    ring
+  refine ⟨hH,?_,?_⟩
+  · rw [hHd,hS]
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hD)
+      (mul_ne_zero (mul_ne_zero (by norm_num) ht) hD)) hw
+  · rw [hF]
+    exact div_ne_zero (pow_ne_zero 2 hD) hg
+
+theorem ag_physical_cover (b g C K u W t z : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (ht : t ≠ 0)
+    (he : t=W+b*u) (hc : W^2=b^2*u^2-4*g*C) (hz : W=2*g*(z^2+K)-u) :
+    (t*z)^2=t*(aaCoverNumerator ((b+1)/(4*g*b)) ((1-b)*C/b) K).eval t := by
+  have h := v_double_cover_equation b g C K u W t z hb hg ht he hc hz
+  rw [aa_cover_numerator_eval]
+  rw [mul_pow,h]
+  field_simp [hb,hg,ht]
+  ring
+
+theorem ag_physical_global_obstruction {ι : Type*} (b g L C K : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) (hb2 : b^2=1-4*g*L)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N) :
+    let A := (b+1)/(4*g*b)
+    let B := (1-b)*C/b
+    let D := 4*g*C
+    let M := Polynomial.X*aaCoverNumerator A B K
+    ¬ {t : ℂ | ∃ w : ℂ, t ≠ 0 ∧ w^2=t*(aaCoverNumerator A B K).eval t ∧
+      agEval (agCleared M (agH D) (agS D) (agR D A B K) (agF b g D) N s js c) t w=0}.Infinite := by
+  dsimp
+  have hd : 1-4*g*L ≠ 0 := by rw [← hb2]; exact pow_ne_zero 2 hb
+  obtain ⟨u,z,hu,hz,hcon,hW⟩ := u_ordinary_complex_collision_exists g L C K hg hC hd
+  have hc := r_complex_centered g L C K u z hcon
+  rw [hW,← hb2] at hc
+  have ht2 : (b*u)^2=4*g*C := by linear_combination -hc
+  have ht : b*u ≠ 0 := mul_ne_zero hb hu
+  have hw : (b*u)*z ≠ 0 := mul_ne_zero ht hz
+  have hD : 4*g*C ≠ 0 := mul_ne_zero (mul_ne_zero (by norm_num) hg) hC
+  have hcover := ag_physical_cover b g C K u 0 (b*u) z hb hg ht (by ring)
+    hc hW.symm
+  obtain ⟨hH,hder,hF⟩ := ag_physical_collision_data b g (4*g*C) (b*u) ((b*u)*z) hg hD ht hw ht2
+  exact ag_global_weighted_obstruction _ _ _ _ _ _ _ N s js c (b*u) ((b*u)*z)
+    (v_cover_pole_coefficient_nonzero b g C hb hg hC) hcover hH hder hF hweight
+
+noncomputable def agRational (H : Polynomial ℂ) (F : agPair) (m : ℕ) (t w : ℂ) : ℂ :=
+  agEval F t w/(H.eval t)^m
+
+theorem ag_pair_path_derivative (M H S R : Polynomial ℂ) (F : agPair)
+    (t w : ℝ → ℂ) (r : ℝ) (dt dw : ℂ)
+    (ht : HasDerivAt t dt r) (hw : HasDerivAt w dw r)
+    (hcover : (w r)^2=M.eval (t r)) (hH : H.eval (t r) ≠ 0)
+    (hdt : H.eval (t r)*dt=S.eval (t r)*w r)
+    (hdw : H.eval (t r)*dw=R.eval (t r)) :
+    HasDerivAt (fun x => agEval F (t x) (w x))
+      (agEval (agDelta M S R F) (t r) (w r)/H.eval (t r)) r := by
+  have hp : HasDerivAt (fun x => F.1.eval (t x)) (F.1.derivative.eval (t r)*dt) r :=
+    (F.1.hasDerivAt (t r)).comp r ht
+  have hq : HasDerivAt (fun x => F.2.eval (t x)) (F.2.derivative.eval (t r)*dt) r :=
+    (F.2.hasDerivAt (t r)).comp r ht
+  have hh := hp.add (hw.mul hq)
+  have he : (fun x => F.1.eval (t x))+w*(fun x => F.2.eval (t x)) =
+      (fun x => agEval F (t x) (w x)) := by funext x; rfl
+  rw [he] at hh
+  apply hh.congr_deriv
+  simp [agEval,agDelta,Polynomial.eval_add,Polynomial.eval_mul]
+  have hdt' : dt=S.eval (t r)*w r/H.eval (t r) := by
+    apply (eq_div_iff hH).2
+    linear_combination hdt
+  have hdw' : dw=R.eval (t r)/H.eval (t r) := by
+    apply (eq_div_iff hH).2
+    linear_combination hdw
+  rw [hdt',hdw',← hcover]
+  field_simp [hH]
+  ring
+
+theorem ag_quotient_step_algebra (h a b p : ℂ) (n : ℕ) (hh : h ≠ 0) :
+    ((a/h)*h^(2*n+1)-p*((2*(n:ℂ)+1)*h^(2*n)*(b/h)))/(h^(2*n+1))^2 =
+      (h*a-(2*(n:ℂ)+1)*b*p)/h^(2*(n+1)+1) := by
+  rw [show 2*(n+1)+1=2*n+1+2 by omega,pow_add h (2*n+1) 2,pow_succ h (2*n)]
+  field_simp [hh,pow_ne_zero (2*n) hh]
+
+theorem ag_rational_path_derivative (M H S R : Polynomial ℂ) (F : agPair)
+    (t w : ℝ → ℂ) (r : ℝ) (dt dw : ℂ) (n : ℕ)
+    (ht : HasDerivAt t dt r) (hw : HasDerivAt w dw r)
+    (hcover : (w r)^2=M.eval (t r)) (hH : H.eval (t r) ≠ 0)
+    (hdt : H.eval (t r)*dt=S.eval (t r)*w r)
+    (hdw : H.eval (t r)*dw=R.eval (t r)) :
+    HasDerivAt (fun x => agRational H F (2*n+1) (t x) (w x))
+      (agRational H (agNext M H S R n F) (2*(n+1)+1) (t r) (w r)) r := by
+  have hp := ag_pair_path_derivative M H S R F t w r dt dw ht hw hcover hH hdt hdw
+  have hh : HasDerivAt (fun x => H.eval (t x)) (H.derivative.eval (t r)*dt) r :=
+    (H.hasDerivAt (t r)).comp r ht
+  have hpow := hh.pow (2*n+1)
+  have h := hp.div hpow (pow_ne_zero (2*n+1) hH)
+  have he : (fun x => agEval F (t x) (w x))/(fun x => H.eval (t x))^(2*n+1) =
+      (fun x => agRational H F (2*n+1) (t x) (w x)) := by funext x; rfl
+  rw [he] at h
+  apply h.congr_deriv
+  have hdt' : dt=S.eval (t r)*w r/H.eval (t r) := by
+    apply (eq_div_iff hH).2
+    linear_combination hdt
+  have hder : H.derivative.eval (t r)*dt=
+      (H.derivative.eval (t r)*S.eval (t r)*w r)/H.eval (t r) := by
+    rw [hdt']
+    ring
+  have ha : agEval (0,H.derivative*S) (t r) (w r)=H.derivative.eval (t r)*S.eval (t r)*w r := by
+    simp [agEval,Polynomial.eval_mul]
+    ring
+  have hidx : 2*n+1-1=2*n := by omega
+  have hcast : ((2*n+1:ℕ):ℂ)=2*(n:ℂ)+1 := by
+    push_cast
+    rfl
+  simp only [Pi.pow_apply,agRational,agNext,ag_eval_sub,ag_eval_scale,
+    ag_eval_mul M _ _ (t r) (w r) hcover,Polynomial.eval_C,ha,hder,hidx,hcast]
+  simpa only [mul_assoc] using (ag_quotient_step_algebra (H.eval (t r))
+    (agEval (agDelta M S R F) (t r) (w r))
+    (H.derivative.eval (t r)*S.eval (t r)*w r)
+    (agEval F (t r) (w r)) n hH)
+
+theorem ag_actual_jets (M H S R : Polynomial ℂ) (F : agPair)
+    (t w V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (hcover : ∀ r ∈ U, (w r)^2=M.eval (t r))
+    (hH : ∀ r ∈ U, H.eval (t r) ≠ 0)
+    (ht : ∀ r ∈ U, HasDerivAt t (S.eval (t r)*w r/H.eval (t r)) r)
+    (hw : ∀ r ∈ U, HasDerivAt w (R.eval (t r)/H.eval (t r)) r)
+    (hV : ∀ r ∈ U, V r=agRational H F 1 (t r) (w r)) (n : ℕ) :
+    ∀ r ∈ U, agActual V n r=agRational H (agNum M H S R F n) (2*n+1) (t r) (w r) := by
+  induction n with
+  | zero => exact hV
+  | succ n ih =>
+    intro r hr
+    have hdt : H.eval (t r)*(S.eval (t r)*w r/H.eval (t r))=S.eval (t r)*w r := by
+      field_simp [hH r hr]
+    have hdw : H.eval (t r)*(R.eval (t r)/H.eval (t r))=R.eval (t r) := by
+      field_simp [hH r hr]
+    have hd := ag_rational_path_derivative M H S R (agNum M H S R F n) t w r _ _ n
+      (ht r hr) (hw r hr) (hcover r hr) (hH r hr) hdt hdw
+    have he : agActual V n =ᶠ[𝓝 r]
+        (fun x => agRational H (agNum M H S R F n) (2*n+1) (t x) (w x)) := by
+      filter_upwards [hU.mem_nhds hr] with x hx
+      exact ih x hx
+    exact (hd.congr_of_eventuallyEq he).deriv
+
+theorem ag_actual_monomial (M H S R : Polynomial ℂ) (F : agPair) (V : ℝ → ℂ)
+    (r : ℝ) (t w : ℂ) (hw : w^2=M.eval t)
+    (hj : ∀ n, agActual V n r=agRational H (agNum M H S R F n) (2*n+1) t w)
+    (js : List ℕ) :
+    agActualMon V js r=agRational H (agMon M H S R F js) (agWeight js) t w := by
+  induction js with
+  | nil => simp [agActualMon,agRational,agMon,agEval,agWeight]
+  | cons j js ih =>
+    change agActual V j r*agActualMon V js r= _
+    rw [hj,ih]
+    have he : agWeight (j::js)=2*j+1+agWeight js := by simp [agWeight]; omega
+    rw [he]
+    simp only [agRational,agMon,ag_eval_mul M _ _ t w hw,pow_add]
+    exact div_mul_div_comm _ _ _ _
+
+theorem ag_clear_actual_equation {ι : Type*} (M H S R : Polynomial ℂ) (F : agPair)
+    (V : ℝ → ℂ) (r : ℝ) (t w : ℂ) (N : ℕ) (s : Finset ι)
+    (js : ι → List ℕ) (c : ι → ℂ)
+    (hw : w^2=M.eval t) (hh : H.eval t ≠ 0)
+    (hj : ∀ n, agActual V n r=agRational H (agNum M H S R F n) (2*n+1) t w)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)
+    (he : agActual V N r+∑ i ∈ s,c i*agActualMon V (js i) r=0) :
+    agEval (agCleared M H S R F N s js c) t w=0 := by
+  have h := congrArg (fun q : ℂ => (H.eval t)^(2*N+1)*q) he
+  change (H.eval t)^(2*N+1)*(agActual V N r+∑ i ∈ s,c i*agActualMon V (js i) r)=_ at h
+  rw [mul_add,Finset.mul_sum,mul_zero,hj] at h
+  have hlead : (H.eval t)^(2*N+1)*agRational H (agNum M H S R F N) (2*N+1) t w =
+      agEval (agNum M H S R F N) t w := by
+    unfold agRational
+    field_simp [pow_ne_zero (2*N+1) hh]
+  rw [hlead] at h
+  unfold agCleared
+  rw [ag_eval_add,ag_eval_sum]
+  have hsum : (∑ i ∈ s, agEval (agScale (Polynomial.C (c i)*H^(2*N+1-agWeight (js i)))
+      (agMon M H S R F (js i))) t w)=
+      ∑ i ∈ s, (H.eval t)^(2*N+1)*(c i*agActualMon V (js i) r) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [ag_eval_scale,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,
+      ag_actual_monomial M H S R F V r t w hw hj]
+    unfold agRational
+    have hle := (ag_weight_gap N (js i) (hweight i hi)).le
+    have hpow : (H.eval t)^(2*N+1)=(H.eval t)^(2*N+1-agWeight (js i))*(H.eval t)^(agWeight (js i)) := by
+      rw [← pow_add,Nat.sub_add_cancel hle]
+    rw [hpow]
+    field_simp [pow_ne_zero (agWeight (js i)) hh]
+  rw [hsum]
+  exact h
+
+theorem ag_global_time_equation_obstruction {ι : Type*} (b g L C K : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) (hb2 : b^2=1-4*g*L)
+    (t w V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)
+    (hi : (Set.range (fun r : U => t r)).Infinite)
+    (hreg : ∀ r ∈ U, t r ≠ 0 ∧ (agH (4*g*C)).eval (t r) ≠ 0)
+    (hcover : ∀ r ∈ U, (w r)^2=t r*(aaCoverNumerator ((b+1)/(4*g*b)) ((1-b)*C/b) K).eval (t r))
+    (ht : ∀ r ∈ U, HasDerivAt t ((agS (4*g*C)).eval (t r)*w r/(agH (4*g*C)).eval (t r)) r)
+    (hw : ∀ r ∈ U, HasDerivAt w ((agR (4*g*C) ((b+1)/(4*g*b)) ((1-b)*C/b) K).eval (t r)/(agH (4*g*C)).eval (t r)) r)
+    (hV : ∀ r ∈ U, V r=agRational (agH (4*g*C)) (agF b g (4*g*C)) 1 (t r) (w r)) :
+    ¬ ∀ r ∈ U, agActual V N r+∑ i ∈ s,c i*agActualMon V (js i) r=0 := by
+  intro he
+  let A := (b+1)/(4*g*b)
+  let B := (1-b)*C/b
+  let D := 4*g*C
+  let M := Polynomial.X*aaCoverNumerator A B K
+  let H := agH D
+  let S := agS D
+  let R := agR D A B K
+  let F := agF b g D
+  have hm : ∀ r ∈ U, (w r)^2=M.eval (t r) := by
+    intro r hr
+    simpa [M,Polynomial.eval_mul,Polynomial.eval_X,A,B] using hcover r hr
+  have hH : ∀ r ∈ U, H.eval (t r) ≠ 0 := fun r hr => (hreg r hr).2
+  have hj := ag_actual_jets M H S R F t w V U hU hm hH ht hw hV
+  apply ag_physical_global_obstruction b g L C K hb hg hC hb2 N s js c hweight
+  apply hi.mono
+  intro x hx
+  obtain ⟨r,rfl⟩ := hx
+  exact ⟨w r,(hreg r r.property).1,hcover r r.property,
+    ag_clear_actual_equation M H S R F V r (t r) (w r) N s js c
+      (hm r r.property) (hH r r.property) (fun n => hj n r r.property) hweight (he r r.property)⟩
+
+theorem ag_conic_path_derivative (g L C K : ℂ) (u z : ℝ → ℂ)
+    (U : Set ℝ) (hU : IsOpen U) (r : ℝ) (du dz : ℂ) (hr : r ∈ U)
+    (hu : HasDerivAt u du r) (hz : HasDerivAt z dz r)
+    (hf : ∀ x ∈ U, g*((z x)^2+K)^2-u x*((z x)^2+K)+L*(u x)^2+C=0) :
+    (2*L*u r-(z r)^2-K)*du+(2*g*((z r)^2+K)-u r)*(2*z r*dz)=0 := by
+  let v := fun x => (z x)^2+K
+  have hv : HasDerivAt v (2*z r*dz) r := by
+    have hh := (hz.pow 2).add_const K
+    simpa [v,Pi.pow_apply] using hh
+  have hh := ((((hasDerivAt_const r g).mul (hv.pow 2)).sub (hu.mul hv)).add
+    ((hasDerivAt_const r L).mul (hu.pow 2))).add (hasDerivAt_const r C)
+  have he : ((fun _ : ℝ => g)*v^2-u*v+(fun _ : ℝ => L)*u^2+(fun _ : ℝ => C)) =
+      (fun x => g*((z x)^2+K)^2-u x*((z x)^2+K)+L*(u x)^2+C) := by
+    funext x
+    rfl
+  rw [he] at hh
+  have he' : (fun _ : ℝ => (0:ℂ)) =ᶠ[𝓝 r]
+      (fun x => g*((z x)^2+K)^2-u x*((z x)^2+K)+L*(u x)^2+C) := by
+    filter_upwards [hU.mem_nhds hr] with x hx
+    exact (hf x hx).symm
+  have hzero := (hh.congr_of_eventuallyEq he').unique (hasDerivAt_const r (0:ℂ))
+  norm_num [v,Pi.mul_apply,Pi.pow_apply,Pi.add_apply,Pi.sub_apply] at hzero
+  linear_combination hzero
+
+theorem ag_physical_parameter_values (b g C u W t : ℂ)
+    (he : t=W+b*u) (hc : W^2=b^2*u^2-4*g*C) :
+    (agH (4*g*C)).eval t=2*t^2*W ∧ (agS (4*g*C)).eval t=4*b*t^2*u := by
+  have hp := v_conic_parameter_product b g C u W hc
+  have hp' : t*(b*u-W)=4*g*C := by rwa [← he] at hp
+  have hm : t^2-4*g*C=2*t*W := by linear_combination t*he+hp'
+  have ha : t^2+4*g*C=2*b*t*u := by linear_combination t*he-hp'
+  constructor
+  · simp only [agH,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_sub,Polynomial.eval_pow,Polynomial.eval_C]
+    rw [hm]
+    ring
+  · simp only [agS,Polynomial.eval_mul,Polynomial.eval_X,Polynomial.eval_add,Polynomial.eval_pow,Polynomial.eval_C]
+    rw [ha]
+    ring
+
+theorem ag_physical_potential_value (b g C u W t w V : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (ht : t ≠ 0) (hW : W ≠ 0)
+    (he : t=W+b*u) (hc : W^2=b^2*u^2-4*g*C)
+    (hV : W*(g*V-u)=b^2*u^2-2*g*C) :
+    V=agRational (agH (4*g*C)) (agF b g (4*g*C)) 1 t w := by
+  obtain ⟨hH,_⟩ := ag_physical_parameter_values b g C u W t he hc
+  have hJ : t^2-4*g*C=2*t*W := by
+    have hp := v_conic_parameter_product b g C u W hc
+    rw [← he] at hp
+    linear_combination t*he+hp
+  have hU : t^2+4*g*C=2*b*t*u := by
+    have hp := v_conic_parameter_product b g C u W hc
+    rw [← he] at hp
+    linear_combination t*he-hp
+  have hF : agEval (agF b g (4*g*C)) t w=2*t^2*W*V := by
+    simp only [agEval,agF,Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul,
+      Polynomial.eval_pow,Polynomial.eval_X,Polynomial.eval_C,Polynomial.eval_zero,mul_zero,add_zero]
+    rw [hU,hJ]
+    have h4 : t^4+(4*g*C)^2=4*b^2*t^2*u^2-8*g*C*t^2 := by
+      linear_combination (t^2+4*g*C+2*b*t*u)*hU
+    rw [h4]
+    have hcalc : (1/(2*b*g))*(2*b*t*u)*(2*t*W)+
+        (1/(2*g))*(4*b^2*t^2*u^2-8*g*C*t^2) =
+        (2*t^2/g)*(u*W+b^2*u^2-2*g*C) := by
+      field_simp [hb,hg]
+      ring
+    rw [hcalc]
+    have hN : u*W+b^2*u^2-2*g*C=g*W*V := by linear_combination -hV
+    rw [hN]
+    field_simp [hg]
+  unfold agRational
+  rw [pow_one,hF,hH]
+  apply (eq_div_iff (mul_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero 2 ht)) hW)).2
+  ring
+
+theorem ag_cover_path_derivative (M : Polynomial ℂ) (t w : ℝ → ℂ)
+    (U : Set ℝ) (hU : IsOpen U) (r : ℝ) (dt dw : ℂ) (hr : r∈U)
+    (ht : HasDerivAt t dt r) (hw : HasDerivAt w dw r)
+    (hc : ∀ x∈U, (w x)^2=M.eval (t x)) : 2*w r*dw=M.derivative.eval (t r)*dt := by
+  have h1 : HasDerivAt (fun x => (w x)^2) (2*w r*dw) r := by
+    have hh := hw.pow 2
+    have he : w^2=(fun x => (w x)^2) := by funext x; rfl
+    rw [he] at hh
+    simpa using hh
+  have h2 : HasDerivAt (fun x => M.eval (t x)) (M.derivative.eval (t r)*dt) r :=
+    (M.hasDerivAt (t r)).comp r ht
+  have he : (fun x => (w x)^2) =ᶠ[𝓝 r] (fun x => M.eval (t x)) := by
+    filter_upwards [hU.mem_nhds hr] with x hx
+    exact hc x hx
+  exact h1.unique (h2.congr_of_eventuallyEq he)
+
+theorem ag_velocity_polynomial_identity (D A B K t : ℂ) :
+    2*(agR D A B K).eval t=(agS D).eval t*(Polynomial.X*aaCoverNumerator A B K).derivative.eval t := by
+  simp [agR,agS,aaCoverNumerator,Polynomial.derivative_mul,Polynomial.derivative_add,
+    Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul,
+    Polynomial.eval_pow,Polynomial.eval_X,Polynomial.eval_C,Polynomial.eval_monomial]
+  ring
+
+theorem ag_ebot_global_spectral_rigidity {ι : Type*} (b g L C K : ℂ)
+    (hb : b ≠ 0) (hg : g ≠ 0) (hC : C ≠ 0) (hb2 : b^2=1-4*g*L)
+    (u z V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (N : ℕ) (s : Finset ι) (js : ι → List ℕ) (c : ι → ℂ)
+    (hweight : ∀ i ∈ s, (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<N ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+N)
+    (hi : (Set.range (fun r : U => u r)).Infinite)
+    (hreg : ∀ r∈U, u r ≠ 0 ∧ z r ≠ 0)
+    (hcon : ∀ r∈U, g*((z r)^2+K)^2-u r*((z r)^2+K)+L*(u r)^2+C=0)
+    (hu : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : ∀ r∈U, HasDerivAt z (V r-(z r)^2-K) r) :
+    ¬ ∀ r∈U, agActual V N r+∑ i ∈ s,c i*agActualMon V (js i) r=0 := by
+  let W : ℝ → ℂ := fun r => 2*g*((z r)^2+K)-u r
+  let t : ℝ → ℂ := fun r => W r+b*u r
+  let w : ℝ → ℂ := fun r => t r*z r
+  let A := (b+1)/(4*g*b)
+  let B := (1-b)*C/b
+  let D := 4*g*C
+  let M := Polynomial.X*aaCoverNumerator A B K
+  let H := agH D
+  let S := agS D
+  let R := agR D A B K
+  let F := agF b g D
+  let dz := fun r => V r-(z r)^2-K
+  let du := fun r => 2*u r*z r
+  let dW := fun r => 4*g*z r*dz r-du r
+  let dt := fun r => dW r+b*du r
+  let dw := fun r => dt r*z r+t r*dz r
+  have hcenter (r : ℝ) (hr : r∈U) : (W r)^2=b^2*(u r)^2-D := by
+    simpa [W,D,hb2] using r_complex_centered g L C K (u r) (z r) (hcon r hr)
+  have hdiff (r : ℝ) (hr : r∈U) :
+      (2*L*u r-(z r)^2-K)*du r+W r*(2*z r*dz r)=0 :=
+    ag_conic_path_derivative g L C K u z U hU r _ _ hr (hu r hr) (hz r hr) hcon
+  have hWd (r : ℝ) (hr : r∈U) : W r*dW r=b^2*u r*du r := by
+    have h := hdiff r hr
+    dsimp [dW,W] at h ⊢
+    rw [hb2]
+    linear_combination 2*g*h
+  have hW0 (r : ℝ) (hr : r∈U) : W r ≠ 0 := by
+    intro h0
+    have he := hWd r hr
+    rw [h0,zero_mul] at he
+    exact mul_ne_zero (mul_ne_zero (pow_ne_zero 2 hb) (hreg r hr).1)
+      (mul_ne_zero (mul_ne_zero (by norm_num) (hreg r hr).1) (hreg r hr).2) he.symm
+  have ht0 (r : ℝ) (hr : r∈U) : t r ≠ 0 :=
+    v_conic_parameter_nonzero b g C (u r) (W r) hg hC (hcenter r hr)
+  have hw0 (r : ℝ) (hr : r∈U) : w r ≠ 0 := mul_ne_zero (ht0 r hr) (hreg r hr).2
+  have hvalues (r : ℝ) (hr : r∈U) : H.eval (t r)=2*(t r)^2*W r ∧
+      S.eval (t r)=4*b*(t r)^2*u r :=
+    ag_physical_parameter_values b g C (u r) (W r) (t r) rfl (hcenter r hr)
+  have hH (r : ℝ) (hr : r∈U) : H.eval (t r) ≠ 0 := by
+    rw [(hvalues r hr).1]
+    exact mul_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero 2 (ht0 r hr))) (hW0 r hr)
+  have hcover (r : ℝ) (hr : r∈U) : (w r)^2=t r*(aaCoverNumerator A B K).eval (t r) :=
+    ag_physical_cover b g C K (u r) (W r) (t r) (z r) hb hg (ht0 r hr) rfl (hcenter r hr) rfl
+  have hm (r : ℝ) (hr : r∈U) : (w r)^2=M.eval (t r) := by
+    simpa [M,Polynomial.eval_mul,Polynomial.eval_X] using hcover r hr
+  have htder (r : ℝ) (hr : r∈U) : HasDerivAt t (dt r) r := by
+    have hWder : HasDerivAt W (dW r) r := by
+      have hv : HasDerivAt (fun x => (z x)^2+K) (2*z r*dz r) r := by
+        simpa [Pi.pow_apply,dz] using ((hz r hr).pow 2).add_const K
+      have h := ((hasDerivAt_const r (2*g)).mul hv).sub (hu r hr)
+      have he : (fun _ : ℝ => 2*g)*(fun x => (z x)^2+K)-u=W := by funext x; rfl
+      rw [he] at h
+      apply h.congr_deriv
+      simp
+      dsimp [dW,dz,du]
+      ring
+    have h := hWder.add ((hasDerivAt_const r b).mul (hu r hr))
+    have he : W+(fun _ : ℝ => b)*u=t := by funext x; rfl
+    rw [he] at h
+    apply h.congr_deriv
+    simp [dt,du]
+  have hwder (r : ℝ) (hr : r∈U) : HasDerivAt w (dw r) r := by
+    have h := (htder r hr).mul (hz r hr)
+    have he : t*z=w := by funext x; rfl
+    rw [he] at h
+    apply h.congr_deriv
+    dsimp [dw,dz]
+  have hdt (r : ℝ) (hr : r∈U) : H.eval (t r)*dt r=S.eval (t r)*w r := by
+    have hp := aa_base_time_jet b (u r) (W r) (t r) (z r) (du r) (dW r) (dt r)
+      rfl rfl (hWd r hr) rfl
+    rw [(hvalues r hr).1,(hvalues r hr).2]
+    dsimp only [w]
+    linear_combination 2*(t r)^2*hp
+  have hdw (r : ℝ) (hr : r∈U) : H.eval (t r)*dw r=R.eval (t r) := by
+    have hd := ag_cover_path_derivative M t w U hU r _ _ hr (htder r hr) (hwder r hr) hm
+    have hR : 2*R.eval (t r)=S.eval (t r)*M.derivative.eval (t r) :=
+      ag_velocity_polynomial_identity D A B K (t r)
+    have he : (2*w r)*(H.eval (t r)*dw r-R.eval (t r))=0 := by
+      linear_combination H.eval (t r)*hd+M.derivative.eval (t r)*hdt r hr-w r*hR
+    exact sub_eq_zero.mp ((mul_eq_zero.mp he).resolve_left (mul_ne_zero (by norm_num) (hw0 r hr)))
+  have hV (r : ℝ) (hr : r∈U) : V r=agRational H F 1 (t r) (w r) := by
+    have h := r_complex_tensor_centered g L C K (u r) (z r) (du r) (dz r) (V r)
+      (hcon r hr) (hreg r hr).2 rfl rfl (hdiff r hr)
+    apply ag_physical_potential_value b g C (u r) (W r) (t r) (w r) (V r)
+      hb hg (ht0 r hr) (hW0 r hr) rfl (hcenter r hr)
+    simpa [W,hb2] using h
+  have hti : (Set.range (fun r : U => t r)).Infinite := by
+    intro hfin
+    apply hi
+    apply (hfin.image (fun q : ℂ => (q+D/q)/(2*b))).subset
+    intro x hx
+    obtain ⟨r,rfl⟩ := hx
+    exact ⟨t r,⟨r,rfl⟩,((v_conic_parameter_inverse b g C (u r) (W r) (t r)
+      hb (ht0 r r.property) rfl (hcenter r r.property)).1).symm⟩
+  apply ag_global_time_equation_obstruction b g L C K hb hg hC hb2 t w V U hU N s js c hweight hti
+  · intro r hr
+    exact ⟨ht0 r hr,hH r hr⟩
+  · exact hcover
+  · intro r hr
+    apply (htder r hr).congr_deriv
+    apply (eq_div_iff (hH r hr)).2
+    linear_combination hdt r hr
+  · intro r hr
+    apply (hwder r hr).congr_deriv
+    apply (eq_div_iff (hH r hr)).2
+    linear_combination hdw r hr
+  · exact hV
+
+theorem aj_global_stationary_exclusion (b g L C K : ℂ)
+    (hb : b≠0) (hg : g≠0) (hC : C≠0) (hb2 : b^2=1-4*g*L)
+    (u z V : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hi : (Set.range (fun r : U => u r)).Infinite)
+    (hreg : ∀ r∈U, u r≠0 ∧ z r≠0)
+    (hcon : ∀ r∈U, g*((z r)^2+K)^2-u r*((z r)^2+K)+L*(u r)^2+C=0)
+    (hu : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : ∀ r∈U, HasDerivAt z (V r-(z r)^2-K) r) :
+    ¬ ∀ r∈U, ajValue V (ajStationary n c) r=0 := by
+  obtain ⟨p,hp,hw⟩ := aj_stationary_normal n hn c
+  let js : Fin p.length → List ℕ := fun i => (p[i]).2
+  let cs : Fin p.length → ℂ := fun i => -(1:ℂ)/2*(p[i]).1
+  have hweight : ∀ i ∈ (Finset.univ : Finset (Fin p.length)),
+      (js i).length=0 ∧ (js i).sum=0 ∨
+      (js i).length=1 ∧ (js i).sum<2*n-1 ∨
+      2≤(js i).length ∧ 2*(js i).length+(js i).sum≤2+(2*n-1) := by
+    intro i _
+    exact Or.inr (hw (p[i]) (List.getElem_mem i.isLt))
+  have hobs := ag_ebot_global_spectral_rigidity b g L C K hb hg hC hb2 u z V U hU
+    (2*n-1) Finset.univ js cs hweight hi hreg hcon hu hz
+  intro h
+  apply hobs
+  intro r hr
+  have he := h r hr
+  rw [hp,aj_value_cons,aj_value_fin] at he
+  simp only [agActualMon,mul_one] at he
+  have hsum : (∑ i : Fin p.length, cs i*agActualMon V (js i) r)=
+      (-(1:ℂ)/2)*∑ i : Fin p.length, (p[i]).1*agActualMon V (p[i]).2 r := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i _
+    dsimp [cs,js]
+    ring
+  rw [hsum]
+  linear_combination (-(1:ℂ)/2)*he
+
+end EBPCoverA4
+
+/-! A4. Direct spectral-to-normalized hierarchy bridge.
+The imported SAP stationary polynomial is reversed in degree and rescaled
+by (-4)^k. The extra terminal coefficient is zero. This uses the actual
+SAP spectral implication, not an assumed stationary KdV representation. -/
+section DirectStationaryA4
+open Filter Topology Set Polynomial
+open scoped BigOperators
+
+theorem qar_a4_cast_scaled_derivative (f : ℝ → ℝ) (d t : ℝ) (c : ℂ)
+    (h : HasDerivAt f d t) :
+    HasDerivAt (fun x => c*(f x:ℂ)) (c*(d:ℂ)) t :=
+  h.ofReal_comp.const_mul c
+
+theorem qar_a4_cast_scaled_smooth (f : ℝ → ℝ) (c : ℂ) (h : SAP.HillSmooth f) :
+    atSmooth (fun t => c*(f t:ℂ)) := by
+  exact contDiff_const.mul (Complex.ofRealCLM.contDiff.comp h)
+
+theorem qar_a4_scaled_three_jets (f g j k : ℝ → ℝ) (c : ℂ)
+    (h1 : ∀ t, HasDerivAt f (g t) t)
+    (h2 : ∀ t, HasDerivAt g (j t) t)
+    (h3 : ∀ t, HasDerivAt j (k t) t) :
+    agActual (fun t => c*(f t:ℂ)) 1 = (fun t => c*(g t:ℂ)) ∧
+    agActual (fun t => c*(f t:ℂ)) 2 = (fun t => c*(j t:ℂ)) ∧
+    agActual (fun t => c*(f t:ℂ)) 3 = (fun t => c*(k t:ℂ)) := by
+  have e1 : deriv (fun t => c*(f t:ℂ)) = (fun t => c*(g t:ℂ)) :=
+    funext (fun t => (qar_a4_cast_scaled_derivative f (g t) t c (h1 t)).deriv)
+  have e2 : deriv (fun t => c*(g t:ℂ)) = (fun t => c*(j t:ℂ)) :=
+    funext (fun t => (qar_a4_cast_scaled_derivative g (j t) t c (h2 t)).deriv)
+  have e3 : deriv (fun t => c*(j t:ℂ)) = (fun t => c*(k t:ℂ)) :=
+    funext (fun t => (qar_a4_cast_scaled_derivative j (k t) t c (h3 t)).deriv)
+  simp only [agActual]
+  rw [e1,e2,e3] <;> exact ⟨rfl,rfl,rfl⟩
+
+noncomputable def qarA4Chain (m : ℕ) (P : ℝ → Polynomial ℝ) (k : ℕ) : ℝ → ℂ :=
+  if k ≤ m then fun t => (-4:ℂ)^k*((P t).coeff (m-k):ℂ) else fun _ => 0
+
+theorem qar_a4_chain_inside (m : ℕ) (P : ℝ → Polynomial ℝ) (k : ℕ) (hk : k ≤ m) :
+    qarA4Chain m P k = fun t => (-4:ℂ)^k*((P t).coeff (m-k):ℂ) := by
+  simp [qarA4Chain,hk]
+
+theorem qar_a4_chain_outside (m : ℕ) (P : ℝ → Polynomial ℝ) (k : ℕ) (hk : m < k) :
+    qarA4Chain m P k = fun _ => 0 := by
+  simp [qarA4Chain,not_le.mpr hk]
+
+theorem qar_a4_chain_initial (m : ℕ) (P : ℝ → Polynomial ℝ)
+    (hm : ∀ t, (P t).Monic ∧ (P t).natDegree=m) (t : ℝ) :
+    qarA4Chain m P 0 t=1 := by
+  rw [qar_a4_chain_inside m P 0 (Nat.zero_le _)]
+  simp [SAP.hill_monic_top_coeff (P t) (hm t).1 (hm t).2]
+
+theorem qar_a4_chain_smooth (m : ℕ) (P : ℝ → Polynomial ℝ)
+    (hp : ∀ j, SAP.HillSmooth (fun t => (P t).coeff j)) (k : ℕ) :
+    atSmooth (qarA4Chain m P k) := by
+  by_cases hk : k ≤ m
+  · rw [qar_a4_chain_inside m P k hk]
+    exact qar_a4_cast_scaled_smooth _ _ (hp (m-k))
+  · rw [qar_a4_chain_outside m P k (lt_of_not_ge hk)]
+    exact contDiff_const
+
+theorem qar_a4_chain_terminal (m : ℕ) (P : ℝ → Polynomial ℝ) (t : ℝ) :
+    agActual (qarA4Chain m P (m+1)) 1 t=0 := by
+  rw [qar_a4_chain_outside m P (m+1) (by omega)]
+  exact (hasDerivAt_const t (0:ℂ)).deriv
+
+theorem qar_a4_spectral_chain (q dq : ℝ → ℝ) (m : ℕ)
+    (P G J K : ℝ → Polynomial ℝ)
+    (hm : ∀ t, (P t).Monic ∧ (P t).natDegree=m)
+    (hp : ∀ j, SAP.HillSmooth (fun t => (P t).coeff j))
+    (hq : ∀ t, HasDerivAt q (dq t) t)
+    (h1 : ∀ j t, HasDerivAt (fun x => (P x).coeff j) ((G t).coeff j) t)
+    (h2 : ∀ j t, HasDerivAt (fun x => (G x).coeff j) ((J t).coeff j) t)
+    (h3 : ∀ j t, HasDerivAt (fun x => (J x).coeff j) ((K t).coeff j) t)
+    (hs : ∀ t, K t+Polynomial.C 4*(Polynomial.X+Polynomial.C (q t))*G t+
+      Polynomial.C (2*dq t)*P t=0) :
+    ax32Chain (fun t => -(q t:ℂ)) (qarA4Chain m P) (m+1) := by
+  refine ⟨qar_a4_chain_initial m P hm,fun k _ => qar_a4_chain_smooth m P hp k,?_⟩
+  intro k hk t
+  have hkm : k ≤ m := by omega
+  have hV : agActual (fun t => -(q t:ℂ)) 1 t = -(dq t:ℂ) := (hq t).ofReal_comp.neg.deriv
+  have hj := qar_a4_scaled_three_jets (fun x => (P x).coeff (m-k))
+    (fun x => (G x).coeff (m-k)) (fun x => (J x).coeff (m-k))
+    (fun x => (K x).coeff (m-k)) ((-4:ℂ)^k) (h1 _) (h2 _) (h3 _)
+  rw [qar_a4_chain_inside m P k hkm,hj.1,hj.2.2,hV]
+  change agActual (qarA4Chain m P (k+1)) 1 t =
+    (-4:ℂ)^k*((K t).coeff (m-k):ℂ)-4*(-(q t:ℂ))*((-4:ℂ)^k*((G t).coeff (m-k):ℂ))-
+      2*(-(dq t:ℂ))*((-4:ℂ)^k*((P t).coeff (m-k):ℂ))
+  by_cases he : k=m
+  · subst k
+    rw [qar_a4_chain_terminal]
+    simp only [Nat.sub_self]
+    have hr := SAP.hill_lax_stationary_coefficient_zero (q t) (dq t) (P t) (G t) (K t) (hs t)
+    have hc : ((K t).coeff 0:ℂ)/2+2*(q t:ℂ)*((G t).coeff 0:ℂ)+
+        (dq t:ℂ)*((P t).coeff 0:ℂ)=0 := by exact_mod_cast hr
+    linear_combination -2*((-4:ℂ)^m)*hc
+  · have hn : k+1 ≤ m := by omega
+    rw [qar_a4_chain_inside m P (k+1) hn]
+    have hd := qar_a4_cast_scaled_derivative (fun x => (P x).coeff (m-(k+1)))
+      ((G t).coeff (m-(k+1))) t ((-4:ℂ)^(k+1)) (h1 _ t)
+    change deriv (fun x => (-4:ℂ)^(k+1)*((P x).coeff (m-(k+1)):ℂ)) t = _
+    rw [hd.deriv]
+    have hj' : m-k=(m-(k+1))+1 := by omega
+    rw [hj',pow_succ]
+    have hr := SAP.hill_lax_stationary_coefficient_succ (q t) (dq t) (P t) (G t) (K t) (hs t) (m-(k+1))
+    have hc : ((K t).coeff (m-(k+1)+1):ℂ)/2+2*(q t:ℂ)*((G t).coeff (m-(k+1)+1):ℂ)+
+      (dq t:ℂ)*((P t).coeff (m-(k+1)+1):ℂ)= -(2*((G t).coeff (m-(k+1)):ℂ)) := by exact_mod_cast hr
+    linear_combination -2*((-4:ℂ)^k)*hc
+
+/-- Direct all-order normalized stationary equation from actual SAP admissibility. -/
+theorem qar_a4_sap_normalized_stationary (L : ℝ) (hL : 0<L) (q : ℝ → ℝ)
+    (hq : Continuous q) (hp : Function.Periodic q L) (ha : SAP.HillSAPCanonicalPure hL hq hp) :
+    ∃ n : ℕ, 0<n ∧ ∃ c : ℕ → ℂ, ∀ t, ajValue (fun s => -(q s:ℂ)) (ajStationary n c) t=0 := by
+  have hb := (SAP.hill_sap_canonical_iff hL hq hp).mp ha
+  obtain ⟨A,m,P,G,J,K,dq,_,_,hm,hqd,hd,h1,h2,h3,_,htr,hs⟩ :=
+    SAP.hill_gapless_automatic_stationary hL hq hp hb
+  have hP : ∀ t, (P t).natDegree ≤ m := fun t => (hm t).2.le
+  have hG : ∀ t, (G t).natDegree ≤ m := fun t => (hd t).1
+  have hJ : ∀ t, (J t).natDegree ≤ m := fun t => (hd t).2.1
+  have hK : ∀ t, (K t).natDegree ≤ m := fun t => (hd t).2.2
+  have hsm := SAP.hill_stationary_smooth_all P G J K (SAP.hillEndpointPolynomial A) hP hG hqd h1 h2 h3 htr hs
+  have hcoeff : ∀ j, SAP.HillSmooth (fun t => (P t).coeff j) :=
+    SAP.hill_smooth_polynomial_coeff P hP hsm.2.2.1
+  have hV : atSmooth (fun t => -(q t:ℂ)) := (Complex.ofRealCLM.contDiff.comp hsm.1).neg
+  have hchain := qar_a4_spectral_chain q dq m P G J K hm hcoeff hqd
+    (SAP.hill_polynomial_coeff_time_derivative P G hP hG h1)
+    (SAP.hill_polynomial_coeff_time_derivative G J hG hJ h2)
+    (SAP.hill_polynomial_coeff_time_derivative J K hJ hK h3) hs
+  obtain ⟨c,hc⟩ := ax32_chain_terminal_stationary _ _ (m+1) (by omega) hV hchain
+    (qar_a4_chain_terminal m P)
+  exact ⟨m+1,by omega,c,hc⟩
+
+/-- Actual SAP admissibility yields a stationary equation with the explicit
+highest derivative and the proven lower-order differential weights. -/
+theorem qar_a4_sap_stationary_normal_form (L : ℝ) (hL : 0<L) (q : ℝ → ℝ)
+    (hq : Continuous q) (hp : Function.Periodic q L) (ha : SAP.HillSAPCanonicalPure hL hq hp) :
+    ∃ n : ℕ, 0<n ∧ ∃ p : ajPoly,
+      (∀ x∈p, (x.2.length=1 ∧ x.2.sum<2*n-1) ∨
+        (2≤x.2.length ∧ 2*x.2.length+x.2.sum≤2+(2*n-1))) ∧
+      ∀ t, -2*agActual (fun s => -(q s:ℂ)) (2*n-1) t+
+        ajValue (fun s => -(q s:ℂ)) p t=0 := by
+  obtain ⟨n,hn,c,hc⟩ := qar_a4_sap_normalized_stationary L hL q hq hp ha
+  obtain ⟨p,he,hw⟩ := aj_stationary_normal n hn c
+  refine ⟨n,hn,p,hw,?_⟩
+  intro t
+  have hh := hc t
+  rw [he,aj_value_cons] at hh
+  simpa [agActualMon] using hh
+
+/-- A spectral obstruction can now be supplied as an actual all-order
+stationary differential obstruction, without a theta representation. -/
+theorem qar_a4_sap_of_stationary_obstruction (L : ℝ) (hL : 0<L) (q : ℝ → ℝ)
+    (hq : Continuous q) (hp : Function.Periodic q L)
+    (hno : ∀ n : ℕ, 0<n → ∀ c : ℕ → ℂ,
+      ¬ ∀ t, ajValue (fun s => -(q s:ℂ)) (ajStationary n c) t=0) :
+    ¬ SAP.HillSAPCanonicalPure hL hq hp := by
+  intro ha
+  obtain ⟨n,hn,c,hc⟩ := qar_a4_sap_normalized_stationary L hL q hq hp ha
+  exact hno n hn c hc
+
+end DirectStationaryA4
+
+/-! A4. Actual SAP-to-EBP spectral obstruction via algebraic cover.
+This bypasses global theta reconstruction entirely for the nondegenerate
+reduced EBP sector. The physical constraint remains an explicit input. -/
+section EBPDirectA4
+open Set
+
+theorem qar_a4_sap_ebp_no_admissibility (L : ℝ) (hL : 0<L) (q : ℝ → ℝ)
+    (hq : Continuous q) (hp : Function.Periodic q L)
+    (b g ell C K : ℂ) (hb : b≠0) (hg : g≠0) (hC : C≠0) (hb2 : b^2=1-4*g*ell)
+    (u z : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (hi : (Set.range (fun r : U => u r)).Infinite)
+    (hreg : ∀ r∈U, u r≠0 ∧ z r≠0)
+    (hcon : ∀ r∈U, g*(z r^2+K)^2-u r*(z r^2+K)+ell*(u r)^2+C=0)
+    (hu : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : ∀ r∈U, HasDerivAt z (-(q r:ℂ)-(z r)^2-K) r) :
+    ¬ SAP.HillSAPCanonicalPure hL hq hp := by
+  apply qar_a4_sap_of_stationary_obstruction L hL q hq hp
+  intro n hn c hc
+  exact aj_global_stationary_exclusion b g ell C K hb hg hC hb2 u z
+    (fun t => -(q t:ℂ)) U hU n hn c hi hreg hcon hu hz (fun r _ => hc r)
+
+theorem qar_a4_sap_ebp_no_spectral_halfline (L : ℝ) (hL : 0<L) (q : ℝ → ℝ)
+    (hq : Continuous q) (hp : Function.Periodic q L)
+    (b g ell C K : ℂ) (hb : b≠0) (hg : g≠0) (hC : C≠0) (hb2 : b^2=1-4*g*ell)
+    (u z : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (hi : (Set.range (fun r : U => u r)).Infinite)
+    (hreg : ∀ r∈U, u r≠0 ∧ z r≠0)
+    (hcon : ∀ r∈U, g*(z r^2+K)^2-u r*(z r^2+K)+ell*(u r)^2+C=0)
+    (hu : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : ∀ r∈U, HasDerivAt z (-(q r:ℂ)-(z r)^2-K) r) :
+    ¬ Set.Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  intro hs
+  exact qar_a4_sap_ebp_no_admissibility L hL q hq hp b g ell C K hb hg hC hb2
+    u z U hU hi hreg hcon hu hz ((SAP.hill_sap_canonical_iff hL hq hp).mpr hs)
+
+theorem qar_a4_sap_ebp_covariance_obstruction (L : ℝ) (hL : 0<L) (q : ℝ → ℝ)
+    (hq : Continuous q) (hp : Function.Periodic q L)
+    (b g ell C K : ℂ) (hb : b≠0) (hg : g≠0) (hC : C≠0) (hb2 : b^2=1-4*g*ell)
+    (u z : ℝ → ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (hi : (Set.range (fun r : U => u r)).Infinite)
+    (hreg : ∀ r∈U, u r≠0 ∧ z r≠0)
+    (hcon : ∀ r∈U, g*(z r^2+K)^2-u r*(z r^2+K)+ell*(u r)^2+C=0)
+    (hu : ∀ r∈U, HasDerivAt u (2*u r*z r) r)
+    (hz : ∀ r∈U, HasDerivAt z (-(q r:ℂ)-(z r)^2-K) r) :
+    ∃ E : ℝ, 0<E ∧
+      let F := SAP.hillEnergyFrame q L hL hq hp E
+      ¬ ∃ U V W : ℝ, SAP.QuantumCovariance (F.y L) (F.z L) (F.p L) (F.r L) U V W := by
+  classical
+  have hno := qar_a4_sap_ebp_no_spectral_halfline L hL q hq hp b g ell C K hb hg hC hb2
+    u z U hU hi hreg hcon hu hz
+  by_contra h
+  apply hno
+  apply (SAP.hill_sap_positive_covariance_iff hL hq hp).mp
+  intro E hE
+  by_contra hc
+  exact h ⟨E,hE,hc⟩
+
+end EBPDirectA4
+
+
+
+/-! A4. Theta-free affine rigidity via polynomial rank certificates.
+The parameter is an algebraic variable, not an analytic continuation of time.
+All normalized flows have degree at most their hierarchy level. -/
+section AffineRankA4
+open Filter Topology Set Polynomial
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA4AffineJet (f g : ℝ → ℂ) (j : ℕ) (t : ℝ) : Polynomial ℂ :=
+  Polynomial.C (agActual f j t)+Polynomial.C (agActual g j t)*Polynomial.X
+
+noncomputable def qarA4ParamMon (f g : ℝ → ℂ) (t : ℝ) : List ℕ → Polynomial ℂ
+  | [] => 1
+  | j::js => qarA4AffineJet f g j t*qarA4ParamMon f g t js
+
+noncomputable def qarA4ParamValue (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) : Polynomial ℂ :=
+  (p.map (fun x => Polynomial.C x.1*qarA4ParamMon f g t x.2)).sum
+
+noncomputable def qarA4ParamFlow (f g : ℝ → ℂ) (j n : ℕ) (t : ℝ) : Polynomial ℂ :=
+  qarA4ParamValue f g (aoIter j (ajGD n)) t
+
+theorem qar_a4_affine_jets (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g) (x : ℂ) (j : ℕ) :
+    agActual (fun t => f t+x*g t) j = fun t => agActual f j t+x*agActual g j t := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (agActual (fun t => f t+x*g t) j) = _
+    rw [ih]
+    funext t
+    exact (((at_smooth_all_jets f hf j t).hasDerivAt).add
+      ((at_smooth_all_jets g hg j t).hasDerivAt.const_mul x)).deriv
+
+theorem qar_a4_param_mon_eval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (t : ℝ) (x : ℂ) (js : List ℕ) :
+    (qarA4ParamMon f g t js).eval x=agActualMon (fun r => f r+x*g r) js t := by
+  induction js with
+  | nil => simp [qarA4ParamMon,agActualMon]
+  | cons j js ih =>
+    simp only [qarA4ParamMon,qarA4AffineJet,Polynomial.eval_add,Polynomial.eval_mul,
+      Polynomial.eval_C,Polynomial.eval_X,agActualMon,ih]
+    rw [qar_a4_affine_jets f g hf hg x j]
+    ring
+
+theorem qar_a4_param_value_eval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (p : ajPoly) (t : ℝ) (x : ℂ) :
+    (qarA4ParamValue f g p t).eval x=ajValue (fun r => f r+x*g r) p t := by
+  induction p with
+  | nil => simp [qarA4ParamValue,ajValue]
+  | cons a p ih =>
+    change (Polynomial.C a.1*qarA4ParamMon f g t a.2+qarA4ParamValue f g p t).eval x = _
+    rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_C,qar_a4_param_mon_eval f g hf hg,
+      ih,aj_value_cons]
+
+theorem qar_a4_param_flow_eval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (j n : ℕ) (t : ℝ) (x : ℂ) :
+    (qarA4ParamFlow f g j n t).eval x=aoF (fun r => f r+x*g r) j n t :=
+  qar_a4_param_value_eval f g hf hg _ t x
+
+theorem qar_a4_param_linear_degree (f g : ℝ → ℂ) (j : ℕ) (t : ℝ) :
+    (qarA4AffineJet f g j t).natDegree≤1 := by
+  unfold qarA4AffineJet
+  apply (Polynomial.natDegree_add_le _ _).trans
+  apply max_le
+  · simp
+  · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+
+theorem qar_a4_param_linear_coeff (f g : ℝ → ℂ) (j : ℕ) (t : ℝ) :
+    (qarA4AffineJet f g j t).coeff 1=agActual g j t := by
+  simp [qarA4AffineJet,Polynomial.coeff_add,Polynomial.coeff_C_mul]
+
+theorem qar_a4_param_mon_degree (f g : ℝ → ℂ) (t : ℝ) (js : List ℕ) :
+    (qarA4ParamMon f g t js).natDegree≤js.length := by
+  induction js with
+  | nil => simp [qarA4ParamMon]
+  | cons j js ih =>
+    change (qarA4AffineJet f g j t*qarA4ParamMon f g t js).natDegree≤js.length+1
+    have h := Polynomial.natDegree_mul_le_of_le (qar_a4_param_linear_degree f g j t) ih
+    omega
+
+theorem qar_a4_param_mon_top (f g : ℝ → ℂ) (t : ℝ) (js : List ℕ) :
+    (qarA4ParamMon f g t js).coeff js.length=agActualMon g js t := by
+  induction js with
+  | nil => simp [qarA4ParamMon,agActualMon]
+  | cons j js ih =>
+    change (qarA4AffineJet f g j t*qarA4ParamMon f g t js).coeff (js.length+1)=_
+    rw [show js.length+1=1+js.length by omega,
+      Polynomial.coeff_mul_add_eq_of_natDegree_le (qar_a4_param_linear_degree f g j t)
+        (qar_a4_param_mon_degree f g t js),qar_a4_param_linear_coeff,ih]
+
+
+theorem qar_a4_param_value_degree (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n : ℕ)
+    (h : ∀ a∈p, a.2.length≤n) : (qarA4ParamValue f g p t).natDegree≤n := by
+  induction p with
+  | nil => simp [qarA4ParamValue]
+  | cons a p ih =>
+    change (Polynomial.C a.1*qarA4ParamMon f g t a.2+qarA4ParamValue f g p t).natDegree≤n
+    apply (Polynomial.natDegree_add_le _ _).trans
+    apply max_le
+    · exact (Polynomial.natDegree_C_mul_le _ _).trans
+        ((qar_a4_param_mon_degree f g t a.2).trans (h a (List.mem_cons_self _ _)))
+    · exact ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+
+noncomputable def qarA4TopSum (p : ajPoly) (n : ℕ) : ℂ :=
+  (p.map (fun a => if a.2.length=n then a.1 else 0)).sum
+
+theorem qar_a4_param_top_factor (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n : ℕ) (M : ℂ)
+    (h : ∀ a∈p, a.2.length≤n)
+    (hm : ∀ a∈p, a.2.length=n → agActualMon g a.2 t=M) :
+    (qarA4ParamValue f g p t).coeff n=qarA4TopSum p n*M := by
+  induction p with
+  | nil => simp [qarA4ParamValue,qarA4TopSum]
+  | cons a p ih =>
+    have hp := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+      (fun b hb he => hm b (List.mem_cons_of_mem _ hb) he)
+    change (Polynomial.C a.1*qarA4ParamMon f g t a.2+qarA4ParamValue f g p t).coeff n =
+      ((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)*M
+    rw [Polynomial.coeff_add,Polynomial.coeff_C_mul,hp]
+    by_cases he : a.2.length=n
+    · have ht := qar_a4_param_mon_top f g t a.2
+      rw [he] at ht
+      rw [ht,hm a (List.mem_cons_self _ _) he,if_pos he]
+      ring
+    · have hd : (qarA4ParamMon f g t a.2).natDegree<n :=
+        lt_of_le_of_lt (qar_a4_param_mon_degree f g t a.2)
+          (lt_of_le_of_ne (h a (List.mem_cons_self _ _)) he)
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hd,if_neg he]
+      ring
+
+theorem qar_a4_gd_grade (n : ℕ) : ajGrade 0 (2*n) (ajGD n) := by
+  by_cases hn : n=0
+  · subst n
+    intro a ha
+    simp [ajGD] at ha
+    subst a
+    norm_num
+  · obtain ⟨p,hp,hg⟩ := aj_gd_normal n (Nat.pos_of_ne_zero hn)
+    rw [hp]
+    intro a ha
+    rcases List.mem_cons.mp ha with ha | ha
+    · subst a
+      simp only [List.length_cons,List.length_nil,List.sum_cons,List.sum_nil,add_zero]
+      omega
+    · exact ⟨Nat.zero_le _,(hg a ha).2⟩
+
+theorem qar_a4_iter_grade (j n : ℕ) : ajGrade 0 (2*n+j) (aoIter j (ajGD n)) := by
+  induction j with
+  | zero => simpa [aoIter] using qar_a4_gd_grade n
+  | succ j ih =>
+    change ajGrade 0 (2*n+(j+1)) (ajDiff (aoIter j (ajGD n)))
+    simpa [Nat.add_assoc] using aj_grade_diff 0 (2*n+j) _ ih
+
+theorem qar_a4_iter_length_bound (j n : ℕ) (a : ℂ × List ℕ)
+    (ha : a∈aoIter j (ajGD n)) : a.2.length≤n := by
+  induction j generalizing a with
+  | zero =>
+    have h := (qar_a4_gd_grade n a ha).2
+    omega
+  | succ j ih =>
+    change a∈ajDiff (aoIter j (ajGD n)) at ha
+    unfold ajDiff at ha
+    obtain ⟨b,hb,ha⟩ := List.mem_flatMap.mp ha
+    obtain ⟨js,hjs,rfl⟩ := List.mem_map.mp ha
+    exact (aj_dmon_stats b.2 js hjs).1.le.trans (ih b hb)
+
+theorem qar_a4_param_flow_degree (f g : ℝ → ℂ) (j n : ℕ) (t : ℝ) :
+    (qarA4ParamFlow f g j n t).natDegree≤n :=
+  qar_a4_param_value_degree f g _ t n (qar_a4_iter_length_bound j n)
+
+theorem qar_a4_zero_sum_mon (g : ℝ → ℂ) (t : ℝ) (js : List ℕ) (h : js.sum=0) :
+    agActualMon g js t=(g t)^js.length := by
+  induction js with
+  | nil => simp [agActualMon]
+  | cons j js ih =>
+    simp only [List.sum_cons] at h
+    have hj : j=0 := by omega
+    have hs : js.sum=0 := by omega
+    subst j
+    simp only [agActualMon,agActual,List.length_cons,ih hs,pow_succ']
+
+theorem qar_a4_one_sum_mon (g : ℝ → ℂ) (t : ℝ) (js : List ℕ) (h : js.sum=1) :
+    agActualMon g js t=(g t)^(js.length-1)*agActual g 1 t := by
+  induction js with
+  | nil => simp at h
+  | cons j js ih =>
+    simp only [List.sum_cons] at h
+    by_cases hj : j=0
+    · subst j
+      have hs : js.sum=1 := by omega
+      have hlen : 0<js.length := by
+        cases js with
+        | nil => simp at hs
+        | cons a l => simp
+      change g t * agActualMon g js t = (g t)^js.length * agActual g 1 t
+      rw [ih hs]
+      have he : (g t)^js.length = (g t)^(js.length-1)*g t := by
+        conv_lhs => rw [show js.length=js.length-1+1 by omega]
+        rw [pow_succ]
+      rw [he]
+      ring
+    · have hj' : j=1 := by omega
+      have hs : js.sum=0 := by omega
+      subst j
+      simp only [agActualMon,List.length_cons,Nat.add_sub_cancel,qar_a4_zero_sum_mon g t js hs]
+      ring
+
+theorem qar_a4_dmon_length (js : List ℕ) : (ajDMon js).length=js.length := by
+  induction js with
+  | nil => rfl
+  | cons j js ih => simp [ajDMon,ih]
+
+theorem qar_a4_top_sum_append (p q : ajPoly) (n : ℕ) :
+    qarA4TopSum (p++q) n=qarA4TopSum p n+qarA4TopSum q n := by
+  simp [qarA4TopSum,List.map_append,List.sum_append]
+
+theorem qar_a4_top_sum_mapped (a : ℂ × List ℕ) (ls : List (List ℕ)) (n : ℕ)
+    (h : ∀ js∈ls, js.length=a.2.length) :
+    qarA4TopSum (ls.map (fun js => (a.1,js))) n =
+      (ls.length:ℂ)*(if a.2.length=n then a.1 else 0) := by
+  induction ls with
+  | nil => simp [qarA4TopSum]
+  | cons js ls ih =>
+    have hjs := h js (List.mem_cons_self _ _)
+    have htail := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+    change (if js.length=n then a.1 else 0)+qarA4TopSum (ls.map (fun b => (a.1,b))) n = _
+    rw [hjs,htail]
+    simp only [List.length_cons,Nat.cast_add,Nat.cast_one]
+    ring
+
+theorem qar_a4_top_sum_diff (p : ajPoly) (n : ℕ) :
+    qarA4TopSum (ajDiff p) n=(n:ℂ)*qarA4TopSum p n := by
+  induction p with
+  | nil => simp [qarA4TopSum,ajDiff]
+  | cons a p ih =>
+    change qarA4TopSum ((ajDMon a.2).map (fun js => (a.1,js))++ajDiff p) n =
+      (n:ℂ)*((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)
+    rw [qar_a4_top_sum_append,ih,qar_a4_top_sum_mapped a _ n
+      (fun js hjs => (aj_dmon_stats a.2 js hjs).1),qar_a4_dmon_length]
+    by_cases h : a.2.length=n
+    · rw [h,if_pos rfl]; ring
+    · rw [if_neg h]; ring
+
+noncomputable def qarA4PureCoefficient (n : ℕ) : ℂ := qarA4TopSum (ajGD n) n
+
+theorem qar_a4_param_flow_top0 (f g : ℝ → ℂ) (n : ℕ) (t : ℝ) :
+    (qarA4ParamFlow f g 0 n t).coeff n=qarA4PureCoefficient n*(g t)^n := by
+  change (qarA4ParamValue f g (ajGD n) t).coeff n=qarA4TopSum (ajGD n) n*(g t)^n
+  apply qar_a4_param_top_factor f g _ t n _ (qar_a4_iter_length_bound 0 n)
+  intro a ha he
+  have hs := (qar_a4_gd_grade n a ha).2
+  have hz : a.2.sum=0 := by omega
+  rw [qar_a4_zero_sum_mon g t a.2 hz,he]
+
+theorem qar_a4_param_flow_top1 (f g : ℝ → ℂ) (n : ℕ) (t : ℝ) :
+    (qarA4ParamFlow f g 1 n t).coeff n=(n:ℂ)*qarA4PureCoefficient n*(g t)^(n-1)*agActual g 1 t := by
+  change (qarA4ParamValue f g (ajDiff (ajGD n)) t).coeff n = _
+  have h := qar_a4_param_top_factor f g (ajDiff (ajGD n)) t n ((g t)^(n-1)*agActual g 1 t)
+    (qar_a4_iter_length_bound 1 n) (by
+      intro a ha he
+      have hs := (qar_a4_iter_grade 1 n a ha).2
+      have hz : a.2.sum=1 := by omega
+      rw [qar_a4_one_sum_mon g t a.2 hz,he])
+  rw [h,qar_a4_top_sum_diff]
+  unfold qarA4PureCoefficient
+  ring
+
+theorem qar_a4_parameter_lenard (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (n : ℕ) (t : ℝ) :
+    qarA4ParamFlow f g 1 (n+1) t=qarA4ParamFlow f g 3 n t-
+      Polynomial.C 4*(qarA4AffineJet f g 0 t*qarA4ParamFlow f g 1 n t)-
+      Polynomial.C 2*(qarA4AffineJet f g 1 t*qarA4ParamFlow f g 0 n t) := by
+  apply SAP.hill_complex_polynomial_eval_ext
+  intro x
+  have hV : atSmooth (fun t => f t+x*g t) := hf.add (contDiff_const.mul hg)
+  have h := ao_lenard_all_orders (fun t => f t+x*g t) t
+    (fun i => at_smooth_all_jets _ hV i t) n
+  simp only [Polynomial.eval_sub,Polynomial.eval_mul,Polynomial.eval_C,qarA4AffineJet,
+    Polynomial.eval_add,Polynomial.eval_X,qar_a4_param_flow_eval f g hf hg]
+  rw [qar_a4_affine_jets f g hf hg x 1] at h
+  change _ = _
+  linear_combination h
+
+theorem qar_a4_pure_coefficient_initial : qarA4PureCoefficient 0=1 := by
+  simp [qarA4PureCoefficient,qarA4TopSum,ajGD]
+
+theorem qar_a4_pure_coefficient_recurrence (n : ℕ) :
+    ((n:ℂ)+1)*qarA4PureCoefficient (n+1)=-(4*(n:ℂ)+2)*qarA4PureCoefficient n := by
+  let f : ℝ → ℂ := fun _ => 0
+  let g : ℝ → ℂ := fun t => (t:ℂ)
+  have hf : atSmooth f := contDiff_const
+  have hg : atSmooth g := Complex.ofRealCLM.contDiff
+  have hg1 : g 1=1 := by simp [g]
+  have hd1 : agActual g 1 1=1 := by
+    change deriv g 1=1
+    simpa [g] using ((hasDerivAt_id (1:ℝ)).ofReal_comp).deriv
+  have h := congrArg (fun P : Polynomial ℂ => P.coeff (n+1)) (qar_a4_parameter_lenard f g hf hg n 1)
+  have hz : (qarA4ParamFlow f g 3 n 1).coeff (n+1)=0 :=
+    Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (qar_a4_param_flow_degree f g 3 n 1) (by omega))
+  have hp1 : (qarA4AffineJet f g 0 1*qarA4ParamFlow f g 1 n 1).coeff (n+1)=
+      (qarA4AffineJet f g 0 1).coeff 1*(qarA4ParamFlow f g 1 n 1).coeff n := by
+    rw [show n+1=1+n by omega]
+    exact Polynomial.coeff_mul_add_eq_of_natDegree_le (qar_a4_param_linear_degree f g 0 1)
+      (qar_a4_param_flow_degree f g 1 n 1)
+  have hp0 : (qarA4AffineJet f g 1 1*qarA4ParamFlow f g 0 n 1).coeff (n+1)=
+      (qarA4AffineJet f g 1 1).coeff 1*(qarA4ParamFlow f g 0 n 1).coeff n := by
+    rw [show n+1=1+n by omega]
+    exact Polynomial.coeff_mul_add_eq_of_natDegree_le (qar_a4_param_linear_degree f g 1 1)
+      (qar_a4_param_flow_degree f g 0 n 1)
+  have hg0 : agActual g 0 1=1 := hg1
+  simp only [Polynomial.coeff_sub,Polynomial.coeff_C_mul,hz,hp1,hp0,qar_a4_param_linear_coeff,
+    qar_a4_param_flow_top0,qar_a4_param_flow_top1,hg0,hg1,hd1,one_pow,mul_one,one_mul,
+    Nat.cast_add,Nat.cast_one] at h
+  linear_combination h
+
+theorem qar_a4_pure_coefficient_nonzero (n : ℕ) : qarA4PureCoefficient n≠0 := by
+  induction n with
+  | zero => rw [qar_a4_pure_coefficient_initial]; exact one_ne_zero
+  | succ n ih =>
+    intro hz
+    have h := qar_a4_pure_coefficient_recurrence n
+    rw [hz,mul_zero] at h
+    have hn : (4*(n:ℂ)+2)≠0 := by exact_mod_cast (show 4*n+2≠0 by omega)
+    exact (mul_ne_zero (neg_ne_zero.mpr hn) ih) h.symm
+
+end AffineRankA4
+
 end QAR
