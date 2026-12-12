@@ -6583,9 +6583,9 @@ theorem qar_a7_regjet_smooth (m : ℕ) (H : ℝ → ℂ) (hH : atSmooth H) (j : 
 
 theorem qar_a7_regjet_zero_succ (m : ℕ) (H : ℝ → ℂ) (j : ℕ) :
     qarA7RegJet m H (j+1) 0 = -((m+j:ℕ):ℂ)*qarA7RegJet m H j 0 := by
-  simp [qarA7RegJet]
+  simp [qarA7RegJet] <;> ring
 
-theorem qar_a7_regjet_zero_nonzero (m : ℕ) (hm : 0<m) (H : ℝ → ℂ) (h0 : H 0≠0) (j : ℕ) :
+theorem qar_a7_regjet_zero_nonzero (m : ℕ) (hm : 0 < m) (H : ℝ → ℂ) (h0 : H 0≠0) (j : ℕ) :
     qarA7RegJet m H j 0≠0 := by
   induction j with
   | zero => exact h0
@@ -6601,11 +6601,11 @@ theorem qar_a7_quotient_derivative (F : ℝ → ℂ) (t : ℝ) (d : ℂ) (k : �
   have hz : (t:ℂ)≠0 := by exact_mod_cast ht
   have hh := hd.div ((qar_a7_realcast_derivative t).pow (k+1)) (pow_ne_zero (k+1) hz)
   apply hh.congr_deriv
-  simp only [Nat.add_sub_cancel, mul_one]
+  simp only [Pi.pow_apply, Nat.add_sub_cancel, mul_one]
   rw [show k+2=(k+1)+1 by omega, pow_succ (t:ℂ) (k+1), pow_succ (t:ℂ) k]
   field_simp [hz, pow_ne_zero k hz] <;> ring
 
-theorem qar_a7_actual_regjet (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H)
+theorem qar_a7_actual_regjet (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hV : ∀ t∈U, V t=H t/(t:ℂ)^m) (j : ℕ) :
     ∀ t∈U, agActual V j t=qarA7RegJet m H j t/(t:ℂ)^(m+j) := by
@@ -6624,7 +6624,7 @@ theorem qar_a7_actual_regjet (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSm
       exact ih r hr
     exact (h.congr_of_eventuallyEq he).deriv
 
-theorem qar_a7_actual_differentiable (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H)
+theorem qar_a7_actual_differentiable (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hV : ∀ t∈U, V t=H t/(t:ℂ)^m) (j : ℕ) (t : ℝ) (ht : t∈U) :
     DifferentiableAt ℝ (agActual V j) t := by
@@ -6637,7 +6637,7 @@ theorem qar_a7_actual_differentiable (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (h
     exact qar_a7_actual_regjet V H m hm hH U hU hU0 hV j r hr
   exact (h.congr_of_eventuallyEq he).differentiableAt
 
-theorem qar_a7_regjet_scaled (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H)
+theorem qar_a7_regjet_scaled (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hV : ∀ t∈U, V t=H t/(t:ℂ)^m) (j : ℕ) (t : ℝ) (ht : t∈U) :
     qarA7RegJet m H j t=(t:ℂ)^(m+j)*agActual V j t := by
@@ -6657,7 +6657,9 @@ theorem qar_a7_regmon_scaled (V H : ℝ → ℂ) (m : ℕ) (t : ℝ)
   induction js with
   | nil => simp [qarA7RegMon,qarA7Weight,agActualMon]
   | cons j js ih =>
-    rw [qarA7RegMon,agActualMon,h j,ih,qar_a7_weight_cons,pow_add]
+    change qarA7RegJet m H j t * qarA7RegMon m H js t =
+      (t:ℂ)^(qarA7Weight m (j::js)) * (agActual V j t * agActualMon V js t)
+    rw [h j,ih,qar_a7_weight_cons,pow_add]
     ring
 
 theorem qar_a7_regmon_smooth (m : ℕ) (H : ℝ → ℂ) (hH : atSmooth H) (js : List ℕ) :
@@ -6709,7 +6711,7 @@ theorem qar_a7_clear_actual (V H : ℝ → ℂ) (m : ℕ) (p : ajPoly) (N : ℕ)
     ring
 
 theorem qar_a7_clear_zero_strict (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N : ℕ)
-    (h : ∀ a∈p, qarA7Weight m a.2<N) : qarA7Clear m H p N 0=0 := by
+    (h : ∀ a∈p, qarA7Weight m a.2 < N) : qarA7Clear m H p N 0=0 := by
   induction p with
   | nil => rfl
   | cons a p ih =>
@@ -6755,6 +6757,8 @@ theorem qar_a7_regmon_diff_zero (m : ℕ) (H : ℝ → ℂ) (js : List ℕ) :
   | nil => simp [ajDMon,qarA7Weight,qarA7RegMon]
   | cons j js ih =>
     simp only [ajDMon,List.map_cons,List.sum_cons,List.map_map,Function.comp_apply,qarA7RegMon]
+    change qarA7RegJet m H (j+1) 0 * qarA7RegMon m H js 0 +
+      ((ajDMon js).map (fun ks => qarA7RegJet m H j 0 * qarA7RegMon m H ks 0)).sum = _
     rw [aj_list_sum_mul,ih,qar_a7_regjet_zero_succ,qar_a7_weight_cons]
     push_cast
     ring
@@ -6836,12 +6840,12 @@ theorem qar_a7_pole_coefficient_recurrence (V H : ℝ → ℂ) (hH : atSmooth H)
 
 -- A general dominance lemma. The highest order contribution is isolated
 -- before taking the limit, so no division or evaluation at the pole occurs.
-theorem qar_a7_stationary_dominant_zero (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H)
+theorem qar_a7_stationary_dominant_zero (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^m)
-    (n N : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0)
-    (hb : ∀ i, 0<i → i≤n → ∀ a∈aoIter 1 (ajGD i), qarA7Weight m a.2≤N)
-    (hl : ∀ i, 0<i → i<n → ∀ a∈aoIter 1 (ajGD i), qarA7Weight m a.2<N) :
+    (n N : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0)
+    (hb : ∀ i, 0 < i → i≤n → ∀ a∈aoIter 1 (ajGD i), qarA7Weight m a.2≤N)
+    (hl : ∀ i, 0 < i → i < n → ∀ a∈aoIter 1 (ajGD i), qarA7Weight m a.2 < N) :
     qarA7Clear m H (aoIter 1 (ajGD n)) N 0=0 := by
   let F := fun i t => qarA7Clear m H (aoIter 1 (ajGD i)) N t
   let L := fun t => F n t+∑ i ∈ Finset.range (n-1), c (i+1)*F (i+1) t
@@ -6852,7 +6856,7 @@ theorem qar_a7_stationary_dominant_zero (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m)
     apply qar_a7_punctured_eq_zero L (fun _ => 0) hL.continuousAt continuous_const.continuousAt
     filter_upwards [hnear] with t ht
     have hj := fun j => qar_a7_regjet_scaled V H m hm hH U hU hU0 hV j t ht
-    have hscale (i : ℕ) (hi : 0<i) (hin : i≤n) : F i t=(t:ℂ)^N*aoF V 1 i t :=
+    have hscale (i : ℕ) (hi : 0 < i) (hin : i≤n) : F i t=(t:ℂ)^N*aoF V 1 i t :=
       qar_a7_clear_actual V H m _ N t hj (hb i hi hin)
     have hsum : (∑ i ∈ Finset.range (n-1), c (i+1)*F (i+1) t)=
         (t:ℂ)^N*(∑ i ∈ Finset.range (n-1), c (i+1)*aoF V 1 (i+1) t) := by
@@ -6876,7 +6880,7 @@ theorem qar_a7_stationary_dominant_zero (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m)
 theorem qar_a7_double_pole_stationary_flow_zero (V H : ℝ → ℂ) (hH : atSmooth H)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^2)
-    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
     qarA7Flow H 1 n 0=0 := by
   have h := qar_a7_stationary_dominant_zero V H 2 (by omega) hH U hU hU0 hnear hV n (2*n+1) hn c hs
     (fun i _ hi a ha => by rw [qar_a7_flow_weight_two 1 i a ha]; omega)
@@ -6885,8 +6889,8 @@ theorem qar_a7_double_pole_stationary_flow_zero (V H : ℝ → ℂ) (hH : atSmoo
   exact h
 
 theorem qar_a7_recurrence_root (A : ℕ → ℂ) (p : ℂ) (hA : A 0=1)
-    (hrec : ∀ n, ((n:ℂ)+1)*A (n+1)=2*(2*(n:ℂ)+1)*((n:ℂ)*((n:ℂ)+1)-p)*A n)
-    (n : ℕ) (hz : A n=0) : ∃ k<n, p=(k:ℂ)*((k:ℂ)+1) := by
+    (hrec : ∀ n : ℕ, ((n:ℂ)+1)*A (n+1)=2*(2*(n:ℂ)+1)*((n:ℂ)*((n:ℂ)+1)-p)*A n)
+    (n : ℕ) (hz : A n=0) : ∃ k < n, p=(k:ℂ)*((k:ℂ)+1) := by
   induction n with
   | zero => rw [hA] at hz; exact (one_ne_zero hz).elim
   | succ n ih =>
@@ -6905,8 +6909,8 @@ theorem qar_a7_recurrence_root (A : ℕ → ℂ) (p : ℂ) (hA : A 0=1)
 theorem qar_a7_double_pole_quantized (V H : ℝ → ℂ) (hH : atSmooth H)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^2)
-    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
-    ∃ k<n, H 0=(k:ℂ)*((k:ℂ)+1) := by
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    ∃ k < n, H 0=(k:ℂ)*((k:ℂ)+1) := by
   have h := qar_a7_double_pole_stationary_flow_zero V H hH U hU hU0 hnear hV n hn c hs
   rw [qar_a7_flow_zero_step H 0 n] at h
   have hN : ((2*n+0:ℕ):ℂ)≠0 := by exact_mod_cast (show 2*n+0≠0 by omega)
@@ -6917,8 +6921,8 @@ theorem qar_a7_double_pole_quantized (V H : ℝ → ℂ) (hH : atSmooth H)
 theorem qar_a7_double_pole_nonzero_quantized (V H : ℝ → ℂ) (hH : atSmooth H) (h0 : H 0≠0)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^2)
-    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
-    ∃ k, 0<k ∧ k<n ∧ H 0=(k:ℂ)*((k:ℂ)+1) := by
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    ∃ k, 0 < k ∧ k < n ∧ H 0=(k:ℂ)*((k:ℂ)+1) := by
   obtain ⟨k,hk,he⟩ := qar_a7_double_pole_quantized V H hH U hU hU0 hnear hV n hn c hs
   refine ⟨k,?_,hk,he⟩
   by_contra hh
@@ -6935,7 +6939,7 @@ open scoped BigOperators
 set_option maxHeartbeats 8000000
 
 theorem qar_a7_flow_nonempty (i : ℕ) (a : ℂ × List ℕ) (ha : a∈aoIter 1 (ajGD i)) :
-    0<a.2.length := by
+    0 < a.2.length := by
   have hg := qar_a4_iter_grade 1 i a ha
   rcases a with ⟨c,js⟩
   cases js with
@@ -6962,14 +6966,14 @@ theorem qar_a7_high_weight_bound (k i : ℕ) (a : ℂ × List ℕ) (ha : a∈aoI
   rw [qar_a7_high_weight_formula k i a ha,Nat.add_mul]
   omega
 
-theorem qar_a7_high_weight_top_iff (k i : ℕ) (hk : 0<k) (a : ℂ × List ℕ)
+theorem qar_a7_high_weight_top_iff (k i : ℕ) (hk : 0 < k) (a : ℂ × List ℕ)
     (ha : a∈aoIter 1 (ajGD i)) :
     qarA7Weight (2+k) a.2=(2+k)*i+1 ↔ a.2.length=i := by
   rw [qar_a7_high_weight_formula k i a ha,Nat.add_mul]
   constructor
   · intro h
     by_contra hn
-    have hl : a.2.length<i := lt_of_le_of_ne (qar_a4_iter_length_bound 1 i a ha) hn
+    have hl : a.2.length < i := lt_of_le_of_ne (qar_a4_iter_length_bound 1 i a ha) hn
     have hh := Nat.mul_lt_mul_of_pos_left hl hk
     omega
   · intro h
@@ -6982,14 +6986,14 @@ theorem qar_a7_clear_cons (m : ℕ) (H : ℝ → ℂ) (a : ℂ × List ℕ) (p :
 theorem qar_a7_simple_pole_impossible (V H : ℝ → ℂ) (hH : atSmooth H) (h0 : H 0≠0)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^1)
-    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : False := by
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : False := by
   have hz := qar_a7_stationary_dominant_zero V H 1 (by omega) hH U hU hU0 hnear hV n (2*n) hn c hs
     (fun i _ hi a ha => (qar_a7_simple_weight_bound i a ha).trans (by omega))
     (fun i _ hi a ha => lt_of_le_of_lt (qar_a7_simple_weight_bound i a ha) (by omega))
   obtain ⟨p,hp,hg⟩ := aj_gd_flow_normal n hn
   change qarA7Clear 1 H (ajDiff (ajGD n)) (2*n) 0=0 at hz
   rw [hp,qar_a7_clear_cons] at hz
-  have hl : ∀ a∈p, qarA7Weight 1 a.2<2*n := by
+  have hl : ∀ a∈p, qarA7Weight 1 a.2 < 2*n := by
     intro a ha
     obtain ⟨h1,h2⟩ := hg a ha
     unfold qarA7Weight
@@ -7019,7 +7023,7 @@ theorem qar_a7_regmon_one_sum (m : ℕ) (H : ℝ → ℂ) (js : List ℕ) (h : j
     by_cases hj : j=0
     · subst j
       have hs : js.sum=1 := by omega
-      have hl : 0<js.length := by cases js with | nil => simp at hs | cons a l => simp
+      have hl : 0 < js.length := by cases js with | nil => simp at hs | cons a l => simp
       change H 0 * qarA7RegMon m H js 0=(H 0)^js.length*qarA7RegJet m H 1 0
       rw [ih hs]
       have he : (H 0)^js.length=(H 0)^(js.length-1)*H 0 := by
@@ -7051,12 +7055,12 @@ theorem qar_a7_clear_zero_top_sum (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N n 
     · rw [(he a List.mem_cons_self).mpr hl,Nat.sub_self,pow_zero,mul_one,hm a List.mem_cons_self hl,if_pos hl]
       ring
     · have hn : qarA7Weight m a.2≠N := fun h => hl ((he a List.mem_cons_self).mp h)
-      have hlt : qarA7Weight m a.2<N := lt_of_le_of_ne (hb a List.mem_cons_self) hn
+      have hlt : qarA7Weight m a.2 < N := lt_of_le_of_ne (hb a List.mem_cons_self) hn
       have hsub : N-qarA7Weight m a.2≠0 := by omega
       rw [Complex.ofReal_zero,zero_pow hsub,mul_zero,if_neg hl]
       ring
 
-theorem qar_a7_high_pole_top_value (H : ℝ → ℂ) (k n : ℕ) (hk : 0<k) :
+theorem qar_a7_high_pole_top_value (H : ℝ → ℂ) (k n : ℕ) (hk : 0 < k) :
     qarA7Clear (2+k) H (aoIter 1 (ajGD n)) ((2+k)*n+1) 0 =
       ((n:ℂ)*qarA4PureCoefficient n)*((H 0)^(n-1)*qarA7RegJet (2+k) H 1 0) := by
   have h := qar_a7_clear_zero_top_sum (2+k) H (aoIter 1 (ajGD n)) ((2+k)*n+1) n
@@ -7069,39 +7073,42 @@ theorem qar_a7_high_pole_top_value (H : ℝ → ℂ) (k n : ℕ) (hk : 0<k) :
       rw [qar_a7_regmon_one_sum _ _ _ hs,he])
   change qarA7Clear (2+k) H (ajDiff (ajGD n)) ((2+k)*n+1) 0=_
   change qarA7Clear (2+k) H (ajDiff (ajGD n)) ((2+k)*n+1) 0=_ at h
-  rw [h,qar_a4_top_sum_diff] <;> rfl
+  rw [h]
+  change qarA4TopSum (ajDiff (ajGD n)) n * _ = _
+  rw [qar_a4_top_sum_diff]
+  rfl
 
 theorem qar_a7_high_pole_impossible (V H : ℝ → ℂ) (hH : atSmooth H) (h0 : H 0≠0)
-    (k : ℕ) (hk : 0<k) (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
+    (k : ℕ) (hk : 0 < k) (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^(2+k))
-    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : False := by
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : False := by
   have hz := qar_a7_stationary_dominant_zero V H (2+k) (by omega) hH U hU hU0 hnear hV n ((2+k)*n+1) hn c hs
     (fun i _ hi a ha => (qar_a7_high_weight_bound k i a ha).trans
       (Nat.add_le_add_right (Nat.mul_le_mul_left (2+k) hi) 1))
     (fun i _ hi a ha => lt_of_le_of_lt (qar_a7_high_weight_bound k i a ha)
-      (Nat.add_lt_add_right (Nat.mul_lt_mul_of_pos_left hi (by omega : 0<2+k)) 1))
+      (Nat.add_lt_add_right (Nat.mul_lt_mul_of_pos_left hi (by omega : 0 < 2+k)) 1))
   rw [qar_a7_high_pole_top_value H k n hk] at hz
   have hn' : (n:ℂ)≠0 := by exact_mod_cast (ne_of_gt hn)
   exact (mul_ne_zero (mul_ne_zero hn' (qar_a4_pure_coefficient_nonzero n))
     (mul_ne_zero (pow_ne_zero _ h0) (qar_a7_regjet_zero_nonzero (2+k) (by omega) H h0 1))) hz
 
-theorem qar_a7_finite_pole_order_two (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H) (h0 : H 0≠0)
+theorem qar_a7_finite_pole_order_two (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H) (h0 : H 0≠0)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^m)
-    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : m=2 := by
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) : m=2 := by
   by_contra hne
   by_cases h1 : m=1
   · subst m
     exact qar_a7_simple_pole_impossible V H hH h0 U hU hU0 hnear hV n hn c hs
-  · obtain ⟨k,hk,hkm⟩ : ∃ k : ℕ, 0<k ∧ m=2+k := ⟨m-2,by omega,by omega⟩
+  · obtain ⟨k,hk,hkm⟩ : ∃ k : ℕ, 0 < k ∧ m=2+k := ⟨m-2,by omega,by omega⟩
     subst m
     exact qar_a7_high_pole_impossible V H hH h0 k hk U hU hU0 hnear hV n hn c hs
 
-theorem qar_a7_finite_pole_quantization (V H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H) (h0 : H 0≠0)
+theorem qar_a7_finite_pole_quantization (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H) (h0 : H 0≠0)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hV : ∀ t∈U, V t=H t/(t:ℂ)^m)
-    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
-    m=2 ∧ ∃ k, 0<k ∧ k<n ∧ H 0=(k:ℂ)*((k:ℂ)+1) := by
+    (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) (hs : ∀ t∈U, ajValue V (ajStationary n c) t=0) :
+    m=2 ∧ ∃ k, 0 < k ∧ k < n ∧ H 0=(k:ℂ)*((k:ℂ)+1) := by
   have he := qar_a7_finite_pole_order_two V H m hm hH h0 U hU hU0 hnear hV n hn c hs
   subst m
   exact ⟨rfl,qar_a7_double_pole_nonzero_quantized V H hH h0 U hU hU0 hnear hV n hn c hs⟩
@@ -7205,7 +7212,7 @@ theorem av_measure_multiplier_zero {E : Type*} [NormedAddCommGroup E] [NormedSpa
   have h : (fun x => (SchwartzMap.smulLeftCLM ℂ g f) x) =ᵐ[μ] (fun _ => (0:ℂ)) := by
     filter_upwards [hz] with x hx
     rw [SchwartzMap.smulLeftCLM_apply_apply hg,hx,zero_smul]
-  rw [integral_congr_ae h,integral_zero]
+  rw [integral_congr_ae h,MeasureTheory.integral_zero]
 
 theorem av_distribution_multiplier_inverse {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     (g h : E → ℂ) (hg : Function.HasTemperateGrowth g) (hh : Function.HasTemperateGrowth h)
@@ -9084,7 +9091,7 @@ theorem ax84_reduced_improper_all (e t r : ℝ) (he : 0<e) :
     simp [radialPole]
   · exact ax84_reduced_improper e t r he hr
 
-abbrev UnitSphere := Metric.sphere (0:avSpatial) 1
+noncomputable abbrev UnitSphere := Metric.sphere (0:avSpatial) 1
 
 abbrev PositiveRadius := Set.Ioi (0:ℝ)
 
@@ -10534,7 +10541,7 @@ theorem ax88_no_localized_continuous_density (f : SchwartzMap avPairSpace ℂ)
       change (g y : ℂ) * (pairDenominator y * F y - f y) = _
       ring
     rw [hpt]
-    exact (integral_sub hi1 hi2).trans (sub_eq_zero.mpr he)
+    exact (MeasureTheory.integral_sub hi1 hi2).trans (sub_eq_zero.mpr he)
   have hD : pairDenominator x = 0 := (ax85_geometric_denominator_zero _).mpr hx
   have h := congrFun hz x
   change pairDenominator x * F x - f x = 0 at h
@@ -11384,7 +11391,7 @@ theorem ax92_regulator_error (f : SchwartzMap avPairSpace ℂ) :
       ∫ p, ((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q) ∂μ := by
     rw [amp,av_pair_localized_eval,heq]
     change (∫ p, FT f (p-q) ∂μ) - (∫ p, (ax81ExpWeight (e/2) p:ℂ)*FT f (p-q) ∂μ) = _
-    rw [← integral_sub hfirst hsecond]
+    rw [← MeasureTheory.integral_sub hfirst hsecond]
     apply integral_congr_ae
     exact Eventually.of_forall (fun p => by change FT f (p-q) - (ax81ExpWeight (e/2) p:ℂ)*FT f (p-q) = _; ring)
   have herror : Integrable (fun p => ((1:ℂ)-(ax81ExpWeight (e/2) p:ℂ))*FT f (p-q)) μ := by
@@ -11675,7 +11682,7 @@ theorem oscillatory_ibp (φ : ℝ → ℝ) (b a : ℝ → ℂ) (lam : ℝ)
   have hj := (oscillatory_integrable φ lam a hφ ha hc).const_mul (Complex.I*(lam:ℂ))
   have hFint : Integrable F volume := ((hb.mul ha).continuous.mul (osc_smooth φ lam hφ).continuous).integrable_of_hasCompactSupport hFc
   have hz := MeasureTheory.integral_eq_zero_of_hasDerivAt_of_integrable hF (hi.add hj) hFint
-  rw [integral_add hi hj,integral_const_mul] at hz
+  rw [MeasureTheory.integral_add hi hj,integral_const_mul] at hz
   unfold oscillatoryIntegral
   linear_combination hz
 
@@ -11839,7 +11846,7 @@ theorem ax93_jets_outside (f : SchwartzMap avPairSpace ℂ) (p : Params) (n : �
     rw [h.deriv_eq]
     simp
 
-def compactParams (R : ℝ) : Set Params :=
+noncomputable def compactParams (R : ℝ) : Set Params :=
   Metric.closedBall (0:ℂ) 1 ×ˢ (Metric.closedBall (0:ℂ) 1 ×ˢ Metric.closedBall (0:avPairSpace) R)
 
 theorem ax93_params_compact (R : ℝ) : IsCompact (compactParams R) :=
@@ -12079,7 +12086,7 @@ theorem ax93c_averaged_outside (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (x q 
     intro a
     by_contra h
     exact hy (ax93c_joint_support e f x q c hc hb h).2
-  simp only [hz,integral_zero]
+  simp only [hz,MeasureTheory.integral_zero]
 
 theorem ax93c_averaged_integral (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ)
     (x q : avPairSpace) (c : ℝ) (hc : 0<c)
@@ -12143,7 +12150,7 @@ theorem ax93c_averaged_decay (f : SchwartzMap avPairSpace ℂ) (x : avPairSpace)
             by_contra h
             exact hnon ⟨a,ha,h⟩
           exact ax93c_joint_zero e f q y a (Or.inr hf)
-      have hz' : averaged e f q y=0 := by unfold averaged; simp only [hz,integral_zero]
+      have hz' : averaged e f q y=0 := by unfold averaged; simp only [hz,MeasureTheory.integral_zero]
       rw [hz',norm_zero]
       exact mul_nonneg hD (av_decay_positive n q).le
   · rw [ax93c_averaged_outside e f x q y c hc hb hy,norm_zero]
