@@ -2567,7 +2567,7 @@ theorem aj_gd_normal (n : ℕ) (hn : 0<n) :
       simp only [List.cons_append,he]
     · apply aj_grade_append
       · have h := aj_grade_diff _ _ _ (aj_grade_diff _ _ _ hg)
-        convert h using 1 ; omega
+        convert h using 1 <;> omega
       · exact aj_rest_grade k f hf
 
 theorem aj_gd_flow_normal (n : ℕ) (hn : 0<n) :
@@ -4401,6 +4401,7 @@ theorem qar_a4_param_mon_top (f g : ℝ → ℂ) (t : ℝ) (js : List ℕ) :
     rw [show js.length+1=1+js.length by omega,
       Polynomial.coeff_mul_add_eq_of_natDegree_le (qar_a4_param_linear_degree f g j t)
         (qar_a4_param_mon_degree f g t js),qar_a4_param_linear_coeff,ih]
+    rfl
 
 
 theorem qar_a4_param_value_degree (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n : ℕ)
@@ -4412,7 +4413,7 @@ theorem qar_a4_param_value_degree (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n 
     apply (Polynomial.natDegree_add_le _ _).trans
     apply max_le
     · exact (Polynomial.natDegree_C_mul_le _ _).trans
-        ((qar_a4_param_mon_degree f g t a.2).trans (h a (List.mem_cons_self _ _)))
+        ((qar_a4_param_mon_degree f g t a.2).trans (h a List.mem_cons_self))
     · exact ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
 
 noncomputable def qarA4TopSum (p : ajPoly) (n : ℕ) : ℂ :=
@@ -4433,11 +4434,11 @@ theorem qar_a4_param_top_factor (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n : 
     by_cases he : a.2.length=n
     · have ht := qar_a4_param_mon_top f g t a.2
       rw [he] at ht
-      rw [ht,hm a (List.mem_cons_self _ _) he,if_pos he]
+      rw [ht,hm a List.mem_cons_self he,if_pos he]
       ring
     · have hd : (qarA4ParamMon f g t a.2).natDegree<n :=
         lt_of_le_of_lt (qar_a4_param_mon_degree f g t a.2)
-          (lt_of_le_of_ne (h a (List.mem_cons_self _ _)) he)
+          (lt_of_le_of_ne (h a List.mem_cons_self) he)
       rw [Polynomial.coeff_eq_zero_of_natDegree_lt hd,if_neg he]
       ring
 
@@ -4534,7 +4535,7 @@ theorem qar_a4_top_sum_mapped (a : ℂ × List ℕ) (ls : List (List ℕ)) (n : 
   induction ls with
   | nil => simp [qarA4TopSum]
   | cons js ls ih =>
-    have hjs := h js (List.mem_cons_self _ _)
+    have hjs := h js List.mem_cons_self
     have htail := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
     change (if js.length=n then a.1 else 0)+qarA4TopSum (ls.map (fun b => (a.1,b))) n = _
     rw [hjs,htail]
@@ -4591,7 +4592,7 @@ theorem qar_a4_parameter_lenard (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSm
   simp only [Polynomial.eval_sub,Polynomial.eval_mul,Polynomial.eval_C,qarA4AffineJet,
     Polynomial.eval_add,Polynomial.eval_X,qar_a4_param_flow_eval f g hf hg]
   rw [qar_a4_affine_jets f g hf hg x 1] at h
-  change _ = _
+  simp only [agActual]
   linear_combination h
 
 theorem qar_a4_pure_coefficient_initial : qarA4PureCoefficient 0=1 := by
