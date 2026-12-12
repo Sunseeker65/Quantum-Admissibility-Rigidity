@@ -1,0 +1,78 @@
+name: QAR independent kernel verification (Nanoda)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nanoda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare exact QAR targets
+        run: |
+          mkdir -p nanoda-report
+          git rev-parse HEAD | tee nanoda-report/commit.txt
+          python3 verify.py --prepare-only
+          cp qar-report/targets.txt qar-report/source-manifest.json nanoda-report/
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Build and audit QAR before independent export
+        run: |
+          set -euo pipefail
+          lean --version | tee nanoda-report/lean-version.txt
+          grep -F 'version 4.36.0' nanoda-report/lean-version.txt
+          python3 verify.py
+      - name: Export QAR targets and proof dependencies
+        run: |
+          set -euo pipefail
+          BIN="$(lean --print-prefix)/bin"
+          test -x "$BIN/leanexport"
+          test -x "$BIN/nanoda_bin"
+          sha256sum "$BIN/leanexport" "$BIN/nanoda_bin" | tee nanoda-report/checker-sha256.txt
+          mapfile -t targets < nanoda-report/targets.txt
+          test "${#targets[@]}" -ge 47
+          lake env "$BIN/leanexport" QARTransfer -- "${targets[@]}" > qar-proof.ndjson 2> nanoda-report/export.log
+          test -s qar-proof.ndjson
+          sha256sum qar-proof.ndjson | tee nanoda-report/export-sha256.txt
+          wc -lc qar-proof.ndjson | tee nanoda-report/export-size.txt
+      - name: Replay and strictly validate independent Rust kernel result
+        run: |
+          set -euo pipefail
+          BIN="$(lean --print-prefix)/bin"
+          cat > nanoda-report/nanoda-config.json <<'JSON'
+          {
+            "export_file_path": "qar-proof.ndjson",
+            "use_stdin": false,
+            "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"],
+            "unpermitted_axiom_hard_error": true,
+            "nat_extension": true,
+            "string_extension": true,
+            "print_success_message": true
+          }
+          JSON
+          set +e
+          "$BIN/nanoda_bin" nanoda-report/nanoda-config.json 2>&1 | tee nanoda-report/nanoda.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          python3 nanoda_audit.py --exit-code "$rc" --log nanoda-report/nanoda.log --json nanoda-report/nanoda-result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qar-nanoda-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            nanoda-report/
+            qar-report/
+            verification-manifest.json
+            lake-manifest.json
+          if-no-files-found: warn

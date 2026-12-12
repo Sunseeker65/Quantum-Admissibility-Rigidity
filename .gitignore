@@ -1,0 +1,6 @@
+/.lake/
+/qar-report/
+/nanoda-report/
+/QARAudit.lean
+/qar-proof.ndjson
+/__pycache__/

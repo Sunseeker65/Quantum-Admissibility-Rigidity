@@ -1,0 +1,62 @@
+name: QAR Lean and Python verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check sources and prepare audit
+        run: |
+          mkdir -p qar-report
+          git rev-parse HEAD | tee qar-report/commit.txt
+          python3 verify.py --prepare-only
+      - name: Python exact regression checks
+        run: |
+          set -o pipefail
+          python3 QAR_checks.py --json qar-report/python-report.json | tee qar-report/python.log
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Lean build and full QAR axiom audit
+        run: |
+          lean --version | tee qar-report/lean-version.txt
+          grep -F 'version 4.36.0' qar-report/lean-version.txt
+          python3 verify.py
+      - name: Publish verification summary
+        if: always()
+        run: |
+          python3 - <<'PY2'
+          import json, pathlib, os
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## QAR verification\n\n')
+              for name in ['lean-report.json','python-report.json']:
+                  p=pathlib.Path('qar-report')/name
+                  if p.exists():
+                      d=json.loads(p.read_text()); f.write(f"- {name}: green={d.get('green',False)}, passed={d.get('accepted',d.get('passed','n/a'))}/{d.get('expected',d.get('total','n/a'))}\n")
+                  else: f.write(f'- {name}: not executed\n')
+              f.write('\nThe analytic pole-model instantiation is not certified by these checks.\n')
+          PY2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qar-verification-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qar-report/
+            verification-manifest.json
+            lake-manifest.json
+          if-no-files-found: warn
