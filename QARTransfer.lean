@@ -1,5 +1,9 @@
-import SAP
-import QAR
+module
+
+public import SAP
+public import QAR
+
+@[expose] public section
 
 /-! SAP v1.0 transfer, pinned to the published source SHA-256
 b40d1c77347c94e81606bbd6461eccd01678e9556baa089c93276a744da8e59b.
