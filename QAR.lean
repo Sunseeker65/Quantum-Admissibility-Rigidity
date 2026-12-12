@@ -5424,7 +5424,7 @@ theorem qar_a6_any_uncountable_rigidity (f g : ℝ → ℝ) (S : Set ℝ) (hS : 
     (h : ∀ x∈S, qarA6AnyAt f g x) : ∀ t, g t=g 0 := by
   intro t
   by_contra hn
-  exact hS ((qar_a6_any_countable f g ⟨t,0,hn⟩).mono h)
+  exact hS ((qar_a6_any_countable f g ⟨t,0,hn⟩).mono (fun x hx => h x hx))
 
 theorem qar_a6_any_interval_rigidity (f g : ℝ → ℝ) (a b : ℝ) (hab : a<b)
     (h : ∀ x∈Set.Ioo a b, qarA6AnyAt f g x) : ∀ t, g t=g 0 :=
@@ -5479,7 +5479,7 @@ theorem qar_a6_shift_periodic (q : ℝ → ℝ) (c L : ℝ) (hp : Function.Perio
 
 theorem qar_a6_shift_spectrum (q : ℝ → ℝ) (c E L : ℝ) (hL : 0<L)
     (hq : Continuous q) (hp : Function.Periodic q L) :
-    E ∈ SAP.hillRealSpectrum (hq.add continuous_const) ↔ E+c ∈ SAP.hillRealSpectrum hq := by
+    E ∈ SAP.hillRealSpectrum (q := fun t => q t+c) (hq.add continuous_const) ↔ E+c ∈ SAP.hillRealSpectrum hq := by
   rw [SAP.hill_real_spectrum_iff_band
     (SAP.hillPeriodicFrame (fun t => q t+c) E L hL.ne' (hq.add continuous_const) (qar_a6_shift_periodic q c L hp))
     (hq.add continuous_const) (qar_a6_shift_periodic q c L hp) hL,
@@ -5548,6 +5548,7 @@ theorem qar_a6_tail_spectral_iff (q : ℝ → ℝ) : qarA6Tail q ↔
     have hq' : Continuous q := by
       have h := hq.sub (continuous_const : Continuous (fun _ : ℝ => c))
       have he : (fun t => q t+c-c)=q := by funext t; ring
+      change Continuous (fun t => q t+c-c) at h
       rwa [he] at h
     have hp' : Function.Periodic q L := by
       intro t
@@ -5572,7 +5573,7 @@ theorem qar_a6_tail_affine_rigidity (f g : ℝ → ℝ) (S : Set ℝ) (hS : ¬ S
     (h : ∀ x∈S, qarA6Tail (fun t => f t+x*g t)) : ∀ t, g t=g 0 := by
   intro t
   by_contra hn
-  exact hS ((qar_a6_tail_affine_countable f g ⟨t,0,hn⟩).mono h)
+  exact hS ((qar_a6_tail_affine_countable f g ⟨t,0,hn⟩).mono (fun x hx => h x hx))
 
 /-- Arbitrary parameter-dependent constant offsets do not affect this
 rigidity theorem. No smoothness of the offset function is required. -/
@@ -5896,7 +5897,10 @@ theorem qar_a6_real_poly_degree (a : ℕ → ℝ → ℝ) (d : ℕ) (t : ℝ) :
 theorem qar_a6_real_poly_coeff (a : ℕ → ℝ → ℝ) (d k : ℕ) (hk : k≤d) (t : ℝ) :
     (qarA6RealPolynomial a d t).coeff k=a k t := by
   induction d with
-  | zero => have he : k=0 := by omega; subst k; simp [qarA6RealPolynomial]
+  | zero =>
+    have he : k=0 := by omega
+    subst k
+    simp [qarA6RealPolynomial]
   | succ d ih =>
     change (qarA6RealPolynomial a d t+Polynomial.C (a (d+1) t)*Polynomial.X^(d+1)).coeff k=_
     rw [Polynomial.coeff_add,Polynomial.coeff_C_mul]
@@ -6025,7 +6029,7 @@ theorem qar_a6_real_poly_tail_countable_smooth (a : ℕ → ℝ → ℝ) (d : �
     apply qar_a6_real_poly_countable_smooth _ d hd
     · intro i hi
       by_cases hz : i=0
-      · simpa [hz] using (h i hi).add (contDiff_const : SAP.HillSmooth (fun _ : ℝ => (k:ℝ)))
+      · simpa only [hz, if_true] using SAP.hill_smooth_add (h i hi) (SAP.hill_smooth_const (k:ℝ))
       · simpa [hz] using h i hi
     · simpa [ne_of_gt hd] using hn
   apply (Set.countable_iUnion hc).mono
@@ -6046,7 +6050,7 @@ theorem qar_a6_real_poly_top_rigidity (a : ℕ → ℝ → ℝ) (d : ℕ) (hd : 
   have hs := qar_a6_real_poly_tail_samples_smooth a d S hi h
   intro t
   by_contra hn
-  exact hS ((qar_a6_real_poly_tail_countable_smooth a d hd hs ⟨t,0,hn⟩).mono h)
+  exact hS ((qar_a6_real_poly_tail_countable_smooth a d hd hs ⟨t,0,hn⟩).mono (fun x hx => h x hx))
 
 /-- Every positive-degree time coefficient is constant. Constant highest
 coefficients are removed by exact energy translation, not by assuming that
@@ -6324,7 +6328,7 @@ theorem qar_a6_affine_reparam_rigidity (f g : ℝ → ℝ) (F b : ℝ → ℝ)
     (h : ∀ x∈S, qarA6Tail (fun t => f t+F x*g t+b x)) : ∀ t, g t=g 0 := by
   intro t
   by_contra hn
-  exact hS ((qar_a6_affine_reparam_countable f g F b hF ⟨t,0,hn⟩).mono h)
+  exact hS ((qar_a6_affine_reparam_countable f g F b hF ⟨t,0,hn⟩).mono (fun x hx => h x hx))
 
 theorem qar_a6_poly_reparam_countable (a : ℕ → ℝ → ℝ) (d : ℕ) (F b : ℝ → ℝ)
     (hF : ∀ y, {x : ℝ | F x=y}.Countable) (hn : ∃ k, 0<k ∧ k≤d ∧ ∃ t, a k t≠a k 0) :
@@ -6339,7 +6343,7 @@ theorem qar_a6_poly_reparam_rigidity (a : ℕ → ℝ → ℝ) (d : ℕ) (F b : 
     ∀ k, 0<k → k≤d → ∀ t, a k t=a k 0 := by
   intro k hk hkd t
   by_contra hn
-  exact hS ((qar_a6_poly_reparam_countable a d F b hF ⟨k,hk,hkd,t,hn⟩).mono h)
+  exact hS ((qar_a6_poly_reparam_countable a d F b hF ⟨k,hk,hkd,t,hn⟩).mono (fun x hx => h x hx))
 
 theorem qar_a6_real_polynomial_fibers (P : Polynomial ℝ) (hP : 0<P.natDegree) (y : ℝ) :
     {x : ℝ | P.eval x=y}.Finite := by
