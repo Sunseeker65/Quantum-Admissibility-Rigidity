@@ -1145,7 +1145,7 @@ theorem qar_jensen_term_nonneg (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z
       simp
     · apply mul_nonneg
       · have hd : 0 ≤ MeromorphicOn.divisor f (closedBall (0:ℂ) |R|) z := by
-          first | exact AnalyticOnNhd.divisor_nonneg ha z | exact (AnalyticOnNhd.divisor_nonneg ha) z | exact?
+          exact (MeromorphicOn.AnalyticOnNhd.divisor_nonneg ha) z
         exact_mod_cast hd
       · have hzn : 0 < ‖z‖ := norm_pos_iff.mpr hzero
         have hle : ‖z‖ ≤ R := by simpa [mem_closedBall,dist_zero_right,abs_of_pos hR] using hz
@@ -1847,5 +1847,520 @@ theorem qar_sap_theta_three (L : ℝ) (hL : 0<L) (bridge : SAPThetaRepresentatio
     (bridge _ hc0 hp0 hq0) (bridge _ hc1 hp1 hq1) (bridge _ hc2 hp2 hq2)
 
 end ThetaParameterGeometryA2
+
+
+/-! A3 transfer foundation. Selected EBP package T/U local order proofs,
+periodicity and trace rigidity, and FHT leading-coefficient recursion.
+Adapted from the supplied EBP and FHT snapshots. The global finite-gap
+representation, chart reachability and full field equivalence remain open. -/
+section CrossProjectA3
+open Filter Topology Set
+open scoped Topology BigOperators
+
+theorem qar_ebp_t_analytic_factor_order (f h : ℂ → ℂ) (n : ℕ)
+    (hf : AnalyticAt ℂ f 0) (hh : AnalyticAt ℂ h 0) (hn : h 0 ≠ 0)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), f s=s^n*h s) :
+    analyticOrderAt f 0 = (n:ENat) := by
+  apply (hf.analyticOrderAt_eq_natCast).2
+  exact ⟨h,hh,hn,by simpa [smul_eq_mul] using he⟩
+
+theorem qar_ebp_t_analytic_to_meromorphic_order (f : ℂ → ℂ) (n : ℕ)
+    (hf : AnalyticAt ℂ f 0) (ho : analyticOrderAt f 0 = (n:ENat)) :
+    meromorphicOrderAt f 0 = ((n:ℤ):WithTop ℤ) := by
+  rw [hf.meromorphicOrderAt_eq,ho,ENat.map_coe]
+
+theorem qar_ebp_t_analytic_unit_order (f : ℂ → ℂ)
+    (hf : AnalyticAt ℂ f 0) (hn : f 0 ≠ 0) :
+    meromorphicOrderAt f 0 = 0 := by
+  apply (meromorphicOrderAt_eq_int_iff (n := 0) hf.meromorphicAt).2
+  exact ⟨f,hf,hn,by simp⟩
+
+/-- Actual analytic time coordinate: a zero of order n in its derivative
+produces a zero of order n+1 in the centered time map. -/
+theorem qar_ebp_t_time_order_from_derivative (tau : ℂ → ℂ) (n : ℕ)
+    (ht : AnalyticAt ℂ tau 0)
+    (hd : analyticOrderAt (deriv tau) 0 = (n:ENat)) :
+    analyticOrderAt (fun s => tau s-tau 0) 0 = ((n+1:ℕ):ENat) := by
+  calc
+    _ = analyticOrderAt (deriv tau) 0 + 1 := ht.analyticOrderAt_deriv_add_one.symm
+    _ = _ := by simp [hd]
+
+/-- A weighted time derivative, with an analytic nonvanishing denominator,
+determines the time ramification directly from the collision coordinate. -/
+theorem qar_ebp_t_time_order_from_weighted_derivative (W D tau : ℂ → ℂ) (c : ℂ) (n : ℕ)
+    (hW : AnalyticAt ℂ W 0) (hD : AnalyticAt ℂ D 0) (ht : AnalyticAt ℂ tau 0)
+    (hD0 : D 0 ≠ 0) (hc : c ≠ 0)
+    (ho : analyticOrderAt W 0 = (n:ENat))
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), D s*deriv tau s=c*W s) :
+    analyticOrderAt (fun s => tau s-tau 0) 0 = ((n+1:ℕ):ENat) := by
+  obtain ⟨q,hq,hq0,hfac⟩ := (hW.analyticOrderAt_eq_natCast).1 ho
+  let A : ℂ → ℂ := fun s => c*q s/D s
+  have hA : AnalyticAt ℂ A 0 := (analyticAt_const.mul hq).div hD hD0
+  have hA0 : A 0 ≠ 0 := div_ne_zero (mul_ne_zero hc hq0) hD0
+  apply qar_ebp_t_time_order_from_derivative tau n ht
+  apply qar_ebp_t_analytic_factor_order (deriv tau) A n ht.deriv hA hA0
+  filter_upwards [he,hfac,hD.continuousAt.eventually_ne hD0] with s hs hf hn
+  have hf' : W s=s^n*q s := by simpa [smul_eq_mul] using hf
+  rw [hf'] at hs
+  change deriv tau s=s^n*(c*q s/D s)
+  rw [← mul_div_assoc]
+  apply (eq_div_iff hn).2
+  linear_combination hs
+
+/-- The ordinary chart W=s has analytic order one. -/
+theorem qar_ebp_t_ordinary_coordinate_order :
+    analyticOrderAt (fun s : ℂ => s) 0 = (1:ENat) := by
+  apply qar_ebp_t_analytic_factor_order (fun s : ℂ => s) (fun _ : ℂ => 1) 1
+    analyticAt_id analyticAt_const one_ne_zero
+  filter_upwards with s
+  simp
+
+/-- At a stationary collision z=s the conic identities give a genuine
+analytic factor of order two, not just an assigned integer order. -/
+theorem qar_ebp_t_stationary_coordinate_order (g d u0 : ℂ) (u W : ℂ → ℂ)
+    (hg : g ≠ 0) (hd : d ≠ 0) (hu0 : u0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hW : AnalyticAt ℂ W 0)
+    (huv : u 0=u0) (hW0 : W 0=0)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), W s^2=d*(u s-u0)*(u s+u0))
+    (hs : ∀ᶠ s in 𝓝 (0:ℂ), W s+(u s-u0)=2*g*s^2) :
+    analyticOrderAt W 0 = (2:ENat) := by
+  let D : ℂ → ℂ := fun s => W s+d*(u s+u0)
+  let N : ℂ → ℂ := fun s => 2*g*d*(u s+u0)
+  have hD : AnalyticAt ℂ D 0 := hW.add (analyticAt_const.mul (hu.add analyticAt_const))
+  have hN : AnalyticAt ℂ N 0 := analyticAt_const.mul (hu.add analyticAt_const)
+  have hsum : u0+u0 ≠ 0 := by
+    intro h
+    apply hu0
+    linear_combination h/2
+  have hD0 : D 0 ≠ 0 := by
+    change W 0+d*(u 0+u0) ≠ 0
+    rw [hW0,huv,zero_add]
+    exact mul_ne_zero hd hsum
+  have hN0 : N 0 ≠ 0 := by
+    change 2*g*d*(u 0+u0) ≠ 0
+    rw [huv]
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hg) hd) hsum
+  let A : ℂ → ℂ := fun s => N s/D s
+  have hA : AnalyticAt ℂ A 0 := hN.div hD hD0
+  have hA0 : A 0 ≠ 0 := div_ne_zero hN0 hD0
+  apply qar_ebp_t_analytic_factor_order W A 2 hW hA hA0
+  filter_upwards [he,hs,hD.continuousAt.eventually_ne hD0] with s hf hj hn
+  change W s=s^2*(N s/D s)
+  rw [← mul_div_assoc]
+  apply (eq_div_iff hn).2
+  dsimp [D,N]
+  linear_combination hf+d*(u s+u0)*hj
+
+noncomputable def qar_ebp_tCurvePotential (g d C : ℂ) (u W : ℂ → ℂ) : ℂ → ℂ :=
+  fun s => (u s*W s+d*u s^2-2*g*C)/(g*W s)
+
+/-- The curve potential is genuinely meromorphic in the curve chart and
+has order minus the order of W; the numerator is an analytic unit. -/
+theorem qar_ebp_t_curve_potential_order (g d C : ℂ) (u W : ℂ → ℂ) (n : ℕ)
+    (hg : g ≠ 0) (hC : C ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hW : AnalyticAt ℂ W 0)
+    (hW0 : W 0=0) (hc : d*u 0^2=4*g*C)
+    (ho : analyticOrderAt W 0 = (n:ENat)) :
+    MeromorphicAt (qar_ebp_tCurvePotential g d C u W) 0 ∧
+      meromorphicOrderAt (qar_ebp_tCurvePotential g d C u W) 0 = ((-(n:ℤ)):WithTop ℤ) := by
+  let A : ℂ → ℂ := fun s => u s*W s+d*u s^2-2*g*C
+  let D : ℂ → ℂ := fun s => g*W s
+  have hA : AnalyticAt ℂ A 0 :=
+    ((hu.mul hW).add (analyticAt_const.mul (hu.pow 2))).sub analyticAt_const
+  have hG : AnalyticAt ℂ (fun _ : ℂ => g) 0 := analyticAt_const
+  have hD : AnalyticAt ℂ D 0 := hG.mul hW
+  have hAeq : A 0=2*g*C := by
+    change u 0*W 0+d*u 0^2-2*g*C=2*g*C
+    rw [hW0]
+    linear_combination hc
+  have hA0 : A 0 ≠ 0 := by
+    rw [hAeq]
+    exact mul_ne_zero (mul_ne_zero (by norm_num) hg) hC
+  have hAo := qar_ebp_t_analytic_unit_order A hA hA0
+  have hGo := qar_ebp_t_analytic_unit_order (fun _ : ℂ => g) hG hg
+  have hWo := qar_ebp_t_analytic_to_meromorphic_order W n hW ho
+  have hDo : meromorphicOrderAt D 0 = ((n:ℤ):WithTop ℤ) := by
+    change meromorphicOrderAt (fun s => g*W s) 0 = _
+    rw [fun_meromorphicOrderAt_mul hG.meromorphicAt hW.meromorphicAt,hGo,hWo,zero_add]
+  constructor
+  · exact hA.meromorphicAt.fun_div hD.meromorphicAt
+  · change meromorphicOrderAt (fun s => A s/D s) 0 = _
+    have he : (0:WithTop ℤ)-((n:ℤ):WithTop ℤ)=((-(n:ℤ)):WithTop ℤ) := by
+      change ((0-(n:ℤ):ℤ):WithTop ℤ)=((-(n:ℤ)):WithTop ℤ)
+      simp
+    rw [fun_meromorphicOrderAt_div hA.meromorphicAt hD.meromorphicAt,hAo,hDo,he]
+
+/-- The actual order-composition theorem for meromorphic functions gives
+an obstruction to descent through a ramified analytic time map. -/
+theorem qar_ebp_t_ramified_meromorphic_obstruction (V tau : ℂ → ℂ) (k : ℕ) (p : ℤ)
+    (hk : k ≠ 0) (hdiv : ¬ ∃ j : ℤ, j*(k:ℤ) = -p)
+    (ht : AnalyticAt ℂ tau 0)
+    (hto : analyticOrderAt (fun s => tau s-tau 0) 0 = (k:ENat))
+    (hVo : meromorphicOrderAt V 0 = ((-p):WithTop ℤ)) :
+    ¬ ∃ F : ℂ → ℂ, MeromorphicAt F (tau 0) ∧ (F ∘ tau) =ᶠ[𝓝[≠] (0:ℂ)] V := by
+  rintro ⟨F,hF,he⟩
+  have hnc : ¬ Filter.EventuallyConst tau (𝓝 (0:ℂ)) := by
+    intro hc
+    have hh := eventuallyConst_iff_analyticOrderAt_sub_eq_top.mp hc
+    rw [hto] at hh
+    exact ENat.coe_ne_top k hh
+  have hh := hF.meromorphicOrderAt_comp ht hnc
+  rw [meromorphicOrderAt_congr he,hVo,hto] at hh
+  have hmap : ENat.map (Nat.cast : ℕ → ℤ) (k:ENat)=((k:ℤ):WithTop ℤ) := rfl
+  rw [hmap] at hh
+  have hk' : (k:ℤ) ≠ 0 := by exact_mod_cast hk
+  have hk'' : ((k:ℤ):WithTop ℤ) ≠ 0 := by
+    intro h
+    exact hk' (WithTop.coe_injective h)
+  have hfinite : meromorphicOrderAt F (tau 0) ≠ ⊤ := by
+    intro htop
+    rw [htop,WithTop.top_mul hk''] at hh
+    exact WithTop.coe_ne_top hh
+  obtain ⟨j,hj⟩ := WithTop.ne_top_iff_exists.mp hfinite
+  rw [← hj,← WithTop.coe_mul] at hh
+  exact hdiv ⟨j,(WithTop.coe_injective hh).symm⟩
+
+/-- Ordinary collision: explicit analytic chart W=s and the weighted time
+identity imply failure of meromorphic descent. -/
+theorem qar_ebp_t_ordinary_collision_no_meromorphic (g d C : ℂ) (u z tau : ℂ → ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : d ≠ 0) (hu0 : u 0 ≠ 0) (hz0 : z 0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hz : AnalyticAt ℂ z 0) (ht : AnalyticAt ℂ tau 0)
+    (hc : d*u 0^2=4*g*C)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), 2*d*u s^2*z s*deriv tau s=s) :
+    ¬ ∃ F : ℂ → ℂ, MeromorphicAt F (tau 0) ∧
+      (F ∘ tau) =ᶠ[𝓝[≠] (0:ℂ)] qar_ebp_tCurvePotential g d C u (fun s => s) := by
+  let D : ℂ → ℂ := fun s => 2*d*u s^2*z s
+  have hD : AnalyticAt ℂ D 0 := (analyticAt_const.mul (hu.pow 2)).mul hz
+  have hD0 : D 0 ≠ 0 := mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hd)
+    (pow_ne_zero 2 hu0)) hz0
+  have hW : AnalyticAt ℂ (fun s : ℂ => s) 0 := analyticAt_id
+  have hto := qar_ebp_t_time_order_from_weighted_derivative (fun s : ℂ => s) D tau 1 1
+    hW hD ht hD0 one_ne_zero qar_ebp_t_ordinary_coordinate_order (by simpa [D] using he)
+  have hp := (qar_ebp_t_curve_potential_order g d C u (fun s => s) 1 hg hC hu hW rfl hc
+    qar_ebp_t_ordinary_coordinate_order).2
+  apply qar_ebp_t_ramified_meromorphic_obstruction _ tau 2 1 (by norm_num) ?_ ht hto hp
+  rintro ⟨j,hj⟩
+  omega
+
+/-- Stationary collision: z=s, W has order two and the time map order three.
+The exceptional stationary point is not an escape from the analytic no-go. -/
+theorem qar_ebp_t_stationary_collision_no_meromorphic (g d C u0 : ℂ) (u W tau : ℂ → ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : d ≠ 0) (hu0 : u0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hW : AnalyticAt ℂ W 0) (ht : AnalyticAt ℂ tau 0)
+    (huv : u 0=u0) (hW0 : W 0=0) (hc : d*u 0^2=4*g*C)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), W s^2=d*(u s-u0)*(u s+u0))
+    (hs : ∀ᶠ s in 𝓝 (0:ℂ), W s+(u s-u0)=2*g*s^2)
+    (hj : ∀ᶠ s in 𝓝 (0:ℂ), (W s+d*u s)*u s*deriv tau s=2*g*W s) :
+    ¬ ∃ F : ℂ → ℂ, MeromorphicAt F (tau 0) ∧
+      (F ∘ tau) =ᶠ[𝓝[≠] (0:ℂ)] qar_ebp_tCurvePotential g d C u W := by
+  have hWo := qar_ebp_t_stationary_coordinate_order g d u0 u W hg hd hu0 hu hW huv hW0 he hs
+  let D : ℂ → ℂ := fun s => (W s+d*u s)*u s
+  have hD : AnalyticAt ℂ D 0 := (hW.add (analyticAt_const.mul hu)).mul hu
+  have hD0 : D 0 ≠ 0 := by
+    change (W 0+d*u 0)*u 0 ≠ 0
+    rw [hW0,huv,zero_add]
+    exact mul_ne_zero (mul_ne_zero hd hu0) hu0
+  have hto := qar_ebp_t_time_order_from_weighted_derivative W D tau (2*g) 2 hW hD ht hD0
+    (mul_ne_zero (by norm_num) hg) hWo hj
+  have hp := (qar_ebp_t_curve_potential_order g d C u W 2 hg hC hu hW hW0 hc hWo).2
+  apply qar_ebp_t_ramified_meromorphic_obstruction _ tau 3 2 (by norm_num) ?_ ht hto hp
+  rintro ⟨j,hj⟩
+  omega
+
+
+noncomputable def qar_ebp_uTimeD (D V : ℂ → ℂ) : ℕ → ℂ → ℂ
+  | 0 => V
+  | n+1 => fun s => deriv (qar_ebp_uTimeD D V n) s / D s
+
+/-- All iterated time derivatives have the predicted exact pole orders.
+Here D is the derivative of the time map in the chosen curve coordinate. -/
+theorem qar_ebp_u_iterated_time_derivative_order (D V : ℂ → ℂ) (k p : ℤ)
+    (hk : 0 < k) (hp : 0 < p)
+    (hD : MeromorphicAt D 0) (hV : MeromorphicAt V 0)
+    (hDo : meromorphicOrderAt D 0 = ((k-1:ℤ):WithTop ℤ))
+    (hVo : meromorphicOrderAt V 0 = ((-p:ℤ):WithTop ℤ)) (n : ℕ) :
+    MeromorphicAt (qar_ebp_uTimeD D V n) 0 ∧
+      meromorphicOrderAt (qar_ebp_uTimeD D V n) 0 = ((-p-(n:ℤ)*k:ℤ):WithTop ℤ) := by
+  induction n with
+  | zero => simpa [qar_ebp_uTimeD] using And.intro hV hVo
+  | succ n ih =>
+    have hneg : -p-(n:ℤ)*k < 0 := by
+      have h := mul_nonneg (show 0 ≤ (n:ℤ) by positivity) hk.le
+      linarith
+    have hn : ((-p-(n:ℤ)*k:ℤ):ℂ) ≠ 0 := by
+      exact_mod_cast (ne_of_lt hneg)
+    have hder := meromorphicOrderAt_deriv_eq_sub_one
+      (f := qar_ebp_uTimeD D V n) (x := (0:ℂ)) (n := -p-(n:ℤ)*k) hn ih.2
+    have hmd := ih.1.deriv
+    constructor
+    · exact hmd.fun_div hD
+    · change meromorphicOrderAt (fun s => deriv (qar_ebp_uTimeD D V n) s/D s) 0 = _
+      rw [fun_meromorphicOrderAt_div hmd hD,hder,hDo]
+      change (((-p-(n:ℤ)*k-1)-(k-1):ℤ):WithTop ℤ)=_
+      apply congrArg (fun j : ℤ => (j:WithTop ℤ))
+      push_cast
+      ring
+
+/-- A differential monomial indexed by a list of derivative orders. -/
+noncomputable def qar_ebp_uMonomial (D V : ℂ → ℂ) : List ℕ → ℂ → ℂ
+  | [] => fun _ => 1
+  | j::js => fun s => qar_ebp_uTimeD D V j s*qar_ebp_uMonomial D V js s
+
+/-- The pole order of every actual differential monomial is the sum of
+its constituent pole orders, including the empty constant monomial. -/
+theorem qar_ebp_u_differential_monomial_order (D V : ℂ → ℂ) (k p : ℤ)
+    (hk : 0 < k) (hp : 0 < p)
+    (hD : MeromorphicAt D 0) (hV : MeromorphicAt V 0)
+    (hDo : meromorphicOrderAt D 0 = ((k-1:ℤ):WithTop ℤ))
+    (hVo : meromorphicOrderAt V 0 = ((-p:ℤ):WithTop ℤ)) (js : List ℕ) :
+    MeromorphicAt (qar_ebp_uMonomial D V js) 0 ∧
+      meromorphicOrderAt (qar_ebp_uMonomial D V js) 0 =
+        ((-(js.length:ℤ)*p-(js.sum:ℤ)*k:ℤ):WithTop ℤ) := by
+  induction js with
+  | nil =>
+    have h : AnalyticAt ℂ (fun _ : ℂ => (1:ℂ)) 0 := analyticAt_const
+    have ho := qar_ebp_t_analytic_unit_order (fun _ : ℂ => (1:ℂ)) h one_ne_zero
+    constructor
+    · exact h.meromorphicAt
+    · simpa [qar_ebp_uMonomial] using ho
+  | cons j js ih =>
+    obtain ⟨hm,ho⟩ := qar_ebp_u_iterated_time_derivative_order D V k p hk hp hD hV hDo hVo j
+    constructor
+    · exact hm.fun_mul ih.1
+    · change meromorphicOrderAt (fun s => qar_ebp_uTimeD D V j s*qar_ebp_uMonomial D V js s) 0 = _
+      rw [fun_meromorphicOrderAt_mul hm ih.1,ho,ih.2]
+      change (((-p-(j:ℤ)*k)+(-(js.length:ℤ)*p-(js.sum:ℤ)*k):ℤ):WithTop ℤ)=_
+      apply congrArg (fun j : ℤ => (j:WithTop ℤ))
+      simp only [List.length_cons,List.sum_cons,Nat.cast_add,Nat.cast_one]
+      ring
+
+
+noncomputable def qar_fht_lead (q : ℝ) : ℕ → ℝ
+  | 0 => 1
+  | j+1 => ((2*(j:ℝ)+1)/(2*(j:ℝ)+2)) *
+      (q*((j:ℝ)+1)^2-1) * qar_fht_lead q j
+
+theorem qar_fht_lead_step (q : ℝ) (j : ℕ) :
+    qar_fht_lead q (j+1) = ((2*(j:ℝ)+1)/(2*(j:ℝ)+2)) *
+      (q*((j:ℝ)+1)^2-1) * qar_fht_lead q j := rfl
+
+theorem qar_fht_lead_factor_nonzero (j : ℕ) :
+    (2*(j:ℝ)+1)/(2*(j:ℝ)+2) ≠ 0 := by
+  have hj : 0 ≤ (j:ℝ) := Nat.cast_nonneg j
+  exact div_ne_zero (by linarith) (by linarith)
+
+theorem qar_fht_lead_zero_iff (q : ℝ) (n : ℕ) :
+    qar_fht_lead q n = 0 ↔ ∃ j : ℕ, j < n ∧ q*((j:ℝ)+1)^2 = 1 := by
+  induction n with
+  | zero => simp [qar_fht_lead]
+  | succ n ih =>
+    rw [qar_fht_lead_step]
+    constructor
+    · intro h
+      rcases mul_eq_zero.mp h with h | h
+      · rcases mul_eq_zero.mp h with h | h
+        · exact (qar_fht_lead_factor_nonzero n h).elim
+        · exact ⟨n, by omega, by linarith⟩
+      · obtain ⟨j, hj, hq⟩ := ih.mp h
+        exact ⟨j, by omega, hq⟩
+    · rintro ⟨j, hj, hq⟩
+      by_cases he : j = n
+      · subst j
+        have hz : q*((n:ℝ)+1)^2-1 = 0 := by linarith
+        rw [hz, mul_zero, zero_mul]
+      · have hh : j < n := by omega
+        rw [ih.mpr ⟨j, hh, hq⟩, mul_zero]
+
+theorem qar_fht_lead_at_quantized_index (n : ℕ) :
+    qar_fht_lead (1/((n:ℝ)+1)^2) (n+1) = 0 := by
+  apply (qar_fht_lead_zero_iff _ _).2
+  refine ⟨n, by omega, ?_⟩
+  have hn : 0 ≤ (n:ℝ) := Nat.cast_nonneg n
+  have hd : ((n:ℝ)+1)^2 ≠ 0 := by positivity
+  field_simp
+
+theorem qar_fht_lead_before_quantized_index (j n : ℕ) (h : j ≤ n) :
+    qar_fht_lead (1/((n:ℝ)+1)^2) j ≠ 0 := by
+  intro hz
+  obtain ⟨i, hi, he⟩ := (qar_fht_lead_zero_iff _ _).1 hz
+  have hin : i < n := by omega
+  have hc : (i:ℝ) < (n:ℝ) := by exact_mod_cast hin
+  have h0 : 0 ≤ (i:ℝ) := Nat.cast_nonneg i
+  have h1 : 0 ≤ (n:ℝ) := Nat.cast_nonneg n
+  have hd : ((n:ℝ)+1)^2 ≠ 0 := by positivity
+  have he' : ((i:ℝ)+1)^2 = ((n:ℝ)+1)^2 := by
+    calc
+      ((i:ℝ)+1)^2 = ((n:ℝ)+1)^2 * (1/((n:ℝ)+1)^2 * ((i:ℝ)+1)^2) := by field_simp
+      _ = ((n:ℝ)+1)^2 := by rw [he, mul_one]
+  have hp := mul_pos (show 0 < (n:ℝ)-(i:ℝ) by linarith)
+    (show 0 < (n:ℝ)+(i:ℝ)+2 by linarith)
+  nlinarith
+
+
+theorem qar_ebp_n_periodic_attains_extrema (a : ℝ → ℝ) (T : ℝ)
+    (hT : 0 < T) (hp : Function.Periodic a T) (hc : Continuous a) :
+    ∃ s t : ℝ, (∀ x, a s ≤ a x) ∧ (∀ x, a x ≤ a t) := by
+  have hne : (Set.Icc (0:ℝ) T).Nonempty := ⟨0,le_rfl,hT.le⟩
+  obtain ⟨s,_,hs⟩ := isCompact_Icc.exists_isMinOn hne hc.continuousOn
+  obtain ⟨t,_,ht⟩ := isCompact_Icc.exists_isMaxOn hne hc.continuousOn
+  refine ⟨s,t,?_,?_⟩
+  · intro x
+    obtain ⟨y,hy,he⟩ := hp.exists_mem_Ico₀ hT x
+    rw [he]
+    exact hs ⟨hy.1,hy.2.le⟩
+  · intro x
+    obtain ⟨y,hy,he⟩ := hp.exists_mem_Ico₀ hT x
+    rw [he]
+    exact ht ⟨hy.1,hy.2.le⟩
+
+theorem qar_ebp_n_periodic_primitive_nonnegative (F f : ℝ → ℝ) (T : ℝ)
+    (hT : 0 < T) (hp : Function.Periodic F T) (hc : Continuous f)
+    (hd : ∀ t, HasDerivAt F (f t) t) (hn : ∀ t, 0 ≤ f t) : ∀ t, f t=0 := by
+  intro t
+  have hlt : t < t+T := by linarith
+  have hi : (∫ x in t..t+T, f x)=F (t+T)-F t :=
+    intervalIntegral.integral_eq_sub_of_hasDerivAt (fun x _ => hd x)
+      (hc.intervalIntegrable t (t+T))
+  rw [hp t,sub_self] at hi
+  by_contra hne
+  have hpos : 0 < f t := lt_of_le_of_ne (hn t) (Ne.symm hne)
+  have hI := intervalIntegral.integral_pos hlt hc.continuousOn
+    (fun x _ => hn x) ⟨t,⟨le_rfl,hlt.le⟩,hpos⟩
+  rw [hi] at hI
+  exact (lt_irrefl 0) hI
+
+theorem qar_ebp_p_periodic_derivative_profile (f df : ℝ → ℝ) (T : ℝ)
+    (hp : Function.Periodic f T) (hd : ∀ t, HasDerivAt f (df t) t) :
+    Function.Periodic df T := by
+  intro t
+  have hc := (hd (t+T)).comp t ((hasDerivAt_id t).add_const T)
+  have hc' : HasDerivAt (fun x => f (x+T)) (df (t+T)) t := by
+    simpa [Function.comp_def] using hc
+  have he : (fun x => f (x+T)) = f := funext hp
+  rw [he] at hc'
+  exact hc'.unique (hd t)
+
+
+noncomputable def qar_ebp_anomaly (B C l a : ℝ) : ℝ := B*(C^2/a^8-l^2)
+noncomputable def qar_ebp_traceResidual (g B C l L a : ℝ) : ℝ := 12*l+4*L-g*qar_ebp_anomaly B C l a
+
+theorem qar_ebp_anomaly_strict_decrease (B C l a b : ℝ) (hB : 0 < B) (hC : C ≠ 0)
+    (ha : 0 < a) (hab : a < b) : qar_ebp_anomaly B C l b < qar_ebp_anomaly B C l a := by
+  have hb : 0 < b := lt_trans ha hab
+  have hp : a^8 < b^8 := by gcongr
+  have hpos : 0 < C^2 := sq_pos_of_ne_zero hC
+  have hd : C^2/b^8 < C^2/a^8 := by
+    apply (div_lt_div_iff₀ (by positivity : 0 < b^8) (by positivity : 0 < a^8)).2
+    exact mul_lt_mul_of_pos_left hp hpos
+  unfold qar_ebp_anomaly
+  exact mul_lt_mul_of_pos_left (sub_lt_sub_right hd _) hB
+
+theorem qar_ebp_anomaly_injective_positive (B C l a b : ℝ) (hB : B ≠ 0) (hC : C ≠ 0)
+    (ha : 0 < a) (hb : 0 < b) (h : qar_ebp_anomaly B C l a = qar_ebp_anomaly B C l b) : a = b := by
+  rcases lt_trichotomy a b with hab | hab | hab
+  · exfalso
+    rcases lt_or_gt_of_ne hB with hn | hp
+    · have hh := qar_ebp_anomaly_strict_decrease (-B) C l a b (by linarith) hC ha hab
+      have hnEq : qar_ebp_anomaly (-B) C l a = qar_ebp_anomaly (-B) C l b := by
+        calc
+          qar_ebp_anomaly (-B) C l a = -qar_ebp_anomaly B C l a := by unfold qar_ebp_anomaly; ring
+          _ = -qar_ebp_anomaly B C l b := by rw [h]
+          _ = qar_ebp_anomaly (-B) C l b := by unfold qar_ebp_anomaly; ring
+      linarith
+    · exact (ne_of_lt (qar_ebp_anomaly_strict_decrease B C l a b hp hC ha hab)) h.symm
+  · exact hab
+  · exfalso
+    rcases lt_or_gt_of_ne hB with hn | hp
+    · have hh := qar_ebp_anomaly_strict_decrease (-B) C l b a (by linarith) hC hb hab
+      have hnEq : qar_ebp_anomaly (-B) C l a = qar_ebp_anomaly (-B) C l b := by
+        calc
+          qar_ebp_anomaly (-B) C l a = -qar_ebp_anomaly B C l a := by unfold qar_ebp_anomaly; ring
+          _ = -qar_ebp_anomaly B C l b := by rw [h]
+          _ = qar_ebp_anomaly (-B) C l b := by unfold qar_ebp_anomaly; ring
+      linarith
+    · exact (ne_of_lt (qar_ebp_anomaly_strict_decrease B C l b a hp hC hb hab)) h
+
+theorem qar_ebp_two_point_obstruction (g B C l L a b : ℝ) (hg : g ≠ 0) (hB : B ≠ 0)
+    (hC : C ≠ 0) (ha : 0 < a) (hb : 0 < b) (hab : a ≠ b)
+    (h1 : qar_ebp_traceResidual g B C l L a = 0) (h2 : qar_ebp_traceResidual g B C l L b = 0) : False := by
+  unfold qar_ebp_traceResidual at h1 h2
+  have hm : g*qar_ebp_anomaly B C l a = g*qar_ebp_anomaly B C l b := by linarith
+  have he : qar_ebp_anomaly B C l a = qar_ebp_anomaly B C l b := by
+    have hz : g*(qar_ebp_anomaly B C l a-qar_ebp_anomaly B C l b)=0 := by rw [mul_sub, hm, sub_self]
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hg)
+  exact hab (qar_ebp_anomaly_injective_positive B C l a b hB hC ha hb he)
+
+theorem qar_ebp_elliptic_backreaction_obstruction (g B C l L : ℝ) (a : ℝ → ℝ) (s : Set ℝ)
+    (hg : g ≠ 0) (hB : B ≠ 0) (hC : C ≠ 0)
+    (ha : ∀ t ∈ s, 0 < a t)
+    (hv : ∃ t ∈ s, ∃ u ∈ s, a t ≠ a u) :
+    ¬ ∀ t ∈ s, qar_ebp_traceResidual g B C l L (a t) = 0 := by
+  intro h
+  obtain ⟨t, ht, u, hu, htu⟩ := hv
+  exact qar_ebp_two_point_obstruction g B C l L (a t) (a u) hg hB hC (ha t ht) (ha u hu) htu (h t ht) (h u hu)
+
+
+
+/-- A theta-realizable real potential admits a globally meromorphic extension. -/
+theorem qar_theta_global_meromorphic_extension (q : ℝ → ℝ) (h : ThetaRealizable q) :
+    ∃ F : ℂ → ℂ, (∀ p, MeromorphicAt F p) ∧
+      (∀ t : ℝ, F (t:ℂ) = -(q t:ℂ)) := by
+  obtain ⟨f,C,ha,_,_,he⟩ := h
+  exact ⟨thetaPotential f C, qar_theta_actual_meromorphic f C ha, he⟩
+
+/-- The EBP ordinary ramification obstruction rules out a theta potential
+as the descending function in that chart, irrespective of global growth. -/
+theorem qar_ebp_ordinary_excludes_theta (g d C : ℂ) (u z tau f : ℂ → ℂ) (A : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : d ≠ 0) (hu0 : u 0 ≠ 0) (hz0 : z 0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hz : AnalyticAt ℂ z 0) (ht : AnalyticAt ℂ tau 0)
+    (hc : d*u 0^2=4*g*C)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), 2*d*u s^2*z s*deriv tau s=s)
+    (hf : ∀ p, AnalyticAt ℂ f p) :
+    ¬ (thetaPotential f A ∘ tau) =ᶠ[𝓝[≠] (0:ℂ)] qar_ebp_tCurvePotential g d C u (fun s => s) := by
+  intro h
+  exact qar_ebp_t_ordinary_collision_no_meromorphic g d C u z tau hg hC hd hu0 hz0 hu hz ht hc he
+    ⟨thetaPotential f A, qar_theta_actual_meromorphic f A hf (tau 0), h⟩
+
+/-- A terminating FHT leading coefficient selects a reciprocal square. -/
+theorem qar_fht_termination_reciprocal_square (q : ℝ) (n : ℕ)
+    (h : qar_fht_lead q n = 0) : ∃ j : ℕ, j < n ∧ q = 1/((j:ℝ)+1)^2 := by
+  obtain ⟨j,hj,he⟩ := (qar_fht_lead_zero_iff q n).mp h
+  have hj0 : 0 ≤ (j:ℝ) := Nat.cast_nonneg j
+  have hd : ((j:ℝ)+1)^2 ≠ 0 := by positivity
+  exact ⟨j,hj,(eq_div_iff hd).2 he⟩
+
+/-- Conversely a reciprocal-square coupling has a first terminating leading index. -/
+theorem qar_fht_first_termination (j : ℕ) :
+    qar_fht_lead (1/((j:ℝ)+1)^2) (j+1) = 0 ∧
+      ∀ i ≤ j, qar_fht_lead (1/((j:ℝ)+1)^2) i ≠ 0 := by
+  exact ⟨qar_fht_lead_at_quantized_index j, fun i hi => qar_fht_lead_before_quantized_index i j hi⟩
+
+/-- Termination excludes zero and negative coupling. -/
+theorem qar_fht_termination_positive (q : ℝ) (n : ℕ) (h : qar_fht_lead q n = 0) : 0 < q := by
+  obtain ⟨j,_,rfl⟩ := qar_fht_termination_reciprocal_square q n h
+  positivity
+
+/-- All terminating leading couplings are at most one. -/
+theorem qar_fht_termination_le_one (q : ℝ) (n : ℕ) (h : qar_fht_lead q n = 0) : q ≤ 1 := by
+  obtain ⟨j,_,rfl⟩ := qar_fht_termination_reciprocal_square q n h
+  have hj : 0 ≤ (j:ℝ) := Nat.cast_nonneg j
+  apply (div_le_iff₀ (by positivity : 0 < ((j:ℝ)+1)^2)).2
+  nlinarith [sq_nonneg (j:ℝ)]
+
+/-- Stationary collisions also exclude descent of any entire-theta potential. -/
+theorem qar_ebp_stationary_excludes_theta (g d C u0 : ℂ) (u W tau f : ℂ → ℂ) (A : ℂ)
+    (hg : g ≠ 0) (hC : C ≠ 0) (hd : d ≠ 0) (hu0 : u0 ≠ 0)
+    (hu : AnalyticAt ℂ u 0) (hW : AnalyticAt ℂ W 0) (ht : AnalyticAt ℂ tau 0)
+    (huv : u 0=u0) (hW0 : W 0=0) (hc : d*u 0^2=4*g*C)
+    (he : ∀ᶠ s in 𝓝 (0:ℂ), W s^2=d*(u s-u0)*(u s+u0))
+    (hs : ∀ᶠ s in 𝓝 (0:ℂ), W s+(u s-u0)=2*g*s^2)
+    (hj : ∀ᶠ s in 𝓝 (0:ℂ), (W s+d*u s)*u s*deriv tau s=2*g*W s)
+    (hf : ∀ p, AnalyticAt ℂ f p) :
+    ¬ (thetaPotential f A ∘ tau) =ᶠ[𝓝[≠] (0:ℂ)] qar_ebp_tCurvePotential g d C u W := by
+  intro h
+  exact qar_ebp_t_stationary_collision_no_meromorphic g d C u0 u W tau hg hC hd hu0 hu hW ht huv hW0 hc he hs hj
+    ⟨thetaPotential f A, qar_theta_actual_meromorphic f A hf (tau 0), h⟩
+
+end CrossProjectA3
 
 end QAR
