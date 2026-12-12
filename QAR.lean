@@ -4848,11 +4848,11 @@ theorem qar_a5_primitive_coeff (c : ℕ → ℂ) (n i : ℕ) (hi : i<n) :
   unfold qarA5Primitive
   rw [Polynomial.finsetSum_coeff]
   rw [Finset.sum_eq_single i]
-  · rw [mul_assoc, Polynomial.coeff_C_mul, Polynomial.coeff_C_mul]
+  · rw [Polynomial.coeff_C_mul]
     simp
   · intro j hj hji
     have hne : i+1≠j+1 := by omega
-    rw [mul_assoc, Polynomial.coeff_C_mul, Polynomial.coeff_C_mul]
+    rw [Polynomial.coeff_C_mul]
     simp [Polynomial.coeff_X_pow,hne,Ne.symm hne]
   · intro h
     exact (h (Finset.mem_range.mpr hi)).elim
