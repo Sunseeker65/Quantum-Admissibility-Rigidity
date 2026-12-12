@@ -21,8 +21,8 @@ The analytic obligations are explicitly represented by `PoleModel`:
 
 The intended analytic instantiation uses meromorphic continuations of
 finite-gap Schrödinger potentials, normalized double-pole coefficients,
-finite-order theta functions and Hadamard factorization. That instantiation,
-its SAP transfer, and its physical interpretation are NOT proved by this file.
+finite-order theta functions and Hadamard factorization. The theta-realization class is treated explicitly below. General finite-gap
+theta realization from SAP admissibility remains an open formal obligation.
 All theorems below are conditional only on their displayed hypotheses.
 No additional axioms, opaque proofs, sorry, or admitted lemmas are used.
 -/
@@ -741,5 +741,1099 @@ theorem meromorphic_three_divisors (v0 v1 v2 : ℂ → ℂ) (r : ℝ)
     (meromorphic_affine_germs v0 v1 v2 r hm0 hm1 hm2 e he hreal)
 
 end ActualMeromorphicTransfer
+
+
+/-! ## QAR-A2: entire-function division and quadratic-growth rigidity.
+
+This block constructs the local analytic factors and their actual derivatives,
+removes common zeros of entire functions, and studies the logarithm of the
+zero-free quotient. The finite-gap-to-theta existence theorem is a separate
+obligation. No theorem below assumes that existence without naming it.
+-/
+section EntireDivisorA2
+open Filter Topology Set
+
+/-- A nonzero entire function cannot have an identically zero germ. -/
+theorem qar_entire_order_finite (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (h0 : f 0 ≠ 0) (p : ℂ) : analyticOrderAt f p ≠ ⊤ := by
+  intro ht
+  have he : f =ᶠ[𝓝 p] (fun _ => (0 : ℂ)) := analyticOrderAt_eq_top.mp ht
+  have hh := SAP.hill_entire_eq_of_local_eq f (fun _ => (0:ℂ)) p hf
+    (fun _ => analyticAt_const) he
+  exact h0 (congrFun hh 0)
+
+/-- Genuine analytic factorization at every complex point. -/
+theorem qar_entire_local_factor (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (h0 : f 0 ≠ 0) (p : ℂ) :
+    ∃ u : ℂ → ℂ, AnalyticAt ℂ u p ∧ u p ≠ 0 ∧
+      f =ᶠ[𝓝 p] (fun z => (z-p)^(analyticOrderNatAt f p) * u z) := by
+  have hn := qar_entire_order_finite f hf h0 p
+  have hcast : analyticOrderAt f p = (analyticOrderNatAt f p : ℕ∞) :=
+    (Nat.cast_analyticOrderNatAt hn).symm
+  obtain ⟨u,hu,hun,he⟩ := ((hf p).analyticOrderAt_eq_natCast).1 hcast
+  exact ⟨u,hu,hun,by simpa only [smul_eq_mul] using he⟩
+
+/-- Nonzero entire functions have isolated zeros, including a nonzero centre. -/
+theorem qar_entire_punctured_nonzero (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (h0 : f 0 ≠ 0) (p : ℂ) : ∀ᶠ z in 𝓝[≠] p, f z ≠ 0 := by
+  obtain ⟨u,hu,hun,he⟩ := qar_entire_local_factor f hf h0 p
+  filter_upwards [he.filter_mono nhdsWithin_le_nhds,
+    (hu.continuousAt.eventually_ne hun).filter_mono nhdsWithin_le_nhds,
+    self_mem_nhdsWithin] with z hz hzu hzp
+  have hne : z ≠ p := hzp
+  rw [hz]
+  exact mul_ne_zero (pow_ne_zero _ (sub_ne_zero.mpr hne)) hzu
+
+/-- The local order is zero precisely at regular nonzero values. -/
+theorem qar_entire_order_zero_iff (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (h0 : f 0 ≠ 0) (p : ℂ) : analyticOrderNatAt f p = 0 ↔ f p ≠ 0 := by
+  have hc : (analyticOrderNatAt f p : ℕ∞) = analyticOrderAt f p :=
+    Nat.cast_analyticOrderNatAt (qar_entire_order_finite f hf h0 p)
+  constructor
+  · intro h
+    have hz : analyticOrderAt f p = 0 := by simpa [h] using hc.symm
+    exact ((hf p).analyticOrderAt_eq_zero).1 hz
+  · intro h
+    have hz := ((hf p).analyticOrderAt_eq_zero).2 h
+    rw [← hc] at hz
+    exact_mod_cast hz
+
+/-- The removable local quotient when the two entire divisors agree. -/
+theorem qar_common_order_local_quotient (f g : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hf0 : f 0 ≠ 0) (hg0 : g 0 ≠ 0) (p : ℂ)
+    (hm : analyticOrderNatAt f p = analyticOrderNatAt g p) :
+    ∃ U : ℂ → ℂ, AnalyticAt ℂ U p ∧ U p ≠ 0 ∧
+      g =ᶠ[𝓝 p] (fun z => f z * U z) := by
+  obtain ⟨u,hu,hun,he⟩ := qar_entire_local_factor f hf hf0 p
+  obtain ⟨v,hv,hvn,hvfac⟩ := qar_entire_local_factor g hg hg0 p
+  refine ⟨fun z => v z/u z,hv.div hu hun,div_ne_zero hvn hun,?_⟩
+  filter_upwards [he,hvfac,hu.continuousAt.eventually_ne hun] with z hz hz' hzu
+  rw [hz',hz,← hm]
+  field_simp [hzu]
+
+/-- The analytic quotient is globally single-valued and never zero. The
+values at common zeros are obtained from the analytic factors, not from
+field division at zero. -/
+theorem qar_common_order_entire_quotient (f g : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hf0 : f 0 ≠ 0) (hg0 : g 0 ≠ 0)
+    (hm : ∀ p, analyticOrderNatAt f p = analyticOrderNatAt g p) :
+    ∃ U : ℂ → ℂ, (∀ z, AnalyticAt ℂ U z) ∧ (∀ z, U z ≠ 0) ∧
+      ∀ z, g z = f z * U z := by
+  classical
+  choose V hV hn he using fun p => qar_common_order_local_quotient f g hf hg hf0 hg0 p (hm p)
+  refine ⟨fun z => V z z,?_,hn,fun z => (he z).self_of_nhds⟩
+  intro p
+  apply (hV p).congr
+  have hi : ∀ᶠ z in 𝓝 p, z = p ∨ f z ≠ 0 := by
+    have hh := qar_entire_punctured_nonzero f hf hf0 p
+    rw [eventually_nhdsWithin_iff] at hh
+    filter_upwards [hh] with z hz
+    by_cases h : z=p
+    · exact Or.inl h
+    · exact Or.inr (hz h)
+  filter_upwards [hi,he p] with z hz hz'
+  rcases hz with h|h
+  · subst z
+    rfl
+  · exact mul_left_cancel₀ h (hz'.symm.trans (he z).self_of_nhds)
+
+/-- Uniqueness of the analytic quotient at the cancelled zeros as well. -/
+theorem qar_entire_quotient_unique (f g U V : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hf0 : f 0 ≠ 0)
+    (hU : ∀ z, AnalyticAt ℂ U z) (hV : ∀ z, AnalyticAt ℂ V z)
+    (hu : ∀ z, g z = f z * U z) (hv : ∀ z, g z = f z * V z) : U = V := by
+  apply SAP.hill_entire_cancel_nonzero f U V 0 (hf 0).continuousAt hf0 hU hV
+  intro z
+  exact (hu z).symm.trans (hv z)
+
+/-- Entire quotient nonzero at every point, independently of the chosen factors. -/
+theorem qar_entire_quotient_nonzero (f g U : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hf0 : f 0 ≠ 0) (hg0 : g 0 ≠ 0)
+    (hm : ∀ p, analyticOrderNatAt f p = analyticOrderNatAt g p)
+    (hU : ∀ z, AnalyticAt ℂ U z) (he : ∀ z, g z = f z * U z) :
+    ∀ z, U z ≠ 0 := by
+  obtain ⟨V,hV,hn,hv⟩ := qar_common_order_entire_quotient f g hf hg hf0 hg0 hm
+  rw [qar_entire_quotient_unique f g U V hf hf0 hU hV he hv]
+  exact hn
+
+/-- Compact sets contain only finitely many zeros of a nonzero entire function. -/
+theorem qar_entire_zeros_compact_finite (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (h0 : f 0 ≠ 0) (K : Set ℂ) (hK : IsCompact K) :
+    {z ∈ K | f z = 0}.Finite := by
+  let S := {z : ℂ | f z ≠ 0}
+  have hs : S ∈ Filter.codiscreteWithin K := by
+    apply codiscreteWithin_iff_locallyFiniteComplementWithin.mpr
+    intro z _
+    have hm : S ∈ 𝓝[≠] z := qar_entire_punctured_nonzero f hf h0 z
+    obtain ⟨U,hU,hsub⟩ := mem_nhdsWithin_iff_exists_mem_nhds_inter.mp hm
+    refine ⟨U,hU,(Set.finite_singleton z).subset ?_⟩
+    intro x hx
+    by_contra hn
+    exact hx.2.2 (hsub ⟨hx.1,hn⟩)
+  have hfin := hK.finite_sdiff_of_mem_codiscreteWithin hs
+  convert hfin using 1
+  ext z
+  simp [S]
+
+/-- Cofinal circles avoiding the zeros of a given entire function. -/
+theorem qar_entire_zero_free_circles (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (h0 : f 0 ≠ 0) (M : ℝ) :
+    ∃ R : ℝ, max 1 M ≤ R ∧ ∀ z : ℂ, ‖z‖ = R → f z ≠ 0 := by
+  classical
+  let B := max 1 M
+  let Z := {z ∈ Metric.closedBall (0:ℂ) (B+1) | f z = 0}
+  have hZ : Z.Finite := qar_entire_zeros_compact_finite f hf h0 _ (by first | exact Metric.isCompact_closedBall | exact isCompact_closedBall)
+  have hfin : (Norm.norm '' Z : Set ℝ).Finite := hZ.image _
+  have hlt : B < B+1 := by linarith
+  have hinf : (Set.Ioo B (B+1)).Infinite := by
+    first | exact Set.Ioo_infinite hlt | exact Set.infinite_Ioo hlt | exact?
+  have hnot : ¬ Set.Ioo B (B+1) ⊆ Norm.norm '' Z := fun hs => hinf (hfin.subset hs)
+  obtain ⟨R,hR,hnotR⟩ := Set.not_subset.mp hnot
+  refine ⟨R,hR.1.le,?_⟩
+  intro z hz hzero
+  apply hnotR
+  refine ⟨z,?_,hz⟩
+  exact ⟨by simpa [Metric.mem_closedBall,dist_zero_right,hz] using hR.2.le,hzero⟩
+
+end EntireDivisorA2
+
+section ActualThetaA2
+open Filter Topology Set
+
+/-- The logarithmic jet of an entire theta function, using its actual
+complex derivatives. -/
+noncomputable def actualLogJet (f : ℂ → ℂ) (z : ℂ) : ℂ :=
+  logJet (f z) (deriv f z) (deriv (deriv f) z)
+
+noncomputable def thetaPotential (f : ℂ → ℂ) (C : ℂ) (z : ℂ) : ℂ :=
+  -2 * actualLogJet f z + C
+
+theorem qar_actual_logJet_analytic (f : ℂ → ℂ) (p : ℂ)
+    (hf : AnalyticAt ℂ f p) (hn : f p ≠ 0) :
+    AnalyticAt ℂ (actualLogJet f) p := by
+  unfold actualLogJet logJet
+  exact (hf.deriv.deriv.div hf hn).sub ((hf.deriv.div hf hn).pow 2)
+
+theorem qar_actual_logJet_product (f g : ℂ → ℂ) (p : ℂ)
+    (hf : AnalyticAt ℂ f p) (hg : AnalyticAt ℂ g p)
+    (hnf : f p ≠ 0) (hng : g p ≠ 0) :
+    actualLogJet (fun z => f z*g z) p = actualLogJet f p + actualLogJet g p := by
+  have h1 : deriv (fun z => f z*g z) p = deriv f p*g p+f p*deriv g p :=
+    (hf.differentiableAt.hasDerivAt.mul hg.differentiableAt.hasDerivAt).deriv
+  have he : deriv (fun z => f z*g z) =ᶠ[𝓝 p]
+      (fun z => deriv f z*g z+f z*deriv g z) := by
+    filter_upwards [(Complex.analyticAt_iff_eventually_differentiableAt).1 hf,
+      (Complex.analyticAt_iff_eventually_differentiableAt).1 hg] with z hz hw
+    exact (hz.hasDerivAt.mul hw.hasDerivAt).deriv
+  have h2 := ((hf.deriv.differentiableAt.hasDerivAt.mul hg.differentiableAt.hasDerivAt).add
+      (hf.differentiableAt.hasDerivAt.mul hg.deriv.differentiableAt.hasDerivAt)).deriv
+  have h2' : deriv (deriv (fun z => f z*g z)) p =
+      deriv (deriv f) p*g p+2*deriv f p*deriv g p+f p*deriv (deriv g) p := by
+    rw [he.deriv_eq,h2]
+    ring
+  unfold actualLogJet
+  rw [h1,h2']
+  exact logJet_product _ _ _ _ _ _ hnf hng
+
+/-- Actual first monomial jet away from the centre. -/
+theorem qar_monomial_first_jet (p z : ℂ) (n : ℕ) (hz : z ≠ p) :
+    HasDerivAt (fun w : ℂ => (w-p)^n) ((n:ℂ)*(z-p)^n/(z-p)) z := by
+  have h := ((hasDerivAt_id z).sub_const p).pow n
+  apply h.congr_deriv
+  cases n with
+  | zero => simp
+  | succ n =>
+    simp only [Nat.succ_sub_one, id_eq, mul_one, pow_succ]
+    field_simp [sub_ne_zero.mpr hz] <;> ring
+
+/-- Actual logarithmic derivative of a monomial, including order zero. -/
+theorem qar_monomial_log_deriv (p z : ℂ) (n : ℕ) (hz : z ≠ p) :
+    deriv (fun w : ℂ => (w-p)^n) z / (z-p)^n = (n:ℂ)/(z-p) := by
+  rw [(qar_monomial_first_jet p z n hz).deriv]
+  field_simp [sub_ne_zero.mpr hz,pow_ne_zero n (sub_ne_zero.mpr hz)]
+
+/-- Differentiate the logarithmic derivative of a monomial without choosing
+any branch of the logarithm. -/
+theorem qar_monomial_actual_logJet (p z : ℂ) (n : ℕ) (hz : z ≠ p) :
+    actualLogJet (fun w : ℂ => (w-p)^n) z = -(n:ℂ)/(z-p)^2 := by
+  let f : ℂ → ℂ := fun w => (w-p)^n
+  have ha : AnalyticAt ℂ f z := (analyticAt_id.sub analyticAt_const).pow n
+  have hn : f z ≠ 0 := pow_ne_zero n (sub_ne_zero.mpr hz)
+  have he : (fun w => deriv f w/f w) =ᶠ[𝓝 z] (fun w => (n:ℂ)/(w-p)) := by
+    filter_upwards [isOpen_ne.mem_nhds hz] with w hw
+    exact qar_monomial_log_deriv p w n hw
+  have h1 := logJet_hasDerivAt f (deriv f) z (deriv (deriv f) z)
+    ha.differentiableAt.hasDerivAt ha.deriv.differentiableAt.hasDerivAt hn
+  have h2 := (hasDerivAt_const z (n:ℂ)).div ((hasDerivAt_id z).sub_const p) (sub_ne_zero.mpr hz)
+  have h2' : HasDerivAt (fun w : ℂ => (n:ℂ)/(w-p)) (-(n:ℂ)/(z-p)^2) z := by
+    convert h2 using 1 <;> simp
+  exact (h1.congr_of_eventuallyEq he.symm).unique h2'
+
+/-- The actual second logarithmic derivative respects equality of analytic germs. -/
+theorem qar_actual_logJet_congr {f g : ℂ → ℂ} {p : ℂ}
+    (he : f =ᶠ[𝓝 p] g) : actualLogJet f =ᶠ[𝓝 p] actualLogJet g := by
+  filter_upwards [he,he.deriv,he.deriv.deriv] with z h0 h1 h2
+  simp only [actualLogJet,h0,h1,h2]
+
+/-- The full local Laurent form is derived from the actual analytic function
+and its analytic order. There is no simple-pole remainder. -/
+theorem qar_theta_actual_local_form (f : ℂ → ℂ) (C p : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (h0 : f 0 ≠ 0) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R p ∧
+      thetaPotential f C =ᶠ[𝓝[≠] p]
+        (fun z => 2*(analyticOrderNatAt f p:ℂ)/(z-p)^2+R z) := by
+  obtain ⟨u,hu,hn,he⟩ := qar_entire_local_factor f hf h0 p
+  let n := analyticOrderNatAt f p
+  let m : ℂ → ℂ := fun z => (z-p)^n
+  refine ⟨fun z => -2*actualLogJet u z+C,?_,?_⟩
+  · exact (analyticAt_const.mul (qar_actual_logJet_analytic u p hu hn)).add analyticAt_const
+  · have he' : f =ᶠ[𝓝 p] (fun z => m z*u z) := he
+    have hjet := qar_actual_logJet_congr he'
+    have hua : ∀ᶠ z in 𝓝 p, AnalyticAt ℂ u z := by
+      first | exact hu.eventually_analyticAt | exact?
+    filter_upwards [hjet.filter_mono nhdsWithin_le_nhds,
+      hua.filter_mono nhdsWithin_le_nhds,
+      (hu.continuousAt.eventually_ne hn).filter_mono nhdsWithin_le_nhds,
+      self_mem_nhdsWithin] with z hz hzu hnu hzp
+    have hne : z ≠ p := hzp
+    have hm : AnalyticAt ℂ m z := (analyticAt_id.sub analyticAt_const).pow n
+    have hmn : m z ≠ 0 := pow_ne_zero n (sub_ne_zero.mpr hne)
+    unfold thetaPotential
+    rw [hz,qar_actual_logJet_product m u z hm hzu hmn hnu]
+    have hh : actualLogJet m z = -(n:ℂ)/(z-p)^2 := qar_monomial_actual_logJet p z n hne
+    rw [hh]
+    change -2*(-(n:ℂ)/(z-p)^2+actualLogJet u z)+C = _
+    ring
+
+/-- Actual principal part from the analytic order, with all derivatives constructed. -/
+theorem qar_theta_actual_principalPart (f : ℂ → ℂ) (C p : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (h0 : f 0 ≠ 0) :
+    PrincipalPart (thetaPotential f C) p (2*(analyticOrderNatAt f p:ℂ)) := by
+  obtain ⟨R,hR,he⟩ := qar_theta_actual_local_form f C p hf h0
+  exact principalPart_local_form hR.continuousAt he
+
+/-- The actual theta potential is meromorphic everywhere. -/
+theorem qar_theta_actual_meromorphic (f : ℂ → ℂ) (C : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (p : ℂ) : MeromorphicAt (thetaPotential f C) p := by
+  unfold thetaPotential actualLogJet logJet
+  exact ((analyticAt_const.meromorphicAt.mul
+    (((hf p).deriv.deriv.meromorphicAt.div (hf p).meromorphicAt).sub
+      (((hf p).deriv.meromorphicAt.div (hf p).meromorphicAt).pow 2))).add
+      analyticAt_const.meromorphicAt)
+
+/-- Equality of actual local Laurent coefficients for irrational affine triples. -/
+theorem qar_theta_actual_three_orders (f0 f1 f2 : ℂ → ℂ) (C0 C1 C2 : ℂ)
+    (h0 : ∀ z, AnalyticAt ℂ f0 z) (h1 : ∀ z, AnalyticAt ℂ f1 z)
+    (h2 : ∀ z, AnalyticAt ℂ f2 z) (hn0 : f0 0 ≠ 0) (hn1 : f1 0 ≠ 0) (hn2 : f2 0 ≠ 0)
+    (r : ℝ) (hr : NoIntRatio r) (e : ℝ) (he : 0 < e)
+    (hreal : ∀ t ∈ Set.Ioo 0 e, thetaPotential f2 C2 (t:ℂ) =
+       (1-(r:ℂ))*thetaPotential f0 C0 (t:ℂ)+(r:ℂ)*thetaPotential f1 C1 (t:ℂ)) :
+    (∀ p, analyticOrderNatAt f0 p = analyticOrderNatAt f1 p) ∧
+    (∀ p, analyticOrderNatAt f1 p = analyticOrderNatAt f2 p) := by
+  have hg := meromorphic_affine_germs (thetaPotential f0 C0) (thetaPotential f1 C1)
+    (thetaPotential f2 C2) r (qar_theta_actual_meromorphic f0 C0 h0)
+    (qar_theta_actual_meromorphic f1 C1 h1) (qar_theta_actual_meromorphic f2 C2 h2) e he hreal
+  have hh (p : ℂ) := principalPart_three_multiplicities (thetaPotential f0 C0)
+    (thetaPotential f1 C1) (thetaPotential f2 C2) p r hr
+    (analyticOrderNatAt f0 p : ℤ) (analyticOrderNatAt f1 p : ℤ) (analyticOrderNatAt f2 p : ℤ)
+    (by simpa using qar_theta_actual_principalPart f0 C0 p h0 hn0)
+    (by simpa using qar_theta_actual_principalPart f1 C1 p h1 hn1)
+    (by simpa using qar_theta_actual_principalPart f2 C2 p h2 hn2) (hg p)
+  exact ⟨fun p => by exact_mod_cast (hh p).1,fun p => by exact_mod_cast (hh p).2⟩
+
+end ActualThetaA2
+
+section EntireLogarithmA2
+open Filter Topology Set
+
+/-- A continuous lift through the exponential is automatically holomorphic
+when the lifted function is holomorphic. Use the actual local inverse of exp. -/
+theorem qar_continuous_log_analytic (U H : ℂ → ℂ)
+    (hU : ∀ z, AnalyticAt ℂ U z) (hH : Continuous H)
+    (he : ∀ z, Complex.exp (H z) = U z) : ∀ z, AnalyticAt ℂ H z := by
+  have hd : Differentiable ℂ H := by
+    intro z
+    have hE := Complex.hasStrictDerivAt_exp (H z)
+    let A := hE.localInverse Complex.exp (Complex.exp (H z)) (H z) (Complex.exp_ne_zero _)
+    have hA : HasStrictDerivAt A (Complex.exp (H z))⁻¹ (Complex.exp (H z)) :=
+      hE.to_localInverse (Complex.exp_ne_zero _)
+    have ha : ∀ᶠ w in 𝓝 (H z), A (Complex.exp w) = w :=
+      hE.eventually_left_inverse (Complex.exp_ne_zero _)
+    have hb : (fun w => A (U w)) =ᶠ[𝓝 z] H := by
+      have hch : ContinuousAt H z := hH.continuousAt
+      have ht := hch ha
+      filter_upwards [ht] with w hw
+      simpa only [he] using hw
+    have hc : DifferentiableAt ℂ A (U z) := by
+      rw [← he z]
+      exact hA.hasDerivAt.differentiableAt
+    exact ((hc.comp z (hU z).differentiableAt).hasDerivAt.congr_of_eventuallyEq hb.symm).differentiableAt
+  exact hd.analyticAt
+
+/-- Global holomorphic logarithm of an arbitrary zero-free entire function. -/
+theorem qar_zero_free_entire_log (U : ℂ → ℂ) (hU : ∀ z, AnalyticAt ℂ U z)
+    (hn : ∀ z, U z ≠ 0) :
+    ∃ H : ℂ → ℂ, (∀ z, AnalyticAt ℂ H z) ∧ ∀ z, Complex.exp (H z) = U z := by
+  have hc : Continuous U := continuous_iff_continuousAt.mpr fun z => (hU z).continuousAt
+  have hsc : IsSimplyConnected (Set.univ : Set ℂ) := by
+    change SimplyConnectedSpace (Set.univ : Set ℂ)
+    letI : ContractibleSpace (Set.univ : Set ℂ) :=
+      (convex_univ : Convex ℝ (Set.univ : Set ℂ)).contractibleSpace Set.nonempty_univ
+    exact SimplyConnectedSpace.ofContractible
+  have hzero : (0:ℂ) ∉ U '' (Set.univ : Set ℂ) := by
+    rintro ⟨z,_,hz⟩
+    exact hn z hz
+  obtain ⟨H,hH,he⟩ := Complex.exists_continuousOn_eqOn_exp_comp hsc isOpen_univ hc.continuousOn hzero
+  have hH' : Continuous H := continuousOn_univ.mp hH
+  have he' : ∀ z, Complex.exp (H z) = U z := fun z => he (Set.mem_univ z)
+  exact ⟨H,qar_continuous_log_analytic U H hU hH' he',he'⟩
+
+/-- Equal entire divisors admit a globally holomorphic logarithmic ratio. -/
+theorem qar_common_order_log_ratio (f g : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hf0 : f 0 ≠ 0) (hg0 : g 0 ≠ 0)
+    (hm : ∀ p, analyticOrderNatAt f p = analyticOrderNatAt g p) :
+    ∃ H : ℂ → ℂ, (∀ z, AnalyticAt ℂ H z) ∧ ∀ z, g z = f z * Complex.exp (H z) := by
+  obtain ⟨U,hU,hn,he⟩ := qar_common_order_entire_quotient f g hf hg hf0 hg0 hm
+  obtain ⟨H,hH,hExp⟩ := qar_zero_free_entire_log U hU hn
+  exact ⟨H,hH,fun z => by rw [hExp z]; exact he z⟩
+
+/-- The exact real part of the logarithmic ratio. -/
+theorem qar_log_ratio_real (f g H : ℂ → ℂ) (z : ℂ)
+    (he : g z = f z * Complex.exp (H z)) (hn : f z ≠ 0) :
+    (H z).re = Real.log ‖g z‖ - Real.log ‖f z‖ := by
+  rw [he,norm_mul,Complex.norm_exp,Real.log_mul (norm_ne_zero_iff.mpr hn) (Real.exp_ne_zero _),Real.log_exp]
+  ring
+
+end EntireLogarithmA2
+
+section EntireGrowthA2
+open Filter Topology Set Metric Polynomial
+
+/-- Exact quadratic exponential type. This is the growth needed for the
+one-dimensional restriction of a Riemann theta function. -/
+def QuadraticEntireGrowth (f : ℂ → ℂ) : Prop :=
+  ∃ C : ℝ, 0 ≤ C ∧ ∀ z, ‖f z‖ ≤ Real.exp (C*(1+‖z‖^2))
+
+theorem qar_quadratic_log_bound (f : ℂ → ℂ) (C : ℝ) (hC : 0 ≤ C)
+    (hg : ∀ z, ‖f z‖ ≤ Real.exp (C*(1+‖z‖^2))) (z : ℂ) :
+    Real.log ‖f z‖ ≤ C*(1+‖z‖^2) := by
+  by_cases hz : f z=0
+  · simp [hz]
+    positivity
+  · exact (Real.log_le_iff_le_exp (norm_pos_iff.mpr hz)).2 (hg z)
+
+/-- Nonnegative Jensen contribution for an entire function on a positive-radius disk. -/
+theorem qar_jensen_term_nonneg (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (hf0 : f 0 ≠ 0) (R : ℝ) (hR : 0 < R) (z : ℂ) :
+    0 ≤ (MeromorphicOn.divisor f (closedBall (0:ℂ) |R|) z : ℝ) *
+      Real.log (R * ‖(0:ℂ)-z‖⁻¹) := by
+  have ha : AnalyticOnNhd ℂ f (closedBall (0:ℂ) |R|) := fun x _ => hf x
+  by_cases hz : z ∈ closedBall (0:ℂ) |R|
+  · by_cases hzero : z=0
+    · subst z
+      rw [ha.divisor_apply (by simp),((hf 0).analyticOrderAt_eq_zero).2 hf0]
+      simp
+    · apply mul_nonneg
+      · exact_mod_cast ha.divisor_nonneg z
+      · have hzn : 0 < ‖z‖ := norm_pos_iff.mpr hzero
+        have hle : ‖z‖ ≤ R := by simpa [mem_closedBall,dist_zero_right,abs_of_pos hR] using hz
+        apply Real.log_nonneg
+        rw [zero_sub,norm_neg,← div_eq_mul_inv,le_div_iff₀ hzn]
+        simpa using hle
+  · rw [Function.locallyFinsuppWithin.apply_eq_zero_of_notMem _ hz]
+    simp
+
+/-- Jensen lower bound for the actual circle mean; no lower bound on pointwise
+modulus of theta is postulated. -/
+theorem qar_jensen_log_lower (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (hf0 : f 0 ≠ 0) (R : ℝ) (hR : 0 < R) :
+    Real.log ‖f 0‖ ≤ Real.circleAverage (fun z => Real.log ‖f z‖) 0 R := by
+  have ha : AnalyticOnNhd ℂ f (closedBall (0:ℂ) |R|) := fun z _ => hf z
+  rw [ha.circleAverage_log_norm hf0]
+  have hsum : 0 ≤ ∑ᶠ z : ℂ, (MeromorphicOn.divisor f (closedBall (0:ℂ) |R|) z : ℝ) *
+      Real.log (R * ‖(0:ℂ)-z‖⁻¹) := by
+    exact finsum_nonneg (fun z => qar_jensen_term_nonneg f hf hf0 R hR z)
+  linarith
+
+/-- A useful two-sided boundary estimate for logarithmic ratios. -/
+theorem qar_abs_log_difference (a b M : ℝ) (ha : a ≤ M) (hb : b ≤ M) :
+    |a-b| ≤ 2*M-a-b := by
+  rw [abs_le]
+  constructor <;> linarith
+
+/-- Integrability of the logarithm of the modulus follows from analyticity,
+even on circles that contain zeros. -/
+theorem qar_entire_log_circleIntegrable (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt ℂ f z)
+    (R : ℝ) : CircleIntegrable (fun z => Real.log ‖f z‖) 0 R := by
+  have ha : AnalyticOnNhd ℂ f (sphere (0:ℂ) |R|) := fun z _ => hf z
+  exact ha.meromorphicOn.circleIntegrable_log_norm
+
+/-- Jensen plus the two upper bounds controls the L1 circle mean of the real
+part of the logarithmic ratio. This removes the need for a pointwise lower
+modulus estimate on the entire functions. -/
+theorem qar_log_ratio_circle_L1 (f g H : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hH : ∀ z, AnalyticAt ℂ H z) (hf0 : f 0 ≠ 0) (hg0 : g 0 ≠ 0)
+    (he : ∀ z, g z=f z*Complex.exp (H z))
+    (R M : ℝ) (hR : 0 < R) (hn : ∀ z : ℂ, ‖z‖=R → f z ≠ 0)
+    (hbf : ∀ z : ℂ, ‖z‖=R → Real.log ‖f z‖ ≤ M)
+    (hbg : ∀ z : ℂ, ‖z‖=R → Real.log ‖g z‖ ≤ M) :
+    Real.circleAverage (fun z => |(H z).re|) 0 R ≤
+      2*M-Real.log ‖f 0‖-Real.log ‖g 0‖ := by
+  let A : ℂ → ℝ := fun z => Real.log ‖f z‖
+  let B : ℂ → ℝ := fun z => Real.log ‖g z‖
+  let D : ℂ → ℝ := fun z => |(H z).re|
+  let C : ℂ → ℝ := fun _ => 2*M
+  have hA : CircleIntegrable A 0 R := qar_entire_log_circleIntegrable f hf R
+  have hB : CircleIntegrable B 0 R := qar_entire_log_circleIntegrable g hg R
+  have hC : CircleIntegrable C 0 R := by
+    unfold C
+    exact continuous_const.circleIntegrable
+  have hcont : Continuous H := continuous_iff_continuousAt.mpr fun z => (hH z).continuousAt
+  have hD : CircleIntegrable D 0 R := (continuous_abs.comp (Complex.continuous_re.comp hcont)).circleIntegrable
+  have hineq : ∀ z ∈ sphere (0:ℂ) |R|, D z ≤ (C-A-B) z := by
+    intro z hz
+    have hz' : ‖z‖=R := by simpa [mem_sphere,dist_zero_right,abs_of_pos hR] using hz
+    change |(H z).re| ≤ 2*M-A z-B z
+    rw [qar_log_ratio_real f g H z (he z) (hn z hz')]
+    have ha := hbf z hz'
+    have hb := hbg z hz'
+    change A z ≤ M at ha
+    change B z ≤ M at hb
+    change |B z-A z| ≤ 2*M-A z-B z
+    simpa only [sub_right_comm] using qar_abs_log_difference (B z) (A z) M hb ha
+  have hh := Real.circleAverage_mono hD ((hC.sub hA).sub hB) hineq
+  rw [Real.circleAverage_sub (hC.sub hA) hB,Real.circleAverage_sub hC hA] at hh
+  have hcval : Real.circleAverage C 0 R=2*M := Real.circleAverage_const _ _ _
+  rw [hcval] at hh
+  have hja := qar_jensen_log_lower f hf hf0 R hR
+  have hjb := qar_jensen_log_lower g hg hg0 R hR
+  change Real.log ‖f 0‖ ≤ Real.circleAverage A 0 R at hja
+  change Real.log ‖g 0‖ ≤ Real.circleAverage B 0 R at hjb
+  change Real.circleAverage D 0 R ≤ _
+  linarith
+
+/-- On the inner half-disk the Poisson kernel is nonnegative and at most 3. -/
+theorem qar_poisson_half_bound (R : ℝ) (hR : 0 < R) (w z : ℂ)
+    (hw : ‖w‖ ≤ R/2) (hz : z ∈ sphere (0:ℂ) |R|) :
+    0 ≤ (herglotzRieszKernel 0 w z).re ∧ (herglotzRieszKernel 0 w z).re ≤ 3 := by
+  have hwb : w ∈ ball (0:ℂ) R := by
+    rw [mem_ball,dist_zero_right]
+    linarith
+  have hzs : z ∈ sphere (0:ℂ) R := by simpa [abs_of_pos hR] using hz
+  have hl := le_re_herglotzRieszKernel hzs hwb
+  have hu := re_herglotzRieszKernel_le hzs hwb
+  rw [← herglotzRieszKernel_def] at hl hu
+  simp only [sub_zero] at hl hu
+  constructor
+  · apply le_trans _ hl
+    exact div_nonneg (by linarith) (by positivity)
+  · apply le_trans hu
+    exact (div_le_iff₀ (by linarith : 0 < R-‖w‖)).2 (by linarith)
+
+/-- Poisson propagates the boundary L1 estimate into a pointwise bound on
+the real part of an entire logarithm. -/
+theorem qar_poisson_real_from_L1 (H : ℂ → ℂ) (hH : ∀ z, AnalyticAt ℂ H z)
+    (R : ℝ) (hR : 0 < R) (w : ℂ) (hw : ‖w‖ ≤ R/2) :
+    (H w).re ≤ 3*Real.circleAverage (fun z => |(H z).re|) 0 R := by
+  let F : ℂ → ℝ := fun z => (H z).re
+  let D : ℂ → ℝ := fun z => |F z|
+  let K : ℂ → ℝ := Complex.re ∘ herglotzRieszKernel 0 w
+  have hwb : w ∈ ball (0:ℂ) R := by rw [mem_ball,dist_zero_right]; linarith
+  have hws : w ∉ sphere (0:ℂ) |R| := by
+    intro h
+    have hh : ‖w‖=R := by simpa [mem_sphere,dist_zero_right,abs_of_pos hR] using h
+    linarith
+  have hF : Continuous F := Complex.continuous_re.comp
+    (continuous_iff_continuousAt.mpr fun z => (hH z).continuousAt)
+  have hD : Continuous D := continuous_abs.comp hF
+  have hK : ContinuousOn K (sphere (0:ℂ) |R|) :=
+    Complex.continuous_re.comp_continuousOn (continuousOn_herglotzRieszKernel_sphere hws)
+  have hKF : CircleIntegrable (K • F) 0 R :=
+    (hK.smul hF.continuousOn).circleIntegrable'
+  have h3D : CircleIntegrable ((3:ℝ) • D) 0 R := (hD.const_smul (3:ℝ)).circleIntegrable
+  have hineq : ∀ z ∈ sphere (0:ℂ) |R|, (K • F) z ≤ ((3:ℝ) • D) z := by
+    intro z hz
+    obtain ⟨hk0,hk3⟩ := qar_poisson_half_bound R hR w z hw hz
+    change 0 ≤ K z at hk0
+    change K z ≤ 3 at hk3
+    change K z*F z ≤ 3*|F z|
+    exact (mul_le_mul_of_nonneg_left (le_abs_self _) hk0).trans
+      (mul_le_mul_of_nonneg_right hk3 (abs_nonneg _))
+  have hh := Real.circleAverage_mono hKF h3D hineq
+  have hhar : InnerProductSpace.HarmonicOnNhd F (closedBall (0:ℂ) R) :=
+    fun z _ => (hH z).harmonicAt_re
+  have hP : Real.circleAverage (K • F) 0 R=F w :=
+    hhar.circleAverage_re_herglotzRieszKernel_smul hwb
+  rw [hP,Real.circleAverage_smul] at hh
+  exact hh
+
+/-- Borel-Carathéodory on the half-disk with an explicit linear bound. -/
+theorem qar_borel_half (H : ℂ → ℂ) (hH : ∀ z, AnalyticAt ℂ H z)
+    (R M : ℝ) (hR : 0 < R) (hM : 0 < M)
+    (hRe : ∀ z, ‖z‖ < R → (H z).re ≤ M)
+    (z : ℂ) (hz : ‖z‖ ≤ R/2) : ‖H z‖ ≤ 2*M+3*‖H 0‖ := by
+  have hzb : z ∈ ball (0:ℂ) R := by rw [mem_ball,dist_zero_right]; linarith
+  have hdiff : DifferentiableOn ℂ H (ball (0:ℂ) R) :=
+    fun w _ => (hH w).differentiableAt.differentiableWithinAt
+  have hmap : Set.MapsTo H (ball (0:ℂ) R) {w | w.re ≤ M} := by
+    intro w hw
+    apply hRe w
+    simpa [mem_ball,dist_zero_right] using hw
+  have hb := Complex.borelCaratheodory hM hdiff hmap hR hzb
+  have hden : 0 < R-‖z‖ := by linarith
+  have h1 : 2*M*‖z‖/(R-‖z‖) ≤ 2*M := by
+    apply (div_le_iff₀ hden).2
+    nlinarith [mul_nonneg hM.le (show 0 ≤ R-2*‖z‖ by linarith)]
+  have h2 : ‖H 0‖*(R+‖z‖)/(R-‖z‖) ≤ 3*‖H 0‖ := by
+    apply (div_le_iff₀ hden).2
+    nlinarith [mul_nonneg (norm_nonneg (H 0)) (show 0 ≤ R-2*‖z‖ by linarith)]
+  linarith
+
+/-- For entire functions of quadratic exponential growth, a global logarithmic
+ratio satisfies a quadratic power bound on cofinal circles. -/
+theorem qar_log_ratio_cofinal_growth (f g H : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hH : ∀ z, AnalyticAt ℂ H z) (hf0 : f 0 ≠ 0) (hg0 : g 0 ≠ 0)
+    (he : ∀ z, g z=f z*Complex.exp (H z))
+    (hgf : QuadraticEntireGrowth f) (hgg : QuadraticEntireGrowth g) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ M : ℝ, ∃ r : ℝ, max 1 M ≤ r ∧
+      ∀ z : ℂ, ‖z‖=r → ‖H z‖ ≤ C*r^2 := by
+  obtain ⟨Cf,hCf,hfB⟩ := hgf
+  obtain ⟨Cg,hCg,hgB⟩ := hgg
+  let C := Cf+Cg
+  let D := |Real.log ‖f 0‖|+|Real.log ‖g 0‖|
+  have hC : 0 ≤ C := add_nonneg hCf hCg
+  have hD : 0 ≤ D := add_nonneg (abs_nonneg _) (abs_nonneg _)
+  refine ⟨204*C+6*D+2+3*‖H 0‖,by positivity,?_⟩
+  intro M
+  obtain ⟨R,hR,hn⟩ := qar_entire_zero_free_circles f hf hf0 (4*max 1 M)
+  have hR4 : 4*max 1 M ≤ R := (le_max_right _ _).trans hR
+  have hRpos : 0 < R := by linarith [le_max_left (1:ℝ) M]
+  let r := R/4
+  have hr : max 1 M ≤ r := by dsimp [r]; linarith
+  have hr1 : 1 ≤ r := (le_max_left _ _).trans hr
+  let B := C*(1+R^2)
+  have hB : 0 ≤ B := mul_nonneg hC (by positivity)
+  have hbf : ∀ z : ℂ, ‖z‖=R → Real.log ‖f z‖ ≤ B := by
+    intro z hz
+    have hh := qar_quadratic_log_bound f Cf hCf hfB z
+    rw [hz] at hh
+    exact hh.trans (mul_le_mul_of_nonneg_right (by dsimp [C]; linarith) (by positivity))
+  have hbg : ∀ z : ℂ, ‖z‖=R → Real.log ‖g z‖ ≤ B := by
+    intro z hz
+    have hh := qar_quadratic_log_bound g Cg hCg hgB z
+    rw [hz] at hh
+    exact hh.trans (mul_le_mul_of_nonneg_right (by dsimp [C]; linarith) (by positivity))
+  have hL := qar_log_ratio_circle_L1 f g H hf hg hH hf0 hg0 he R B hRpos hn hbf hbg
+  have hL' : Real.circleAverage (fun z => |(H z).re|) 0 R ≤ 2*B+D := by
+    dsimp [D]
+    linarith [neg_le_abs (Real.log ‖f 0‖),neg_le_abs (Real.log ‖g 0‖)]
+  let A := 6*B+3*D+1
+  have hA : 0 < A := by dsimp [A]; positivity
+  have hRe : ∀ w : ℂ, ‖w‖ < R/2 → (H w).re ≤ A := by
+    intro w hw
+    have hp := qar_poisson_real_from_L1 H hH R hRpos w hw.le
+    dsimp [A]
+    linarith
+  refine ⟨r,hr,?_⟩
+  intro z hz
+  have hhalf : ‖z‖ ≤ (R/2)/2 := by rw [hz]; dsimp [r]; linarith
+  have hb := qar_borel_half H hH (R/2) A (by positivity) hA hRe z hhalf
+  have hRr : R=4*r := by dsimp [r]; ring
+  have hrsq : 1 ≤ r^2 := by nlinarith [sq_nonneg (r-1)]
+  have hB' : B ≤ 17*C*r^2 := by
+    dsimp [B]
+    rw [hRr]
+    nlinarith [mul_nonneg hC (sub_nonneg.mpr hrsq)]
+  have hD' : D ≤ D*r^2 := by nlinarith [mul_nonneg hD (sub_nonneg.mpr hrsq)]
+  have hN' : ‖H 0‖ ≤ ‖H 0‖*r^2 := by nlinarith [mul_nonneg (norm_nonneg (H 0)) (sub_nonneg.mpr hrsq)]
+  dsimp only [A] at hb
+  nlinarith
+
+end EntireGrowthA2
+
+section GlobalThetaA2
+open Filter Topology Set Metric
+
+/-- Degree-zero cofinal growth gives constancy by maximum modulus and Liouville. -/
+theorem qar_entire_cofinal_constant (F : ℂ → ℂ) (hF : ∀ z, AnalyticAt ℂ F z)
+    (C : ℝ) (hg : ∀ M : ℝ, ∃ r : ℝ, max 1 M ≤ r ∧
+      ∀ z : ℂ, ‖z‖=r → ‖F z‖ ≤ C) : ∀ z, F z=F 0 := by
+  have hb (z : ℂ) : ‖F z‖ ≤ C := by
+    obtain ⟨r,hr,hs⟩ := hg (‖z‖+1)
+    have hd : DiffContOnCl ℂ F (Metric.ball (0:ℂ) r) :=
+      (show DifferentiableOn ℂ F (closure (Metric.ball (0:ℂ) r)) from
+        fun a _ => (hF a).differentiableAt.differentiableWithinAt).diffContOnCl
+    apply Complex.norm_le_of_forall_mem_frontier_norm_le Metric.isBounded_ball hd
+    · intro a ha
+      change a ∈ closure (Metric.ball (0:ℂ) r) \ interior (Metric.ball (0:ℂ) r) at ha
+      have hsub : closure (Metric.ball (0:ℂ) r) ⊆ Metric.closedBall (0:ℂ) r :=
+        closure_minimal Metric.ball_subset_closedBall Metric.isClosed_closedBall
+      have hle : ‖a‖ ≤ r := by
+        have h := hsub ha.1
+        simpa only [Metric.mem_closedBall,dist_zero_right] using h
+      have hge : r ≤ ‖a‖ := by
+        apply le_of_not_gt
+        intro h
+        apply ha.2
+        rw [Metric.isOpen_ball.interior_eq]
+        simpa only [Metric.mem_ball,dist_zero_right] using h
+      exact hs a (le_antisymm hle hge)
+    · apply subset_closure
+      rw [Metric.mem_ball,dist_zero_right]
+      have h := (le_max_right 1 (‖z‖+1)).trans hr
+      linarith
+  have hbd : Bornology.IsBounded (Set.range F) := by
+    have hball : Bornology.IsBounded (Metric.closedBall (0:ℂ) C) := Metric.isBounded_closedBall
+    apply hball.subset
+    rintro _ ⟨z,rfl⟩
+    simpa only [Metric.mem_closedBall,dist_zero_right] using hb z
+  have hd : Differentiable ℂ F := fun z => (hF z).differentiableAt
+  exact fun z => hd.apply_eq_apply_of_bounded hbd z 0
+
+/-- Taking a divided difference lowers a cofinal growth exponent by one. -/
+theorem qar_dslope_cofinal_growth (n : ℕ) (f : ℂ → ℂ) (C : ℝ)
+    (hg : ∀ M : ℝ, ∃ r : ℝ, max 1 M ≤ r ∧
+      ∀ z : ℂ, ‖z‖=r → ‖f z‖≤C*r^(n+1)) :
+    ∀ M : ℝ, ∃ r : ℝ, max 1 M ≤ r ∧ ∀ z : ℂ, ‖z‖=r →
+      ‖dslope f 0 z‖≤(C+‖f 0‖)*r^n := by
+  have he (z : ℂ) : f z-f 0=z*dslope f 0 z := by
+    simpa [smul_eq_mul] using (sub_smul_dslope f 0 z).symm
+  intro M
+  obtain ⟨r,hr,hs⟩ := hg M
+  refine ⟨r,hr,?_⟩
+  intro z hz
+  have hr1 : 1≤r := (le_max_left _ _).trans hr
+  have hr0 : 0<r := by linarith
+  have hh := norm_sub_le (f z) (f 0)
+  rw [he,norm_mul,hz] at hh
+  have hp : 1≤r^(n+1) := one_le_pow₀ hr1
+  have hc := mul_le_mul_of_nonneg_left hp (norm_nonneg (f 0))
+  apply (le_of_mul_le_mul_left _ hr0)
+  calc
+    r*‖dslope f 0 z‖ ≤ ‖f z‖+‖f 0‖ := hh
+    _ ≤ C*r^(n+1)+‖f 0‖ := add_le_add_left (hs z hz) _
+    _ ≤ C*r^(n+1)+‖f 0‖*r^(n+1) := by linarith only [hc]
+    _ = r*((C+‖f 0‖)*r^n) := by rw [pow_succ]; ring
+
+/-- Quadratic growth on cofinal circles yields an actual quadratic polynomial. -/
+theorem qar_entire_quadratic_of_cofinal (H : ℂ → ℂ) (hH : ∀ z, AnalyticAt ℂ H z)
+    (C : ℝ) (hg : ∀ M : ℝ, ∃ r : ℝ, max 1 M ≤ r ∧
+      ∀ z : ℂ, ‖z‖=r → ‖H z‖≤C*r^2) :
+    ∃ a b c : ℂ, ∀ z, H z=a*z^2+b*z+c := by
+  let G := dslope H 0
+  let F := dslope G 0
+  have hG : ∀ z, AnalyticAt ℂ G z := SAP.hill_entire_dslope H hH 0
+  have hF : ∀ z, AnalyticAt ℂ F z := SAP.hill_entire_dslope G hG 0
+  have hg1 := qar_dslope_cofinal_growth 1 H C hg
+  have hg0 := qar_dslope_cofinal_growth 0 G (C+‖H 0‖) hg1
+  have hgF : ∀ M : ℝ, ∃ r : ℝ, max 1 M ≤ r ∧ ∀ z : ℂ, ‖z‖=r →
+      ‖F z‖ ≤ C+‖H 0‖+‖G 0‖ := by
+    simpa only [pow_zero,mul_one] using hg0
+  have hconst := qar_entire_cofinal_constant F hF _ hgF
+  refine ⟨F 0,G 0,H 0,?_⟩
+  intro z
+  have h1 : H z-H 0=z*G z := by
+    simpa [G,smul_eq_mul] using (sub_smul_dslope H 0 z).symm
+  have h2 : G z-G 0=z*F z := by
+    simpa [F,smul_eq_mul] using (sub_smul_dslope G 0 z).symm
+  rw [hconst z] at h2
+  calc
+    H z = H 0+z*G z := by linear_combination h1
+    _ = F 0*z^2+G 0*z+H 0 := by linear_combination z*h2
+
+/-- Hadamard quotient rigidity for entire functions of quadratic exponential growth.
+This proof uses Jensen, Poisson and Borel-Carathéodory rather than canonical products. -/
+theorem qar_common_order_quadratic_quotient (f g : ℂ → ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hf0 : f 0 ≠ 0) (hg0 : g 0 ≠ 0)
+    (ho : ∀ z, analyticOrderNatAt f z=analyticOrderNatAt g z)
+    (hgf : QuadraticEntireGrowth f) (hgg : QuadraticEntireGrowth g) :
+    ∃ a b c : ℂ, ∀ z, g z=f z*Complex.exp (a*z^2+b*z+c) := by
+  obtain ⟨H,hH,he⟩ := qar_common_order_log_ratio f g hf hg hf0 hg0 ho
+  obtain ⟨C,_,hC⟩ := qar_log_ratio_cofinal_growth f g H hf hg hH hf0 hg0 he hgf hgg
+  obtain ⟨a,b,c,hq⟩ := qar_entire_quadratic_of_cofinal H hH C hC
+  exact ⟨a,b,c,fun z => by rw [he z,hq z]⟩
+
+/-- The actual logarithmic jet of an exponential is the second derivative of its exponent. -/
+theorem qar_exp_actual_logJet (H : ℂ → ℂ) (hH : ∀ w, AnalyticAt ℂ H w) (z : ℂ) :
+    actualLogJet (fun w => Complex.exp (H w)) z=deriv (deriv H) z := by
+  let E : ℂ → ℂ := fun w => Complex.exp (H w)
+  have h1 (w : ℂ) : deriv E w=E w*deriv H w :=
+    ((Complex.hasDerivAt_exp (H w)).comp w (hH w).differentiableAt.hasDerivAt).deriv
+  have hfun : deriv E = fun w => E w*deriv H w := funext h1
+  have h2 : deriv (deriv E) z=(E z*deriv H z)*deriv H z+E z*deriv (deriv H) z := by
+    rw [hfun]
+    exact (((Complex.hasDerivAt_exp (H z)).comp z (hH z).differentiableAt.hasDerivAt).mul
+      (hH z).deriv.differentiableAt.hasDerivAt).deriv
+  change logJet (E z) (deriv E z) (deriv (deriv E) z)=_
+  rw [h2,h1]
+  unfold logJet
+  have hn : E z ≠ 0 := Complex.exp_ne_zero _
+  field_simp [hn] <;> ring
+
+theorem qar_quadratic_first_deriv (a b c z : ℂ) :
+    deriv (fun w : ℂ => a*w^2+b*w+c) z=2*a*z+b := by
+  have h := ((((hasDerivAt_id z).pow 2).const_mul a).add
+      ((hasDerivAt_id z).const_mul b)).add_const c
+  convert h.deriv using 1 <;> simp <;> ring
+
+theorem qar_quadratic_second_deriv (a b c z : ℂ) :
+    deriv (deriv (fun w : ℂ => a*w^2+b*w+c)) z=2*a := by
+  rw [show deriv (fun w : ℂ => a*w^2+b*w+c) = fun w => 2*a*w+b from
+    funext (qar_quadratic_first_deriv a b c)]
+  simpa using (((hasDerivAt_id z).const_mul (2*a)).add_const b).deriv
+
+/-- Equal divisors of quadratic-growth entire theta functions force equal
+potentials modulo an additive constant, away from the common zeros. -/
+theorem qar_theta_common_order_difference (f g : ℂ → ℂ) (C0 C1 : ℂ)
+    (hf : ∀ z, AnalyticAt ℂ f z) (hg : ∀ z, AnalyticAt ℂ g z)
+    (hf0 : f 0 ≠ 0) (hg0 : g 0 ≠ 0)
+    (ho : ∀ z, analyticOrderNatAt f z=analyticOrderNatAt g z)
+    (hgf : QuadraticEntireGrowth f) (hgg : QuadraticEntireGrowth g) :
+    ∃ c : ℂ, ∀ z, f z ≠ 0 → thetaPotential g C1 z-thetaPotential f C0 z=c := by
+  obtain ⟨a,b,c,he⟩ := qar_common_order_quadratic_quotient f g hf hg hf0 hg0 ho hgf hgg
+  let H : ℂ → ℂ := fun w => a*w^2+b*w+c
+  let E : ℂ → ℂ := fun w => Complex.exp (H w)
+  have hH (w : ℂ) : AnalyticAt ℂ H w :=
+    ((analyticAt_const.mul (analyticAt_id.pow 2)).add (analyticAt_const.mul analyticAt_id)).add analyticAt_const
+  have hE (w : ℂ) : AnalyticAt ℂ E w := Complex.analyticAt_exp.comp (hH w)
+  have hEq : g = fun w => f w*E w := funext he
+  refine ⟨C1-C0-4*a,?_⟩
+  intro z hz
+  have hj := qar_actual_logJet_product f E z (hf z) (hE z) hz (Complex.exp_ne_zero _)
+  have hjE : actualLogJet E z=2*a :=
+    (qar_exp_actual_logJet H hH z).trans (qar_quadratic_second_deriv a b c z)
+  unfold thetaPotential
+  rw [hEq,hj,hjE]
+  ring
+
+/-- Irrational affine triples in the quadratic-growth theta class are rigid. -/
+theorem qar_theta_irrational_affine_three (f0 f1 f2 : ℂ → ℂ) (C0 C1 C2 : ℂ)
+    (h0 : ∀ z, AnalyticAt ℂ f0 z) (h1 : ∀ z, AnalyticAt ℂ f1 z)
+    (h2 : ∀ z, AnalyticAt ℂ f2 z) (hn0 : f0 0 ≠ 0) (hn1 : f1 0 ≠ 0) (hn2 : f2 0 ≠ 0)
+    (hg0 : QuadraticEntireGrowth f0) (hg1 : QuadraticEntireGrowth f1)
+    (r : ℝ) (hr : NoIntRatio r) (e : ℝ) (he : 0 < e)
+    (hreal : ∀ t ∈ Set.Ioo 0 e, thetaPotential f2 C2 (t:ℂ) =
+      (1-(r:ℂ))*thetaPotential f0 C0 (t:ℂ)+(r:ℂ)*thetaPotential f1 C1 (t:ℂ)) :
+    ∃ c : ℂ, ∀ z, f0 z ≠ 0 → thetaPotential f1 C1 z-thetaPotential f0 C0 z=c := by
+  have ho := qar_theta_actual_three_orders f0 f1 f2 C0 C1 C2 h0 h1 h2 hn0 hn1 hn2 r hr e he hreal
+  exact qar_theta_common_order_difference f0 f1 C0 C1 h0 h1 hn0 hn1 ho.1 hg0 hg1
+
+/-- Explicit real-potential realization class. The remaining finite-gap
+representation theorem must establish membership from SAP admissibility. -/
+def ThetaRealizable (q : ℝ → ℝ) : Prop :=
+  ∃ (f : ℂ → ℂ) (C : ℂ), (∀ z, AnalyticAt ℂ f z) ∧ QuadraticEntireGrowth f ∧
+    (∀ t : ℝ, f (t:ℂ) ≠ 0) ∧ (∀ t : ℝ, thetaPotential f C (t:ℂ)=-(q t:ℂ))
+
+/-- Real affine parameter rigidity, with no abstract PoleModel assumption. -/
+theorem qar_theta_real_three_parameter_rigidity (f g : ℝ → ℝ) (x0 x1 x2 : ℝ)
+    (hne : x1 ≠ x0) (hr : NoIntRatio ((x2-x0)/(x1-x0)))
+    (h0 : ThetaRealizable (fun t => f t+x0*g t))
+    (h1 : ThetaRealizable (fun t => f t+x1*g t))
+    (h2 : ThetaRealizable (fun t => f t+x2*g t)) : ∀ t, g t=g 0 := by
+  obtain ⟨F0,C0,ha0,hg0,hn0,he0⟩ := h0
+  obtain ⟨F1,C1,ha1,hg1,hn1,he1⟩ := h1
+  obtain ⟨F2,C2,ha2,_,hn2,he2⟩ := h2
+  let r := (x2-x0)/(x1-x0)
+  have hrel : r*(x1-x0)=x2-x0 := by
+    dsimp [r]
+    field_simp [sub_ne_zero.mpr hne]
+  have hre : ∀ t ∈ Set.Ioo (0:ℝ) 1, thetaPotential F2 C2 (t:ℂ) =
+      (1-(r:ℂ))*thetaPotential F0 C0 (t:ℂ)+(r:ℂ)*thetaPotential F1 C1 (t:ℂ) := by
+    intro t _
+    rw [he0,he1,he2]
+    push_cast
+    have hc : (r:ℂ)*((x1:ℂ)-(x0:ℂ))=(x2:ℂ)-(x0:ℂ) := by exact_mod_cast hrel
+    linear_combination (g t:ℂ)*hc
+  obtain ⟨d,hd⟩ := qar_theta_irrational_affine_three F0 F1 F2 C0 C1 C2 ha0 ha1 ha2
+    (by simpa using hn0 0) (by simpa using hn1 0) (by simpa using hn2 0)
+    hg0 hg1 r hr 1 one_pos hre
+  intro t
+  have ht := hd (t:ℂ) (hn0 t)
+  rw [he1,he0] at ht
+  have hz' := hd ((0:ℝ):ℂ) (hn0 0)
+  rw [he1,he0] at hz'
+  have hrt := congrArg Complex.re ht
+  have hrz := congrArg Complex.re hz'
+  simp only [Complex.sub_re,Complex.neg_re,Complex.ofReal_re] at hrt hrz
+  have hp : (x1-x0)*(g t-g 0)=0 := by nlinarith [hrt,hrz]
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hp).resolve_left (sub_ne_zero.mpr hne))
+
+end GlobalThetaA2
+
+
+/-! ## A2 continuation: direct rigidity and parameter geometry in the theta class.
+The only outstanding spectral bridge is the existence of a quadratic-growth
+entire theta representative for every SAP-admissible potential. -/
+section ThetaParameterGeometryA2
+open Filter Topology Set
+
+/-- Even without irrationality, actual local orders interpolate affinely. -/
+theorem qar_theta_affine_order_identity (F0 F1 F2 : ℂ → ℂ) (C0 C1 C2 : ℂ)
+    (h0 : ∀ z, AnalyticAt ℂ F0 z) (h1 : ∀ z, AnalyticAt ℂ F1 z)
+    (h2 : ∀ z, AnalyticAt ℂ F2 z) (hn0 : F0 0 ≠ 0) (hn1 : F1 0 ≠ 0)
+    (hn2 : F2 0 ≠ 0) (r : ℝ)
+    (hre : ∀ t ∈ Set.Ioo (0:ℝ) 1, thetaPotential F2 C2 (t:ℂ) =
+      (1-(r:ℂ))*thetaPotential F0 C0 (t:ℂ)+(r:ℂ)*thetaPotential F1 C1 (t:ℂ))
+    (p : ℂ) : (analyticOrderNatAt F2 p : ℝ) =
+      (1-r)*(analyticOrderNatAt F0 p : ℝ)+r*(analyticOrderNatAt F1 p : ℝ) := by
+  have hg := meromorphic_affine_germs (thetaPotential F0 C0) (thetaPotential F1 C1)
+    (thetaPotential F2 C2) r (qar_theta_actual_meromorphic F0 C0 h0)
+    (qar_theta_actual_meromorphic F1 C1 h1) (qar_theta_actual_meromorphic F2 C2 h2)
+    1 one_pos hre p
+  have hp := principalPart_add
+    (principalPart_scale (1-(r:ℂ)) (qar_theta_actual_principalPart F0 C0 p h0 hn0))
+    (principalPart_scale (r:ℂ) (qar_theta_actual_principalPart F1 C1 p h1 hn1))
+  have he := principalPart_unique (qar_theta_actual_principalPart F2 C2 p h2 hn2)
+    (principalPart_congr hg.symm hp)
+  have h := congrArg Complex.re he
+  simp [Complex.mul_re, Complex.sub_re] at h
+  linarith
+
+/-- The real affine identity transports to any third theta representative. -/
+theorem qar_theta_affine_real_identity (f g : ℝ → ℝ) (x0 x1 x : ℝ)
+    (hne : x1 ≠ x0) (F0 F1 F : ℂ → ℂ) (C0 C1 C : ℂ)
+    (h0 : ∀ t : ℝ, thetaPotential F0 C0 (t:ℂ)=-(f t+x0*g t:ℂ))
+    (h1 : ∀ t : ℝ, thetaPotential F1 C1 (t:ℂ)=-(f t+x1*g t:ℂ))
+    (hx : ∀ t : ℝ, thetaPotential F C (t:ℂ)=-(f t+x*g t:ℂ)) :
+    ∀ t : ℝ, thetaPotential F C (t:ℂ) =
+      (1-(((x-x0)/(x1-x0):ℝ):ℂ))*thetaPotential F0 C0 (t:ℂ)+
+      (((x-x0)/(x1-x0):ℝ):ℂ)*thetaPotential F1 C1 (t:ℂ) := by
+  intro t
+  rw [h0,h1,hx]
+  push_cast
+  have hrel : ((x-x0)/(x1-x0))*(x1-x0)=x-x0 := by
+    field_simp [sub_ne_zero.mpr hne]
+  have hc : (((x-x0)/(x1-x0):ℝ):ℂ)*((x1:ℂ)-(x0:ℂ))=(x:ℂ)-(x0:ℂ) := by
+    exact_mod_cast hrel
+  push_cast at hc
+  linear_combination (g t:ℂ)*hc
+
+/-- Equality of all orders of two representatives forces the real affine
+ direction to be constant, without using an abstract pole model. -/
+theorem qar_theta_equal_orders_direction_constant (f g : ℝ → ℝ) (x0 x1 : ℝ)
+    (hne : x1 ≠ x0) (F0 F1 : ℂ → ℂ) (C0 C1 : ℂ)
+    (ha0 : ∀ z, AnalyticAt ℂ F0 z) (ha1 : ∀ z, AnalyticAt ℂ F1 z)
+    (hg0 : QuadraticEntireGrowth F0) (hg1 : QuadraticEntireGrowth F1)
+    (hn0 : ∀ t : ℝ, F0 (t:ℂ) ≠ 0) (hn1 : ∀ t : ℝ, F1 (t:ℂ) ≠ 0)
+    (he0 : ∀ t : ℝ, thetaPotential F0 C0 (t:ℂ)=-(f t+x0*g t:ℂ))
+    (he1 : ∀ t : ℝ, thetaPotential F1 C1 (t:ℂ)=-(f t+x1*g t:ℂ))
+    (ho : ∀ p, analyticOrderNatAt F0 p=analyticOrderNatAt F1 p) : ∀ t, g t=g 0 := by
+  obtain ⟨d,hd⟩ := qar_theta_common_order_difference F0 F1 C0 C1 ha0 ha1
+    (by simpa using hn0 0) (by simpa using hn1 0) ho hg0 hg1
+  intro t
+  have ht := hd (t:ℂ) (hn0 t)
+  rw [he1,he0] at ht
+  have hz := hd ((0:ℝ):ℂ) (hn0 0)
+  rw [he1,he0] at hz
+  have hrt := congrArg Complex.re ht
+  have hrz := congrArg Complex.re hz
+  simp [Complex.sub_re,Complex.neg_re,Complex.mul_re] at hrt hrz
+  have hp : (x1-x0)*(g t-g 0)=0 := by nlinarith [hrt,hrz]
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hp).resolve_left (sub_ne_zero.mpr hne))
+
+/-- If the real direction is nonconstant, two distinct allowed parameters
+ already determine a nonzero slope in the integer local order. -/
+theorem qar_theta_detecting_order (f g : ℝ → ℝ) (x0 x1 : ℝ)
+    (hne : x1 ≠ x0) (F0 F1 : ℂ → ℂ) (C0 C1 : ℂ)
+    (ha0 : ∀ z, AnalyticAt ℂ F0 z) (ha1 : ∀ z, AnalyticAt ℂ F1 z)
+    (hg0 : QuadraticEntireGrowth F0) (hg1 : QuadraticEntireGrowth F1)
+    (hn0 : ∀ t : ℝ, F0 (t:ℂ) ≠ 0) (hn1 : ∀ t : ℝ, F1 (t:ℂ) ≠ 0)
+    (he0 : ∀ t : ℝ, thetaPotential F0 C0 (t:ℂ)=-(f t+x0*g t:ℂ))
+    (he1 : ∀ t : ℝ, thetaPotential F1 C1 (t:ℂ)=-(f t+x1*g t:ℂ))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ p, analyticOrderNatAt F0 p ≠ analyticOrderNatAt F1 p := by
+  classical
+  by_contra h
+  apply hg
+  apply qar_theta_equal_orders_direction_constant f g x0 x1 hne F0 F1 C0 C1
+    ha0 ha1 hg0 hg1 hn0 hn1 he0 he1
+  intro p
+  by_contra hp
+  exact h ⟨p,hp⟩
+
+/-- The parameter lattice is derived from actual meromorphic functions and
+ their integer zero orders, rather than assumed as a PoleModel field. -/
+theorem qar_theta_parameter_lattice (f g : ℝ → ℝ) (x0 x1 : ℝ)
+    (hne : x1 ≠ x0) (h0 : ThetaRealizable (fun t => f t+x0*g t))
+    (h1 : ThetaRealizable (fun t => f t+x1*g t)) (hg : ¬ ∀ t, g t=g 0) :
+    ∃ s : ℝ, s ≠ 0 ∧ ∀ x : ℝ, ThetaRealizable (fun t => f t+x*g t) →
+      Integral ((x-x0)*s) := by
+  obtain ⟨F0,C0,ha0,hg0,hn0,he0⟩ := h0
+  obtain ⟨F1,C1,ha1,hg1,hn1,he1⟩ := h1
+  have he0' : ∀ t : ℝ, thetaPotential F0 C0 (t:ℂ)=-(f t+x0*g t:ℂ) := by
+    intro t; simpa using he0 t
+  have he1' : ∀ t : ℝ, thetaPotential F1 C1 (t:ℂ)=-(f t+x1*g t:ℂ) := by
+    intro t; simpa using he1 t
+  obtain ⟨p,hp⟩ := qar_theta_detecting_order f g x0 x1 hne F0 F1 C0 C1
+    ha0 ha1 hg0 hg1 hn0 hn1 he0' he1' hg
+  let m0 : ℝ := analyticOrderNatAt F0 p
+  let m1 : ℝ := analyticOrderNatAt F1 p
+  let s := (m1-m0)/(x1-x0)
+  have hm : m1 ≠ m0 := by
+    intro h
+    apply hp
+    exact_mod_cast h.symm
+  refine ⟨s,div_ne_zero (sub_ne_zero.mpr hm) (sub_ne_zero.mpr hne),?_⟩
+  intro x hx
+  obtain ⟨F,C,ha,_,hn,he⟩ := hx
+  have he' : ∀ t : ℝ, thetaPotential F C (t:ℂ)=-(f t+x*g t:ℂ) := by
+    intro t; simpa using he t
+  let r := (x-x0)/(x1-x0)
+  have hre := qar_theta_affine_real_identity f g x0 x1 x hne F0 F1 F C0 C1 C he0' he1' he'
+  have hor := qar_theta_affine_order_identity F0 F1 F C0 C1 C ha0 ha1 ha
+    (by simpa using hn0 0) (by simpa using hn1 0) (by simpa using hn 0) r
+    (fun t _ => hre t) p
+  have hrel : (x-x0)*s=(analyticOrderNatAt F p:ℝ)-m0 := by
+    change (analyticOrderNatAt F p:ℝ)=(1-r)*m0+r*m1 at hor
+    calc
+      (x-x0)*s=r*(m1-m0) := by dsimp [s,r]; ring
+      _ = (analyticOrderNatAt F p:ℝ)-m0 := by linarith [hor]
+  rw [hrel]
+  apply integral_sub
+  · exact ⟨(analyticOrderNatAt F p:ℤ),by norm_cast⟩
+  · exact ⟨(analyticOrderNatAt F0 p:ℤ),by dsimp [m0]; norm_cast⟩
+
+/-- Explicit shifted integer grid for the entire allowed set. -/
+theorem qar_theta_parameter_grid (f g : ℝ → ℝ) (x0 x1 : ℝ)
+    (hne : x1 ≠ x0) (h0 : ThetaRealizable (fun t => f t+x0*g t))
+    (h1 : ThetaRealizable (fun t => f t+x1*g t)) (hg : ¬ ∀ t, g t=g 0) :
+    ∃ s : ℝ, s ≠ 0 ∧ ∀ x : ℝ, ThetaRealizable (fun t => f t+x*g t) →
+      ∃ n : ℤ, x=x0+(n:ℝ)/s := by
+  obtain ⟨s,hs,hgrid⟩ := qar_theta_parameter_lattice f g x0 x1 hne h0 h1 hg
+  refine ⟨s,hs,?_⟩
+  intro x hx
+  obtain ⟨n,hn⟩ := hgrid x hx
+  refine ⟨n,?_⟩
+  have h := (eq_div_iff hs).2 hn
+  linarith
+
+/-- Nonconstant directions have uniformly separated allowed parameters. -/
+theorem qar_theta_parameter_separation (f g : ℝ → ℝ) (hg : ¬ ∀ t, g t=g 0) :
+    ∃ e : ℝ, 0<e ∧ ∀ x y : ℝ, ThetaRealizable (fun t => f t+x*g t) →
+      ThetaRealizable (fun t => f t+y*g t) → x ≠ y → e ≤ |x-y| := by
+  classical
+  by_cases h : ∃ x y : ℝ, ThetaRealizable (fun t => f t+x*g t) ∧
+    ThetaRealizable (fun t => f t+y*g t) ∧ y ≠ x
+  · obtain ⟨x0,x1,h0,h1,hne⟩ := h
+    obtain ⟨s,hs,hgrid⟩ := qar_theta_parameter_lattice f g x0 x1 hne h0 h1 hg
+    refine ⟨1/|s|,div_pos zero_lt_one (abs_pos.mpr hs),?_⟩
+    intro x y hx hy hxy
+    have hi := integral_sub (hgrid x hx) (hgrid y hy)
+    have he : (x-x0)*s-(y-x0)*s=(x-y)*s := by ring
+    rw [he] at hi
+    have hh := integral_abs_ge_one hi (mul_ne_zero (sub_ne_zero.mpr hxy) hs)
+    rw [abs_mul] at hh
+    exact (div_le_iff₀ (abs_pos.mpr hs)).2 hh
+  · refine ⟨1,one_pos,?_⟩
+    intro x y hx hy hxy
+    exact (h ⟨x,y,hx,hy,Ne.symm hxy⟩).elim
+
+/-- G01 for the actual theta class. -/
+theorem qar_theta_interval_rigidity (f g : ℝ → ℝ) {lo hi : ℝ} (hlt : lo<hi)
+    (h : ∀ x : ℝ, lo<x → x<hi → ThetaRealizable (fun t => f t+x*g t)) :
+    ∀ t, g t=g 0 := by
+  by_contra hg
+  obtain ⟨e,he,hsep⟩ := qar_theta_parameter_separation f g hg
+  exact separated_no_interval (A := fun x => ThetaRealizable (fun t => f t+x*g t)) he hlt hsep h
+
+/-- G03: each allowed point has a uniform isolation neighbourhood. -/
+theorem qar_theta_parameter_isolation (f g : ℝ → ℝ) (hg : ¬ ∀ t, g t=g 0) :
+    ∃ e : ℝ, 0<e ∧ ∀ x y : ℝ, ThetaRealizable (fun t => f t+x*g t) →
+      ThetaRealizable (fun t => f t+y*g t) → |x-y|<e → x=y := by
+  obtain ⟨e,he,hsep⟩ := qar_theta_parameter_separation f g hg
+  refine ⟨e,he,?_⟩
+  intro x y hx hy hn
+  by_contra hne
+  exact (not_lt_of_ge (hsep x y hx hy hne)) hn
+
+/-- G05: three squared masses with irrational spacing force a constant scale. -/
+theorem qar_theta_scalar_three (a curv : ℝ → ℝ) (ha : ∀ t, 0<a t)
+    (x0 x1 x2 : ℝ) (hne : x1 ≠ x0) (hr : NoIntRatio ((x2-x0)/(x1-x0)))
+    (h0 : ThetaRealizable (scalarMode a curv x0))
+    (h1 : ThetaRealizable (scalarMode a curv x1))
+    (h2 : ThetaRealizable (scalarMode a curv x2)) : ∀ s t, a s=a t := by
+  apply positive_square_constant a ha (c := a 0 ^ 2)
+  exact qar_theta_real_three_parameter_rigidity curv (fun t => a t ^ 2) x0 x1 x2 hne hr h0 h1 h2
+
+/-- G05: an interval of squared masses in the theta class forces a constant scale. -/
+theorem qar_theta_scalar_interval (a curv : ℝ → ℝ) (ha : ∀ t, 0<a t)
+    {lo hi : ℝ} (hlt : lo<hi)
+    (h : ∀ x : ℝ, lo<x → x<hi → ThetaRealizable (scalarMode a curv x)) :
+    ∀ s t, a s=a t := by
+  apply positive_square_constant a ha (c := a 0 ^ 2)
+  exact qar_theta_interval_rigidity curv (fun t => a t ^ 2) hlt h
+
+/-- Nonconstant positive scale factors admit only separated squared masses. -/
+theorem qar_theta_scalar_separation (a curv : ℝ → ℝ) (ha : ∀ t, 0<a t)
+    (hn : ¬ ∀ s t, a s=a t) :
+    ∃ e : ℝ, 0<e ∧ ∀ x y : ℝ, ThetaRealizable (scalarMode a curv x) →
+      ThetaRealizable (scalarMode a curv y) → x ≠ y → e ≤ |x-y| := by
+  have hg : ¬ ∀ t, a t ^ 2=a 0 ^ 2 := by
+    intro h
+    exact hn (positive_square_constant a ha h)
+  exact qar_theta_parameter_separation curv (fun t => a t ^ 2) hg
+
+/-- The sole global spectral representation obligation, isolated without
+ introducing an axiom or assuming the desired rigidity conclusion. -/
+def SAPThetaRepresentation (L : ℝ) (hL : 0<L) : Prop :=
+  ∀ (q : ℝ → ℝ) (hc : Continuous q) (hp : Function.Periodic q L),
+    SAP.HillSAPCanonicalPure hL hc hp → ThetaRealizable q
+
+/-- Direct SAP-to-theta transfer for a family, using the canonical SAP predicate. -/
+theorem qar_sap_theta_family (L : ℝ) (hL : 0<L) (bridge : SAPThetaRepresentation L hL)
+    (q : ℝ → ℝ → ℝ) (A : ℝ → Prop)
+    (h : ∀ x, A x → ∃ (hc : Continuous (q x)) (hp : Function.Periodic (q x) L),
+      SAP.HillSAPCanonicalPure hL hc hp) :
+    ∀ x, A x → ThetaRealizable (q x) := by
+  intro x hx
+  obtain ⟨hc,hp,ha⟩ := h x hx
+  exact bridge (q x) hc hp ha
+
+/-- G01 directly from canonical SAP once the global representation is proved. -/
+theorem qar_sap_theta_interval (L : ℝ) (hL : 0<L) (bridge : SAPThetaRepresentation L hL)
+    (f g : ℝ → ℝ) {lo hi : ℝ} (hlt : lo<hi)
+    (h : ∀ x : ℝ, lo<x → x<hi → ∃ (hc : Continuous (fun t => f t+x*g t))
+      (hp : Function.Periodic (fun t => f t+x*g t) L), SAP.HillSAPCanonicalPure hL hc hp) :
+    ∀ t, g t=g 0 := by
+  apply qar_theta_interval_rigidity f g hlt
+  intro x hx hy
+  obtain ⟨hc,hp,hq⟩ := h x hx hy
+  exact bridge _ hc hp hq
+
+/-- G05 directly from canonical SAP and a mass interval. -/
+theorem qar_sap_theta_scalar_interval (L : ℝ) (hL : 0<L) (bridge : SAPThetaRepresentation L hL)
+    (a curv : ℝ → ℝ) (ha : ∀ t, 0<a t) {lo hi : ℝ} (hlt : lo<hi)
+    (h : ∀ x : ℝ, lo<x → x<hi → ∃ (hc : Continuous (scalarMode a curv x))
+      (hp : Function.Periodic (scalarMode a curv x) L), SAP.HillSAPCanonicalPure hL hc hp) :
+    ∀ s t, a s=a t := by
+  apply qar_theta_scalar_interval a curv ha hlt
+  intro x hx hy
+  obtain ⟨hc,hp,hq⟩ := h x hx hy
+  exact bridge _ hc hp hq
+
+/-- G02 directly from canonical SAP with three irrationally spaced parameters. -/
+theorem qar_sap_theta_three (L : ℝ) (hL : 0<L) (bridge : SAPThetaRepresentation L hL)
+    (f g : ℝ → ℝ) (x0 x1 x2 : ℝ) (hne : x1 ≠ x0)
+    (hr : NoIntRatio ((x2-x0)/(x1-x0)))
+    (h0 : ∃ (hc : Continuous (fun t => f t+x0*g t))
+      (hp : Function.Periodic (fun t => f t+x0*g t) L), SAP.HillSAPCanonicalPure hL hc hp)
+    (h1 : ∃ (hc : Continuous (fun t => f t+x1*g t))
+      (hp : Function.Periodic (fun t => f t+x1*g t) L), SAP.HillSAPCanonicalPure hL hc hp)
+    (h2 : ∃ (hc : Continuous (fun t => f t+x2*g t))
+      (hp : Function.Periodic (fun t => f t+x2*g t) L), SAP.HillSAPCanonicalPure hL hc hp) :
+    ∀ t, g t=g 0 := by
+  obtain ⟨hc0,hp0,hq0⟩ := h0
+  obtain ⟨hc1,hp1,hq1⟩ := h1
+  obtain ⟨hc2,hp2,hq2⟩ := h2
+  exact qar_theta_real_three_parameter_rigidity f g x0 x1 x2 hne hr
+    (bridge _ hc0 hp0 hq0) (bridge _ hc1 hp1 hq1) (bridge _ hc2 hp2 hq2)
+
+end ThetaParameterGeometryA2
 
 end QAR
