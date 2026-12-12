@@ -4592,7 +4592,7 @@ theorem qar_a4_parameter_lenard (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSm
   simp only [Polynomial.eval_sub,Polynomial.eval_mul,Polynomial.eval_C,qarA4AffineJet,
     Polynomial.eval_add,Polynomial.eval_X,qar_a4_param_flow_eval f g hf hg]
   rw [qar_a4_affine_jets f g hf hg x 1] at h
-  simp only [agActual]
+  simp only [agActual] at h ⊢
   linear_combination h
 
 theorem qar_a4_pure_coefficient_initial : qarA4PureCoefficient 0=1 := by
