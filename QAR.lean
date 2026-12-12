@@ -1,4 +1,8 @@
-import Mathlib
+module
+
+public import Mathlib
+
+@[expose] public section
 
 /-!
 # Quantum Admissibility Rigidity (QAR)
@@ -188,7 +192,7 @@ theorem separated_no_interval {A : ℝ → Prop} {ε a b : ℝ}
   linarith
 
 /-- Every admissible point of a uniformly separated set is isolated. -/
-theorem separated_isolated {A : ℝ → Prop} {ε : ℝ} (hε : 0 < ε)
+theorem separated_isolated {A : ℝ → Prop} {ε : ℝ} (_hε : 0 < ε)
     (hsep : ∀ x y : ℝ, A x → A y → x ≠ y → ε ≤ |x - y|)
     {x y : ℝ} (hx : A x) (hy : A y) (hnear : |y - x| < ε) : y = x := by
   by_contra hne
@@ -214,24 +218,24 @@ structure PoleModel (V ι : Type*) [AddCommGroup V] [Module ℝ V] where
   trivial_zero : ∀ v : V, v ∈ trivial → coefficient v = 0
 
 /-- Affine family of potentials. -/
-def affine (f g : V) (λ : ℝ) : V := f + λ • g
+def affine (f g : V) (lam : ℝ) : V := f + lam • g
 
-def Allowed (M : PoleModel V ι) (f g : V) (λ : ℝ) : Prop :=
-  M.admissible (affine f g λ)
+def Allowed (M : PoleModel V ι) (f g : V) (lam : ℝ) : Prop :=
+  M.admissible (affine f g lam)
 
 theorem affine_sub (f g : V) (x y : ℝ) :
     affine f g x - affine f g y = (x - y) • g := by
-  simp only [affine, sub_smul]
+  rw [affine, affine, sub_smul]
   abel
 
-theorem affine_coefficient (M : PoleModel V ι) (f g : V) (λ : ℝ) (i : ι) :
-    M.coefficient (affine f g λ) i =
-      M.coefficient f i + λ * M.coefficient g i := by
+theorem affine_coefficient (M : PoleModel V ι) (f g : V) (lam : ℝ) (i : ι) :
+    M.coefficient (affine f g lam) i =
+      M.coefficient f i + lam * M.coefficient g i := by
   simp [affine, map_add, map_smul, Pi.smul_apply, smul_eq_mul]
 
-theorem allowed_integral (M : PoleModel V ι) {f g : V} {λ : ℝ}
-    (h : Allowed M f g λ) (i : ι) :
-    Integral (M.coefficient f i + λ * M.coefficient g i) := by
+theorem allowed_integral (M : PoleModel V ι) {f g : V} {lam : ℝ}
+    (h : Allowed M f g lam) (i : ι) :
+    Integral (M.coefficient f i + lam * M.coefficient g i) := by
   rw [← affine_coefficient]
   exact M.integral _ h i
 
@@ -265,7 +269,7 @@ theorem detecting_coefficient (M : PoleModel V ι) {f g : V} {x y : ℝ}
     (hg : g ∉ M.trivial) : ∃ i : ι, M.coefficient g i ≠ 0 := by
   classical
   by_contra hn
-  push_neg at hn
+  push Not at hn
   apply hg
   apply affine_direction_of_equal_coefficients M hxy hx hy
   funext i
@@ -370,7 +374,7 @@ def family {P : Type*} [AddCommGroup P] [Module ℝ P]
 theorem family_line {P : Type*} [AddCommGroup P] [Module ℝ P]
     (f : V) (T : P →ₗ[ℝ] V) (p d : P) (t : ℝ) :
     family f T (p + t • d) = affine (family f T p) (T d) t := by
-  simp [family, affine, map_add, map_smul, add_assoc]
+  simp only [family, affine, map_add, map_smul, add_assoc]
 
 /-- G04: every open admissible line segment in parameter space has a
 trivial image direction, regardless of the dimension of that space. -/
