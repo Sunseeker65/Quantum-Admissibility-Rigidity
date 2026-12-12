@@ -52,7 +52,7 @@ def prepare():
     assert not missing, f'Missing baseline targets: {sorted(missing)}'
     REPORT.mkdir(exist_ok=True)
     (REPORT/'targets.txt').write_text('\n'.join(targets)+'\n')
-    (ROOT/'QARAudit.lean').write_text('import QARTransfer\n\n' + ''.join(f'#print axioms {t}\n' for t in targets), encoding='utf-8')
+    (ROOT/'QARAudit.lean').write_text('module\n\nimport QARTransfer\n\n' + ''.join(f'#print axioms {t}\n' for t in targets), encoding='utf-8')
     write('source-manifest.json',{'sources':hashes,'expected_reports':targets,'toolchain':m['toolchain'],'mathlib_commit':m['mathlib_commit'],'scope':m['scope']})
     print(f'Prepared {len(targets)} QAR targets; SAP SHA-256 confirmed.', flush=True)
     return m, targets
