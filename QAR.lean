@@ -1,6 +1,7 @@
 module
 
 public import Mathlib
+public import SAP
 
 @[expose] public section
 
@@ -9,7 +10,7 @@ public import Mathlib
 Version 0.1 — 2026-12-12
 Stephan U. Breu / OpenAI GPT-6.2
 
-Independent algebraic kernel. No SAP imports and no changes to SAP.
+Algebraic kernel and analytic extensions. SAP is imported unchanged.
 
 The analytic obligations are explicitly represented by `PoleModel`:
 * a real-linear principal-part observation on a suitable vector space;
@@ -525,5 +526,221 @@ end PhysicalAlgebra
 #print axioms QAR.family_line_separation
 #print axioms QAR.scalarMode_constant_difference
 #print axioms QAR.scalarMode_interval_rigidity
+
+
+/-! ## QAR-A1: actual punctured complex limits and logarithmic jets.
+The global theta representation and common-divisor factorization are still
+external obligations. This section proves the local principal-part mechanism
+and the three-point conclusion from explicit analytic certificates. -/
+section ComplexPrincipalParts
+open Filter Topology
+
+/-- Actual normalized double-pole coefficient, independent of values at poles. -/
+def PrincipalPart (v : ℂ → ℂ) (p : ℂ) (c : ℂ) : Prop :=
+  Tendsto (fun z => (z-p)^2 * v z) (𝓝[≠] p) (𝓝 c)
+
+theorem principalPart_unique {v : ℂ → ℂ} {p a b : ℂ}
+    (ha : PrincipalPart v p a) (hb : PrincipalPart v p b) : a = b := by
+  exact tendsto_nhds_unique ha hb
+
+theorem principalPart_congr {v w : ℂ → ℂ} {p c : ℂ}
+    (h : v =ᶠ[𝓝[≠] p] w) (hv : PrincipalPart v p c) : PrincipalPart w p c := by
+  unfold PrincipalPart at *
+  apply hv.congr'
+  filter_upwards [h] with z hz
+  rw [hz]
+
+theorem principalPart_regular {v : ℂ → ℂ} {p : ℂ}
+    (h : ContinuousAt v p) : PrincipalPart v p 0 := by
+  have ht : Tendsto (fun z : ℂ => z) (𝓝[≠] p) (𝓝 p) := nhdsWithin_le_nhds
+  have hz := (ht.sub (tendsto_const_nhds (x := p))).pow 2
+  have hv : Tendsto v (𝓝[≠] p) (𝓝 (v p)) := h.mono_left nhdsWithin_le_nhds
+  unfold PrincipalPart
+  simpa using hz.mul hv
+
+theorem principalPart_add {v w : ℂ → ℂ} {p a b : ℂ}
+    (ha : PrincipalPart v p a) (hb : PrincipalPart w p b) :
+    PrincipalPart (fun z => v z + w z) p (a+b) := by
+  unfold PrincipalPart at *
+  apply (ha.add hb).congr'
+  filter_upwards with z
+  ring
+
+theorem principalPart_sub {v w : ℂ → ℂ} {p a b : ℂ}
+    (ha : PrincipalPart v p a) (hb : PrincipalPart w p b) :
+    PrincipalPart (fun z => v z - w z) p (a-b) := by
+  unfold PrincipalPart at *
+  apply (ha.sub hb).congr'
+  filter_upwards with z
+  ring
+
+theorem principalPart_scale {v : ℂ → ℂ} {p a : ℂ} (r : ℂ)
+    (ha : PrincipalPart v p a) : PrincipalPart (fun z => r*v z) p (r*a) := by
+  unfold PrincipalPart at *
+  apply ((tendsto_const_nhds (x := r)).mul ha).congr'
+  filter_upwards with z
+  ring
+
+theorem principalPart_inverse_square (p c : ℂ) :
+    PrincipalPart (fun z => c/(z-p)^2) p c := by
+  unfold PrincipalPart
+  apply (tendsto_const_nhds (x := c)).congr'
+  filter_upwards [self_mem_nhdsWithin] with z hz
+  have hn : z ≠ p := by simpa using hz
+  field_simp [sub_ne_zero.mpr hn]
+
+theorem principalPart_local_form {v R : ℂ → ℂ} {p c : ℂ}
+    (hR : ContinuousAt R p)
+    (h : v =ᶠ[𝓝[≠] p] (fun z => c/(z-p)^2 + R z)) :
+    PrincipalPart v p c := by
+  apply principalPart_congr h.symm
+  simpa using principalPart_add (principalPart_inverse_square p c) (principalPart_regular hR)
+
+/-- The second logarithmic derivative, expressed without a branch of log. -/
+def logJet (u du ddu : ℂ) : ℂ := ddu/u - (du/u)^2
+
+theorem logJet_product (u du ddu v dv ddv : ℂ) (hu : u ≠ 0) (hv : v ≠ 0) :
+    logJet (u*v) (du*v+u*dv) (ddu*v+2*du*dv+u*ddv) =
+      logJet u du ddu + logJet v dv ddv := by
+  unfold logJet
+  field_simp [hu,hv]
+  <;> ring
+
+theorem logJet_monomial (w : ℂ) (hw : w ≠ 0) (n : ℕ) :
+    logJet (w^n) ((n:ℂ)*w^n/w) ((n:ℂ)*((n:ℂ)-1)*w^n/w^2) =
+      -(n:ℂ)/w^2 := by
+  unfold logJet
+  field_simp [hw, pow_ne_zero n hw]
+  <;> ring
+
+theorem logJet_regular_continuous (u du ddu : ℂ → ℂ) (p : ℂ)
+    (hu : ContinuousAt u p) (hd : ContinuousAt du p)
+    (hdd : ContinuousAt ddu p) (hn : u p ≠ 0) :
+    ContinuousAt (fun z => logJet (u z) (du z) (ddu z)) p := by
+  unfold logJet
+  exact (hdd.div hu hn).sub ((hd.div hu hn).pow 2)
+
+/-- Actual local theta factor: theta = (z-p)^n u with u(p) nonzero.
+The jet identities are supplied as germs; no global theta theorem is assumed
+proved here. The resulting Laurent coefficient is derived, not postulated. -/
+theorem theta_factor_principalPart (theta dt ddt u du ddu : ℂ → ℂ)
+    (p C : ℂ) (n : ℕ) (hu : ContinuousAt u p) (hd : ContinuousAt du p)
+    (hdd : ContinuousAt ddu p) (hn : u p ≠ 0)
+    (h0 : theta =ᶠ[𝓝[≠] p] (fun z => (z-p)^n*u z))
+    (h1 : dt =ᶠ[𝓝[≠] p] (fun z => (n:ℂ)*(z-p)^n/(z-p)*u z+(z-p)^n*du z))
+    (h2 : ddt =ᶠ[𝓝[≠] p] (fun z => (n:ℂ)*((n:ℂ)-1)*(z-p)^n/(z-p)^2*u z+
+      2*((n:ℂ)*(z-p)^n/(z-p))*du z+(z-p)^n*ddu z)) :
+    PrincipalPart (fun z => -2*logJet (theta z) (dt z) (ddt z)+C) p (2*(n:ℂ)) := by
+  apply principalPart_local_form (R := fun z => -2*logJet (u z) (du z) (ddu z)+C)
+  · exact (continuousAt_const.mul (logJet_regular_continuous u du ddu p hu hd hdd hn)).add continuousAt_const
+  · filter_upwards [h0,h1,h2,self_mem_nhdsWithin,
+      (hu.eventually_ne hn).filter_mono nhdsWithin_le_nhds] with z hz0 hz1 hz2 hzp hzu
+    have hzp' : z ≠ p := by simpa using hzp
+    have hw : z-p ≠ 0 := sub_ne_zero.mpr hzp'
+    rw [hz0,hz1,hz2,logJet_product _ _ _ _ _ _ (pow_ne_zero n hw) hzu,
+      logJet_monomial _ hw n]
+    ring
+
+/-- The normalized real multiplicities at a given complex point agree for
+three affine-related potentials with an irrational parameter ratio. -/
+theorem principalPart_three_multiplicities (v0 v1 v2 : ℂ → ℂ) (p : ℂ)
+    (r : ℝ) (hr : NoIntRatio r) (m0 m1 m2 : ℤ)
+    (h0 : PrincipalPart v0 p (2*(m0:ℂ)))
+    (h1 : PrincipalPart v1 p (2*(m1:ℂ)))
+    (h2 : PrincipalPart v2 p (2*(m2:ℂ)))
+    (hrel : v2 =ᶠ[𝓝[≠] p] (fun z => (1-(r:ℂ))*v0 z+(r:ℂ)*v1 z)) :
+    m0 = m1 ∧ m1 = m2 := by
+  have hh := principalPart_add (principalPart_scale (1-(r:ℂ)) h0)
+    (principalPart_scale (r:ℂ) h1)
+  have he := principalPart_unique h2 (principalPart_congr hrel.symm hh)
+  have hre := congrArg Complex.re he
+  simp [Complex.mul_re, Complex.sub_re] at hre
+  have hreal : (m2:ℝ) = (1-r)*(m0:ℝ)+r*(m1:ℝ) := by linarith
+  have hi := integral_affine_three hr (show Integral (m0:ℝ) from ⟨m0,rfl⟩)
+    (show Integral (m1:ℝ) from ⟨m1,rfl⟩) (show Integral (m2:ℝ) from ⟨m2,rfl⟩) hreal
+  exact ⟨by exact_mod_cast hi.1, by exact_mod_cast hi.2⟩
+
+/-- Equal multiplicity functions follow from actual punctured limits. -/
+theorem principalPart_three_divisors (v0 v1 v2 : ℂ → ℂ) (r : ℝ)
+    (hr : NoIntRatio r) (m0 m1 m2 : ℂ → ℤ)
+    (h0 : ∀ p, PrincipalPart v0 p (2*(m0 p:ℂ)))
+    (h1 : ∀ p, PrincipalPart v1 p (2*(m1 p:ℂ)))
+    (h2 : ∀ p, PrincipalPart v2 p (2*(m2 p:ℂ)))
+    (hrel : ∀ p : ℂ, v2 =ᶠ[𝓝[≠] p] (fun z => (1-(r:ℂ))*v0 z+(r:ℂ)*v1 z)) :
+    m0 = m1 ∧ m1 = m2 := by
+  constructor
+  · funext p
+    exact (principalPart_three_multiplicities v0 v1 v2 p r hr _ _ _ (h0 p) (h1 p) (h2 p) (hrel p)).1
+  · funext p
+    exact (principalPart_three_multiplicities v0 v1 v2 p r hr _ _ _ (h0 p) (h1 p) (h2 p) (hrel p)).2
+
+/-- The quadratic exponential quotient contributes only a constant to the
+second logarithmic derivative. Here the exponential jet is explicit. -/
+theorem logJet_quadratic_exponential (A B z E : ℂ) (hE : E ≠ 0) :
+    logJet E ((2*A*z+B)*E) ((2*A+(2*A*z+B)^2)*E) = 2*A := by
+  unfold logJet
+  field_simp [hE]
+  <;> ring
+
+end ComplexPrincipalParts
+
+
+section LogarithmicDerivative
+open Filter Topology
+
+/-- The jet formula is the actual derivative of the logarithmic derivative. -/
+theorem logJet_hasDerivAt (u du : ℂ → ℂ) (p ddu : ℂ)
+    (hu : HasDerivAt u (du p) p) (hd : HasDerivAt du ddu p) (hn : u p ≠ 0) :
+    HasDerivAt (fun z => du z/u z) (logJet (u p) (du p) ddu) p := by
+  convert hd.div hu hn using 1
+  unfold logJet
+  field_simp [hn]
+  <;> ring
+
+/-- The product identity transfers the quadratic exponential quotient to the
+actual potential difference at every point with nonzero theta factors. -/
+theorem theta_quadratic_quotient_difference (u du ddu E A B z C0 C1 : ℂ)
+    (hu : u ≠ 0) (hE : E ≠ 0) :
+    (-2*logJet (u*E) (du*E+u*((2*A*z+B)*E))
+      (ddu*E+2*du*((2*A*z+B)*E)+u*((2*A+(2*A*z+B)^2)*E))+C1) -
+    (-2*logJet u du ddu+C0) = C1-C0-4*A := by
+  rw [logJet_product _ _ _ _ _ _ hu hE, logJet_quadratic_exponential _ _ _ _ hE]
+  ring
+
+end LogarithmicDerivative
+
+section ActualMeromorphicTransfer
+open Filter Topology
+
+/-- SAP's existing meromorphic identity theorem transports the real affine
+identity to every punctured complex germ, without evaluating poles. -/
+theorem meromorphic_affine_germs (v0 v1 v2 : ℂ → ℂ) (r : ℝ)
+    (hm0 : ∀ z, MeromorphicAt v0 z) (hm1 : ∀ z, MeromorphicAt v1 z)
+    (hm2 : ∀ z, MeromorphicAt v2 z) (e : ℝ) (he : 0 < e)
+    (hreal : ∀ t ∈ Set.Ioo 0 e,
+      v2 (t:ℂ) = (1-(r:ℂ))*v0 (t:ℂ)+(r:ℂ)*v1 (t:ℂ)) :
+    ∀ p : ℂ, v2 =ᶠ[𝓝[≠] p] (fun z => (1-(r:ℂ))*v0 z+(r:ℂ)*v1 z) := by
+  apply LemScalar.h14_meromorphic_identity _ _ hm2 _ e he hreal
+  intro z
+  exact ((analyticAt_const.meromorphicAt).mul (hm0 z)).add
+    ((analyticAt_const.meromorphicAt).mul (hm1 z))
+
+/-- The actual meromorphic continuation and normalized Laurent limits imply
+three-point equality of divisors. Existence of those continuations and the
+finite-order theta factorization are still separate obligations. -/
+theorem meromorphic_three_divisors (v0 v1 v2 : ℂ → ℂ) (r : ℝ)
+    (hr : NoIntRatio r) (m0 m1 m2 : ℂ → ℤ)
+    (hm0 : ∀ z, MeromorphicAt v0 z) (hm1 : ∀ z, MeromorphicAt v1 z)
+    (hm2 : ∀ z, MeromorphicAt v2 z) (e : ℝ) (he : 0 < e)
+    (hreal : ∀ t ∈ Set.Ioo 0 e,
+      v2 (t:ℂ) = (1-(r:ℂ))*v0 (t:ℂ)+(r:ℂ)*v1 (t:ℂ))
+    (h0 : ∀ p, PrincipalPart v0 p (2*(m0 p:ℂ)))
+    (h1 : ∀ p, PrincipalPart v1 p (2*(m1 p:ℂ)))
+    (h2 : ∀ p, PrincipalPart v2 p (2*(m2 p:ℂ))) :
+    m0 = m1 ∧ m1 = m2 := by
+  exact principalPart_three_divisors v0 v1 v2 r hr m0 m1 m2 h0 h1 h2
+    (meromorphic_affine_germs v0 v1 v2 r hm0 hm1 hm2 e he hreal)
+
+end ActualMeromorphicTransfer
 
 end QAR
