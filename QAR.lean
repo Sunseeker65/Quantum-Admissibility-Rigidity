@@ -4639,4 +4639,702 @@ theorem qar_a4_pure_coefficient_nonzero (n : ℕ) : qarA4PureCoefficient n≠0 :
 
 end AffineRankA4
 
+/-! A5: theta-free affine rigidity. Finite polynomial rank certificates by
+fraction-free elimination, followed by a primitive argument for the leading
+coefficient functions. No global meromorphic representation is required. -/
+section AffineRigidityA5
+open scoped BigOperators Polynomial
+open Set
+set_option maxHeartbeats 4000000
+
+/-- Independence of the first n functions, with coefficients in C. -/
+def qarA5Independent (F : ℕ → ℝ → ℂ) (n : ℕ) : Prop :=
+  ∀ c : ℕ → ℂ, (∀ t, ∑ i ∈ Finset.range n, c i * F i t = 0) →
+    ∀ i < n, c i = 0
+
+theorem qar_a5_independent_zero (F : ℕ → ℝ → ℂ) : qarA5Independent F 0 := by
+  intro c hc i hi
+  omega
+
+theorem qar_a5_independent_pivot (F : ℕ → ℝ → ℂ) (n : ℕ)
+    (h : qarA5Independent F (n+1)) : ∃ t, F n t ≠ 0 := by
+  classical
+  by_contra! hz
+  let c : ℕ → ℂ := fun i => if i=n then 1 else 0
+  have hs : ∀ t, ∑ i ∈ Finset.range (n+1), c i*F i t=0 := by
+    intro t
+    rw [Finset.sum_range_succ, hz t, mul_zero, add_zero]
+    apply Finset.sum_eq_zero
+    intro i hi
+    simp [c,ne_of_lt (Finset.mem_range.mp hi)]
+  have he := h c hs n (by omega)
+  simpa [c] using he
+
+/-- Eliminate the last column by cross multiplication at a pivot. -/
+theorem qar_a5_independent_elimination (F : ℕ → ℝ → ℂ) (n : ℕ) (s : ℝ)
+    (h : qarA5Independent F (n+1)) (hp : F n s ≠ 0) :
+    qarA5Independent (fun i t => F n s*F i t-F i s*F n t) n := by
+  classical
+  intro c hc i hi
+  let d : ℕ → ℂ := fun j => if j=n then -(∑ k ∈ Finset.range n, c k*F k s)
+    else F n s*c j
+  have hsum (t : ℝ) : ∑ j ∈ Finset.range n, d j*F j t =
+      F n s*(∑ j ∈ Finset.range n, c j*F j t) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j hj
+    simp [d,ne_of_lt (Finset.mem_range.mp hj),mul_assoc]
+  have hr (t : ℝ) : ∑ j ∈ Finset.range (n+1), d j*F j t=0 := by
+    rw [Finset.sum_range_succ,hsum]
+    have he := hc t
+    simp only [mul_sub,Finset.sum_sub_distrib] at he
+    have he1 : (∑ j ∈ Finset.range n, c j*(F n s*F j t)) =
+        F n s*(∑ j ∈ Finset.range n, c j*F j t) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      ring
+    have he2 : (∑ j ∈ Finset.range n, c j*(F j s*F n t)) =
+        (∑ j ∈ Finset.range n, c j*F j s)*F n t := by
+      rw [Finset.sum_mul]
+      apply Finset.sum_congr rfl
+      intro j _
+      ring
+    rw [he1,he2] at he
+    have hd : d n = -(∑ k ∈ Finset.range n, c k*F k s) := by simp [d]
+    rw [hd]
+    linear_combination he
+  have hz := h d hr i (by omega)
+  have hh : F n s*c i=0 := by simpa [d,ne_of_lt hi] using hz
+  exact (mul_eq_zero.mp hh).resolve_left hp
+
+/-- A relation for the original columns gives a relation for the eliminated
+columns, without any division or nonzero-pivot hypothesis. -/
+theorem qar_a5_eliminate_relation (F : ℕ → ℝ → ℂ) (n : ℕ) (s : ℝ)
+    (c : ℕ → ℂ) (h : ∀ t, ∑ i ∈ Finset.range (n+1), c i*F i t=0) :
+    ∀ t, ∑ i ∈ Finset.range n, c i*(F n s*F i t-F i s*F n t)=0 := by
+  intro t
+  have ht := h t
+  have hs := h s
+  rw [Finset.sum_range_succ] at ht hs
+  simp only [mul_sub,Finset.sum_sub_distrib]
+  have he1 : (∑ i ∈ Finset.range n, c i*(F n s*F i t)) =
+      F n s*(∑ i ∈ Finset.range n, c i*F i t) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+  have he2 : (∑ i ∈ Finset.range n, c i*(F i s*F n t)) =
+      (∑ i ∈ Finset.range n, c i*F i s)*F n t := by
+    rw [Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+  rw [he1,he2]
+  linear_combination F n s*ht-F n t*hs
+
+noncomputable def qarA5Eliminate (P : ℕ → ℝ → Polynomial ℂ) (n : ℕ) (s : ℝ) :
+    ℕ → ℝ → Polynomial ℂ := fun i t => P n s*P i t-P i s*P n t
+
+theorem qar_a5_eliminate_degree (P : ℕ → ℝ → Polynomial ℂ) (n d : ℕ) (s : ℝ)
+    (h : ∀ i<n+1, ∀ t, (P i t).natDegree≤d) (i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA5Eliminate P n s i t).natDegree≤d+d := by
+  unfold qarA5Eliminate
+  apply (Polynomial.natDegree_sub_le _ _).trans
+  apply max_le
+  · exact Polynomial.natDegree_mul_le_of_le (h n (by omega) s) (h i (by omega) t)
+  · exact Polynomial.natDegree_mul_le_of_le (h i (by omega) s) (h n (by omega) t)
+
+theorem qar_a5_eliminate_top (P : ℕ → ℝ → Polynomial ℂ) (n d : ℕ) (s : ℝ)
+    (h : ∀ i<n+1, ∀ t, (P i t).natDegree≤d) (i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA5Eliminate P n s i t).coeff (d+d)=
+      (P n s).coeff d*(P i t).coeff d-(P i s).coeff d*(P n t).coeff d := by
+  unfold qarA5Eliminate
+  rw [Polynomial.coeff_sub,
+    Polynomial.coeff_mul_add_eq_of_natDegree_le (h n (by omega) s) (h i (by omega) t),
+    Polynomial.coeff_mul_add_eq_of_natDegree_le (h i (by omega) s) (h n (by omega) t)]
+
+theorem qar_a5_eliminate_eval (P : ℕ → ℝ → Polynomial ℂ) (n : ℕ) (s t : ℝ) (i : ℕ) (x : ℂ) :
+    (qarA5Eliminate P n s i t).eval x = (P n s).eval x*(P i t).eval x-
+      (P i s).eval x*(P n t).eval x := by
+  simp [qarA5Eliminate]
+
+/-- Rank certificate: outside the zero set of a single nonzero polynomial,
+all the evaluated column functions are independent. This is a constructive
+fraction-free substitute for the determinant argument. -/
+theorem qar_a5_polynomial_rank_certificate (P : ℕ → ℝ → Polynomial ℂ) (n d : ℕ)
+    (hd : ∀ i<n, ∀ t, (P i t).natDegree≤d)
+    (hi : qarA5Independent (fun i t => (P i t).coeff d) n) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, R.eval x≠0 →
+      qarA5Independent (fun i t => (P i t).eval x) n := by
+  induction n generalizing P d with
+  | zero => exact ⟨1,one_ne_zero,fun _ _ => qar_a5_independent_zero _⟩
+  | succ n ih =>
+    obtain ⟨s,hs⟩ := qar_a5_independent_pivot _ n hi
+    let Q := qarA5Eliminate P n s
+    have hQd : ∀ i<n, ∀ t, (Q i t).natDegree≤d+d :=
+      fun i h t => qar_a5_eliminate_degree P n d s hd i h t
+    have hQi : qarA5Independent (fun i t => (Q i t).coeff (d+d)) n := by
+      intro c hc i h
+      apply qar_a5_independent_elimination (fun j t => (P j t).coeff d) n s hi hs c _ i h
+      intro t
+      rw [← hc t]
+      apply Finset.sum_congr rfl
+      intro j hj
+      change c j * ((P n s).coeff d * (P j t).coeff d - (P j s).coeff d * (P n t).coeff d) =
+        c j * (qarA5Eliminate P n s j t).coeff (d+d)
+      rw [qar_a5_eliminate_top P n d s hd j (Finset.mem_range.mp hj) t]
+    obtain ⟨R,hR,hcert⟩ := ih Q (d+d) hQd hQi
+    have hp : P n s≠0 := by
+      intro hz
+      apply hs
+      simp [hz]
+    refine ⟨R*P n s,mul_ne_zero hR hp,?_⟩
+    intro x hx c hc i hi'
+    have hprod : R.eval x*(P n s).eval x≠0 := by simpa only [Polynomial.eval_mul] using hx
+    have hr : R.eval x≠0 := fun hz => hprod (by rw [hz,zero_mul])
+    have hp' : (P n s).eval x≠0 := fun hz => hprod (by rw [hz,mul_zero])
+    have hel := qar_a5_eliminate_relation (fun j t => (P j t).eval x) n s c hc
+    have hQrel : ∀ t, ∑ j ∈ Finset.range n, c j*(Q j t).eval x=0 := by
+      intro t
+      rw [← hel t]
+      apply Finset.sum_congr rfl
+      intro j _
+      change c j*(qarA5Eliminate P n s j t).eval x = _
+      rw [qar_a5_eliminate_eval]
+    have hzero := hcert x hr c hQrel
+    by_cases hlt : i<n
+    · exact hzero i hlt
+    · have he : i=n := by omega
+      subst i
+      have hlast := hc s
+      rw [Finset.sum_range_succ] at hlast
+      have hsum : ∑ j ∈ Finset.range n, c j*(P j s).eval x=0 := by
+        apply Finset.sum_eq_zero
+        intro j hj
+        rw [hzero j (Finset.mem_range.mp hj),zero_mul]
+      rw [hsum,zero_add] at hlast
+      exact (mul_eq_zero.mp hlast).resolve_right hp'
+
+/-- Finite exceptional locus, obtained from a nonzero polynomial using the
+same infinite-root theorem used in the SAP and EBP foundations. -/
+theorem qar_a5_polynomial_root_finite (P : Polynomial ℂ) (hP : P≠0) :
+    {x : ℂ | P.eval x=0}.Finite := by
+  classical
+  by_contra h
+  apply hP
+  apply Polynomial.eq_zero_of_infinite_isRoot P
+  exact h
+
+noncomputable def qarA5Primitive (c : ℕ → ℂ) (n : ℕ) : Polynomial ℂ :=
+  ∑ i ∈ Finset.range n, Polynomial.C (c i*qarA4PureCoefficient (i+1))*Polynomial.X^(i+1)
+
+noncomputable def qarA5Leading (g : ℝ → ℂ) (i : ℕ) (t : ℝ) : ℂ :=
+  ((i+1:ℕ):ℂ)*qarA4PureCoefficient (i+1)*(g t)^i*agActual g 1 t
+
+theorem qar_a5_primitive_eval (c : ℕ → ℂ) (n : ℕ) (x : ℂ) :
+    (qarA5Primitive c n).eval x =
+      ∑ i ∈ Finset.range n, (c i*qarA4PureCoefficient (i+1))*x^(i+1) := by
+  induction n with
+  | zero => simp [qarA5Primitive]
+  | succ n ih =>
+    unfold qarA5Primitive at ih ⊢
+    rw [Finset.sum_range_succ,Polynomial.eval_add,ih,Finset.sum_range_succ]
+    simp
+
+theorem qar_a5_primitive_coeff (c : ℕ → ℂ) (n i : ℕ) (hi : i<n) :
+    (qarA5Primitive c n).coeff (i+1)=c i*qarA4PureCoefficient (i+1) := by
+  classical
+  unfold qarA5Primitive
+  rw [Polynomial.finsetSum_coeff]
+  rw [Finset.sum_eq_single i]
+  · simp
+  · intro j hj hji
+    have hne : i+1≠j+1 := by omega
+    simp [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,hne,Ne.symm hne]
+  · intro h
+    exact (h (Finset.mem_range.mpr hi)).elim
+
+theorem qar_a5_primitive_derivative (g : ℝ → ℂ) (hg : atSmooth g) (c : ℕ → ℂ) (n : ℕ) (t : ℝ) :
+    HasDerivAt (fun r => (qarA5Primitive c n).eval (g r))
+      (∑ i ∈ Finset.range n, c i*qarA5Leading g i t) t := by
+  induction n with
+  | zero => simpa [qarA5Primitive] using (hasDerivAt_const t (0:ℂ))
+  | succ n ih =>
+    have hd : HasDerivAt g (agActual g 1 t) t :=
+      at_jet_derivative g 0 t (at_smooth_all_jets g hg 0 t)
+    have hm := (hasDerivAt_const t (c n*qarA4PureCoefficient (n+1))).mul (hd.pow (n+1))
+    have he : (fun r => (qarA5Primitive c (n+1)).eval (g r)) =
+        (fun r => (qarA5Primitive c n).eval (g r) +
+          (c n*qarA4PureCoefficient (n+1))*(g r)^(n+1)) := by
+      funext r
+      rw [qar_a5_primitive_eval,Finset.sum_range_succ,qar_a5_primitive_eval]
+    rw [he,Finset.sum_range_succ]
+    apply (ih.add hm).congr_deriv
+    simp [qarA5Leading] <;> ring
+
+/-- The primitive removes the possible zeros of g'. An infinite range of g
+forces every coefficient in a relation of the leading functions to vanish. -/
+theorem qar_a5_leading_independent (g : ℝ → ℂ) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) : qarA5Independent (qarA5Leading g) n := by
+  intro c hc i hi'
+  have hd (t : ℝ) : HasDerivAt (fun r => (qarA5Primitive c n).eval (g r)) 0 t := by
+    rw [← hc t]
+    exact qar_a5_primitive_derivative g hg c n t
+  have he (t : ℝ) : (qarA5Primitive c n).eval (g t)=(qarA5Primitive c n).eval (g 0) :=
+    is_const_of_deriv_eq_zero (fun r => (hd r).differentiableAt) (fun r => (hd r).deriv) t 0
+  let P := qarA5Primitive c n-Polynomial.C ((qarA5Primitive c n).eval (g 0))
+  have hroots : {z : ℂ | P.IsRoot z}.Infinite := by
+    apply hi.mono
+    intro z hz
+    obtain ⟨t,rfl⟩ := hz
+    change P.eval (g t)=0
+    simp [P,he t]
+  have hP := Polynomial.eq_zero_of_infinite_isRoot P hroots
+  have hz := congrArg (fun Q : Polynomial ℂ => Q.coeff (i+1)) hP
+  have hz' : c i*qarA4PureCoefficient (i+1)=0 := by
+    simpa [P,Polynomial.coeff_sub,qar_a5_primitive_coeff c n i hi'] using hz
+  exact (mul_eq_zero.mp hz').resolve_right (qar_a4_pure_coefficient_nonzero (i+1))
+
+/-- Equalize all column degrees to n. The leading functions are unaffected. -/
+noncomputable def qarA5Column (f g : ℝ → ℂ) (n i : ℕ) (t : ℝ) : Polynomial ℂ :=
+  Polynomial.X^(n-(i+1))*qarA4ParamFlow f g 1 (i+1) t
+
+theorem qar_a5_column_degree (f g : ℝ → ℂ) (n i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA5Column f g n i t).natDegree≤n := by
+  unfold qarA5Column
+  have h := Polynomial.natDegree_mul_le_of_le
+    (show (Polynomial.X^(n-(i+1)) : Polynomial ℂ).natDegree≤n-(i+1) by simp)
+    (qar_a4_param_flow_degree f g 1 (i+1) t)
+  exact h.trans (by omega)
+
+theorem qar_a5_column_top (f g : ℝ → ℂ) (n i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA5Column f g n i t).coeff n=qarA5Leading g i t := by
+  have h := Polynomial.coeff_mul_add_eq_of_natDegree_le
+    (show (Polynomial.X^(n-(i+1)) : Polynomial ℂ).natDegree≤n-(i+1) by simp)
+    (qar_a4_param_flow_degree f g 1 (i+1) t)
+  rw [show n-(i+1)+(i+1)=n by omega] at h
+  unfold qarA5Column
+  rw [h,qar_a4_param_flow_top1]
+  simp [qarA5Leading]
+
+theorem qar_a5_column_eval (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (n i : ℕ) (t : ℝ) (x : ℂ) :
+    (qarA5Column f g n i t).eval x=x^(n-(i+1))*aoF (fun r => f r+x*g r) 1 (i+1) t := by
+  simp [qarA5Column,qar_a4_param_flow_eval f g hf hg]
+
+theorem qar_a5_column_independent (f g : ℝ → ℂ) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    qarA5Independent (fun i t => (qarA5Column f g n i t).coeff n) n := by
+  intro c hc i hi'
+  apply qar_a5_leading_independent g hg hi n c _ i hi'
+  intro t
+  rw [← hc t]
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [qar_a5_column_top f g n j (Finset.mem_range.mp hj) t]
+
+theorem qar_a5_affine_rank_certificate (f g : ℝ → ℂ) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, R.eval x≠0 →
+      qarA5Independent (fun i t => (qarA5Column f g n i t).eval x) n :=
+  qar_a5_polynomial_rank_certificate (qarA5Column f g n) n n
+    (fun i h t => qar_a5_column_degree f g n i h t)
+    (qar_a5_column_independent f g hg hi n)
+
+/-- Outside a finite algebraic exceptional set the first n actual stationary
+flows are independent. x=0 is handled by including it in the exceptional set. -/
+theorem qar_a5_flow_independent_of_certificate (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (n : ℕ) (x : ℂ) (hx : x≠0)
+    (h : qarA5Independent (fun i t => (qarA5Column f g n i t).eval x) n) :
+    qarA5Independent (fun i t => aoF (fun r => f r+x*g r) 1 (i+1) t) n := by
+  intro c hc i hi
+  let d : ℕ → ℂ := fun j => c j/x^(n-(j+1))
+  have he (t : ℝ) : ∑ j ∈ Finset.range n, d j*(qarA5Column f g n j t).eval x=0 := by
+    rw [← hc t]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [qar_a5_column_eval f g hf hg]
+    unfold d
+    rw [← mul_assoc,div_mul_cancel₀ _ (pow_ne_zero _ hx)]
+  have hz := h d he i hi
+  exact (div_eq_zero_iff.mp hz).resolve_right (pow_ne_zero _ hx)
+
+theorem qar_a5_stationary_relation (V : ℝ → ℂ) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t, ajValue V (ajStationary n c) t=0) :
+    ¬ qarA5Independent (fun i t => aoF V 1 (i+1) t) n := by
+  intro h
+  let d : ℕ → ℂ := fun i => if i=n-1 then 1 else c (i+1)
+  have he (t : ℝ) : ∑ i ∈ Finset.range n, d i*aoF V 1 (i+1) t=0 := by
+    have ht := hs t
+    rw [ax30_stationary_sum] at ht
+    have hsum : ∑ i ∈ Finset.range (n-1), d i*aoF V 1 (i+1) t =
+        ∑ i ∈ Finset.range (n-1), c (i+1)*aoF V 1 (i+1) t := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      simp [d,ne_of_lt (Finset.mem_range.mp hi)]
+    conv_lhs => rw [show n=n-1+1 by omega,Finset.sum_range_succ]
+    have hd : d (n-1)=1 := by simp [d]
+    rw [hsum,hd,one_mul,show n-1+1=n by omega]
+    linear_combination ht
+  have hz := h d he (n-1) (by omega)
+  simpa [d] using hz
+
+def qarA5StationaryAt (f g : ℝ → ℂ) (n : ℕ) (x : ℂ) : Prop :=
+  0<n ∧ ∃ c : ℕ → ℂ, ∀ t, ajValue (fun r => f r+x*g r) (ajStationary n c) t=0
+
+theorem qar_a5_stationary_order_certificate (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, qarA5StationaryAt f g n x → R.eval x=0 := by
+  obtain ⟨P,hP,hcert⟩ := qar_a5_affine_rank_certificate f g hg hi n
+  refine ⟨Polynomial.X*P,mul_ne_zero Polynomial.X_ne_zero hP,?_⟩
+  intro x hx
+  by_contra hne
+  have hp : x*P.eval x≠0 := by simpa using hne
+  have hx0 : x≠0 := fun hz => hp (by rw [hz,zero_mul])
+  have hP0 : P.eval x≠0 := fun hz => hp (by rw [hz,mul_zero])
+  obtain ⟨hn,c,hc⟩ := hx
+  exact qar_a5_stationary_relation _ n hn c hc
+    (qar_a5_flow_independent_of_certificate f g hf hg n x hx0 (hcert x hP0))
+
+theorem qar_a5_stationary_order_finite (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    {x : ℂ | qarA5StationaryAt f g n x}.Finite := by
+  obtain ⟨R,hR,h⟩ := qar_a5_stationary_order_certificate f g hf hg hi n
+  exact (qar_a5_polynomial_root_finite R hR).subset h
+
+theorem qar_a5_stationary_parameters_countable (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) : {x : ℂ | ∃ n, qarA5StationaryAt f g n x}.Countable := by
+  have he : {x : ℂ | ∃ n, qarA5StationaryAt f g n x} =
+      ⋃ n : ℕ, {x : ℂ | qarA5StationaryAt f g n x} := by ext x; simp
+  rw [he]
+  exact Set.countable_iUnion (fun n => (qar_a5_stationary_order_finite f g hf hg hi n).countable)
+
+/-- Any continuous nonconstant real function has an infinite range. -/
+theorem qar_a5_real_range_infinite (g : ℝ → ℝ) (hg : Continuous g)
+    (hn : ∃ s t, g s≠g t) : (Set.range g).Infinite := by
+  obtain ⟨s,t,hst⟩ := hn
+  have hw : ∃ a b, g a<g b := by
+    rcases lt_or_gt_of_ne hst with h | h
+    · exact ⟨s,t,h⟩
+    · exact ⟨t,s,h⟩
+  obtain ⟨a,b,hab⟩ := hw
+  let F : ℝ → ℝ := fun r => g (a+r*(b-a))
+  have hF : Continuous F := hg.comp (by fun_prop)
+  have h0 : F 0=g a := by simp [F]
+  have h1 : F 1=g b := by
+    dsimp [F]
+    congr 1 <;> ring
+  have hsub : Set.Ioo (g a) (g b) ⊆ Set.range g := by
+    intro y hy
+    have hy' : y∈Set.Icc (F 0) (F 1) := by rw [h0,h1]; exact ⟨hy.1.le,hy.2.le⟩
+    obtain ⟨r,_,hr⟩ := intermediate_value_Icc (show (0:ℝ)≤1 by norm_num) hF.continuousOn hy'
+    exact ⟨a+r*(b-a),hr⟩
+  exact (Set.Ioo_infinite hab).mono hsub
+
+theorem qar_a5_negcast_range_infinite (g : ℝ → ℝ) (hi : (Set.range g).Infinite) :
+    (Set.range (fun t => -(g t:ℂ))).Infinite := by
+  intro hfin
+  apply hi
+  apply (hfin.image (fun z : ℂ => -z.re)).subset
+  intro y hy
+  obtain ⟨t,rfl⟩ := hy
+  exact ⟨-(g t:ℂ),⟨t,rfl⟩,by simp⟩
+
+/-- Direct SAP family, with no theta-realization hypothesis. -/
+def qarA5SAPAt (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ) (x : ℝ) : Prop :=
+  ∃ (hc : Continuous (fun t => f t+x*g t))
+    (hp : Function.Periodic (fun t => f t+x*g t) L), SAP.HillSAPCanonicalPure hL hc hp
+
+theorem qar_a5_sap_stationary_at (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ) (x : ℝ)
+    (h : qarA5SAPAt L hL f g x) :
+    ∃ n, qarA5StationaryAt (fun t => -(f t:ℂ)) (fun t => -(g t:ℂ)) n (x:ℂ) := by
+  obtain ⟨hc,hp,ha⟩ := h
+  obtain ⟨n,hn,c,hs⟩ := qar_a4_sap_normalized_stationary L hL _ hc hp ha
+  refine ⟨n,hn,c,?_⟩
+  have he : (fun t => -((f t+x*g t:ℝ):ℂ)) = (fun t => -(f t:ℂ)+(x:ℂ)*(-(g t:ℂ))) := by
+    funext t
+    push_cast
+    ring
+  rw [← he]
+  exact hs
+
+theorem qar_a5_sap_parameters_countable_smooth (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
+    (hf : SAP.HillSmooth f) (hg : SAP.HillSmooth g) (hn : ∃ s t, g s≠g t) :
+    {x : ℝ | qarA5SAPAt L hL f g x}.Countable := by
+  have hfc : atSmooth (fun t => -(f t:ℂ)) := (Complex.ofRealCLM.contDiff.comp hf).neg
+  have hgc : atSmooth (fun t => -(g t:ℂ)) := (Complex.ofRealCLM.contDiff.comp hg).neg
+  have hgi := qar_a5_negcast_range_infinite g (qar_a5_real_range_infinite g hg.continuous hn)
+  have hcount := qar_a5_stationary_parameters_countable _ _ hfc hgc hgi
+  apply (hcount.image Complex.re).mono
+  intro x hx
+  exact ⟨(x:ℂ),qar_a5_sap_stationary_at L hL f g x hx,by simp⟩
+
+/-- Two distinct SAP-admissible parameters already force smoothness of the
+base and the direction. This avoids assuming smoothness of the input family. -/
+theorem qar_a5_sap_two_parameters_smooth (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ) (x y : ℝ)
+    (hne : x≠y) (hx : qarA5SAPAt L hL f g x) (hy : qarA5SAPAt L hL f g y) :
+    SAP.HillSmooth f ∧ SAP.HillSmooth g := by
+  obtain ⟨hcx,hpx,hax⟩ := hx
+  obtain ⟨hcy,hpy,hay⟩ := hy
+  have hsx := (SAP.hill_sap_main_integrability hL hcx hpx hax).2.1
+  have hsy := (SAP.hill_sap_main_integrability hL hcy hpy hay).2.1
+  have hg : SAP.HillSmooth g := by
+    have h : SAP.HillSmooth (fun t => (x-y)⁻¹*((f t+x*g t)-(f t+y*g t))) :=
+      contDiff_const.mul (hsx.sub hsy)
+    have he : (fun t => (x-y)⁻¹*((f t+x*g t)-(f t+y*g t)))=g := by
+      funext t
+      field_simp [sub_ne_zero.mpr hne] <;> ring
+    rw [he] at h
+    exact h
+  have hf : SAP.HillSmooth f := by
+    have h : SAP.HillSmooth (fun t => f t+x*g t-x*g t) :=
+      hsx.sub (contDiff_const.mul hg)
+    have he : (fun t => f t+x*g t-x*g t)=f := by funext t; ring
+    rw [he] at h
+    exact h
+  exact ⟨hf,hg⟩
+
+/-- Countability for the actual SAP family, even when only individual
+admissible members are initially known to be continuous and periodic. -/
+theorem qar_a5_sap_parameters_countable (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
+    (hn : ∃ s t, g s≠g t) : {x : ℝ | qarA5SAPAt L hL f g x}.Countable := by
+  classical
+  by_cases h : ∃ x y, x≠y ∧ qarA5SAPAt L hL f g x ∧ qarA5SAPAt L hL f g y
+  · obtain ⟨x,y,hne,hx,hy⟩ := h
+    obtain ⟨hf,hg⟩ := qar_a5_sap_two_parameters_smooth L hL f g x y hne hx hy
+    exact qar_a5_sap_parameters_countable_smooth L hL f g hf hg hn
+  · by_cases hne : ∃ x, qarA5SAPAt L hL f g x
+    · obtain ⟨x,hx⟩ := hne
+      apply (Set.countable_singleton x).mono
+      intro y hy
+      change y=x
+      by_contra hxy
+      exact h ⟨y,x,hxy,hy,hx⟩
+    · have he : {x : ℝ | qarA5SAPAt L hL f g x}=∅ := by
+        ext x
+        simp only [Set.mem_setOf_eq,Set.mem_empty_iff_false,iff_false]
+        exact fun hx => hne ⟨x,hx⟩
+      rw [he]
+      exact Set.countable_empty
+
+/-- Theta-free rigidity for an uncountable set of actual SAP couplings. -/
+theorem qar_a5_sap_uncountable_rigidity (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
+    (h : ¬ {x : ℝ | qarA5SAPAt L hL f g x}.Countable) : ∀ t, g t=g 0 := by
+  intro t
+  by_contra hn
+  exact h (qar_a5_sap_parameters_countable L hL f g ⟨t,0,hn⟩)
+
+/-- Transfer to any uncountable subset, including a nondegenerate interval. -/
+theorem qar_a5_sap_uncountable_subset_rigidity (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
+    (S : Set ℝ) (hS : ¬ S.Countable) (h : ∀ x∈S, qarA5SAPAt L hL f g x) :
+    ∀ t, g t=g 0 := by
+  apply qar_a5_sap_uncountable_rigidity L hL f g
+  intro hc
+  exact hS (hc.mono (fun x hx => h x hx))
+
+/-- Spectral formulation of the same theorem, not merely a statement about
+formal stationary equations. -/
+theorem qar_a5_sap_spectral_uncountable_rigidity (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
+    (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, ∃ (hc : Continuous (fun t => f t+x*g t))
+      (hp : Function.Periodic (fun t => f t+x*g t) L),
+      Set.Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hc) : ∀ t, g t=g 0 := by
+  apply qar_a5_sap_uncountable_subset_rigidity L hL f g S hS
+  intro x hx
+  obtain ⟨hc,hp,hs⟩ := h x hx
+  exact ⟨hc,hp,(SAP.hill_sap_canonical_iff hL hc hp).mpr hs⟩
+
+/-- Positive FLRW scale with affine mass-squared coefficient: uncountably
+many admissible mass-squared parameters imply an actually constant scale. -/
+theorem qar_a5_scalar_uncountable_rigidity (L : ℝ) (hL : 0<L) (f a : ℝ → ℝ)
+    (ha : ∀ t, 0<a t) (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, qarA5SAPAt L hL f (fun t => a t^2) x) : ∀ t, a t=a 0 := by
+  have hsq := qar_a5_sap_uncountable_subset_rigidity L hL f (fun t => a t^2) S hS h
+  intro t
+  have hz : (a t-a 0)*(a t+a 0)=0 := by nlinarith [hsq t]
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right (ne_of_gt (add_pos (ha t) (ha 0))))
+
+end AffineRigidityA5
+
+/-! A5 consequences: bounded hierarchy order, interval and multiparameter
+rigidity, and the original covariance formulation. -/
+section AffineConsequencesA5
+open Set
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+theorem qar_a5_bounded_order_certificate (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (N : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x n, n≤N → qarA5StationaryAt f g n x → R.eval x=0 := by
+  induction N with
+  | zero =>
+    refine ⟨1,one_ne_zero,?_⟩
+    intro x n hn hx
+    have hp := hx.1
+    omega
+  | succ N ih =>
+    obtain ⟨P,hP,hcert⟩ := ih
+    obtain ⟨Q,hQ,hQcert⟩ := qar_a5_stationary_order_certificate f g hf hg hi (N+1)
+    refine ⟨P*Q,mul_ne_zero hP hQ,?_⟩
+    intro x n hn hx
+    rw [Polynomial.eval_mul]
+    by_cases h : n≤N
+    · rw [hcert x n h hx,zero_mul]
+    · have he : n=N+1 := by omega
+      subst n
+      rw [hQcert x hx,mul_zero]
+
+theorem qar_a5_bounded_order_finite (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (N : ℕ) :
+    {x : ℂ | ∃ n≤N, qarA5StationaryAt f g n x}.Finite := by
+  obtain ⟨R,hR,hcert⟩ := qar_a5_bounded_order_certificate f g hf hg hi N
+  apply (qar_a5_polynomial_root_finite R hR).subset
+  intro x hx
+  obtain ⟨n,hn,hs⟩ := hx
+  exact hcert x n hn hs
+
+/-- A finite bound on hierarchy level forces a finite set of parameters,
+not just a countable one. -/
+theorem qar_a5_bounded_order_infinite_rigidity (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (N : ℕ) (S : Set ℂ) (hS : S.Infinite)
+    (hs : ∀ x∈S, ∃ n≤N, qarA5StationaryAt f g n x) : (Set.range g).Finite := by
+  by_contra h
+  exact hS ((qar_a5_bounded_order_finite f g hf hg h N).subset (fun x hx => hs x hx))
+
+/-- An explicit injection of the real line into any nonempty open interval. -/
+noncomputable def qarA5IntervalMap (a b x : ℝ) : ℝ :=
+  a+(b-a)*Real.exp x/(1+Real.exp x)
+
+theorem qar_a5_interval_map_mem (a b : ℝ) (hab : a<b) (x : ℝ) :
+    qarA5IntervalMap a b x∈Set.Ioo a b := by
+  have he := Real.exp_pos x
+  have hd : 0<1+Real.exp x := by positivity
+  have hp : 0<(b-a)*Real.exp x/(1+Real.exp x) := div_pos (mul_pos (sub_pos.mpr hab) he) hd
+  have hlt : (b-a)*Real.exp x/(1+Real.exp x)<b-a := by
+    apply (div_lt_iff₀ hd).2
+    nlinarith only [hab]
+  unfold qarA5IntervalMap
+  exact ⟨by linarith,by linarith⟩
+
+theorem qar_a5_interval_map_injective (a b : ℝ) (hab : a<b) :
+    Function.Injective (qarA5IntervalMap a b) := by
+  intro x y h
+  have hx : 1+Real.exp x≠0 := by positivity
+  have hy : 1+Real.exp y≠0 := by positivity
+  have hb : b-a≠0 := ne_of_gt (sub_pos.mpr hab)
+  have he : (b-a)*Real.exp x/(1+Real.exp x)=(b-a)*Real.exp y/(1+Real.exp y) := by
+    unfold qarA5IntervalMap at h
+    linarith
+  have hh := (div_eq_div_iff hx hy).mp he
+  have hz : (b-a)*(Real.exp x-Real.exp y)=0 := by linear_combination hh
+  have heq := sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hb)
+  exact Real.exp_injective heq
+
+theorem qar_a5_interval_uncountable (a b : ℝ) (hab : a<b) : ¬ (Set.Ioo a b).Countable := by
+  intro hc
+  have hp := hc.preimage (qar_a5_interval_map_injective a b hab)
+  have he : qarA5IntervalMap a b ⁻¹' Set.Ioo a b = Set.univ := by
+    ext x
+    simp [qar_a5_interval_map_mem a b hab x]
+  rw [he] at hp
+  exact Set.not_countable_univ hp
+
+theorem qar_a5_sap_interval_rigidity (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
+    (a b : ℝ) (hab : a<b) (h : ∀ x∈Set.Ioo a b, qarA5SAPAt L hL f g x) :
+    ∀ t, g t=g 0 :=
+  qar_a5_sap_uncountable_subset_rigidity L hL f g (Set.Ioo a b) (qar_a5_interval_uncountable a b hab) h
+
+theorem qar_a5_sap_interval_obstruction (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
+    (a b : ℝ) (hab : a<b) (hn : ∃ s t, g s≠g t) :
+    ∃ x∈Set.Ioo a b, ¬ qarA5SAPAt L hL f g x := by
+  by_contra! h
+  have he := qar_a5_sap_interval_rigidity L hL f g a b hab h
+  obtain ⟨s,t,hst⟩ := hn
+  exact hst ((he s).trans (he t).symm)
+
+theorem qar_a5_scalar_interval_rigidity (L : ℝ) (hL : 0<L) (f a : ℝ → ℝ)
+    (ha : ∀ t, 0<a t) (l r : ℝ) (hlr : l<r)
+    (h : ∀ x∈Set.Ioo l r, qarA5SAPAt L hL f (fun t => a t^2) x) : ∀ t, a t=a 0 :=
+  qar_a5_scalar_uncountable_rigidity L hL f a ha (Set.Ioo l r) (qar_a5_interval_uncountable l r hlr) h
+
+theorem qar_a5_sap_covariance_uncountable_rigidity (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
+    (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, ∃ (hc : Continuous (fun t => f t+x*g t))
+      (hp : Function.Periodic (fun t => f t+x*g t) L), ∀ E : ℝ, 0<E →
+        let F := SAP.hillEnergyFrame (fun t => f t+x*g t) L hL hc hp E
+        ∃ U V W : ℝ, SAP.QuantumCovariance (F.y L) (F.z L) (F.p L) (F.r L) U V W) :
+    ∀ t, g t=g 0 := by
+  apply qar_a5_sap_spectral_uncountable_rigidity L hL f g S hS
+  intro x hx
+  obtain ⟨hc,hp,hs⟩ := h x hx
+  exact ⟨hc,hp,(SAP.hill_sap_positive_covariance_iff hL hc hp).mp hs⟩
+
+theorem qar_a5_scalar_covariance_interval_rigidity (L : ℝ) (hL : 0<L) (f a : ℝ → ℝ)
+    (ha : ∀ t, 0<a t) (l r : ℝ) (hlr : l<r)
+    (h : ∀ x∈Set.Ioo l r, ∃ (hc : Continuous (fun t => f t+x*a t^2))
+      (hp : Function.Periodic (fun t => f t+x*a t^2) L), ∀ E : ℝ, 0<E →
+        let F := SAP.hillEnergyFrame (fun t => f t+x*a t^2) L hL hc hp E
+        ∃ U V W : ℝ, SAP.QuantumCovariance (F.y L) (F.z L) (F.p L) (F.r L) U V W) :
+    ∀ t, a t=a 0 := by
+  apply qar_a5_scalar_interval_rigidity L hL f a ha l r hlr
+  intro x hx
+  obtain ⟨hc,hp,hs⟩ := h x hx
+  exact ⟨hc,hp,(SAP.hill_sap_canonical_iff hL hc hp).mpr
+    ((SAP.hill_sap_positive_covariance_iff hL hc hp).mp hs)⟩
+
+/-- Affine families in a general real parameter vector space. -/
+def qarA5SAPProfile (L : ℝ) (hL : 0<L) (q : ℝ → ℝ) : Prop :=
+  ∃ (hc : Continuous q) (hp : Function.Periodic q L), SAP.HillSAPCanonicalPure hL hc hp
+
+theorem qar_a5_sap_at_profile (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ) (x : ℝ) :
+    qarA5SAPAt L hL f g x ↔ qarA5SAPProfile L hL (fun t => f t+x*g t) := Iff.rfl
+
+theorem qar_a5_linear_family_line {V : Type*} [AddCommGroup V] [Module ℝ V]
+    (f : ℝ → ℝ) (A : V →ₗ[ℝ] (ℝ → ℝ)) (u v : V) (x : ℝ) :
+    (fun t => f t+A (u+x • v) t) = (fun t => (f t+A u t)+x*A v t) := by
+  funext t
+  rw [map_add,map_smul]
+  simp [Pi.add_apply,Pi.smul_apply,smul_eq_mul,add_assoc]
+
+theorem qar_a5_linear_family_direction {V : Type*} [AddCommGroup V] [Module ℝ V]
+    (L : ℝ) (hL : 0<L) (f : ℝ → ℝ) (A : V →ₗ[ℝ] (ℝ → ℝ)) (u v : V)
+    (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, qarA5SAPProfile L hL (fun t => f t+A (u+x • v) t)) :
+    ∀ t, A v t=A v 0 := by
+  apply qar_a5_sap_uncountable_subset_rigidity L hL (fun t => f t+A u t) (A v) S hS
+  intro x hx
+  have hh := h x hx
+  rw [qar_a5_linear_family_line f A u v x] at hh
+  exact hh
+
+/-- Interior rigidity: an open set of actual admissible profiles forces all
+linear parameter directions to be constant functions of time. -/
+theorem qar_a5_linear_family_open_rigidity {V : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V]
+    (L : ℝ) (hL : 0<L) (f : ℝ → ℝ) (A : V →ₗ[ℝ] (ℝ → ℝ))
+    (U : Set V) (hU : IsOpen U) (u : V) (hu : u∈U)
+    (h : ∀ p∈U, qarA5SAPProfile L hL (fun t => f t+A p t)) :
+    ∀ v t, A v t=A v 0 := by
+  obtain ⟨ε,hε,hball⟩ := Metric.isOpen_iff.mp hU u hu
+  intro v
+  let δ := ε/(‖v‖+1)
+  have hd : 0<δ := div_pos hε (by positivity)
+  apply qar_a5_linear_family_direction L hL f A u v (Set.Ioo (-δ) δ)
+    (qar_a5_interval_uncountable _ _ (by linarith))
+  intro x hx
+  have hx' : |x|<δ := abs_lt.mpr hx
+  have hlt : δ*(‖v‖+1)=ε := by
+    dsimp [δ]
+    field_simp
+  have hnorm : ‖x • v‖<ε := by
+    rw [norm_smul,Real.norm_eq_abs]
+    have ha := mul_le_mul_of_nonneg_right hx'.le (norm_nonneg v)
+    nlinarith only [ha,hd,hlt]
+  have hm : u+x • v∈Metric.ball u ε := by
+    rw [Metric.mem_ball,dist_eq_norm,add_sub_cancel_left]
+    exact hnorm
+  exact h _ (hball hm)
+
+end AffineConsequencesA5
+
 end QAR
