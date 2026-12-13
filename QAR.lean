@@ -24459,4 +24459,1086 @@ theorem qar_a15_actual_flrw_balance (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L
 
 end MainConsequencesA15
 
+
+/-! A16: field-independent Fourier engines transferred from FHT N17A and N20E. -/
+noncomputable section
+section A16Nonstationary
+open MeasureTheory Filter Set Topology
+open scoped FourierTransform BigOperators
+set_option maxHeartbeats 16000000
+set_option synthInstance.maxHeartbeats 600000
+abbrev qarA16IBP_Order := ((⊤ : ENat) : WithTop ENat)
+variable {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+abbrev qarA16IBP_SmoothFn (f : X → E) := ContDiff ℝ qarA16IBP_Order f
+
+def qarA16IBP_D {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (v : X) (f : X → E) (x : X) : E := fderiv ℝ f x v
+
+theorem qar_a16_ibp_D_smooth (v : X) (f : X → E) (hf : qarA16IBP_SmoothFn f) : qarA16IBP_SmoothFn (qarA16IBP_D v f) :=
+  (contDiff_infty_iff_fderiv.mp hf).2.clm_apply contDiff_const
+
+theorem qar_a16_ibp_D_tsupport (v : X) (f : X → E) : tsupport (qarA16IBP_D v f) ⊆ tsupport f := by
+  apply Subset.trans _ (tsupport_fderiv_subset ℝ (f := f))
+  apply closure_mono
+  intro x hx hz
+  exact hx (by change fderiv ℝ f x v = 0; rw [hz]; simp)
+
+theorem qar_a16_ibp_D_compact (v : X) (f : X → E) (hf : HasCompactSupport f) : HasCompactSupport (qarA16IBP_D v f) :=
+  HasCompactSupport.of_support_subset_isCompact hf (subset_closure.trans (qar_a16_ibp_D_tsupport v f))
+
+theorem qar_a16_ibp_D_zero_outside (v : X) (f : X → E) (x : X) (hx : x ∉ tsupport f) : qarA16IBP_D v f x=0 := by
+  by_contra hn
+  exact hx (qar_a16_ibp_D_tsupport v f (subset_closure hn))
+
+theorem qar_a16_ibp_D_mul (v : X) (f g : X → ℂ) (hf : qarA16IBP_SmoothFn f) (hg : qarA16IBP_SmoothFn g) (x : X) :
+    qarA16IBP_D v (fun y => f y*g y) x = qarA16IBP_D v f x*g x+f x*qarA16IBP_D v g x := by
+  have h := (hf.differentiable (by simp) x).hasFDerivAt.mul (hg.differentiable (by simp) x).hasFDerivAt
+  change (fderiv ℝ (f * g) x) v = _
+  rw [h.fderiv]
+  simp [qarA16IBP_D,mul_comm,add_comm]
+
+theorem qar_a16_ibp_D_eventually_congr (v : X) (f g : X → E) (x : X) (h : f =ᶠ[𝓝 x] g) : qarA16IBP_D v f x=qarA16IBP_D v g x := by
+  unfold qarA16IBP_D
+  rw [h.fderiv_eq]
+
+def qarA16IBP_step (v : X) (b a : X → ℂ) : X → ℂ := qarA16IBP_D v (fun x => b x*a x)
+def qarA16IBP_iterate (v : X) (b : X → ℂ) : ℕ → (X → ℂ) → (X → ℂ)
+  | 0,a => a
+  | n+1,a => qarA16IBP_step v b (qarA16IBP_iterate v b n a)
+
+theorem qar_a16_ibp_step_smooth (v : X) (b a : X → ℂ) (hb : qarA16IBP_SmoothFn b) (ha : qarA16IBP_SmoothFn a) : qarA16IBP_SmoothFn (qarA16IBP_step v b a) :=
+  qar_a16_ibp_D_smooth v _ (hb.mul ha)
+
+theorem qar_a16_ibp_step_tsupport (v : X) (b a : X → ℂ) : tsupport (qarA16IBP_step v b a) ⊆ tsupport a := by
+  apply (qar_a16_ibp_D_tsupport v (fun x => b x*a x)).trans
+  apply closure_mono
+  intro x hx hz
+  exact hx (by change b x*a x=0; rw [hz,mul_zero])
+
+theorem qar_a16_ibp_iterate_smooth (v : X) (b a : X → ℂ) (hb : qarA16IBP_SmoothFn b) (ha : qarA16IBP_SmoothFn a) (n : ℕ) : qarA16IBP_SmoothFn (qarA16IBP_iterate v b n a) := by
+  induction n with
+  | zero => exact ha
+  | succ n ih => exact qar_a16_ibp_step_smooth v b _ hb ih
+
+theorem qar_a16_ibp_iterate_tsupport (v : X) (b a : X → ℂ) (n : ℕ) : tsupport (qarA16IBP_iterate v b n a) ⊆ tsupport a := by
+  induction n with
+  | zero => exact Subset.rfl
+  | succ n ih => exact (qar_a16_ibp_step_tsupport v b (qarA16IBP_iterate v b n a)).trans ih
+
+theorem qar_a16_ibp_iterate_compact (v : X) (b a : X → ℂ) (ha : HasCompactSupport a) (n : ℕ) : HasCompactSupport (qarA16IBP_iterate v b n a) :=
+  HasCompactSupport.of_support_subset_isCompact ha (subset_closure.trans (qar_a16_ibp_iterate_tsupport v b a n))
+
+def qarA16IBP_safeDen (g h : X → ℝ) (x : X) : ℝ := (g x)^2+(1-h x)^2
+def qarA16IBP_reciprocal (g h : X → ℝ) (x : X) : ℂ := ((g x/qarA16IBP_safeDen g h x:ℝ):ℂ)
+
+omit [NormedAddCommGroup X] [NormedSpace ℝ X] in
+theorem qar_a16_ibp_safe_den_pos (g h : X → ℝ) (hn : ∀ x, h x=1 → g x≠0) (x : X) : 0<qarA16IBP_safeDen g h x := by
+  unfold qarA16IBP_safeDen
+  by_cases hx : h x=1
+  · have hg := sq_pos_of_pos (abs_pos.mpr (hn x hx))
+    rw [sq_abs] at hg
+    nlinarith [sq_nonneg (1-h x)]
+  · have hg := sq_pos_of_pos (abs_pos.mpr (sub_ne_zero.mpr (Ne.symm hx)))
+    rw [sq_abs] at hg
+    nlinarith [sq_nonneg (g x)]
+
+theorem qar_a16_ibp_safe_den_smooth (g h : X → ℝ) (hg : qarA16IBP_SmoothFn g) (hh : qarA16IBP_SmoothFn h) : qarA16IBP_SmoothFn (qarA16IBP_safeDen g h) :=
+  (hg.pow 2).add ((contDiff_const.sub hh).pow 2)
+
+theorem qar_a16_ibp_reciprocal_smooth (g h : X → ℝ) (hg : qarA16IBP_SmoothFn g) (hh : qarA16IBP_SmoothFn h) (hn : ∀ x, h x=1 → g x≠0) :
+    qarA16IBP_SmoothFn (qarA16IBP_reciprocal g h) :=
+  Complex.ofRealCLM.contDiff.comp (hg.div (qar_a16_ibp_safe_den_smooth g h hg hh) (fun x => ne_of_gt (qar_a16_ibp_safe_den_pos g h hn x)))
+
+omit [NormedAddCommGroup X] [NormedSpace ℝ X] in
+theorem qar_a16_ibp_reciprocal_inverse (g h : X → ℝ) (hn : ∀ x, h x=1 → g x≠0) (x : X) (hx : h x=1) :
+    qarA16IBP_reciprocal g h x*(g x:ℂ)=1 := by
+  have hg := hn x hx
+  have he : g x/qarA16IBP_safeDen g h x*g x=1 := by
+    unfold qarA16IBP_safeDen
+    simp only [hx,sub_self,zero_pow (by decide : (2:ℕ)≠0),add_zero]
+    field_simp [hg]
+  unfold qarA16IBP_reciprocal
+  exact_mod_cast he
+
+theorem qar_a16_ibp_iterate_inverse (v : X) (φ : X → ℝ) (b a : X → ℂ)
+    (h : ∀ x ∈ tsupport a, b x*(qarA16IBP_D (E := ℝ) v φ x:ℂ)=1) (n : ℕ) (x : X) :
+    qarA16IBP_iterate v b n a x*(b x*(qarA16IBP_D (E := ℝ) v φ x:ℂ))=qarA16IBP_iterate v b n a x := by
+  by_cases hx : x ∈ tsupport a
+  · rw [h x hx,mul_one]
+  · have hz : qarA16IBP_iterate v b n a x=0 := by
+      by_contra hn
+      exact hx (qar_a16_ibp_iterate_tsupport v b a n (subset_closure hn))
+    rw [hz,zero_mul]
+
+def qarA16IBP_osc (φ : X → ℝ) (r : ℝ) (x : X) : ℂ := Complex.exp (Complex.I * ↑(r*φ x))
+
+omit [NormedAddCommGroup X] [NormedSpace ℝ X] in
+theorem qar_a16_ibp_osc_norm (φ : X → ℝ) (r : ℝ) (x : X) : ‖qarA16IBP_osc φ r x‖=1 := by
+  rw [qarA16IBP_osc,Complex.norm_exp]
+  simp [Complex.mul_re]
+
+theorem qar_a16_ibp_osc_smooth (φ : X → ℝ) (r : ℝ) (hφ : qarA16IBP_SmoothFn φ) : qarA16IBP_SmoothFn (qarA16IBP_osc φ r) :=
+  Complex.contDiff_exp.comp (contDiff_const.mul (Complex.ofRealCLM.contDiff.comp (contDiff_const.mul hφ)))
+
+theorem qar_a16_ibp_D_osc (v : X) (φ : X → ℝ) (r : ℝ) (hφ : qarA16IBP_SmoothFn φ) (x : X) :
+    qarA16IBP_D v (qarA16IBP_osc φ r) x = Complex.I*(r:ℂ)*(qarA16IBP_D (E := ℝ) v φ x:ℂ)*qarA16IBP_osc φ r x := by
+  have h := (hφ.differentiable (by simp) x).hasFDerivAt.const_mul r
+  have hc := Complex.ofRealCLM.hasFDerivAt.comp x h
+  have hd := (hc.const_mul Complex.I).cexp
+  unfold qarA16IBP_D
+  rw [show fderiv ℝ (qarA16IBP_osc φ r) x = _ from hd.fderiv]
+  simp only [smul_apply,ContinuousLinearMap.comp_apply,Complex.ofRealCLM_apply,smul_eq_mul,qarA16IBP_osc,Function.comp_apply]
+  push_cast
+  ring
+
+section Integration
+variable [FiniteDimensional ℝ X] [MeasurableSpace X] [BorelSpace X]
+variable (μ : Measure X) [μ.IsAddHaarMeasure]
+
+theorem qar_a16_ibp_integral_D_zero (v : X) (f : X → ℂ) (hf : qarA16IBP_SmoothFn f) (hc : HasCompactSupport f) :
+    (∫ x, qarA16IBP_D v f x ∂μ)=0 := by
+  have hi := hf.continuous.integrable_of_hasCompactSupport (μ:=μ) hc
+  have hj := (qar_a16_ibp_D_smooth v f hf).continuous.integrable_of_hasCompactSupport (μ:=μ) (qar_a16_ibp_D_compact v f hc)
+  have h₁ : Integrable (fun x => (fderiv ℝ (fun _ : X => (1:ℂ)) x) v * f x) μ := by simp
+  have h₂ : Integrable (fun x => (1:ℂ)*(fderiv ℝ f x) v) μ := by
+    change Integrable (fun x => (1:ℂ) * qarA16IBP_D v f x) μ
+    simpa only [one_mul] using hj
+  have h₃ : Integrable (fun x => (1:ℂ)*f x) μ := by simpa only [one_mul] using hi
+  have he := integral_mul_fderiv_eq_neg_fderiv_mul_of_integrable h₁ h₂ h₃
+    (fun x _ => differentiableAt_const (c:=(1:ℂ))) (fun x _ => hf.differentiable (by simp) x)
+  simpa [qarA16IBP_D] using he
+
+def qarA16IBP_oscillatory (φ : X → ℝ) (r : ℝ) (m a : X → ℂ) : ℂ := ∫ x, (a x*qarA16IBP_osc φ r x)*m x ∂μ
+
+omit [FiniteDimensional ℝ X] in
+theorem qar_a16_ibp_oscillatory_integrable (φ : X → ℝ) (r : ℝ) (m a : X → ℂ) (hφ : qarA16IBP_SmoothFn φ) (hm : qarA16IBP_SmoothFn m)
+    (ha : qarA16IBP_SmoothFn a) (hc : HasCompactSupport a) : Integrable (fun x => (a x*qarA16IBP_osc φ r x)*m x) μ :=
+  ((ha.mul (qar_a16_ibp_osc_smooth φ r hφ)).mul hm).continuous.integrable_of_hasCompactSupport hc.mul_right.mul_right
+
+omit [FiniteDimensional ℝ X] in
+theorem qar_a16_ibp_oscillatory_bound (φ : X → ℝ) (r : ℝ) (m a : X → ℂ) (hm : ∀ x, ‖m x‖≤1)
+    (hφ : qarA16IBP_SmoothFn φ) (hms : qarA16IBP_SmoothFn m) (ha : qarA16IBP_SmoothFn a) (hc : HasCompactSupport a) :
+    ‖qarA16IBP_oscillatory μ φ r m a‖≤∫ x, ‖a x‖ ∂μ := by
+  apply (norm_integral_le_integral_norm _).trans
+  apply integral_mono (qar_a16_ibp_oscillatory_integrable μ φ r m a hφ hms ha hc).norm (ha.continuous.integrable_of_hasCompactSupport (μ:=μ) hc).norm
+  intro x
+  change ‖(a x * qarA16IBP_osc φ r x) * m x‖ ≤ ‖a x‖
+  rw [norm_mul,norm_mul,qar_a16_ibp_osc_norm,mul_one]
+  exact mul_le_of_le_one_right (norm_nonneg _) (hm x)
+
+theorem qar_a16_ibp_oscillatory_ibp (v : X) (φ : X → ℝ) (r : ℝ) (m b a : X → ℂ)
+    (hφ : qarA16IBP_SmoothFn φ) (hm : qarA16IBP_SmoothFn m) (hb : qarA16IBP_SmoothFn b) (ha : qarA16IBP_SmoothFn a) (hc : HasCompactSupport a)
+    (hmod : ∀ x, qarA16IBP_D v m x=0) (hinv : ∀ x, a x*(b x*(qarA16IBP_D (E := ℝ) v φ x:ℂ))=a x) :
+    (Complex.I*(r:ℂ))*qarA16IBP_oscillatory μ φ r m a = -qarA16IBP_oscillatory μ φ r m (qarA16IBP_step v b a) := by
+  let F : X → ℂ := fun x => ((b x*a x)*qarA16IBP_osc φ r x)*m x
+  have hs : qarA16IBP_SmoothFn F := ((hb.mul ha).mul (qar_a16_ibp_osc_smooth φ r hφ)).mul hm
+  have hcs : HasCompactSupport F := (hc.mul_left (f:=b)).mul_right.mul_right
+  have he (x : X) : qarA16IBP_D v F x = (qarA16IBP_step v b a x*qarA16IBP_osc φ r x)*m x+(Complex.I*(r:ℂ))*((a x*qarA16IBP_osc φ r x)*m x) := by
+    unfold F
+    rw [qar_a16_ibp_D_mul v _ _ ((hb.mul ha).mul (qar_a16_ibp_osc_smooth φ r hφ)) hm,qar_a16_ibp_D_mul v _ _ (hb.mul ha) (qar_a16_ibp_osc_smooth φ r hφ),hmod,qar_a16_ibp_D_osc v φ r hφ]
+    change (qarA16IBP_D v (fun y => b y*a y) x*qarA16IBP_osc φ r x+(b x*a x)*(Complex.I*(r:ℂ)*(qarA16IBP_D (E := ℝ) v φ x:ℂ)*qarA16IBP_osc φ r x))*m x+_ = _
+    rw [mul_zero,add_zero]
+    change (qarA16IBP_step v b a x*qarA16IBP_osc φ r x+(b x*a x)*(Complex.I*(r:ℂ)*(qarA16IBP_D (E := ℝ) v φ x:ℂ)*qarA16IBP_osc φ r x))*m x = _
+    calc
+      _ = (qarA16IBP_step v b a x*qarA16IBP_osc φ r x)*m x+(Complex.I*(r:ℂ))*(((a x*(b x*(qarA16IBP_D (E := ℝ) v φ x:ℂ)))*qarA16IBP_osc φ r x)*m x) := by ring
+      _ = _ := by rw [hinv x]
+  have h := qar_a16_ibp_integral_D_zero μ v F hs hcs
+  rw [show qarA16IBP_D v F = _ from funext he] at h
+  have hstep : HasCompactSupport (qarA16IBP_step v b a) := HasCompactSupport.of_support_subset_isCompact hc (subset_closure.trans (qar_a16_ibp_step_tsupport v b a))
+  have h₁ := qar_a16_ibp_oscillatory_integrable μ φ r m (qarA16IBP_step v b a) hφ hm (qar_a16_ibp_step_smooth v b a hb ha) hstep
+  have h₂ := (qar_a16_ibp_oscillatory_integrable μ φ r m a hφ hm ha hc).const_mul (Complex.I*(r:ℂ))
+  rw [MeasureTheory.integral_add h₁ h₂,integral_const_mul] at h
+  unfold qarA16IBP_oscillatory
+  linear_combination h
+
+theorem qar_a16_ibp_oscillatory_iterate (v : X) (φ : X → ℝ) (r : ℝ) (m b a : X → ℂ)
+    (hφ : qarA16IBP_SmoothFn φ) (hm : qarA16IBP_SmoothFn m) (hb : qarA16IBP_SmoothFn b) (ha : qarA16IBP_SmoothFn a) (hc : HasCompactSupport a)
+    (hmod : ∀ x, qarA16IBP_D v m x=0) (hinv : ∀ x ∈ tsupport a, b x*(qarA16IBP_D (E := ℝ) v φ x:ℂ)=1) (n : ℕ) :
+    (-(Complex.I*(r:ℂ)))^n*qarA16IBP_oscillatory μ φ r m a=qarA16IBP_oscillatory μ φ r m (qarA16IBP_iterate v b n a) := by
+  induction n with
+  | zero => simp [qarA16IBP_iterate]
+  | succ n ih =>
+    have h := qar_a16_ibp_oscillatory_ibp μ v φ r m b (qarA16IBP_iterate v b n a) hφ hm hb (qar_a16_ibp_iterate_smooth v b a hb ha n)
+      (qar_a16_ibp_iterate_compact v b a hc n) hmod (qar_a16_ibp_iterate_inverse v φ b a hinv n)
+    calc
+      _ = (-(Complex.I*(r:ℂ)))*((-(Complex.I*(r:ℂ)))^n*qarA16IBP_oscillatory μ φ r m a) := by rw [pow_succ]; ring
+      _ = (-(Complex.I*(r:ℂ)))*qarA16IBP_oscillatory μ φ r m (qarA16IBP_iterate v b n a) := by rw [ih]
+      _ = qarA16IBP_oscillatory μ φ r m (qarA16IBP_iterate v b (n+1) a) := by rw [neg_mul,h,neg_neg]; rfl
+
+theorem qar_a16_ibp_oscillatory_uniform_bound (v : X) (φ : X → ℝ) (b a : X → ℂ)
+    (hφ : qarA16IBP_SmoothFn φ) (hb : qarA16IBP_SmoothFn b) (ha : qarA16IBP_SmoothFn a) (hc : HasCompactSupport a)
+    (hinv : ∀ x ∈ tsupport a, b x*(qarA16IBP_D (E := ℝ) v φ x:ℂ)=1) (n : ℕ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ (r : ℝ) (m : X → ℂ), qarA16IBP_SmoothFn m → (∀ x, qarA16IBP_D v m x=0) → (∀ x, ‖m x‖≤1) →
+      |r|^n*‖qarA16IBP_oscillatory μ φ r m a‖≤B := by
+  refine ⟨∫ x, ‖qarA16IBP_iterate v b n a x‖ ∂μ, integral_nonneg (fun x => norm_nonneg _),?_⟩
+  intro r m hm hd hmB
+  have h := congrArg norm (qar_a16_ibp_oscillatory_iterate μ v φ r m b a hφ hm hb ha hc hd hinv n)
+  rw [norm_mul,norm_pow,norm_neg,norm_mul,Complex.norm_I,one_mul,Complex.norm_real,Real.norm_eq_abs] at h
+  rw [h]
+  exact qar_a16_ibp_oscillatory_bound μ φ r m _ hmB hφ hm (qar_a16_ibp_iterate_smooth v b a hb ha n) (qar_a16_ibp_iterate_compact v b a hc n)
+
+theorem qar_a16_ibp_nonstationary_modulated (v : X) (φ ψ : X → ℝ) (a : X → ℂ)
+    (hφ : qarA16IBP_SmoothFn φ) (hψ : qarA16IBP_SmoothFn ψ) (ha : qarA16IBP_SmoothFn a) (hc : HasCompactSupport a)
+    (hψa : ∀ x ∈ tsupport a, ψ x=1) (hψg : ∀ x, ψ x=1 → qarA16IBP_D (E := ℝ) v φ x≠0) (n : ℕ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ (r : ℝ) (m : X → ℂ), qarA16IBP_SmoothFn m → (∀ x, qarA16IBP_D v m x=0) → (∀ x, ‖m x‖≤1) →
+      |r|^n*‖qarA16IBP_oscillatory μ φ r m a‖≤B := by
+  let b := qarA16IBP_reciprocal (qarA16IBP_D (E := ℝ) v φ) ψ
+  have hb : qarA16IBP_SmoothFn b := qar_a16_ibp_reciprocal_smooth _ _ (qar_a16_ibp_D_smooth v φ hφ) hψ hψg
+  exact qar_a16_ibp_oscillatory_uniform_bound μ v φ b a hφ hb ha hc (fun x hx => qar_a16_ibp_reciprocal_inverse _ _ hψg x (hψa x hx)) n
+
+end Integration
+end A16Nonstationary
+section A16FourierPhase
+open Set MeasureTheory Filter Topology
+open scoped FourierTransform Topology
+local notation "C" => ℝ
+def qarA16Fourier_oscillation (ξ : C) (x : C) : ℂ :=
+  Complex.exp (Complex.I * ↑(-(2 * Real.pi * inner ℝ x ξ)))
+
+theorem qar_a16_fourier_oscillation_smooth (ξ : C) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (qarA16Fourier_oscillation ξ) := by
+  unfold qarA16Fourier_oscillation
+  have h : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
+      (fun x : C => -(2 * Real.pi * inner ℝ x ξ)) := by
+    have hi : ContDiff ℝ ((⊤ : ENat) : WithTop ENat)
+        (fun x : C => inner ℝ x ξ) := (Function.hasTemperateGrowth_inner_left ξ).1
+    exact (contDiff_const.mul hi).neg
+  exact Complex.contDiff_exp.comp (contDiff_const.mul (Complex.ofRealCLM.contDiff.comp h))
+
+theorem qar_a16_fourier_phase_norm (q x : C) : ‖qarA16Fourier_oscillation q x‖ = 1 := by
+  unfold qarA16Fourier_oscillation
+  rw [Complex.norm_exp]
+  simp
+
+def qarA16Fourier_coeff (v q : C) : ℂ := Complex.I * ↑(-(2 * Real.pi * inner ℝ v q))
+
+theorem qar_a16_fourier_coeff_add (v p q : C) : qarA16Fourier_coeff v (p+q) = qarA16Fourier_coeff v p + qarA16Fourier_coeff v q := by
+  unfold qarA16Fourier_coeff
+  rw [inner_add_right]
+  push_cast
+  ring
+
+theorem qar_a16_fourier_coeff_sub (v p q : C) : qarA16Fourier_coeff v (p-q) = qarA16Fourier_coeff v p - qarA16Fourier_coeff v q := by
+  unfold qarA16Fourier_coeff
+  rw [inner_sub_right]
+  push_cast
+  ring
+
+theorem qar_a16_fourier_coeff_bound (v q : C) : ‖qarA16Fourier_coeff v q‖ ≤ (2*Real.pi*‖v‖)*(1+‖q‖) := by
+  unfold qarA16Fourier_coeff
+  rw [norm_mul,Complex.norm_I,one_mul,Complex.norm_real,Real.norm_eq_abs,abs_neg,abs_mul,abs_mul,abs_of_nonneg (by norm_num : (0:ℝ)≤2),abs_of_pos Real.pi_pos]
+  have h := abs_real_inner_le_norm v q
+  have h' := mul_le_mul_of_nonneg_left h (by positivity : 0≤2*Real.pi)
+  nlinarith [norm_nonneg v,Real.pi_pos, mul_nonneg Real.pi_pos.le (norm_nonneg v)]
+
+theorem qar_a16_fourier_phase_derivative (v q x : C) :
+    qarA16IBP_D v (qarA16Fourier_oscillation q) x = qarA16Fourier_coeff v q * qarA16Fourier_oscillation q x := by
+  let L : C →L[ℝ] ℝ := innerSL ℝ q
+  have hL : ∀ y : C, L y = inner ℝ y q := fun y => by
+    change inner ℝ q y = inner ℝ y q
+    exact (real_inner_comm q y).symm
+  have he : qarA16Fourier_oscillation q = qarA16IBP_osc (fun y => L y) (-(2*Real.pi)) := by
+    funext y
+    unfold qarA16Fourier_oscillation qarA16IBP_osc
+    change Complex.exp (Complex.I * ↑(-(2 * Real.pi * inner ℝ y q))) =
+      Complex.exp (Complex.I * ↑(-(2 * Real.pi) * L y))
+    rw [hL]
+    congr 2; ring
+  rw [he,qar_a16_ibp_D_osc v _ _ L.contDiff]
+  have hd : qarA16IBP_D v (fun y => L y) x = L v := by
+    unfold qarA16IBP_D
+    rw [L.hasFDerivAt.fderiv]
+  rw [hd,hL]
+  unfold qarA16Fourier_coeff
+  push_cast
+  ring
+
+end A16FourierPhase
+section A16ParametricFourier
+open Set MeasureTheory Filter Topology
+open scoped FourierTransform Topology
+local notation "C" => ℝ
+set_option maxHeartbeats 60000000
+variable {Z : Type*} [NormedAddCommGroup Z] [NormedSpace ℝ Z]
+
+def qarA16Fourier_jointJet (v : C) (A : Z×C → ℂ) : ℕ → Z×C → ℂ
+  | 0 => A
+  | n+1 => qarA16IBP_D ((0:Z),v) (qarA16Fourier_jointJet v A n)
+
+theorem qar_a16_fourier_joint_jet_smooth (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (n : ℕ) :
+    qarA16IBP_SmoothFn (qarA16Fourier_jointJet v A n) := by
+  induction n with
+  | zero => exact hA
+  | succ n ih => exact qar_a16_ibp_D_smooth _ _ ih
+
+theorem qar_a16_fourier_slice_smooth (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z) :
+    qarA16IBP_SmoothFn (fun x : C => A (z,x)) :=
+  hA.comp (contDiff_const.prodMk contDiff_id)
+
+theorem qar_a16_fourier_slice_derivative (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z) (x : C) :
+    qarA16IBP_D v (fun y : C => A (z,y)) x=qarA16IBP_D ((0:Z),v) A (z,x) := by
+  let g : C → Z×C := fun y => (z,y)
+  have hg : HasFDerivAt g ((0 : C →L[ℝ] Z).prod (ContinuousLinearMap.id ℝ C)) x := by
+    exact (hasFDerivAt_const z x).prodMk (hasFDerivAt_id x)
+  have ha := (hA.differentiable (by simp) (z,x)).hasFDerivAt
+  have hh := ha.comp x hg
+  change (fderiv ℝ (A ∘ g) x) v = _
+  rw [hh.fderiv]
+  rfl
+
+theorem qar_a16_fourier_slice_jet_succ (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z) (n : ℕ) :
+    (fun x : C => qarA16Fourier_jointJet v A (n+1) (z,x))=qarA16IBP_D v (fun x : C => qarA16Fourier_jointJet v A n (z,x)) := by
+  funext x
+  exact (qar_a16_fourier_slice_derivative v (qarA16Fourier_jointJet v A n) (qar_a16_fourier_joint_jet_smooth v A hA n) z x).symm
+
+theorem qar_a16_fourier_slice_jet_support (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z) (n : ℕ) :
+    tsupport (fun x : C => qarA16Fourier_jointJet v A n (z,x)) ⊆ tsupport (fun x : C => A (z,x)) := by
+  induction n with
+  | zero => exact Subset.rfl
+  | succ n ih =>
+    rw [qar_a16_fourier_slice_jet_succ v A hA z n]
+    exact (qar_a16_ibp_D_tsupport v _).trans ih
+
+theorem qar_a16_fourier_slice_jet_compact (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z)
+    (K : Set C) (hK : IsCompact K) (hS : tsupport (fun x : C => A (z,x)) ⊆ K) (n : ℕ) :
+    HasCompactSupport (fun x : C => qarA16Fourier_jointJet v A n (z,x)) :=
+  HasCompactSupport.of_support_subset_isCompact hK (subset_closure.trans ((qar_a16_fourier_slice_jet_support v A hA z n).trans hS))
+
+def qarA16Fourier_sliceFourier (A : Z×C → ℂ) (z : Z) (q : C) : ℂ :=
+  ∫ x : C, A (z,x)*qarA16Fourier_oscillation q x
+
+theorem qar_a16_fourier_slice_fourier_integrable (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z) (q : C)
+    (hK : HasCompactSupport (fun x : C => A (z,x))) :
+    Integrable (fun x : C => A (z,x)*qarA16Fourier_oscillation q x) volume :=
+  ((qar_a16_fourier_slice_smooth A hA z).mul (qar_a16_fourier_oscillation_smooth q)).continuous.integrable_of_hasCompactSupport hK.mul_right
+
+theorem qar_a16_fourier_slice_fourier_step (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z) (q : C)
+    (hK : HasCompactSupport (fun x : C => A (z,x))) :
+    qarA16Fourier_coeff v q*qarA16Fourier_sliceFourier A z q = -qarA16Fourier_sliceFourier (qarA16Fourier_jointJet v A 1) z q := by
+  let a := fun x : C => A (z,x)
+  let m := qarA16Fourier_oscillation q
+  have ha : qarA16IBP_SmoothFn a := qar_a16_fourier_slice_smooth A hA z
+  have hm : qarA16IBP_SmoothFn m := qar_a16_fourier_oscillation_smooth q
+  have hc : HasCompactSupport (fun x => a x*m x) := hK.mul_right
+  have h := qar_a16_ibp_integral_D_zero volume v (fun x => a x*m x) (ha.mul hm) hc
+  have he (x : C) : qarA16IBP_D v (fun y => a y*m y) x = qarA16IBP_D v a x*m x+qarA16Fourier_coeff v q*(a x*m x) := by
+    rw [qar_a16_ibp_D_mul v a m ha hm,qar_a16_fourier_phase_derivative]
+    ring
+  rw [show qarA16IBP_D v (fun x => a x*m x) = _ from funext he] at h
+  have h1 : Integrable (fun x => qarA16IBP_D v a x*m x) volume :=
+    ((qar_a16_ibp_D_smooth v a ha).mul hm).continuous.integrable_of_hasCompactSupport (qar_a16_ibp_D_compact v a hK).mul_right
+  have h2 := (qar_a16_fourier_slice_fourier_integrable A hA z q hK).const_mul (qarA16Fourier_coeff v q)
+  rw [MeasureTheory.integral_add h1 h2,integral_const_mul] at h
+  have hd := qar_a16_fourier_slice_derivative v A hA z
+  have he' : (fun x : C => qarA16IBP_D v a x*m x) = (fun x : C => qarA16Fourier_jointJet v A 1 (z,x)*m x) := by
+    funext x
+    change qarA16IBP_D v a x*m x=qarA16IBP_D ((0:Z),v) A (z,x)*m x
+    rw [hd x]
+  rw [he'] at h
+  change qarA16Fourier_sliceFourier (qarA16Fourier_jointJet v A 1) z q+qarA16Fourier_coeff v q*qarA16Fourier_sliceFourier A z q=0 at h
+  linear_combination h
+
+theorem qar_a16_fourier_joint_jet_one_more (v : C) (A : Z×C → ℂ) (n : ℕ) :
+    qarA16Fourier_jointJet v (qarA16Fourier_jointJet v A n) 1=qarA16Fourier_jointJet v A (n+1) := rfl
+
+theorem qar_a16_fourier_slice_fourier_iterate (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z) (q : C)
+    (K : Set C) (hK : IsCompact K) (hS : tsupport (fun x : C => A (z,x)) ⊆ K) (n : ℕ) :
+    (-qarA16Fourier_coeff v q)^n*qarA16Fourier_sliceFourier A z q=qarA16Fourier_sliceFourier (qarA16Fourier_jointJet v A n) z q := by
+  induction n with
+  | zero => simp only [pow_zero,one_mul,qarA16Fourier_jointJet]
+  | succ n ih =>
+    have h := qar_a16_fourier_slice_fourier_step v (qarA16Fourier_jointJet v A n) (qar_a16_fourier_joint_jet_smooth v A hA n) z q
+      (qar_a16_fourier_slice_jet_compact v A hA z K hK hS n)
+    rw [qar_a16_fourier_joint_jet_one_more] at h
+    calc
+      _ = (-qarA16Fourier_coeff v q)*((-qarA16Fourier_coeff v q)^n*qarA16Fourier_sliceFourier A z q) := by rw [pow_succ]; ring
+      _ = _ := by rw [ih,neg_mul,h,neg_neg]
+
+-- Uniform control of the Fourier transform of each parameter slice by a
+-- single compact-set bound on its actual iterated derivative.
+theorem qar_a16_fourier_uniform_slice_jet_bound (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A)
+    (S : Set Z) (K : Set C) (hS : IsCompact S) (hK : IsCompact K)
+    (hsupp : ∀ z∈S, tsupport (fun x : C => A (z,x)) ⊆ K) (n : ℕ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ z∈S, ∀ q : C, ‖qarA16Fourier_sliceFourier (qarA16Fourier_jointJet v A n) z q‖≤B := by
+  obtain ⟨B,hB⟩ := (hS.prod hK).exists_bound_of_continuousOn (qar_a16_fourier_joint_jet_smooth v A hA n).continuous.continuousOn
+  let L := max B 0
+  have hL : 0≤L := le_max_right _ _
+  refine ⟨(volume : Measure C).real K*L,mul_nonneg ENNReal.toReal_nonneg hL,?_⟩
+  intro z hz q
+  let a := fun x : C => qarA16Fourier_jointJet v A n (z,x)
+  have hc := qar_a16_fourier_slice_jet_compact v A hA z K hK (hsupp z hz) n
+  have hi := qar_a16_fourier_slice_fourier_integrable (qarA16Fourier_jointJet v A n) (qar_a16_fourier_joint_jet_smooth v A hA n) z q hc
+  have hj : Integrable (K.indicator (fun _ : C => L)) volume :=
+    (integrable_indicator_iff hK.measurableSet).mpr (integrableOn_const hK.measure_lt_top.ne)
+  have hp (x : C) : ‖a x*qarA16Fourier_oscillation q x‖≤K.indicator (fun _=>L) x := by
+    rw [norm_mul,qar_a16_fourier_phase_norm,mul_one]
+    by_cases hx : x∈K
+    · rw [Set.indicator_of_mem hx]
+      exact (hB (z,x) ⟨hz,hx⟩).trans (le_max_left _ _)
+    · rw [Set.indicator_of_notMem hx]
+      have ha : a x=0 := by
+        by_contra hn
+        exact hx (hsupp z hz (qar_a16_fourier_slice_jet_support v A hA z n (subset_closure hn)))
+      rw [ha,norm_zero]
+  unfold qarA16Fourier_sliceFourier
+  apply (norm_integral_le_integral_norm _).trans
+  have hh := integral_mono hi.norm hj hp
+  rw [integral_indicator hK.measurableSet,setIntegral_const,smul_eq_mul] at hh
+  exact hh
+
+theorem qar_a16_fourier_uniform_directional_fourier (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A)
+    (S : Set Z) (K : Set C) (hS : IsCompact S) (hK : IsCompact K)
+    (hsupp : ∀ z∈S, tsupport (fun x : C => A (z,x)) ⊆ K) (n : ℕ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ z∈S, ∀ q : C,
+      ‖qarA16Fourier_coeff v q‖^n*‖qarA16Fourier_sliceFourier A z q‖≤B := by
+  obtain ⟨B,hB,h⟩ := qar_a16_fourier_uniform_slice_jet_bound v A hA S K hS hK hsupp n
+  refine ⟨B,hB,?_⟩
+  intro z hz q
+  have hh := congrArg norm (qar_a16_fourier_slice_fourier_iterate v A hA z q K hK (hsupp z hz) n)
+  rw [norm_mul,norm_pow,norm_neg] at hh
+  exact hh.trans_le (h z hz q)
+
+theorem qar_a16_fourier_uniform_conic_fourier (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A)
+    (S : Set Z) (K : Set C) (hS : IsCompact S) (hK : IsCompact K)
+    (hsupp : ∀ z∈S, tsupport (fun x : C => A (z,x)) ⊆ K) (c : ℝ) (hc : 0<c) (n : ℕ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ z∈S, ∀ q : C, c*‖q‖≤‖qarA16Fourier_coeff v q‖ →
+      ‖q‖^n*‖qarA16Fourier_sliceFourier A z q‖≤B := by
+  obtain ⟨B,hB,h⟩ := qar_a16_fourier_uniform_directional_fourier v A hA S K hS hK hsupp n
+  refine ⟨B/c^n,div_nonneg hB (by positivity),?_⟩
+  intro z hz q hq
+  have hh := (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (mul_nonneg hc.le (norm_nonneg q)) hq n)
+    (norm_nonneg (qarA16Fourier_sliceFourier A z q))).trans (h z hz q)
+  rw [mul_pow,mul_assoc] at hh
+  apply (le_div_iff₀ (pow_pos hc n)).2
+  calc
+    _ = c^n*(‖q‖^n*‖qarA16Fourier_sliceFourier A z q‖) := mul_comm _ _
+    _ ≤ B := hh
+
+end A16ParametricFourier
+end
+
+/-! A16. Relative kernel calculus and reference-independent energy selection.
+The analytic engine below is independent of the field equation. The
+physical identification of the scalar state's exact two-point distribution
+and its all-order momentum estimates remain separate obligations. -/
+section A16KernelCalculus
+open Set Filter MeasureTheory Topology
+open scoped BigOperators Topology ENNReal
+noncomputable section
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+
+-- All-order polynomial decay implies absolute integrability, with no
+-- assertion based on a totalized Bochner integral.
+theorem qar_a16_rapid_integrable (f : avSpatial → ℂ) (hm : Measurable f)
+    (h : ∀ n : ℕ, ∃ B : ℝ, 0≤B ∧ ∀ p, ‖f p‖≤B*avDecay n p) :
+    Integrable f volume := by
+  obtain ⟨n,hn⟩ := av_volume_decay_integrable
+  obtain ⟨B,_hB,hB'⟩ := h n
+  exact (hn.const_mul B).mono' hm.aestronglyMeasurable (Eventually.of_forall hB')
+
+theorem qar_a16_weighted_decay (p : avSpatial) (m n : ℕ) :
+    (1+‖p‖)^m*avDecay (m+n) p=avDecay n p := by
+  unfold avDecay
+  rw [pow_add]
+  have h : 1+‖p‖≠0 := by positivity
+  field_simp [h]
+
+theorem qar_a16_weighted_rapid_integrable (f : avSpatial → ℂ) (hm : Measurable f)
+    (h : ∀ n : ℕ, ∃ B : ℝ, 0≤B ∧ ∀ p, ‖f p‖≤B*avDecay n p) (m : ℕ) :
+    Integrable (fun p => (((1+‖p‖)^m:ℝ):ℂ)*f p) volume := by
+  apply qar_a16_rapid_integrable _ ((Complex.continuous_ofReal.comp ((continuous_const.add continuous_norm).pow m)).measurable.mul hm)
+  intro n
+  obtain ⟨B,hB,hb⟩ := h (m+n)
+  refine ⟨B,hB,fun p => ?_⟩
+  rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (by positivity : 0≤(1+‖p‖)^m)]
+  calc
+    _ ≤ (1+‖p‖)^m*(B*avDecay (m+n) p) := mul_le_mul_of_nonneg_left (hb p) (by positivity)
+    _ = B*((1+‖p‖)^m*avDecay (m+n) p) := by ring
+    _ = _ := by rw [qar_a16_weighted_decay]
+
+-- A generic all-order, joint (rather than separate) differentiation
+-- theorem for absolutely integrable families of momentum symbols.
+variable {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+variable {P : Type*} [MeasurableSpace P]
+variable {I : Type*} {d : ℕ}
+
+def qarA16Kernel (μ : Measure P) (F : I → X → P → ℂ) (i : I) (x : X) : ℂ := ∫ p, F i x p ∂μ
+
+theorem qar_a16_symbol_integrable (μ : Measure P) (F : I → X → P → ℂ)
+    (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
+    (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p) (i : I) (x : X) :
+    Integrable (F i x) μ :=
+  (hb i).mono' (hm i x) (Eventually.of_forall (hB i x))
+
+theorem qar_a16_kernel_bound (μ : Measure P) (F : I → X → P → ℂ)
+    (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
+    (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p) (i : I) (x : X) :
+    ‖qarA16Kernel μ F i x‖≤∫ p, b i p ∂μ :=
+  (norm_integral_le_integral_norm _).trans
+    (integral_mono (qar_a16_symbol_integrable μ F b hm hb hB i x).norm (hb i) (hB i x))
+
+def qarA16KernelDerivative (μ : Measure P) (F : I → X → P → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (X →L[ℝ] ℂ)) (i : I) (x : X) : X →L[ℝ] ℂ :=
+  ∑ j : Fin d, lift j (qarA16Kernel μ F (next i j) x)
+
+theorem qar_a16_kernel_derivative (μ : Measure P) (F : I → X → P → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (X →L[ℝ] ℂ))
+    (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
+    (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) (x : X) : HasFDerivAt (qarA16Kernel μ F i) (qarA16KernelDerivative μ F next lift i x) x := by
+  let G := fun y p => ∑ j : Fin d, lift j (F (next i j) y p)
+  let bound : P → ℝ := fun p => ∑ j : Fin d, ‖lift j‖*b (next i j) p
+  have hI (j : Fin d) (y : X) : Integrable (F (next i j) y) μ := qar_a16_symbol_integrable μ F b hm hb hB _ _
+  have hbound : Integrable bound μ := integrable_finsetSum _ (fun j _ => (hb (next i j)).const_mul _)
+  have hG (y : X) : Integrable (G y) μ := integrable_finsetSum _ (fun j _ => (lift j).integrable_comp (hI j y))
+  have hnorm (y : X) (p : P) : ‖G y p‖≤bound p := by
+    calc
+      _ ≤ ∑ j : Fin d, ‖lift j (F (next i j) y p)‖ := norm_sum_le _ _
+      _ ≤ _ := Finset.sum_le_sum (fun j _ => ((lift j).le_opNorm _).trans
+        (mul_le_mul_of_nonneg_left (hB (next i j) y p) (norm_nonneg _)))
+  have h := hasFDerivAt_integral_of_dominated_of_fderiv_le (μ := μ)
+    (F := F i) (F' := G) (s := Set.univ) (x₀ := x) (bound := bound)
+    Filter.univ_mem (Eventually.of_forall (hm i)) (qar_a16_symbol_integrable μ F b hm hb hB i x)
+    (hG x).aestronglyMeasurable (Eventually.of_forall (fun p y _ => hnorm y p)) hbound
+    (Eventually.of_forall (fun p y _ => hd i y p))
+  have he : (∫ p, G x p ∂μ)=qarA16KernelDerivative μ F next lift i x := by
+    unfold qarA16KernelDerivative qarA16Kernel
+    change (∫ p, ∑ j : Fin d, lift j (F (next i j) x p) ∂μ)=_
+    rw [integral_finsetSum _ (fun j _ => (lift j).integrable_comp (hI j x))]
+    apply Finset.sum_congr rfl
+    intro j _
+    exact (lift j).integral_comp_comm (hI j x)
+  rw [he] at h
+  exact h
+
+theorem qar_a16_kernel_smooth (μ : Measure P) (F : I → X → P → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (X →L[ℝ] ℂ))
+    (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
+    (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (qarA16Kernel μ F i) := by
+  have hc : ∀ n : ℕ, ∀ i, ContDiff ℝ (n : WithTop ENat) (qarA16Kernel μ F i) := by
+    intro n
+    induction n with
+    | zero =>
+      intro i
+      exact contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun x =>
+        (qar_a16_kernel_derivative μ F next lift b hm hb hB hd i x).continuousAt))
+    | succ n ih =>
+      intro i
+      rw [Nat.cast_succ,contDiff_succ_iff_hasFDerivAt]
+      refine ⟨qarA16KernelDerivative μ F next lift i,?_,fun x => qar_a16_kernel_derivative μ F next lift b hm hb hB hd i x⟩
+      unfold qarA16KernelDerivative
+      apply ContDiff.sum
+      intro j _
+      exact (lift j).contDiff.comp (ih (next i j))
+  exact contDiff_iff_forall_nat_le.mpr (fun n _ => hc n i)
+
+-- Specialization to spatial momentum. Rapid estimates for the complete
+-- actual derivative family imply the integrable majorants needed above.
+theorem qar_a16_rapid_kernel_smooth (F : I → X → avSpatial → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (X →L[ℝ] ℂ))
+    (hm : ∀ i x, Measurable (F i x))
+    (hB : ∀ i (n : ℕ), ∃ B : ℝ, 0≤B ∧ ∀ x p, ‖F i x p‖≤B*avDecay n p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (qarA16Kernel volume F i) := by
+  obtain ⟨n,hn⟩ := av_volume_decay_integrable
+  choose B _hB hb using fun i => hB i n
+  exact qar_a16_kernel_smooth volume F next lift (fun j p => B j*avDecay n p)
+    (fun j x => (hm j x).aestronglyMeasurable) (fun j => hn.const_mul (B j)) hb hd i
+
+end
+end A16KernelCalculus
+
+section A16Distribution
+open Set Filter MeasureTheory Topology
+open scoped BigOperators Topology ENNReal
+noncomputable section
+set_option maxHeartbeats 8000000
+
+-- Actual Fubini identification of the unregularized difference kernel.
+-- No use of a formal equality between divergent individual integrals.
+def qarA16PairIntegrand (F : avPairSpace → avSpatial → ℂ) (f : SchwartzMap avPairSpace ℂ)
+    (z : avPairSpace × avSpatial) : ℂ := f z.1 * F z.1 z.2
+
+theorem qar_a16_pair_integrable (F : avPairSpace → avSpatial → ℂ)
+    (b : avSpatial → ℝ) (hm : Measurable (Function.uncurry F))
+    (hb : Integrable b volume) (hB : ∀ x p, ‖F x p‖≤b p) (f : SchwartzMap avPairSpace ℂ) :
+    Integrable (qarA16PairIntegrand F f) ((volume : Measure avPairSpace).prod (volume : Measure avSpatial)) := by
+  have hi := (f.integrable (μ := (volume : Measure avPairSpace))).norm.mul_prod hb
+  apply hi.mono' ((f.continuous.measurable.comp measurable_fst).mul hm).aestronglyMeasurable
+  apply Eventually.of_forall
+  intro z
+  change ‖f z.1*F z.1 z.2‖≤‖f z.1‖*b z.2
+  rw [norm_mul]
+  exact mul_le_mul_of_nonneg_left (hB z.1 z.2) (norm_nonneg _)
+
+theorem qar_a16_pair_fubini (F : avPairSpace → avSpatial → ℂ)
+    (b : avSpatial → ℝ) (hm : Measurable (Function.uncurry F))
+    (hb : Integrable b volume) (hB : ∀ x p, ‖F x p‖≤b p) (f : SchwartzMap avPairSpace ℂ) :
+    (∫ p : avSpatial, ∫ x : avPairSpace, f x*F x p)=∫ x : avPairSpace, f x*(∫ p : avSpatial, F x p) := by
+  have hi := qar_a16_pair_integrable F b hm hb hB f
+  change (∫ p : avSpatial, ∫ x : avPairSpace, qarA16PairIntegrand F f (x,p))=_
+  calc
+    _ = ∫ x : avPairSpace, ∫ p : avSpatial, qarA16PairIntegrand F f (x,p) := (integral_integral_swap hi).symm
+    _ = _ := by
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun x => by simp only [qarA16PairIntegrand,integral_const_mul])
+
+theorem qar_a16_difference_kernel (W V : TemperedDistribution avPairSpace ℂ)
+    (F : avPairSpace → avSpatial → ℂ) (b : avSpatial → ℝ)
+    (hm : Measurable (Function.uncurry F)) (hb : Integrable b volume) (hB : ∀ x p, ‖F x p‖≤b p)
+    (hmode : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      W f-V f=∫ p : avSpatial, ∫ x : avPairSpace, f x*F x p) :
+    SmoothDifference W V (fun x => ∫ p : avSpatial, F x p) := by
+  intro f hf
+  rw [hmode f hf,qar_a16_pair_fubini F b hm hb hB]
+
+theorem qar_a16_kernel_hadamard_transfer (W V : TemperedDistribution avPairSpace ℂ)
+    {I : Type*} {d : ℕ} (F : I → avPairSpace → avSpatial → ℂ)
+    (next : I → Fin d → I) (lift : Fin d → ℂ →L[ℝ] (avPairSpace →L[ℝ] ℂ))
+    (b : I → avSpatial → ℝ) (hm : ∀ i, Measurable (Function.uncurry (F i)))
+    (hs : ∀ i x, AEStronglyMeasurable (F i x) volume)
+    (hb : ∀ i, Integrable (b i) volume) (hB : ∀ i x p, ‖F i x p‖≤b i p)
+    (hd : ∀ i x p, HasFDerivAt (fun y => F i y p) (∑ j : Fin d, lift j (F (next i j) x p)) x)
+    (i : I) (hmode : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      W f-V f=∫ p : avSpatial, ∫ x : avPairSpace, f x*F i x p) :
+    ax47Wavefront W=ax47Wavefront V := by
+  apply ax79_wavefront_local_smooth_transfer W V (qarA16Kernel volume F i)
+  · exact qar_a16_kernel_smooth volume F next lift b hs hb hB hd i
+  · exact qar_a16_difference_kernel W V (F i) (b i) (hm i) (hb i) (hB i) hmode
+
+end
+end A16Distribution
+
+section A16Reference
+open MeasureTheory Set Filter Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+-- The exact energy-minimizing covariance is the pure inverse quadratic
+-- form. In particular its entries are explicitly continuous on the
+-- positive definite domain; no measurable choice of minimizer is needed.
+theorem qar_a16_optimal_first (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    (qarA10OptimalCovariance K).1=K.2.2/(2*Real.sqrt (qarA8Det K)) := by
+  have hw := SAP.positive_second hK
+  have hs := Real.sqrt_pos.2 hK.2
+  unfold qarA10OptimalCovariance qarA9GroundCovariance
+  dsimp only
+  rw [Real.sqrt_div hK.2.le,Real.sqrt_sq_eq_abs,abs_of_pos hw]
+  field_simp [hw.ne',hs.ne'] <;> ring
+
+theorem qar_a16_optimal_middle (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    (qarA10OptimalCovariance K).2.1= -K.2.1/(2*Real.sqrt (qarA8Det K)) := by
+  have hw := SAP.positive_second hK
+  have hs := Real.sqrt_pos.2 hK.2
+  have he : (qarA10OptimalCovariance K).2.1=(-K.2.1/K.2.2)*(qarA10OptimalCovariance K).1 := rfl
+  rw [he,qar_a16_optimal_first K hK]
+  field_simp [hw.ne',hs.ne'] <;> ring
+
+theorem qar_a16_optimal_last (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    (qarA10OptimalCovariance K).2.2=K.1/(2*Real.sqrt (qarA8Det K)) := by
+  have hw := SAP.positive_second hK
+  have hs := Real.sqrt_pos.2 hK.2
+  have hdet := qar_a10_optimal_det K hK
+  unfold qarA8Det at hdet
+  rw [qar_a16_optimal_first K hK,qar_a16_optimal_middle K hK] at hdet
+  have hsq : (Real.sqrt (qarA8Det K))^2=K.1*K.2.2-K.2.1^2 := Real.sq_sqrt hK.2.le
+  have he : K.2.2*(qarA10OptimalCovariance K).2.2=K.2.2*(K.1/(2*Real.sqrt (qarA8Det K))) := by
+    field_simp [hs.ne'] at hdet ⊢
+    nlinarith only [hdet,hsq]
+  exact mul_left_cancel₀ hw.ne' he
+
+theorem qar_a16_optimal_mode_data (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    ∃ x y r s : ℝ, 2*(y*r-x*s)=1 ∧ qarA10OptimalCovariance K=(x^2+y^2,x*r+y*s,r^2+s^2) := by
+  obtain ⟨x,y,r,s,h,hu,hv,hw⟩ := SAP.pure_covariance_mode_exists
+    (qar_a10_optimal_positive K hK) (qar_a10_optimal_det K hK)
+  exact ⟨x,y,r,s,h,Prod.ext hu (Prod.ext hv hw)⟩
+
+theorem qar_a16_optimal_zero_cycle (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K : ℝ → ℝ × ℝ × ℝ) (E : ℝ) (hK : qarA8Positive (K E)) :
+    qarA15Raw q L hL hq hp K (fun e => qarA10OptimalCovariance (K e)) 0 E=qarA15Floor K E := by
+  unfold qarA15Raw qarA15Floor
+  rw [qarA8Orbit,qar_a10_optimal_attainment _ hK]
+
+theorem qar_a16_pair_difference (K C D : ℝ × ℝ × ℝ) :
+    qarA9Pair K C-qarA9Pair K D=qarA9Pair K (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) := by
+  unfold qarA9Pair
+  dsimp only
+  ring
+
+theorem qar_a16_energy_difference (a b E : ℝ) (C D : ℝ × ℝ × ℝ) :
+    qarA8ModeEnergy a b E C-qarA8ModeEnergy a b E D=
+    qarA8ModeEnergy a b E (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) := by
+  rw [← qar_a15_instant_energy a b E C,← qar_a15_instant_energy a b E D,
+    ← qar_a15_instant_energy a b E (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2)]
+  exact qar_a16_pair_difference _ _ _
+
+theorem qar_a16_step_difference (a b c d : ℝ) (C D : ℝ × ℝ × ℝ) :
+    qarA8Step a b c d (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2)=
+      ((qarA8Step a b c d C).1-(qarA8Step a b c d D).1,
+       (qarA8Step a b c d C).2.1-(qarA8Step a b c d D).2.1,
+       (qarA8Step a b c d C).2.2-(qarA8Step a b c d D).2.2) := by
+  unfold qarA8Step
+  apply Prod.ext
+  · dsimp only; ring
+  · apply Prod.ext <;> dsimp only <;> ring
+
+theorem qar_a16_orbit_difference (a b c d : ℝ) (C D : ℝ × ℝ × ℝ) (n : ℕ) :
+    qarA8Orbit a b c d (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) n=
+      ((qarA8Orbit a b c d C n).1-(qarA8Orbit a b c d D n).1,
+       (qarA8Orbit a b c d C n).2.1-(qarA8Orbit a b c d D n).2.1,
+       (qarA8Orbit a b c d C n).2.2-(qarA8Orbit a b c d D n).2.2) := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [qarA8Orbit,ih,qar_a16_step_difference]
+
+-- In the fixed initial-data frame the minimizer has finite smeared
+-- energy after the SAME state-independent subtraction as the state.
+-- No divergent individual uncut integrals are subtracted here.
+theorem qar_a16_shared_subtraction {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (T J : X → ℝ) (H : ℕ → ℝ) (R V : ℝ)
+    (ht : ∀ k,IntegrableOn T (S k) μ) (hj : ∀ k,IntegrableOn J (S k) μ)
+    (hr : Tendsto (fun k => (∫ x in S k,T x ∂μ)-H k) atTop (𝓝 R))
+    (hv : Tendsto (fun k => (∫ x in S k,J x ∂μ)-H k) atTop (𝓝 V)) :
+    Tendsto (fun k => ∫ x in S k,T x-J x ∂μ) atTop (𝓝 (R-V)) := by
+  have hh := hr.sub hv
+  have he : (fun k => ∫ x in S k,T x-J x ∂μ)=
+      (fun k => ((∫ x in S k,T x ∂μ)-H k)-((∫ x in S k,J x ∂μ)-H k)) := by
+    funext k
+    rw [MeasureTheory.integral_sub (ht k) (hj k)]
+    ring
+  rw [he]
+  exact hh
+
+theorem qar_a16_shared_subtraction_nonnegative {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (T J : X → ℝ) (H : ℕ → ℝ) (R V : ℝ)
+    (ht : ∀ k,IntegrableOn T (S k) μ) (hj : ∀ k,IntegrableOn J (S k) μ)
+    (hS : ∀ k,MeasurableSet (S k)) (hp : ∀ k x,x∈S k → J x≤T x)
+    (hr : Tendsto (fun k => (∫ x in S k,T x ∂μ)-H k) atTop (𝓝 R))
+    (hv : Tendsto (fun k => (∫ x in S k,J x ∂μ)-H k) atTop (𝓝 V)) : V≤R := by
+  have hh := qar_a16_shared_subtraction μ S T J H R V ht hj hr hv
+  have hz : 0≤R-V := by
+    apply ge_of_tendsto hh
+    apply Eventually.of_forall
+    intro k
+    have h := setIntegral_mono_on (integrable_zero : IntegrableOn (fun _ : X => (0:ℝ)) (S k) μ)
+      ((ht k).sub (hj k)) (hS k) (fun x hx => sub_nonneg.mpr (hp k x hx))
+    simpa only [MeasureTheory.integral_zero] using h
+  linarith
+
+-- A finite difference relative to any fixed reference, plus one finite
+-- excess of that reference over the minimum, is sufficient. The
+-- minimizer itself need not be separately used as a distribution here.
+theorem qar_a16_reference_rebase {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : Set X) (T J F : X → ℝ)
+    (h1 : IntegrableOn (fun x => T x-F x) S μ) (h2 : IntegrableOn (fun x => F x-J x) S μ) :
+    IntegrableOn (fun x => T x-J x) S μ ∧
+      (∫ x in S,T x-J x ∂μ)=(∫ x in S,T x-F x ∂μ)+(∫ x in S,F x-J x ∂μ) := by
+  have he : (fun x => T x-J x)=(fun x => (T x-F x)+(F x-J x)) := by funext x; ring
+  rw [he]
+  exact ⟨h1.add h2,MeasureTheory.integral_add h1 h2⟩
+
+theorem qar_a16_reference_rebased_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (F : ℝ → ℝ)
+    (R : ℕ → ℝ) (J B : ℝ)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hj : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume)
+    (hD : ∀ n,IntegrableOn (fun E => qarA15Raw q L hL hq hp K C n E-F E) (Ioi 0) volume)
+    (hF : IntegrableOn (fun E => F E-qarA15Floor K E) (Ioi 0) volume)
+    (hphys : ∀ n,R n-J=∫ E in Ioi 0,qarA15Raw q L hL hq hp K C n E-F E)
+    (hB : ∀ n,R n≤B) : Ici (0:ℝ)⊆SAP.hillRealSpectrum hq := by
+  let J' := J-(∫ E in Ioi (0:ℝ),F E-qarA15Floor K E)
+  apply qar_a15_renormalized_selection q L hL hq hp K C R J' B hK hC hu hm hi hj _ _ hB
+  · intro n
+    exact (qar_a16_reference_rebase volume (Ioi 0) (qarA15Raw q L hL hq hp K C n) (qarA15Floor K) F (hD n) hF).1
+  · intro n
+    have hh := (qar_a16_reference_rebase volume (Ioi 0) (qarA15Raw q L hL hq hp K C n) (qarA15Floor K) F (hD n) hF).2
+    change R n-J'=∫ E in Ioi 0,qarA15Raw q L hL hq hp K C n E-qarA15Floor K E
+    rw [hh,← hphys n]
+    dsimp [J']
+    ring
+
+-- A direct cutoff bridge. The counterterm H is shared, so the energy
+-- difference is no longer an independent postulated equality.
+theorem qar_a16_common_cutoff_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (H : ℕ → ℝ) (R : ℕ → ℝ) (J B : ℝ)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hj : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume)
+    (hT : ∀ n k,IntegrableOn (qarA15Raw q L hL hq hp K C n) (qarA15Cutoff k) volume)
+    (hJ : ∀ k,IntegrableOn (qarA15Floor K) (qarA15Cutoff k) volume)
+    (hr : ∀ n,Tendsto (fun k => (∫ E in qarA15Cutoff k,qarA15Raw q L hL hq hp K C n E)-H k) atTop (𝓝 (R n)))
+    (hv : Tendsto (fun k => (∫ E in qarA15Cutoff k,qarA15Floor K E)-H k) atTop (𝓝 J))
+    (hB : ∀ n,R n≤B) : Ici (0:ℝ)⊆SAP.hillRealSpectrum hq := by
+  apply qar_a15_standard_cutoff_selection q L hL hq hp K C (fun n => R n-J) (B-J) hK hC hu hm hi hj
+  · intro n k
+    exact (hT n k).sub (hJ k)
+  · intro n
+    exact qar_a16_shared_subtraction volume qarA15Cutoff (qarA15Raw q L hL hq hp K C n)
+      (qarA15Floor K) H (R n) J (hT n) hJ (hr n) hv
+  · intro n
+    exact sub_le_sub_right (hB n) J
+
+end
+end A16Reference
+
+/-! Actual finite WKB amplitudes. Inverse momentum is a compact parameter.
+This proves uniform oscillatory estimates for constructed amplitudes,
+not a uniform bound on a postulated family of exact positive-frequency modes. -/
+section A16ScalarUV
+open Set Filter MeasureTheory Topology
+open scoped BigOperators Topology InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 8000000
+
+def qarA16InverseJet (q : ℝ → ℝ) (j : ℕ) : ℕ → ℝ × ℝ → ℂ
+  | 0 => fun z => agActual (qarA14ScalarCoeff q 0) j z.2
+  | n+1 => fun z => qarA16InverseJet q j n z+(z.1:ℂ)^(n+1)*agActual (qarA14ScalarCoeff q (n+1)) j z.2
+
+theorem qar_a16_inverse_jet_smooth (q : ℝ → ℝ) (hq : SmoothR q) (j n : ℕ) :
+    ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (qarA16InverseJet q j n) := by
+  induction n with
+  | zero => exact (qar_a14_scalar_coeff_jet_smooth q hq 0 j).comp contDiff_snd
+  | succ n ih =>
+    exact ih.add (((Complex.ofRealCLM.contDiff.comp contDiff_fst).pow (n+1)).mul
+      ((qar_a14_scalar_coeff_jet_smooth q hq (n+1) j).comp contDiff_snd))
+
+theorem qar_a16_inverse_jet_exact (q : ℝ → ℝ) (j n : ℕ) (k t : ℝ) :
+    qarA16InverseJet q j n (k⁻¹,t)=qarA14ScalarJet q k n j t := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [qarA16InverseJet,qarA14ScalarJet,ih,Complex.ofReal_inv]
+
+theorem qar_a16_inverse_jet_uniform (q : ℝ → ℝ) (hq : SmoothR q) (j n : ℕ) (a b : ℝ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ (k : ℝ), 1≤k → ∀ t∈Icc a b, ‖qarA14ScalarJet q k n j t‖≤B := by
+  obtain ⟨B,hB⟩ := ((isCompact_Icc : IsCompact (Icc (0:ℝ) 1)).prod
+    (isCompact_Icc : IsCompact (Icc a b))).exists_bound_of_continuousOn
+      (qar_a16_inverse_jet_smooth q hq j n).continuous.continuousOn
+  refine ⟨max B 0,le_max_right _ _,?_⟩
+  intro k hk t ht
+  have hk0 : 0<k := zero_lt_one.trans_le hk
+  rw [← qar_a16_inverse_jet_exact q j n k t]
+  exact (hB (k⁻¹,t) ⟨⟨inv_nonneg.mpr hk0.le,(inv_le_one₀ hk0).2 hk⟩,ht⟩).trans (le_max_left _ _)
+
+-- Extract the highest two powers of momentum before differentiating.
+def qarA16ScaledAnisotropy (q b w : ℝ → ℝ) (n : ℕ) (z : ℝ × ℝ) : ℂ :=
+  (w z.2:ℂ)*(((z.1:ℂ)*(qarA16InverseJet q 1 n z-(b z.2:ℂ)*qarA16InverseJet q 0 n z)
+    +Complex.I*qarA16InverseJet q 0 n z)^2+(qarA16InverseJet q 0 n z)^2)/2
+
+theorem qar_a16_scaled_anisotropy_smooth (q b w : ℝ → ℝ) (hq : SmoothR q) (hb : SmoothR b) (hw : SmoothR w) (n : ℕ) :
+    ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (qarA16ScaledAnisotropy q b w n) := by
+  unfold qarA16ScaledAnisotropy
+  have h0 := qar_a16_inverse_jet_smooth q hq 0 n
+  have h1 := qar_a16_inverse_jet_smooth q hq 1 n
+  have hbc := Complex.ofRealCLM.contDiff.comp (hb.comp (contDiff_snd : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (Prod.snd : ℝ×ℝ → ℝ)))
+  have hwc := Complex.ofRealCLM.contDiff.comp (hw.comp (contDiff_snd : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (Prod.snd : ℝ×ℝ → ℝ)))
+  have hr := Complex.ofRealCLM.contDiff.comp (contDiff_fst : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (Prod.fst : ℝ×ℝ → ℝ))
+  have hA := (hr.mul (h1.sub (hbc.mul h0))).add ((contDiff_const : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun _ : ℝ×ℝ => Complex.I)).mul h0)
+  exact (hwc.mul ((hA.pow 2).add (h0.pow 2))).div_const _
+
+theorem qar_a16_scaled_anisotropy_support (q b w : ℝ → ℝ) (n : ℕ) (r : ℝ) :
+    tsupport (fun t => qarA16ScaledAnisotropy q b w n (r,t))⊆tsupport w := by
+  apply closure_mono
+  intro t ht hz
+  exact ht (by simp [qarA16ScaledAnisotropy,hz])
+
+theorem qar_a16_scaled_anisotropy_exact (q b w : ℝ → ℝ) (n : ℕ) (k t : ℝ) (hk : k≠0) :
+    (w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA14ScalarMode q k n t) (qarA14ScalarMomentum q k n t)=
+      (k:ℂ)^2*qarA16ScaledAnisotropy q b w n (k⁻¹,t)*osc id (2*k) t := by
+  unfold qarA13ModeZ qarA14ScalarMode qarA14ScalarMomentum qarA16ScaledAnisotropy
+  simp only [qar_a16_inverse_jet_exact,Complex.ofReal_inv,Complex.ofReal_pow]
+  rw [← qar_a13_osc_double]
+  have hkC : (k:ℂ)≠0 := by exact_mod_cast hk
+  field_simp [hkC] <;> ring
+
+theorem qar_a16_wkb_anisotropy_integral (q b w : ℝ → ℝ) (n : ℕ) (k : ℝ) (hk : k≠0) :
+    (∫ t, (w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA14ScalarMode q k n t) (qarA14ScalarMomentum q k n t))=
+      (k:ℂ)^2*oscillatoryIntegral id (2*k) (fun t => qarA16ScaledAnisotropy q b w n (k⁻¹,t)) := by
+  unfold oscillatoryIntegral
+  rw [← integral_const_mul]
+  apply integral_congr_ae
+  exact Eventually.of_forall (fun t => (qar_a16_scaled_anisotropy_exact q b w n k t hk).trans (by ring))
+
+-- All orders for a fixed truncation, using compactness in inverse
+-- momentum rather than assuming uniform L1 bounds of differentiated amplitudes.
+theorem qar_a16_wkb_anisotropy_rapid (q b w : ℝ → ℝ) (hq : SmoothR q) (hb : SmoothR b)
+    (hw : SmoothR w) (hc : HasCompactSupport w) (n m : ℕ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ (k : ℝ),1≤k →
+      k^m*‖∫ t, (w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA14ScalarMode q k n t)
+        (qarA14ScalarMomentum q k n t)‖≤B := by
+  let A := qarA16ScaledAnisotropy q b w n
+  have hs := qar_a16_scaled_anisotropy_smooth q b w hq hb hw n
+  have hsup : ∀ z∈Icc (0:ℝ) 1, tsupport (fun t : ℝ => A (z,t))⊆tsupport w :=
+    fun z _ => qar_a16_scaled_anisotropy_support q b w n z
+  obtain ⟨B,hB,hbound⟩ := qar_a16_fourier_uniform_directional_fourier (1:ℝ) A hs
+    (Icc (0:ℝ) 1) (tsupport w) isCompact_Icc hc hsup (m+2)
+  refine ⟨B,hB,?_⟩
+  intro k hk
+  have hk0 : 0<k := zero_lt_one.trans_le hk
+  let f := -k/Real.pi
+  have hf : qarA16Fourier_coeff (1:ℝ) f=Complex.I*(2*k:ℝ) := by
+    unfold qarA16Fourier_coeff f
+    simp only [Real.inner_apply,one_mul,mul_one]
+    push_cast
+    field_simp [Real.pi_ne_zero] <;> ring
+  have hn : ‖qarA16Fourier_coeff (1:ℝ) f‖=2*k := by
+    rw [hf,norm_mul,Complex.norm_I,one_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (by positivity)]
+  have he : qarA16Fourier_sliceFourier A k⁻¹ f=oscillatoryIntegral id (2*k) (fun t => A (k⁻¹,t)) := by
+    unfold qarA16Fourier_sliceFourier oscillatoryIntegral
+    apply integral_congr_ae
+    apply Eventually.of_forall
+    intro t
+    unfold qarA16Fourier_oscillation osc f
+    simp only [id_eq,Real.inner_apply]
+    congr 2
+    push_cast
+    field_simp [Real.pi_ne_zero] <;> ring
+  have h := hbound k⁻¹ ⟨inv_nonneg.mpr hk0.le,(inv_le_one₀ hk0).2 hk⟩ f
+  rw [hn,he] at h
+  rw [qar_a16_wkb_anisotropy_integral q b w n k hk0.ne',norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0]
+  rw [← mul_assoc,← pow_add]
+  exact (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ hk0.le (by linarith) (m+2)) (norm_nonneg _)).trans h
+
+end
+end A16ScalarUV
+
+/-! Actual minimally coupled point-splitting on individual scalar modes.
+The real symmetric covariance difference has no state-independent CCR
+term. The geometric factors are differentiated before taking coincidence.
+No singular unrenormalized distribution is evaluated on the diagonal. -/
+section A16PointSplit
+open MeasureTheory Set Filter Topology
+open scoped BigOperators Topology
+noncomputable section
+
+def qarA16Bilinear (C : ℝ × ℝ × ℝ) (x y u v : ℝ) : ℝ :=
+  C.1*x*u+C.2.1*(x*v+y*u)+C.2.2*y*v
+
+theorem qar_a16_bilinear_symm (C : ℝ × ℝ × ℝ) (x y u v : ℝ) :
+    qarA16Bilinear C x y u v=qarA16Bilinear C u v x y := by
+  unfold qarA16Bilinear
+  ring
+
+theorem qar_a16_bilinear_diagonal (C : ℝ × ℝ × ℝ) (x y : ℝ) :
+    qarA16Bilinear C x y x y=qarA8Quad C x y := by
+  unfold qarA16Bilinear qarA8Quad SAP.quad
+  ring
+
+theorem qar_a16_bilinear_difference (C D : ℝ × ℝ × ℝ) (x y u v : ℝ) :
+    qarA16Bilinear C x y u v-qarA16Bilinear D x y u v=
+    qarA16Bilinear (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) x y u v := by
+  unfold qarA16Bilinear
+  dsimp only
+  ring
+
+theorem qar_a16_bilinear_scale (C : ℝ × ℝ × ℝ) (x y u v a b : ℝ) :
+    qarA16Bilinear C (a*x) (a*y) (b*u) (b*v)=a*b*qarA16Bilinear C x y u v := by
+  unfold qarA16Bilinear
+  ring
+
+theorem qar_a16_bilinear_deriv_left (C : ℝ × ℝ × ℝ) (f g : ℝ → ℝ) (df dg u v t : ℝ)
+    (hf : HasDerivAt f df t) (hg : HasDerivAt g dg t) :
+    HasDerivAt (fun s => qarA16Bilinear C (f s) (g s) u v) (qarA16Bilinear C df dg u v) t := by
+  have h := (((hf.mul_const u).const_mul C.1).add
+    (((hf.mul_const v).add (hg.mul_const u)).const_mul C.2.1)).add ((hg.mul_const v).const_mul C.2.2)
+  have he : (fun s => C.1*(f s*u)+C.2.1*(f s*v+g s*u)+C.2.2*(g s*v)) =
+      (fun s => qarA16Bilinear C (f s) (g s) u v) := by
+    funext s
+    unfold qarA16Bilinear
+    ring
+  rw [he] at h
+  exact h.congr_deriv (by unfold qarA16Bilinear; ring)
+
+theorem qar_a16_bilinear_deriv_right (C : ℝ × ℝ × ℝ) (f g : ℝ → ℝ) (df dg u v t : ℝ)
+    (hf : HasDerivAt f df t) (hg : HasDerivAt g dg t) :
+    HasDerivAt (fun s => qarA16Bilinear C u v (f s) (g s)) (qarA16Bilinear C u v df dg) t := by
+  have h := qar_a16_bilinear_deriv_left C f g df dg u v t hf hg
+  rw [qar_a16_bilinear_symm C df dg u v] at h
+  have he : (fun s => qarA16Bilinear C (f s) (g s) u v)=(fun s => qarA16Bilinear C u v (f s) (g s)) :=
+    funext (fun s => qar_a16_bilinear_symm C (f s) (g s) u v)
+  rwa [he] at h
+
+def qarA16PhysicalMode (f a : ℝ → ℝ) (t : ℝ) : ℝ := f t/a t
+
+def qarA16PhysicalVelocity (f df a da : ℝ → ℝ) (t : ℝ) : ℝ :=
+  (df t-da t/a t*f t)/a t
+
+theorem qar_a16_physical_mode_derivative (f df a da : ℝ → ℝ) (t : ℝ)
+    (hf : HasDerivAt f (df t) t) (ha : HasDerivAt a (da t) t) (hp : a t≠0) :
+    HasDerivAt (qarA16PhysicalMode f a) (qarA16PhysicalVelocity f df a da t) t := by
+  apply (hf.div ha hp).congr_deriv
+  unfold qarA16PhysicalVelocity
+  field_simp [hp] <;> ring
+
+def qarA16TimeKernel (C : ℝ × ℝ × ℝ) (f g a : ℝ → ℝ) (s t : ℝ) : ℝ :=
+  qarA16Bilinear C (qarA16PhysicalMode f a s) (qarA16PhysicalMode g a s)
+    (qarA16PhysicalMode f a t) (qarA16PhysicalMode g a t)
+
+theorem qar_a16_time_left (C : ℝ × ℝ × ℝ) (f df g dg a da : ℝ → ℝ) (s t : ℝ)
+    (hf : HasDerivAt f (df s) s) (hg : HasDerivAt g (dg s) s) (ha : HasDerivAt a (da s) s) (hp : a s≠0) :
+    HasDerivAt (fun u => qarA16TimeKernel C f g a u t)
+      (qarA16Bilinear C (qarA16PhysicalVelocity f df a da s) (qarA16PhysicalVelocity g dg a da s)
+        (qarA16PhysicalMode f a t) (qarA16PhysicalMode g a t)) s :=
+  qar_a16_bilinear_deriv_left C _ _ _ _ _ _ _
+    (qar_a16_physical_mode_derivative f df a da s hf ha hp)
+    (qar_a16_physical_mode_derivative g dg a da s hg ha hp)
+
+theorem qar_a16_time_mixed (C : ℝ × ℝ × ℝ) (f df g dg a da : ℝ → ℝ) (s t : ℝ)
+    (hf : ∀ u, HasDerivAt f (df u) u) (hg : ∀ u, HasDerivAt g (dg u) u)
+    (ha : ∀ u, HasDerivAt a (da u) u) (hp : ∀ u,a u≠0) :
+    HasDerivAt (fun v => deriv (fun u => qarA16TimeKernel C f g a u v) s)
+      (qarA16Bilinear C (qarA16PhysicalVelocity f df a da s) (qarA16PhysicalVelocity g dg a da s)
+        (qarA16PhysicalVelocity f df a da t) (qarA16PhysicalVelocity g dg a da t)) t := by
+  have he : (fun v => deriv (fun u => qarA16TimeKernel C f g a u v) s)=
+      (fun v => qarA16Bilinear C (qarA16PhysicalVelocity f df a da s) (qarA16PhysicalVelocity g dg a da s)
+        (qarA16PhysicalMode f a v) (qarA16PhysicalMode g a v)) :=
+    funext (fun v => (qar_a16_time_left C f df g dg a da s v (hf s) (hg s) (ha s) (hp s)).deriv)
+  rw [he]
+  exact qar_a16_bilinear_deriv_right C _ _ _ _ _ _ _
+    (qar_a16_physical_mode_derivative f df a da t (hf t) (ha t) (hp t))
+
+-- A single spatial Fourier component. Summing its mixed derivatives
+-- gives the spatial momentum squared in the energy density.
+theorem qar_a16_spatial_left (k x y : ℝ) :
+    HasDerivAt (fun u => Real.cos (k*(u-y))) (-k*Real.sin (k*(x-y))) x := by
+  have h := (Real.hasDerivAt_cos (k*(x-y))).comp x (((hasDerivAt_id x).sub_const y).const_mul k)
+  exact h.congr_deriv (by simp <;> ring)
+
+theorem qar_a16_spatial_mixed (k x y : ℝ) :
+    HasDerivAt (fun v => deriv (fun u => Real.cos (k*(u-v))) x)
+      (k^2*Real.cos (k*(x-y))) y := by
+  have he : (fun v => deriv (fun u => Real.cos (k*(u-v))) x)=(fun v => -k*Real.sin (k*(x-v))) :=
+    funext (fun v => (qar_a16_spatial_left k x v).deriv)
+  rw [he]
+  have h := ((Real.hasDerivAt_sin (k*(x-y))).comp y (((hasDerivAt_const y x).sub (hasDerivAt_id y)).const_mul k)).const_mul (-k)
+  exact h.congr_deriv (by simp <;> ring)
+
+theorem qar_a16_spatial_coincidence (k x : ℝ) :
+    deriv (fun v => deriv (fun u => Real.cos (k*(u-v))) x) x=k^2 := by
+  rw [(qar_a16_spatial_mixed k x x).deriv]
+  simp
+
+theorem qar_a16_point_split_mode_energy {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E)
+    (C : ℝ × ℝ × ℝ) (a da : ℝ → ℝ) (t : ℝ) (hat : a t≠0) :
+    (qarA16Bilinear C (qarA16PhysicalVelocity F.y F.p a da t) (qarA16PhysicalVelocity F.z F.r a da t)
+      (qarA16PhysicalVelocity F.y F.p a da t) (qarA16PhysicalVelocity F.z F.r a da t)
+     +E*qarA16TimeKernel C F.y F.z a t t)/(2*(a t)^2)=
+      qarA8ModeEnergy (a t) (da t/a t) E (qarA15FrameCovariance F C t) := by
+  unfold qarA16Bilinear qarA16PhysicalVelocity qarA16TimeKernel qarA16PhysicalMode
+    qarA8ModeEnergy qarA15FrameCovariance qarA8Step
+  rw [qar_a8_energy_numerator_formula]
+  dsimp only
+  field_simp [hat] <;> ring
+
+end
+end A16PointSplit
+
 end QAR
