@@ -25553,4 +25553,1220 @@ theorem qar_a16_point_split_mode_energy {q : ℝ → ℝ} {E : ℝ} (F : SAP.Hil
 end
 end A16PointSplit
 
+
+/-! A17: An actual single all-order scalar WKB reference.
+The cutoff is on initial data, not on the time evolution. Every momentum
+is evolved by the actual Hill frame. The same reference approximates
+all finite WKB truncations, with the order fixed before taking k large.
+No convergence of the formal WKB series is assumed. -/
+section A17InitialSymbol
+open Set Filter MeasureTheory Topology
+open scoped BigOperators Topology
+noncomputable section
+set_option maxHeartbeats 8000000
+
+def qarA17Term (c : ℕ → ℂ) (k : ℝ) (j : ℕ) : ℂ :=
+  if 2 ≤ k ∧ (2:ℝ)^(j+1)*‖c j‖ ≤ k then ((k:ℂ)⁻¹)^(j+1)*c j else 0
+
+def qarA17Partial (c : ℕ → ℂ) (k : ℝ) : ℕ → ℂ
+  | 0 => 0
+  | n+1 => qarA17Partial c k n+qarA17Term c k n
+
+def qarA17Formal (c : ℕ → ℂ) (k : ℝ) : ℕ → ℂ
+  | 0 => 0
+  | n+1 => qarA17Formal c k n+((k:ℂ)⁻¹)^(n+1)*c n
+
+def qarA17Symbol (c : ℕ → ℂ) (k : ℝ) : ℂ := qarA17Partial c k (Nat.floor k)
+
+theorem qar_a17_term_measurable (c : ℕ → ℂ) (j : ℕ) : Measurable (fun k => qarA17Term c k j) := by
+  unfold qarA17Term
+  apply Measurable.ite
+  · exact (measurableSet_le measurable_const measurable_id).inter (measurableSet_le measurable_const measurable_id)
+  · exact ((Complex.ofRealCLM.continuous.measurable.inv.pow _).mul measurable_const)
+  · exact measurable_const
+
+theorem qar_a17_partial_measurable (c : ℕ → ℂ) (n : ℕ) : Measurable (fun k => qarA17Partial c k n) := by
+  induction n with
+  | zero => exact measurable_const
+  | succ n ih => exact ih.add (qar_a17_term_measurable c n)
+
+theorem qar_a17_symbol_measurable (c : ℕ → ℂ) : Measurable (qarA17Symbol c) := by
+  have h : Measurable (fun z : ℝ × ℕ => qarA17Partial c z.1 z.2) :=
+    measurable_from_prod_countable_left (qar_a17_partial_measurable c)
+  exact h.comp (measurable_id.prodMk Nat.measurable_floor)
+
+theorem qar_a17_term_bound (c : ℕ → ℂ) (k : ℝ) (j m : ℕ) (hm : m≤j) (hk : 1≤k) :
+    ‖qarA17Term c k j‖≤(1/2:ℝ)^(j+1)*(k⁻¹)^m := by
+  have hk0 : 0<k := zero_lt_one.trans_le hk
+  have hi : 0≤k⁻¹ := inv_nonneg.mpr hk0.le
+  have hi1 : k⁻¹≤1 := (inv_le_one₀ hk0).2 hk
+  by_cases h : 2≤k ∧ (2:ℝ)^(j+1)*‖c j‖≤k
+  · rw [qarA17Term,if_pos h,norm_mul,norm_pow,norm_inv,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0]
+    have hc : k⁻¹*‖c j‖≤(1/2:ℝ)^(j+1) := by
+      have hp : 0<(2:ℝ)^(j+1) := by positivity
+      have hh : ‖c j‖≤k/(2:ℝ)^(j+1) := (le_div_iff₀ hp).2 (by simpa [mul_comm] using h.2)
+      calc
+        _ ≤ k⁻¹*(k/(2:ℝ)^(j+1)) := mul_le_mul_of_nonneg_left hh hi
+        _ = (1/2:ℝ)^(j+1) := by rw [div_pow,one_pow]; field_simp [hk0.ne']
+    have hj : (k⁻¹)^j≤(k⁻¹)^m := by
+      rw [show j=m+(j-m) by omega,pow_add]
+      exact mul_le_of_le_one_right (pow_nonneg hi _) (pow_le_one₀ hi hi1)
+    calc
+      _ = (k⁻¹)^j*(k⁻¹*‖c j‖) := by rw [pow_succ,mul_assoc]
+      _ ≤ (k⁻¹)^m*(1/2:ℝ)^(j+1) := mul_le_mul hj hc (mul_nonneg hi (norm_nonneg _)) (pow_nonneg hi _)
+      _ = _ := mul_comm _ _
+  · rw [qarA17Term,if_neg h,norm_zero]
+    positivity
+
+theorem qar_a17_partial_tail (c : ℕ → ℂ) (k : ℝ) (hk : 1≤k) (m n : ℕ) (hmn : m≤n) :
+    ‖qarA17Partial c k n-qarA17Partial c k m‖≤((1/2:ℝ)^m-(1/2:ℝ)^n)*(k⁻¹)^m := by
+  induction n with
+  | zero =>
+    have he : m=0 := by omega
+    subst m
+    simp
+  | succ n ih =>
+    by_cases h : m≤n
+    · have hh := ih h
+      have ht := qar_a17_term_bound c k n m h hk
+      change ‖qarA17Partial c k n+qarA17Term c k n-qarA17Partial c k m‖≤_
+      rw [show qarA17Partial c k n+qarA17Term c k n-qarA17Partial c k m=
+        (qarA17Partial c k n-qarA17Partial c k m)+qarA17Term c k n by ring]
+      apply (norm_add_le _ _).trans
+      rw [pow_succ] at ht ⊢
+      linarith only [hh,ht,show ((1/2:ℝ)^m-(1/2:ℝ)^n)*(k⁻¹)^m+
+        ((1/2:ℝ)^n*(1/2))*(k⁻¹)^m=((1/2:ℝ)^m-(1/2:ℝ)^n*(1/2))*(k⁻¹)^m by ring]
+    · have he : m=n+1 := by omega
+      subst m
+      simp
+
+theorem qar_a17_partial_bound (c : ℕ → ℂ) (k : ℝ) (hk : 1≤k) (n : ℕ) : ‖qarA17Partial c k n‖≤1 := by
+  have h := qar_a17_partial_tail c k hk 0 n (Nat.zero_le _)
+  simp only [qarA17Partial,pow_zero,sub_zero,mul_one] at h
+  exact h.trans (by linarith [show 0≤(1/2:ℝ)^n by positivity])
+
+theorem qar_a17_partial_low (c : ℕ → ℂ) (k : ℝ) (hk : k<2) (n : ℕ) : qarA17Partial c k n=0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [qarA17Partial,qarA17Term,ih,not_le.mpr hk]
+
+theorem qar_a17_symbol_bound (c : ℕ → ℂ) (k : ℝ) : ‖qarA17Symbol c k‖≤1 := by
+  by_cases hk : 1≤k
+  · exact qar_a17_partial_bound c k hk _
+  · have h : k<2 := by linarith
+    simp [qarA17Symbol,qar_a17_partial_low c k h]
+
+theorem qar_a17_partial_exact (c : ℕ → ℂ) (k : ℝ) (hk : 2≤k) (n : ℕ)
+    (h : ∀ j<n,(2:ℝ)^(j+1)*‖c j‖≤k) : qarA17Partial c k n=qarA17Formal c k n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    simp only [qarA17Partial,qarA17Formal,qarA17Term,if_pos ⟨hk,h n (by omega)⟩]
+    rw [ih (fun j hj => h j (by omega))]
+
+theorem qar_a17_threshold_exists (c : ℕ → ℂ) (n : ℕ) :
+    ∃ R : ℝ, 2≤R ∧ (n:ℝ)≤R ∧ ∀ j<n,(2:ℝ)^(j+1)*‖c j‖≤R := by
+  induction n with
+  | zero => exact ⟨2,le_rfl,by norm_num,fun j hj => by omega⟩
+  | succ n ih =>
+    obtain ⟨R,hR,_hRn,h⟩ := ih
+    let S := max (max R ((n+1:ℕ):ℝ)) ((2:ℝ)^(n+1)*‖c n‖)
+    have hRS : R≤S := (le_max_left _ _).trans (le_max_left _ _)
+    refine ⟨S,hR.trans hRS,(le_max_right _ _).trans (le_max_left _ _),?_⟩
+    intro j hj
+    by_cases he : j=n
+    · subst j
+      exact le_max_right _ _
+    · exact (h j (by omega)).trans hRS
+
+theorem qar_a17_symbol_asymptotic (c : ℕ → ℂ) (n : ℕ) :
+    ∃ R : ℝ, 2≤R ∧ ∀ k≥R, ‖qarA17Symbol c k-qarA17Formal c k n‖≤(k⁻¹)^n := by
+  obtain ⟨R,hR,hRn,h⟩ := qar_a17_threshold_exists c n
+  refine ⟨R,hR,?_⟩
+  intro k hk
+  have hk2 := hR.trans hk
+  have hk1 : 1≤k := by linarith
+  have hn : n≤Nat.floor k := (Nat.le_floor_iff (by linarith : 0≤k)).2 (hRn.trans hk)
+  have hh := qar_a17_partial_tail c k hk1 n (Nat.floor k) hn
+  rw [qar_a17_partial_exact c k hk2 n (fun j hj => (h j hj).trans hk)] at hh
+  apply hh.trans
+  have he : (1/2:ℝ)^n-(1/2:ℝ)^(Nat.floor k)≤1 := by
+    have h1 : (1/2:ℝ)^n≤1 := pow_le_one₀ (by norm_num) (by norm_num)
+    linarith [show 0≤(1/2:ℝ)^(Nat.floor k) by positivity]
+  exact mul_le_of_le_one_left (by positivity) he
+
+-- Initial logarithmic derivative of the WKB polynomial, at its base point.
+def qarA17Coeff (q : ℝ → ℝ) (j : ℕ) : ℂ := agActual (qarA14ScalarCoeff q (j+1)) 1 0
+
+theorem qar_a17_jet_initial_formula (q : ℝ → ℝ) (k : ℝ) (n : ℕ) :
+    qarA14ScalarJet q k n 1 0=qarA17Formal (qarA17Coeff q) k n := by
+  induction n with
+  | zero => simp [qarA14ScalarJet,qarA14ScalarCoeff,agActual,qarA17Formal]
+  | succ n ih => simp only [qarA14ScalarJet,qarA17Formal,qarA17Coeff,ih]
+
+theorem qar_a17_momentum_initial_formula (q : ℝ → ℝ) (k : ℝ) (n : ℕ) :
+    qarA14ScalarMomentum q k n 0=Complex.I*(k:ℂ)+qarA17Formal (qarA17Coeff q) k n := by
+  rw [qarA14ScalarMomentum,qar_a14_scalar_jet_initial,qar_a17_jet_initial_formula]
+  simp [osc,add_comm]
+
+def qarA17Initial (q : ℝ → ℝ) (k : ℝ) : ℂ := Complex.I*(k:ℂ)+qarA17Symbol (qarA17Coeff q) k
+
+theorem qar_a17_initial_measurable (q : ℝ → ℝ) : Measurable (qarA17Initial q) :=
+  (measurable_const.mul Complex.ofRealCLM.continuous.measurable).add (qar_a17_symbol_measurable _)
+
+theorem qar_a17_initial_asymptotic (q : ℝ → ℝ) (n : ℕ) :
+    ∃ R : ℝ, 2≤R ∧ ∀ k≥R, ‖qarA17Initial q k-qarA14ScalarMomentum q k n 0‖≤(k⁻¹)^n := by
+  obtain ⟨R,hR,h⟩ := qar_a17_symbol_asymptotic (qarA17Coeff q) n
+  refine ⟨R,hR,?_⟩
+  intro k hk
+  rw [qar_a17_momentum_initial_formula,qarA17Initial]
+  rw [show Complex.I*(k:ℂ)+qarA17Symbol (qarA17Coeff q) k-(Complex.I*(k:ℂ)+qarA17Formal (qarA17Coeff q) k n)=
+    qarA17Symbol (qarA17Coeff q) k-qarA17Formal (qarA17Coeff q) k n by ring]
+  exact h k hk
+
+theorem qar_a17_initial_im_lower (q : ℝ → ℝ) (k : ℝ) (hk : 0<k) : k/2≤(qarA17Initial q k).im := by
+  have he : (qarA17Initial q k).im=k+(qarA17Symbol (qarA17Coeff q) k).im := by
+    simp [qarA17Initial,Complex.mul_im,Complex.add_im]
+  rw [he]
+  by_cases h : k<2
+  · have hz : qarA17Symbol (qarA17Coeff q) k=0 := qar_a17_partial_low _ _ h _
+    rw [hz,Complex.zero_im,add_zero]
+    linarith
+  · have hb := (Complex.abs_im_le_norm (qarA17Symbol (qarA17Coeff q) k)).trans (qar_a17_symbol_bound _ _)
+    linarith [(abs_le.mp hb).1]
+
+theorem qar_a17_initial_im_positive (q : ℝ → ℝ) (k : ℝ) (hk : 0<k) : 0<(qarA17Initial q k).im :=
+  (by linarith : 0<k/2).trans_le (qar_a17_initial_im_lower q k hk)
+
+end
+end A17InitialSymbol
+
+section A17ExactReference
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+-- Gronwall with nonzero initial error, in either time direction.
+theorem qar_a17_forced_energy_initial (q : ℝ → ℝ) (u v r : ℝ → ℂ) (k Q R T : ℝ)
+    (hk : 1≤k) (hQ : 0≤Q) (hR : 0≤R) (hT : 0≤T)
+    (hu : ∀ t,HasDerivAt u (v t) t)
+    (hv : ∀ t,HasDerivAt v (-((k:ℂ)^2+(q t:ℂ))*u t+r t) t)
+    (hq : ∀ t∈Icc (-T) T, |q t|≤Q) (hr : ∀ t∈Icc (-T) T,‖r t‖≤R)
+    (t : ℝ) (ht : t∈Icc (-T) T) : SAP.hillComplexWeightedEnergy k u v t≤
+      Real.exp ((1+Q)*T)*(SAP.hillComplexWeightedEnergy k u v 0+R^2) := by
+  let D := fun s => SAP.hillComplexWeightedEnergy k u v s+R^2
+  let d := qarA14ForcedRate q u v r
+  have hd (s : ℝ) : HasDerivAt D (d s) s :=
+    (qar_a14_forced_energy_derivative q u v r k hu hv s).add_const _
+  have hk0 : 0<k := zero_lt_one.trans_le hk
+  have hc : Q/k+1≤1+Q := by
+    have hh : Q/k≤Q := (div_le_iff₀ hk0).2 (by nlinarith [mul_nonneg hQ (sub_nonneg.mpr hk)])
+    linarith
+  have hb (s : ℝ) (hs : s∈Icc (-T) T) : |d s|≤(1+Q)*D s := by
+    have h := qar_a14_forced_rate_bound q u v r k Q hk0 hQ s (hq s hs)
+    have hr2 : ‖r s‖^2≤R^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr (hr s hs)) (add_nonneg (norm_nonneg (r s)) hR)]
+    have hm := mul_le_mul_of_nonneg_right hc (qar_a14_forced_energy_nonnegative k u v s)
+    have hRR := mul_nonneg hQ (sq_nonneg R)
+    dsimp [D,d]
+    dsimp [d] at h
+    nlinarith
+  have hD0 : 0≤D 0 := add_nonneg (qar_a14_forced_energy_nonnegative k u v 0) (sq_nonneg R)
+  have hf : D t≤Real.exp ((1+Q)*|t|)*D 0 := by
+    by_cases h : 0≤t
+    · rw [abs_of_nonneg h]
+      exact qar_a14_forward_gronwall D d (1+Q) T hT hd
+        (fun s hs => (le_abs_self _).trans (hb s ⟨by linarith [hs.1],hs.2⟩)) t ⟨h,ht.2⟩
+    · have hn : t≤0 := le_of_not_ge h
+      rw [abs_of_nonpos hn]
+      let D' := fun s : ℝ => D (-s)
+      have hd' (s : ℝ) : HasDerivAt D' (-d (-s)) s := by
+        have hh := (hd (-s)).comp s (hasDerivAt_id s).neg
+        exact hh.congr_deriv (by simp)
+      have hh := qar_a14_forward_gronwall D' (fun s => -d (-s)) (1+Q) T hT hd'
+        (fun s hs => (neg_le_abs _).trans (hb (-s) ⟨by linarith [hs.2],by linarith [hs.1]⟩)) (-t) ⟨by linarith,by linarith [ht.1]⟩
+      simpa [D'] using hh
+  have hE : Real.exp ((1+Q)*|t|)≤Real.exp ((1+Q)*T) :=
+    Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left (abs_le.mpr ht) (by linarith))
+  exact (show SAP.hillComplexWeightedEnergy k u v t≤D t by dsimp [D]; linarith [sq_nonneg R]).trans
+    (hf.trans (mul_le_mul_of_nonneg_right hE hD0))
+
+-- The reference is defined for every k by the same initial symbol.
+def qarA17Frame (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q)
+    (hp : Function.Periodic q L) (k : ℝ) := SAP.hillComplexEnergyFrame q L hL hq.continuous hp ((k:ℂ)^2)
+
+def qarA17Y (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k t : ℝ) : ℂ :=
+  (qarA17Frame q L hL hq hp k).y t+qarA17Initial q k*(qarA17Frame q L hL hq hp k).z t
+
+def qarA17P (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k t : ℝ) : ℂ :=
+  (qarA17Frame q L hL hq hp k).p t+qarA17Initial q k*(qarA17Frame q L hL hq hp k).r t
+
+theorem qar_a17_exact_solution (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) :
+    SAP.HillComplexODESolution q ((k:ℂ)^2) (qarA17Y q L hL hq hp k) (qarA17P q L hL hq hp k) := by
+  let F := qarA17Frame q L hL hq hp k
+  simpa only [qarA17Y,qarA17P,one_mul] using SAP.hill_complex_ode_linear_solution F.first F.second 1 (qarA17Initial q k)
+
+theorem qar_a17_exact_initial (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) :
+    qarA17Y q L hL hq hp k 0=1 ∧ qarA17P q L hL hq hp k 0=qarA17Initial q k := by
+  let F := qarA17Frame q L hL hq hp k
+  change F.y 0+qarA17Initial q k*F.z 0=1 ∧ F.p 0+qarA17Initial q k*F.r 0=qarA17Initial q k
+  simp [F.y0,F.z0,F.p0,F.r0]
+
+theorem qar_a17_frame_joint (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) :
+    Continuous (fun z : ℝ×ℝ => (qarA17Frame q L hL hq hp z.1).y z.2) ∧
+    Continuous (fun z : ℝ×ℝ => (qarA17Frame q L hL hq hp z.1).p z.2) ∧
+    Continuous (fun z : ℝ×ℝ => (qarA17Frame q L hL hq hp z.1).z z.2) ∧
+    Continuous (fun z : ℝ×ℝ => (qarA17Frame q L hL hq hp z.1).r z.2) := by
+  have h := SAP.hill_complex_actual_frame_joint hL hq.continuous hp
+  have hc : Continuous (fun z : ℝ×ℝ => ((z.1:ℂ)^2,z.2)) :=
+    ((Complex.ofRealCLM.continuous.comp continuous_fst).pow 2).prodMk continuous_snd
+  exact ⟨h.1.comp hc,h.2.1.comp hc,h.2.2.1.comp hc,h.2.2.2.comp hc⟩
+
+theorem qar_a17_exact_joint_measurable (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) :
+    Measurable (Function.uncurry (qarA17Y q L hL hq hp)) ∧ Measurable (Function.uncurry (qarA17P q L hL hq hp)) := by
+  have h := qar_a17_frame_joint q L hL hq hp
+  have hi := (qar_a17_initial_measurable q).comp (measurable_fst : Measurable (Prod.fst : ℝ×ℝ → ℝ))
+  exact ⟨h.1.measurable.add (hi.mul h.2.2.1.measurable),h.2.1.measurable.add (hi.mul h.2.2.2.measurable)⟩
+
+theorem qar_a17_real_energy_solution (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ)
+    (h : SAP.HillComplexODESolution q ((k:ℂ)^2) y p) : SAP.HillComplexSolution q (k^2) y p := by
+  constructor <;> constructor <;> intro t
+  · exact (SAP.hill_complex_solution_components h t).1
+  · simpa [pow_two,Complex.mul_re,Complex.mul_im] using (SAP.hill_complex_solution_components h t).2.2.1
+  · exact (SAP.hill_complex_solution_components h t).2.1
+  · simpa [pow_two,Complex.mul_re,Complex.mul_im] using (SAP.hill_complex_solution_components h t).2.2.2
+
+theorem qar_a17_exact_wronskian (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k t : ℝ) :
+    qarA13Wronskian (qarA17Y q L hL hq hp k t) (qarA17P q L hL hq hp k t)=(qarA17Initial q k).im := by
+  rw [qar_a14_scalar_wronskian_constant q (k^2) _ _ (qar_a17_real_energy_solution q k _ _ (qar_a17_exact_solution q L hL hq hp k)) t 0]
+  rw [(qar_a17_exact_initial q L hL hq hp k).1,(qar_a17_exact_initial q L hL hq hp k).2]
+  simp [qarA13Wronskian]
+
+-- CCR normalization: determinant of the real covariance is exactly 1/4.
+def qarA17Scale (q : ℝ → ℝ) (k : ℝ) : ℝ := (Real.sqrt (2*(qarA17Initial q k).im))⁻¹
+
+def qarA17RefY (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k t : ℝ) : ℂ :=
+  (qarA17Scale q k:ℂ)*qarA17Y q L hL hq hp k t
+
+def qarA17RefP (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k t : ℝ) : ℂ :=
+  (qarA17Scale q k:ℂ)*qarA17P q L hL hq hp k t
+
+theorem qar_a17_scale_square (q : ℝ → ℝ) (k : ℝ) (hk : 0<k) :
+    qarA17Scale q k^2=(2*(qarA17Initial q k).im)⁻¹ := by
+  have hi := qar_a17_initial_im_positive q k hk
+  rw [qarA17Scale,inv_pow,Real.sq_sqrt (by positivity)]
+
+theorem qar_a17_scale_pos (q : ℝ → ℝ) (k : ℝ) (hk : 0<k) : 0<qarA17Scale q k := by
+  unfold qarA17Scale
+  have hi := qar_a17_initial_im_positive q k hk
+  exact inv_pos.mpr (Real.sqrt_pos.mpr (by positivity))
+
+theorem qar_a17_scale_le_one (q : ℝ → ℝ) (k : ℝ) (hk : 1≤k) : qarA17Scale q k≤1 := by
+  have hk0 : 0<k := zero_lt_one.trans_le hk
+  have h := qar_a17_initial_im_lower q k hk0
+  have hs : 0<qarA17Scale q k := qar_a17_scale_pos q k hk0
+  have hsq := qar_a17_scale_square q k hk0
+  have hi := qar_a17_initial_im_positive q k hk0
+  have hh : (2*(qarA17Initial q k).im)⁻¹≤1 := (inv_le_one₀ (by positivity)).2 (by linarith)
+  have hs2 := hsq.trans_le hh
+  nlinarith [sq_nonneg (qarA17Scale q k-1)]
+
+theorem qar_a17_reference_wronskian (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k t : ℝ) (hk : 0<k) :
+    qarA13Wronskian (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t)=1/2 := by
+  rw [qarA17RefY,qarA17RefP,qar_a14_scalar_wronskian_scale,qar_a17_exact_wronskian,qar_a17_scale_square q k hk]
+  field_simp [(qar_a17_initial_im_positive q k hk).ne']
+
+theorem qar_a17_reference_solution (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) :
+    SAP.HillComplexODESolution q ((k:ℂ)^2) (qarA17RefY q L hL hq hp k) (qarA17RefP q L hL hq hp k) := by
+  have h := qar_a17_exact_solution q L hL hq hp k
+  constructor
+  · intro t
+    exact (h.1 t).const_mul _
+  · intro t
+    exact ((h.2 t).const_mul (qarA17Scale q k:ℂ)).congr_deriv (by unfold qarA17RefY; ring)
+
+theorem qar_a17_scale_measurable (q : ℝ → ℝ) : Measurable (qarA17Scale q) := by
+  unfold qarA17Scale
+  exact (Real.continuous_sqrt.measurable.comp (measurable_const.mul (Complex.imCLM.continuous.measurable.comp (qar_a17_initial_measurable q)))).inv
+
+theorem qar_a17_reference_measurable (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) :
+    Measurable (Function.uncurry (qarA17RefY q L hL hq hp)) ∧ Measurable (Function.uncurry (qarA17RefP q L hL hq hp)) := by
+  have h := qar_a17_exact_joint_measurable q L hL hq hp
+  have hs := (Complex.ofRealCLM.continuous.measurable.comp (qar_a17_scale_measurable q)).comp
+    (measurable_fst : Measurable (Prod.fst : ℝ×ℝ → ℝ))
+  exact ⟨hs.mul h.1,hs.mul h.2⟩
+
+-- Crucial quantifier order: the solution is fixed before n and T.
+theorem qar_a17_exact_all_orders (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (n : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ A R : ℝ, 0≤A ∧ 2≤R ∧ ∀ k≥R, ∀ t∈Icc (-T) T,
+      SAP.hillComplexWeightedEnergy k
+        (fun s => qarA17Y q L hL hq hp k s-qarA14ScalarMode q k n s)
+        (fun s => qarA17P q L hL hq hp k s-qarA14ScalarMomentum q k n s) t≤A*(k⁻¹)^(2*n) := by
+  obtain ⟨Q,hQ,hqB⟩ := SAP.hill_periodic_potential_bound q L hL.ne' hq.continuous hp
+  obtain ⟨B,hB,hb⟩ := qar_a14_scalar_residual_uniform q hq n (-T) T
+  obtain ⟨R,hR,hinit⟩ := qar_a17_initial_asymptotic q n
+  refine ⟨Real.exp ((1+Q)*T)*(1+B^2),R,by positivity,hR,?_⟩
+  intro k hk t ht
+  have hk1 : 1≤k := by linarith
+  have hk0 : 0<k := zero_lt_one.trans_le hk1
+  let u := fun s => qarA17Y q L hL hq hp k s-qarA14ScalarMode q k n s
+  let v := fun s => qarA17P q L hL hq hp k s-qarA14ScalarMomentum q k n s
+  let r := fun s => -qarA14ScalarResidual q k n s
+  have h := qar_a17_exact_solution q L hL hq hp k
+  have hu (s : ℝ) : HasDerivAt u (v s) s := (h.1 s).sub (qar_a14_scalar_mode_derivative q hq k n s)
+  have hv (s : ℝ) : HasDerivAt v (-((k:ℂ)^2+(q s:ℂ))*u s+r s) s :=
+    ((h.2 s).sub (qar_a14_scalar_momentum_derivative q hq k hk0.ne' n s)).congr_deriv (by dsimp [u,r]; ring)
+  have he := qar_a17_forced_energy_initial q u v r k Q (B*(k⁻¹)^n) T hk1 hQ
+    (by positivity) hT hu hv (fun s _ => hqB s) (fun s hs => by simpa only [r,norm_neg] using hb k hk0 s hs) t ht
+  have h0 : u 0=0 := by simp [u,(qar_a17_exact_initial q L hL hq hp k).1,qar_a14_scalar_mode_initial]
+  have h1 : ‖v 0‖≤(k⁻¹)^n := by simpa only [v,(qar_a17_exact_initial q L hL hq hp k).2] using hinit k hk
+  have hinitE : SAP.hillComplexWeightedEnergy k u v 0≤((k⁻¹)^n)^2 := by
+    rw [SAP.hill_complex_weighted_energy_norm,h0,norm_zero]
+    simp only [zero_pow (by decide : 2≠0),mul_zero,zero_add]
+    exact pow_le_pow_left₀ (norm_nonneg _) h1 2
+  calc
+    _ ≤ Real.exp ((1+Q)*T)*(SAP.hillComplexWeightedEnergy k u v 0+(B*(k⁻¹)^n)^2) := he
+    _ ≤ Real.exp ((1+Q)*T)*(((k⁻¹)^n)^2+(B*(k⁻¹)^n)^2) :=
+      mul_le_mul_of_nonneg_left (add_le_add_right hinitE _) (Real.exp_pos _).le
+    _ = _ := by rw [show 2*n=n*2 by omega,pow_mul]; ring
+
+-- This form is useful for the mode-product estimates. It is weaker than
+-- the weighted energy estimate but holds with a single constant for both jets.
+theorem qar_a17_exact_all_orders_norm (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (n : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ A R : ℝ, 0≤A ∧ 2≤R ∧ ∀ k≥R, ∀ t∈Icc (-T) T,
+      ‖qarA17Y q L hL hq hp k t-qarA14ScalarMode q k n t‖≤A*(k⁻¹)^n ∧
+      ‖qarA17P q L hL hq hp k t-qarA14ScalarMomentum q k n t‖≤A*(k⁻¹)^n := by
+  obtain ⟨A,R,hA,hR,h⟩ := qar_a17_exact_all_orders q L hL hq hp n T hT
+  refine ⟨Real.sqrt A,R,Real.sqrt_nonneg _,hR,?_⟩
+  intro k hk t ht
+  have hk1 : 1≤k := by linarith
+  have hk0 : 0<k := zero_lt_one.trans_le hk1
+  have hh := h k hk t ht
+  rw [SAP.hill_complex_weighted_energy_norm] at hh
+  dsimp only at hh
+  let x := ‖qarA17Y q L hL hq hp k t-qarA14ScalarMode q k n t‖
+  let y := ‖qarA17P q L hL hq hp k t-qarA14ScalarMomentum q k n t‖
+  let b := Real.sqrt A*(k⁻¹)^n
+  have hx : 0≤x := norm_nonneg _
+  have hy : 0≤y := norm_nonneg _
+  have hb : 0≤b := by dsimp [b]; positivity
+  have hsq : b^2=A*(k⁻¹)^(2*n) := by dsimp [b]; rw [mul_pow,Real.sq_sqrt hA,show 2*n=n*2 by omega,pow_mul]
+  change k^2*x^2+y^2≤A*(k⁻¹)^(2*n) at hh
+  rw [← hsq] at hh
+  have hxx : x^2≤k^2*x^2 := by
+    calc
+      _ = 1*x^2 := (one_mul _).symm
+      _ ≤ _ := mul_le_mul_of_nonneg_right (by nlinarith : (1:ℝ)≤k^2) (sq_nonneg x)
+  constructor
+  · change x≤b
+    exact (sq_le_sq₀ hx hb).mp (by linarith [sq_nonneg y])
+  · change y≤b
+    exact (sq_le_sq₀ hy hb).mp (by linarith [mul_nonneg (sq_nonneg k) (sq_nonneg x)])
+
+end
+end A17ExactReference
+
+/-! A17: Transfer from the single exact reference to the sampled energy
+anisotropy. All estimates use the actual constructed solutions. -/
+section A17ExactUV
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+theorem qar_a17_wkb_scaled_bounds (q : ℝ → ℝ) (hq : SmoothR q) (n : ℕ) (T : ℝ) :
+    ∃ M : ℝ, 0≤M ∧ ∀ k≥1, ∀ t∈Icc (-T) T,
+      ‖qarA14ScalarMode q k n t‖≤M ∧ ‖((k:ℂ)⁻¹)*qarA14ScalarMomentum q k n t‖≤M := by
+  obtain ⟨A,hA,ha⟩ := qar_a16_inverse_jet_uniform q hq 0 n (-T) T
+  obtain ⟨B,hB,hb⟩ := qar_a16_inverse_jet_uniform q hq 1 n (-T) T
+  refine ⟨A+B,add_nonneg hA hB,?_⟩
+  intro k hk t ht
+  have hk0 : 0<k := zero_lt_one.trans_le hk
+  have hki : k⁻¹≤1 := (inv_le_one₀ hk0).2 hk
+  constructor
+  · rw [qarA14ScalarMode,norm_mul,osc_norm,mul_one]
+    exact (ha k hk t ht).trans (le_add_of_nonneg_right hB)
+  · rw [qarA14ScalarMomentum,norm_mul,norm_inv,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0,norm_mul,osc_norm,mul_one]
+    have hs := norm_add_le (qarA14ScalarJet q k n 1 t) (Complex.I*(k:ℂ)*qarA14ScalarJet q k n 0 t)
+    rw [norm_mul,norm_mul,Complex.norm_I,one_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0] at hs
+    calc
+      _ ≤ k⁻¹*(‖qarA14ScalarJet q k n 1 t‖+k*‖qarA14ScalarJet q k n 0 t‖) := mul_le_mul_of_nonneg_left hs (by positivity)
+      _ ≤ k⁻¹*(B+k*A) := mul_le_mul_of_nonneg_left
+        (add_le_add (hb k hk t ht) (mul_le_mul_of_nonneg_left (ha k hk t ht) hk0.le)) (by positivity)
+      _ = k⁻¹*B+A := by field_simp [hk0.ne']
+      _ ≤ A+B := by linarith [mul_le_of_le_one_left hB hki]
+
+theorem qar_a17_norm_inv_mul (k : ℝ) (z : ℂ) (hk : 1≤k) : ‖((k:ℂ)⁻¹)*z‖≤‖z‖ := by
+  have hk0 : 0<k := zero_lt_one.trans_le hk
+  rw [norm_mul,norm_inv,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0]
+  exact mul_le_of_le_one_left (norm_nonneg _) ((inv_le_one₀ hk0).2 hk)
+
+theorem qar_a17_scaled_error (k : ℝ) (v w : ℂ) (hk : 1≤k) :
+    ‖((k:ℂ)⁻¹)*v-((k:ℂ)⁻¹)*w‖≤‖v-w‖ := by
+  rw [← mul_sub]
+  exact qar_a17_norm_inv_mul k _ hk
+
+theorem qar_a17_square_error (x y : ℂ) : ‖x^2-y^2‖≤‖x-y‖*(‖x‖+‖y‖) := by
+  rw [show x^2-y^2=(x-y)*(x+y) by ring,norm_mul]
+  exact mul_le_mul_of_nonneg_left (norm_add_le _ _) (norm_nonneg _)
+
+theorem qar_a17_shift_norm (b : ℝ) (u v : ℂ) (M B : ℝ) (_hM : 0≤M)
+    (hu : ‖u‖≤M) (hv : ‖v‖≤M) (hb : |b|≤B) : ‖v-(b:ℂ)*u‖≤(1+B)*M := by
+  have h := norm_sub_le v ((b:ℂ)*u)
+  rw [norm_mul,Complex.norm_real,Real.norm_eq_abs] at h
+  calc
+    _ ≤ ‖v‖+|b|*‖u‖ := h
+    _ ≤ M+B*M := add_le_add hv (mul_le_mul hb hu (norm_nonneg _) (le_trans (abs_nonneg _) hb))
+    _ = _ := by ring
+
+theorem qar_a17_shift_error (b : ℝ) (u v x y : ℂ) (D B : ℝ) (hD : 0≤D)
+    (hu : ‖u-x‖≤D) (hv : ‖v-y‖≤D) (hb : |b|≤B) :
+    ‖(v-(b:ℂ)*u)-(y-(b:ℂ)*x)‖≤(1+B)*D := by
+  rw [show v-(b:ℂ)*u-(y-(b:ℂ)*x)=(v-y)-(b:ℂ)*(u-x) by ring]
+  exact qar_a17_shift_norm b (u-x) (v-y) D B hD hu hv hb
+
+theorem qar_a17_unit_anisotropy_error (b : ℝ) (u v x y : ℂ) (M D B : ℝ)
+    (hM : 0≤M) (hD : 0≤D) (hb : |b|≤B)
+    (hu : ‖u‖≤M) (hv : ‖v‖≤M) (hx : ‖x‖≤M) (hy : ‖y‖≤M)
+    (hux : ‖u-x‖≤D) (hvy : ‖v-y‖≤D) :
+    ‖qarA13ModeZ b 1 u v-qarA13ModeZ b 1 x y‖≤((1+B)^2+1)*M*D := by
+  have hB : 0≤B := (abs_nonneg _).trans hb
+  have h1 := qar_a17_shift_norm b u v M B hM hu hv hb
+  have h2 := qar_a17_shift_norm b x y M B hM hx hy hb
+  have h3 := qar_a17_shift_error b u v x y D B hD hux hvy hb
+  have hs := (qar_a17_square_error (v-(b:ℂ)*u) (y-(b:ℂ)*x)).trans
+    (mul_le_mul h3 (add_le_add h1 h2) (by positivity) (by positivity))
+  have ht := (qar_a17_square_error u x).trans (mul_le_mul hux (add_le_add hu hx) (by positivity) hD)
+  unfold qarA13ModeZ
+  simp only [Complex.ofReal_one,one_mul]
+  rw [show ((v-(b:ℂ)*u)^2+u^2)/2-((y-(b:ℂ)*x)^2+x^2)/2=
+    (((v-(b:ℂ)*u)^2-(y-(b:ℂ)*x)^2)+(u^2-x^2))/2 by ring,norm_div]
+  have hnorm : ‖(2:ℂ)‖=2 := by norm_num
+  rw [hnorm]
+  apply (div_le_iff₀ (by norm_num : (0:ℝ)<2)).2
+  exact (norm_add_le _ _).trans (by nlinarith only [hs,ht])
+
+theorem qar_a17_scaled_anisotropy (k b : ℝ) (u v : ℂ) (hk : k≠0) :
+    qarA13ModeZ b (k^2) u v=(k:ℂ)^2*qarA13ModeZ (b/k) 1 u (((k:ℂ)⁻¹)*v) := by
+  have hkC : (k:ℂ)≠0 := by exact_mod_cast hk
+  unfold qarA13ModeZ
+  push_cast
+  field_simp [hkC]
+  ring
+
+theorem qar_a17_modeZ_continuous (b : ℝ → ℝ) (E : ℝ) (u v : ℝ → ℂ)
+    (hb : Continuous b) (hu : Continuous u) (hv : Continuous v) :
+    Continuous (fun t => qarA13ModeZ (b t) E (u t) (v t)) := by
+  unfold qarA13ModeZ
+  exact (((hv.sub ((Complex.ofRealCLM.continuous.comp hb).mul hu)).pow 2).add
+    ((hu.pow 2).const_mul (E:ℂ))).div_const _
+
+theorem qar_a17_exact_anisotropy_error (q b : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q)
+    (hp : Function.Periodic q L) (hb : Continuous b) (n : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ A R : ℝ, 0≤A ∧ 2≤R ∧ ∀ k≥R, ∀ t∈Icc (-T) T,
+      ‖qarA13ModeZ (b t) (k^2) (qarA17Y q L hL hq hp k t) (qarA17P q L hL hq hp k t)-
+        qarA13ModeZ (b t) (k^2) (qarA14ScalarMode q k n t) (qarA14ScalarMomentum q k n t)‖≤A*(k^2*(k⁻¹)^n) := by
+  obtain ⟨C,R,hC,hR,herr⟩ := qar_a17_exact_all_orders_norm q L hL hq hp n T hT
+  obtain ⟨M,hM,hW⟩ := qar_a17_wkb_scaled_bounds q hq n T
+  obtain ⟨B,hB⟩ := (isCompact_Icc : IsCompact (Icc (-T) T)).exists_bound_of_continuousOn hb.continuousOn
+  let B' := max B 0
+  have hB' : 0≤B' := le_max_right _ _
+  refine ⟨((1+B')^2+1)*(M+C)*C,R,by positivity,hR,?_⟩
+  intro k hk t ht
+  have hk1 : 1≤k := by linarith
+  have hk0 : 0<k := zero_lt_one.trans_le hk1
+  let u := qarA17Y q L hL hq hp k t
+  let v := qarA17P q L hL hq hp k t
+  let x := qarA14ScalarMode q k n t
+  let y := qarA14ScalarMomentum q k n t
+  let D := C*(k⁻¹)^n
+  have hD : 0≤D := by dsimp [D]; positivity
+  have hDC : D≤C := mul_le_of_le_one_right hC (pow_le_one₀ (by positivity) ((inv_le_one₀ hk0).2 hk1))
+  obtain ⟨hux,hvy⟩ := herr k hk t ht
+  obtain ⟨hx,hy⟩ := hW k hk1 t ht
+  have hvs : ‖((k:ℂ)⁻¹)*v-((k:ℂ)⁻¹)*y‖≤D := (qar_a17_scaled_error k v y hk1).trans hvy
+  have hu : ‖u‖≤M+C := by
+    have h := norm_add_le (u-x) x
+    rw [sub_add_cancel] at h
+    exact h.trans (by linarith [show ‖u-x‖≤D from hux,show ‖x‖≤M from hx])
+  have hv : ‖((k:ℂ)⁻¹)*v‖≤M+C := by
+    have h := norm_add_le (((k:ℂ)⁻¹)*v-((k:ℂ)⁻¹)*y) (((k:ℂ)⁻¹)*y)
+    rw [sub_add_cancel] at h
+    exact h.trans (by linarith [show ‖((k:ℂ)⁻¹)*v-((k:ℂ)⁻¹)*y‖≤D from hvs,show ‖((k:ℂ)⁻¹)*y‖≤M from hy])
+  have hbt : |b t/k|≤B' := by
+    rw [abs_div,abs_of_pos hk0]
+    have hbt' : |b t|≤B := by simpa only [Real.norm_eq_abs] using hB t ht
+    have hh : |b t|≤B' := hbt'.trans (le_max_left _ _)
+    exact ((div_le_iff₀ hk0).2 (hh.trans (by nlinarith [mul_nonneg hB' (sub_nonneg.mpr hk1)])))
+  have he := qar_a17_unit_anisotropy_error (b t/k) u (((k:ℂ)⁻¹)*v) x (((k:ℂ)⁻¹)*y) (M+C) D B'
+    (add_nonneg hM hC) hD hbt hu hv (hx.trans (le_add_of_nonneg_right hC))
+    (hy.trans (le_add_of_nonneg_right hC)) hux hvs
+  change ‖qarA13ModeZ (b t) (k^2) u v-qarA13ModeZ (b t) (k^2) x y‖≤_
+  rw [qar_a17_scaled_anisotropy k (b t) u v hk0.ne',qar_a17_scaled_anisotropy k (b t) x y hk0.ne',← mul_sub,
+    norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0]
+  exact (mul_le_mul_of_nonneg_left he (sq_nonneg k)).trans_eq (by dsimp [D]; ring)
+
+-- Compact sampling, without a hypothesis on any derivative of the
+-- exact positive-frequency amplitude.
+theorem qar_a17_weighted_integrable (w : ℝ → ℝ) (f : ℝ → ℂ)
+    (hw : Continuous w) (hc : HasCompactSupport w) (hf : Continuous f) :
+    Integrable (fun t => (w t:ℂ)*f t) volume := by
+  apply ((Complex.ofRealCLM.continuous.comp hw).mul hf).integrable_of_hasCompactSupport
+  apply HasCompactSupport.of_support_subset_isCompact hc
+  intro t ht
+  apply subset_closure
+  intro hz
+  exact ht (by simp [show w t=0 from hz])
+
+theorem qar_a17_weighted_integral_error (w : ℝ → ℝ) (f g : ℝ → ℂ) (D : ℝ)
+    (_hD : 0≤D) (hw : Continuous w) (hc : HasCompactSupport w) (hf : Continuous f) (hg : Continuous g)
+    (h : ∀ t∈tsupport w, ‖f t-g t‖≤D) :
+    ‖(∫ t,(w t:ℂ)*f t)-(∫ t,(w t:ℂ)*g t)‖≤D*(∫ t,‖w t‖) := by
+  have h1 := qar_a17_weighted_integrable w f hw hc hf
+  have h2 := qar_a17_weighted_integrable w g hw hc hg
+  have h3 := qar_a17_weighted_integrable w (fun t => f t-g t) hw hc (hf.sub hg)
+  rw [← MeasureTheory.integral_sub h1 h2]
+  simp only [← mul_sub]
+  apply (norm_integral_le_integral_norm _).trans
+  rw [← integral_const_mul]
+  apply integral_mono h3.norm ((hw.integrable_of_hasCompactSupport hc).norm.const_mul D)
+  intro t
+  rw [norm_mul,Complex.norm_real]
+  by_cases ht : t∈tsupport w
+  · rw [mul_comm D]
+    exact mul_le_mul_of_nonneg_left (h t ht) (norm_nonneg _)
+  · have hz : w t=0 := by
+      by_contra hn
+      exact ht (subset_closure hn)
+    simp [hz]
+
+theorem qar_a17_exact_anisotropy_rapid (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q)
+    (hp : Function.Periodic q L) (hb : SmoothR b) (hw : SmoothR w) (hc : HasCompactSupport w)
+    (T : ℝ) (hT : 0≤T) (hS : tsupport w⊆Icc (-T) T) (m : ℕ) :
+    ∃ A R : ℝ, 0≤A ∧ 2≤R ∧ ∀ k≥R,
+      k^m*‖∫ t,(w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA17Y q L hL hq hp k t) (qarA17P q L hL hq hp k t)‖≤A := by
+  let n := m+2
+  obtain ⟨C,R,hC,hR,herr⟩ := qar_a17_exact_anisotropy_error q b L hL hq hp hb.continuous n T hT
+  obtain ⟨B,hB,hW⟩ := qar_a16_wkb_anisotropy_rapid q b w hq hb hw hc n m
+  let J := ∫ t,‖w t‖
+  have hJ : 0≤J := integral_nonneg (fun t => norm_nonneg _)
+  refine ⟨B+C*J,R,by positivity,hR,?_⟩
+  intro k hk
+  have hk1 : 1≤k := by linarith
+  have hk0 : 0<k := zero_lt_one.trans_le hk1
+  let f := fun t => qarA13ModeZ (b t) (k^2) (qarA17Y q L hL hq hp k t) (qarA17P q L hL hq hp k t)
+  let g := fun t => qarA13ModeZ (b t) (k^2) (qarA14ScalarMode q k n t) (qarA14ScalarMomentum q k n t)
+  have h := qar_a17_exact_solution q L hL hq hp k
+  have hf : Continuous f := qar_a17_modeZ_continuous b _ _ _ hb.continuous
+    (continuous_iff_continuousAt.mpr (fun t => (h.1 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (h.2 t).continuousAt))
+  have hg : Continuous g := qar_a17_modeZ_continuous b _ _ _ hb.continuous
+    (continuous_iff_continuousAt.mpr (fun t => (qar_a14_scalar_mode_derivative q hq k n t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (qar_a14_scalar_momentum_derivative q hq k hk0.ne' n t).continuousAt))
+  let U := ∫ t,(w t:ℂ)*f t
+  let V := ∫ t,(w t:ℂ)*g t
+  have he : ‖U-V‖≤C*(k^2*(k⁻¹)^n)*J :=
+    qar_a17_weighted_integral_error w f g _ (by positivity) hw.continuous hc hf hg (fun t ht => herr k hk t (hS ht))
+  have hV : k^m*‖V‖≤B := hW k hk1
+  have hpow : k^m*(C*(k^2*(k⁻¹)^n)*J)=C*J := by
+    dsimp [n]
+    rw [pow_add,inv_pow,inv_pow]
+    field_simp [hk0.ne']
+  have hnorm : ‖U‖≤‖U-V‖+‖V‖ := by
+    have hh := norm_add_le (U-V) V
+    rwa [sub_add_cancel] at hh
+  change k^m*‖U‖≤_
+  calc
+    _ ≤ k^m*(‖U-V‖+‖V‖) := mul_le_mul_of_nonneg_left hnorm (by positivity)
+    _ = k^m*‖U-V‖+k^m*‖V‖ := by ring
+    _ ≤ k^m*(C*(k^2*(k⁻¹)^n)*J)+B := add_le_add (mul_le_mul_of_nonneg_left he (by positivity)) hV
+    _ = _ := by rw [hpow]; ring
+
+theorem qar_a17_modeZ_scale (c b E : ℝ) (u v : ℂ) :
+    qarA13ModeZ b E ((c:ℂ)*u) ((c:ℂ)*v)=(c:ℂ)^2*qarA13ModeZ b E u v := by
+  unfold qarA13ModeZ
+  ring
+
+theorem qar_a17_reference_anisotropy_rapid (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q)
+    (hp : Function.Periodic q L) (hb : SmoothR b) (hw : SmoothR w) (hc : HasCompactSupport w)
+    (T : ℝ) (hT : 0≤T) (hS : tsupport w⊆Icc (-T) T) (m : ℕ) :
+    ∃ A R : ℝ, 0≤A ∧ 2≤R ∧ ∀ k≥R,
+      k^m*‖∫ t,(w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t)‖≤A := by
+  obtain ⟨A,R,hA,hR,h⟩ := qar_a17_exact_anisotropy_rapid q b w L hL hq hp hb hw hc T hT hS m
+  refine ⟨A,R,hA,hR,?_⟩
+  intro k hk
+  have hk1 : 1≤k := by linarith
+  have hk0 : 0<k := zero_lt_one.trans_le hk1
+  have hs := qar_a17_scale_pos q k hk0
+  have hs2 : qarA17Scale q k^2≤1 := pow_le_one₀ hs.le (qar_a17_scale_le_one q k hk1)
+  have he : (fun t => (w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t))=
+      (fun t => (qarA17Scale q k:ℂ)^2*((w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA17Y q L hL hq hp k t) (qarA17P q L hL hq hp k t))) := by
+    funext t
+    rw [qarA17RefY,qarA17RefP,qar_a17_modeZ_scale]
+    ring
+  rw [he,integral_const_mul,norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hs]
+  exact (mul_le_mul_of_nonneg_left (mul_le_of_le_one_left (norm_nonneg _) hs2) (by positivity)).trans (h k hk)
+
+end
+end A17ExactUV
+
+/-! A17: Pure covariance, relative minimization and the actual sampled
+reference floor. The positive-frequency wavefront identification is not
+part of the following mode-space theorem. -/
+section A17SampledReference
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+def qarA17Covariance (u v : ℂ) : ℝ × ℝ × ℝ :=
+  (u.re^2+u.im^2,u.re*v.re+u.im*v.im,v.re^2+v.im^2)
+
+theorem qar_a17_covariance_det (u v : ℂ) : qarA8Det (qarA17Covariance u v)=(qarA13Wronskian u v)^2 := by
+  unfold qarA8Det qarA17Covariance qarA13Wronskian
+  dsimp only
+  ring
+
+theorem qar_a17_covariance_positive (u v : ℂ) (h : qarA13Wronskian u v=1/2) : qarA8Positive (qarA17Covariance u v) := by
+  constructor
+  · change 0<u.re^2+u.im^2
+    by_contra! hn
+    have hr : u.re=0 := by nlinarith [sq_nonneg u.im]
+    have hi : u.im=0 := by nlinarith [sq_nonneg u.re]
+    norm_num [qarA13Wronskian,hr,hi] at h
+  · change 0<qarA8Det (qarA17Covariance u v)
+    rw [qar_a17_covariance_det,h]
+    norm_num
+
+theorem qar_a17_reference_covariance (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k t : ℝ) (hk : 0<k) :
+    qarA8Positive (qarA17Covariance (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t)) ∧
+    qarA8Det (qarA17Covariance (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t))=1/4 := by
+  have h := qar_a17_reference_wronskian q L hL hq hp k t hk
+  exact ⟨qar_a17_covariance_positive _ _ h,by rw [qar_a17_covariance_det,h]; norm_num⟩
+
+theorem qar_a17_modeH_lower (k b : ℝ) (u v : ℂ) (_hk : 0<k) (h : qarA13Wronskian u v=1/2) :
+    k/2≤qarA11HalfTrace (qarA13ModeMatrix b (k^2) u v) := by
+  unfold qarA11HalfTrace qarA8Trace qarA13ModeMatrix
+  dsimp only
+  unfold qarA13Wronskian at h
+  have he : k*(u.re*v.im-u.im*v.re)=k/2 := by rw [h]; ring
+  nlinarith only [he,sq_nonneg (k*u.re-(v.im-b*u.im)),sq_nonneg (k*u.im+(v.re-b*u.re))]
+
+theorem qar_a17_modeH_continuous (b : ℝ → ℝ) (E : ℝ) (u v : ℝ → ℂ)
+    (hb : Continuous b) (hu : Continuous u) (hv : Continuous v) :
+    Continuous (fun t => qarA11HalfTrace (qarA13ModeMatrix (b t) E (u t) (v t))) := by
+  have h1 := Complex.reCLM.continuous.comp hu
+  have h2 := Complex.imCLM.continuous.comp hu
+  have h3 := Complex.reCLM.continuous.comp hv
+  have h4 := Complex.imCLM.continuous.comp hv
+  unfold qarA11HalfTrace qarA8Trace qarA13ModeMatrix
+  dsimp only
+  exact ((((h1.pow 2).const_mul E).add ((h3.sub (hb.mul h1)).pow 2)).add
+    (((h2.pow 2).const_mul E).add ((h4.sub (hb.mul h2)).pow 2))).div_const 2
+
+theorem qar_a17_sampleH_lower (b w : ℝ → ℝ) (u v : ℝ → ℂ) (k : ℝ)
+    (hk : 0<k) (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w)
+    (hn : ∀ t,0≤w t) (hu : Continuous u) (hv : Continuous v) (h : ∀ t,qarA13Wronskian (u t) (v t)=1/2) :
+    (k/2)*(∫ t,w t)≤∫ t,w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t)) := by
+  have hI : Integrable (fun t => w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t))) volume :=
+    (hw.mul (qar_a17_modeH_continuous b _ u v hb hu hv)).integrable_of_hasCompactSupport hc.mul_right
+  have hi := (hw.integrable_of_hasCompactSupport hc).const_mul (k/2)
+  rw [← integral_const_mul]
+  apply integral_mono hi hI
+  intro t
+  rw [mul_comm (k/2)]
+  exact mul_le_mul_of_nonneg_left (qar_a17_modeH_lower k (b t) (u t) (v t) hk (h t)) (hn t)
+
+def qarA17SampleH (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) : ℝ :=
+  ∫ t,w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t))
+
+def qarA17SampleZ (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) : ℂ :=
+  ∫ t,(w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t)
+
+theorem qar_a17_reference_sampleH_lower (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w) (hn : ∀ t,0≤w t) (k : ℝ) (hk : 0<k) :
+    k/2*(∫ t,w t)≤qarA17SampleH q b w L hL hq hp k := by
+  have h := qar_a17_reference_solution q L hL hq hp k
+  exact qar_a17_sampleH_lower b w _ _ k hk hb hw hc hn
+    (continuous_iff_continuousAt.mpr (fun t => (h.1 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (h.2 t).continuousAt))
+    (fun t => qar_a17_reference_wronskian q L hL hq hp k t hk)
+
+theorem qar_a17_sampled_surplus (H : ℝ) (Z : ℂ) (h : ‖Z‖<H) :
+    0≤H-Real.sqrt (H^2-‖Z‖^2) ∧ H-Real.sqrt (H^2-‖Z‖^2)≤‖Z‖^2/H := by
+  have hK := qar_a13_matrix_positive H Z h
+  have ha := qar_a11_reference_floor_le _ hK
+  have hb := qar_a11_reference_surplus_upper _ hK
+  rw [qar_a13_halftrace,qar_a13_matrix_det] at ha hb
+  rw [qar_a13_offdiagonal,qar_a13_complex_norm_square] at hb
+  exact ⟨sub_nonneg.mpr ha,hb⟩
+
+theorem qar_a17_sampled_sqrt_lower (H : ℝ) (Z : ℂ) (hH : 0<H) (hZ : ‖Z‖≤H/2) :
+    H/2≤Real.sqrt (H^2-‖Z‖^2) := by
+  have hz := (sq_le_sq₀ (norm_nonneg Z) (by positivity : 0≤H/2)).mpr hZ
+  have hD : 0≤H^2-‖Z‖^2 := by nlinarith only [hz,sq_nonneg H]
+  have hs := Real.sq_sqrt hD
+  apply (sq_le_sq₀ (by positivity : 0≤H/2) (Real.sqrt_nonneg _)).mp
+  nlinarith
+
+-- In the canonical reference coordinates the identity covariance is
+-- (1/2,0,1/2). The exact SLE covariance is close to this isotropic value.
+theorem qar_a17_minimizer_isotropic_bound (H : ℝ) (Z : ℂ) (hH : 0<H) (hZ : ‖Z‖≤H/2) :
+    let C := qarA10OptimalCovariance (qarA13Matrix H Z)
+    |C.1-1/2|≤2*‖Z‖/H ∧ |C.2.1|≤2*‖Z‖/H ∧ |C.2.2-1/2|≤2*‖Z‖/H := by
+  dsimp only
+  have hlt : ‖Z‖<H := hZ.trans_lt (by linarith)
+  have hK := qar_a13_matrix_positive H Z hlt
+  let s := Real.sqrt (H^2-‖Z‖^2)
+  have hs : H/2≤s := qar_a17_sampled_sqrt_lower H Z hH hZ
+  have hs0 : 0<s := (by linarith : 0<H/2).trans_le hs
+  have he := qar_a17_sampled_surplus H Z hlt
+  have hgap : H-s≤‖Z‖ := by
+    have h := (div_le_iff₀ hH).2 (show ‖Z‖^2≤‖Z‖*H by nlinarith [mul_nonneg (norm_nonneg Z) (sub_nonneg.mpr hlt.le)])
+    exact he.2.trans h
+  have hb : |H-s|≤‖Z‖ := by rw [abs_of_nonneg he.1]; exact hgap
+  have ha (x : ℝ) (hx : |x|≤‖Z‖) : |(H+x)/(2*s)-1/2|≤2*‖Z‖/H := by
+    rw [show (H+x)/(2*s)-1/2=(H-s+x)/(2*s) by field_simp [hs0.ne'],abs_div,abs_of_pos (by positivity : 0<2*s)]
+    calc
+      _ ≤ (|H-s|+|x|)/(2*s) := div_le_div_of_nonneg_right (abs_add_le _ _) (by positivity)
+      _ ≤ (2*‖Z‖)/(2*s) := div_le_div_of_nonneg_right (by linarith) (by positivity)
+      _ ≤ _ := div_le_div_of_nonneg_left (by positivity) hH (by linarith)
+  rw [qar_a16_optimal_first _ hK,qar_a16_optimal_middle _ hK,qar_a16_optimal_last _ hK,qar_a13_matrix_det]
+  change |(H-Z.re)/(2*s)-1/2|≤2*‖Z‖/H ∧ |-Z.im/(2*s)|≤2*‖Z‖/H ∧ |(H+Z.re)/(2*s)-1/2|≤2*‖Z‖/H
+  refine ⟨?_,?_,ha Z.re (Complex.abs_re_le_norm Z)⟩
+  · simpa only [sub_eq_add_neg] using ha (-Z.re) (by simpa only [abs_neg] using Complex.abs_re_le_norm Z)
+  · rw [abs_div,abs_neg,abs_of_pos (by positivity : 0<2*s)]
+    calc
+      _ ≤ ‖Z‖/(2*s) := div_le_div_of_nonneg_right (Complex.abs_im_le_norm Z) (by positivity)
+      _ ≤ ‖Z‖/H := div_le_div_of_nonneg_left (norm_nonneg Z) hH (by linarith)
+      _ ≤ _ := div_le_div_of_nonneg_right (by linarith [norm_nonneg Z]) hH.le
+
+-- This closes the large-k covariance comparison in the exact reference
+-- basis. The physical distributional and microlocal lifts remain open.
+theorem qar_a17_actual_minimizer_uv (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q)
+    (hp : Function.Periodic q L) (hb : SmoothR b) (hw : SmoothR w) (hc : HasCompactSupport w)
+    (hn : ∀ t,0≤w t) (hJ : 0<∫ t,w t) (T : ℝ) (hT : 0≤T) (hS : tsupport w⊆Icc (-T) T) (m : ℕ) :
+    ∃ A R : ℝ, 0≤A ∧ 2≤R ∧ ∀ k≥R,
+      let H := qarA17SampleH q b w L hL hq hp k
+      let Z := qarA17SampleZ q b w L hL hq hp k
+      let C := qarA10OptimalCovariance (qarA13Matrix H Z)
+      qarA8Positive (qarA13Matrix H Z) ∧
+      k^m*|C.1-1/2|≤A ∧ k^m*|C.2.1|≤A ∧ k^m*|C.2.2-1/2|≤A := by
+  obtain ⟨B,R,hB,hR,hz⟩ := qar_a17_reference_anisotropy_rapid q b w L hL hq hp hb hw hc T hT hS 0
+  obtain ⟨D,S,hD,_hS2,hd⟩ := qar_a17_reference_anisotropy_rapid q b w L hL hq hp hb hw hc T hT hS m
+  let J := ∫ t,w t
+  have hJ' : 0<J := hJ
+  let U := max (max R S) (4*B/J+2)
+  refine ⟨4*D/J,U,by positivity,hR.trans ((le_max_left R S).trans (le_max_left _ _)),?_⟩
+  intro k hk
+  have hkR : R≤k := ((le_max_left R S).trans (le_max_left _ _)).trans hk
+  have hkS : S≤k := ((le_max_right R S).trans (le_max_left _ _)).trans hk
+  have hk2 : 2≤k := hR.trans hkR
+  have hk0 : 0<k := by linarith
+  let H := qarA17SampleH q b w L hL hq hp k
+  let Z := qarA17SampleZ q b w L hL hq hp k
+  have hH := qar_a17_reference_sampleH_lower q b w L hL hq hp hb.continuous hw.continuous hc hn k hk0
+  change k/2*J≤H at hH
+  have hH0 : 0<H := (by positivity : 0<k/2*J).trans_le hH
+  have hHj : J/2≤H := by nlinarith [mul_nonneg hJ'.le (show 0≤k-1 by linarith)]
+  have hZ : ‖Z‖≤B := by simpa only [qarA17SampleZ,Z,pow_zero,one_mul] using hz k hkR
+  have hkj : 4*B/J+2≤k := (le_max_right _ _).trans hk
+  have hB' : 4*B≤k*J := (div_le_iff₀ hJ').1 (by linarith)
+  have hsmall : ‖Z‖≤H/2 := by linarith
+  have hC := qar_a17_minimizer_isotropic_bound H Z hH0 hsmall
+  have hD' : k^m*‖Z‖≤D := hd k hkS
+  have hx (x : ℝ) (hx : x≤2*‖Z‖/H) : k^m*x≤4*D/J := by
+    calc
+      _ ≤ k^m*(2*‖Z‖/H) := mul_le_mul_of_nonneg_left hx (by positivity)
+      _ = 2*(k^m*‖Z‖)/H := by ring
+      _ ≤ 2*D/H := div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left hD' (by norm_num)) hH0.le
+      _ ≤ 2*D/(J/2) := div_le_div_of_nonneg_left (by positivity) (by positivity) hHj
+      _ = _ := by ring
+  exact ⟨qar_a13_matrix_positive H Z (hsmall.trans_lt (by linarith)),hx _ hC.1,hx _ hC.2.1,hx _ hC.2.2⟩
+
+end
+end A17SampledReference
+
+/-! A17: Polynomial estimates for every actual time derivative of the
+single exact mode. The scaled derivative recursion is smooth in inverse
+momentum all the way down to inverse momentum zero. -/
+section A17TimeJets
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+def qarA17TimeD (A : ℝ×ℝ → ℂ) := qarA16IBP_D ((0:ℝ),(1:ℝ)) A
+
+def qarA17ScaledJets (q : ℝ → ℝ) : ℕ → ((ℝ×ℝ → ℂ) × (ℝ×ℝ → ℂ))
+  | 0 => (fun _ => 1,fun _ => 0)
+  | n+1 =>
+    (fun z => (z.1:ℂ)*qarA17TimeD (qarA17ScaledJets q n).1 z-
+      (1+(z.1:ℂ)^2*(q z.2:ℂ))*(qarA17ScaledJets q n).2 z,
+     fun z => (qarA17ScaledJets q n).1 z+(z.1:ℂ)*qarA17TimeD (qarA17ScaledJets q n).2 z)
+
+theorem qar_a17_scaled_jets_smooth (q : ℝ → ℝ) (hq : SmoothR q) (n : ℕ) :
+    qarA16IBP_SmoothFn (qarA17ScaledJets q n).1 ∧ qarA16IBP_SmoothFn (qarA17ScaledJets q n).2 := by
+  induction n with
+  | zero => exact ⟨contDiff_const,contDiff_const⟩
+  | succ n ih =>
+    have hr : qarA16IBP_SmoothFn (fun z : ℝ×ℝ => (z.1:ℂ)) := Complex.ofRealCLM.contDiff.comp contDiff_fst
+    have hq' : qarA16IBP_SmoothFn (fun z : ℝ×ℝ => (q z.2:ℂ)) := Complex.ofRealCLM.contDiff.comp (hq.comp contDiff_snd)
+    have hD1 := qar_a16_ibp_D_smooth ((0:ℝ),(1:ℝ)) _ ih.1
+    have hD2 := qar_a16_ibp_D_smooth ((0:ℝ),(1:ℝ)) _ ih.2
+    have hcoef : qarA16IBP_SmoothFn (fun z : ℝ×ℝ => 1+(z.1:ℂ)^2*(q z.2:ℂ)) := contDiff_const.add ((hr.pow 2).mul hq')
+    exact ⟨(hr.mul hD1).sub (hcoef.mul ih.2),ih.1.add (hr.mul hD2)⟩
+
+theorem qar_a17_slice_hasDerivAt (A : ℝ×ℝ → ℂ) (hA : qarA16IBP_SmoothFn A) (r t : ℝ) :
+    HasDerivAt (fun s => A (r,s)) (qarA17TimeD A (r,t)) t := by
+  have h := ((qar_a16_fourier_slice_smooth A hA r).differentiable (by simp) t).hasFDerivAt.hasDerivAt
+  change HasDerivAt (fun s => A (r,s)) (qarA16IBP_D (1:ℝ) (fun s => A (r,s)) t) t at h
+  rw [qar_a16_fourier_slice_derivative (1:ℝ) A hA r t] at h
+  exact h
+
+def qarA17ScaledJetValue (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ) (n : ℕ) (t : ℝ) : ℂ :=
+  (qarA17ScaledJets q n).1 (k⁻¹,t)*y t+(qarA17ScaledJets q n).2 (k⁻¹,t)*((k:ℂ)⁻¹*p t)
+
+theorem qar_a17_scaled_jet_zero (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ) : qarA17ScaledJetValue q k y p 0=y := by
+  funext t
+  simp [qarA17ScaledJetValue,qarA17ScaledJets]
+
+theorem qar_a17_scaled_jet_derivative (q : ℝ → ℝ) (hq : SmoothR q) (k : ℝ) (hk : k≠0) (y p : ℝ → ℂ)
+    (h : SAP.HillComplexODESolution q ((k:ℂ)^2) y p) (n : ℕ) (t : ℝ) :
+    HasDerivAt (qarA17ScaledJetValue q k y p n) ((k:ℂ)*qarA17ScaledJetValue q k y p (n+1) t) t := by
+  have hs := qar_a17_scaled_jets_smooth q hq n
+  have hA := qar_a17_slice_hasDerivAt _ hs.1 k⁻¹ t
+  have hB := qar_a17_slice_hasDerivAt _ hs.2 k⁻¹ t
+  have H := (hA.mul (h.1 t)).add (hB.mul ((h.2 t).const_mul ((k:ℂ)⁻¹)))
+  apply H.congr_deriv
+  unfold qarA17ScaledJetValue
+  simp only [qarA17ScaledJets,Complex.ofReal_inv]
+  have hkC : (k:ℂ)≠0 := by exact_mod_cast hk
+  field_simp [hkC]
+  ring
+
+theorem qar_a17_scaled_jet_actual (q : ℝ → ℝ) (hq : SmoothR q) (k : ℝ) (hk : k≠0) (y p : ℝ → ℂ)
+    (h : SAP.HillComplexODESolution q ((k:ℂ)^2) y p) (n : ℕ) :
+    agActual y n=(fun t => (k:ℂ)^n*qarA17ScaledJetValue q k y p n t) := by
+  induction n with
+  | zero =>
+    funext t
+    simp [agActual,qarA17ScaledJetValue,qarA17ScaledJets]
+  | succ n ih =>
+    change deriv (agActual y n)=_
+    rw [ih]
+    funext t
+    rw [((qar_a17_scaled_jet_derivative q hq k hk y p h n t).const_mul ((k:ℂ)^n)).deriv,pow_succ,mul_assoc]
+
+theorem qar_a17_actual_jet_derivative (q : ℝ → ℝ) (hq : SmoothR q) (k : ℝ) (hk : k≠0) (y p : ℝ → ℂ)
+    (h : SAP.HillComplexODESolution q ((k:ℂ)^2) y p) (n : ℕ) (t : ℝ) :
+    HasDerivAt (agActual y n) (agActual y (n+1) t) t := by
+  rw [qar_a17_scaled_jet_actual q hq k hk y p h n,qar_a17_scaled_jet_actual q hq k hk y p h (n+1)]
+  apply ((qar_a17_scaled_jet_derivative q hq k hk y p h n t).const_mul ((k:ℂ)^n)).congr_deriv
+  rw [pow_succ,mul_assoc]
+
+theorem qar_a17_scaled_jet_coeff_bound (q : ℝ → ℝ) (hq : SmoothR q) (n : ℕ) (T : ℝ) :
+    ∃ B : ℝ, 0≤B ∧ ∀ k≥1, ∀ t∈Icc (-T) T,
+      ‖(qarA17ScaledJets q n).1 (k⁻¹,t)‖≤B ∧ ‖(qarA17ScaledJets q n).2 (k⁻¹,t)‖≤B := by
+  have hs := qar_a17_scaled_jets_smooth q hq n
+  have hc := (isCompact_Icc : IsCompact (Icc (0:ℝ) 1)).prod (isCompact_Icc : IsCompact (Icc (-T) T))
+  obtain ⟨A,hA⟩ := hc.exists_bound_of_continuousOn hs.1.continuous.continuousOn
+  obtain ⟨B,hB⟩ := hc.exists_bound_of_continuousOn hs.2.continuous.continuousOn
+  refine ⟨max (max A B) 0,le_max_right _ _,?_⟩
+  intro k hk t ht
+  have hk0 := zero_lt_one.trans_le hk
+  have hz : (k⁻¹,t)∈Icc (0:ℝ) 1 ×ˢ Icc (-T) T := ⟨⟨inv_nonneg.mpr hk0.le,(inv_le_one₀ hk0).2 hk⟩,ht⟩
+  exact ⟨(hA _ hz).trans ((le_max_left _ _).trans (le_max_left _ _)),(hB _ hz).trans ((le_max_right _ _).trans (le_max_left _ _))⟩
+
+theorem qar_a17_scaled_jet_value_bound (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ) (n : ℕ) (t M B : ℝ)
+    (_hM : 0≤M) (hB : 0≤B) (h1 : ‖(qarA17ScaledJets q n).1 (k⁻¹,t)‖≤B)
+    (h2 : ‖(qarA17ScaledJets q n).2 (k⁻¹,t)‖≤B) (hy : ‖y t‖≤M) (hp : ‖(k:ℂ)⁻¹*p t‖≤M) :
+    ‖qarA17ScaledJetValue q k y p n t‖≤2*B*M := by
+  unfold qarA17ScaledJetValue
+  apply (norm_add_le _ _).trans
+  rw [norm_mul,norm_mul]
+  have ha := mul_le_mul h1 hy (norm_nonneg _) hB
+  have hb := mul_le_mul h2 hp (norm_nonneg _) hB
+  linarith only [ha,hb,show B*M+B*M=2*B*M by ring]
+
+theorem qar_a17_reference_scaled_bound (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (T : ℝ) (hT : 0≤T) : ∃ M R : ℝ, 0≤M ∧ 2≤R ∧ ∀ k≥R, ∀ t∈Icc (-T) T,
+      ‖qarA17RefY q L hL hq hp k t‖≤M ∧ ‖(k:ℂ)⁻¹*qarA17RefP q L hL hq hp k t‖≤M := by
+  obtain ⟨C,R,hC,hR,herr⟩ := qar_a17_exact_all_orders_norm q L hL hq hp 0 T hT
+  obtain ⟨B,hB,hW⟩ := qar_a17_wkb_scaled_bounds q hq 0 T
+  refine ⟨B+C,R,add_nonneg hB hC,hR,?_⟩
+  intro k hk t ht
+  have hk1 : 1≤k := by linarith
+  have hk0 := zero_lt_one.trans_le hk1
+  let u := qarA17Y q L hL hq hp k t
+  let v := qarA17P q L hL hq hp k t
+  let x := qarA14ScalarMode q k 0 t
+  let y := qarA14ScalarMomentum q k 0 t
+  obtain ⟨hux,hvy⟩ := herr k hk t ht
+  simp only [pow_zero,mul_one] at hux hvy
+  obtain ⟨hx,hy⟩ := hW k hk1 t ht
+  have hu : ‖u‖≤B+C := by
+    have h := norm_add_le (u-x) x
+    rw [sub_add_cancel] at h
+    exact h.trans (by linarith [show ‖u-x‖≤C from hux,show ‖x‖≤B from hx])
+  have hv : ‖(k:ℂ)⁻¹*v‖≤B+C := by
+    have h := norm_add_le ((k:ℂ)⁻¹*v-(k:ℂ)⁻¹*y) ((k:ℂ)⁻¹*y)
+    rw [sub_add_cancel] at h
+    exact h.trans (by linarith [(qar_a17_scaled_error k v y hk1).trans hvy,show ‖(k:ℂ)⁻¹*y‖≤B from hy])
+  have hs := qar_a17_scale_pos q k hk0
+  have hs1 := qar_a17_scale_le_one q k hk1
+  constructor
+  · change ‖(qarA17Scale q k:ℂ)*u‖≤_
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hs]
+    exact (mul_le_of_le_one_left (norm_nonneg _) hs1).trans hu
+  · change ‖(k:ℂ)⁻¹*((qarA17Scale q k:ℂ)*v)‖≤_
+    rw [show (k:ℂ)⁻¹*((qarA17Scale q k:ℂ)*v)=(qarA17Scale q k:ℂ)*((k:ℂ)⁻¹*v) by ring,
+      norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hs]
+    exact (mul_le_of_le_one_left (norm_nonneg _) hs1).trans hv
+
+theorem qar_a17_reference_actual_jet_bound (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (n : ℕ) (T : ℝ) (hT : 0≤T) : ∃ A R : ℝ, 0≤A ∧ 2≤R ∧ ∀ k≥R, ∀ t∈Icc (-T) T,
+      ‖agActual (qarA17RefY q L hL hq hp k) n t‖≤A*k^n := by
+  obtain ⟨M,R,hM,hR,h⟩ := qar_a17_reference_scaled_bound q L hL hq hp T hT
+  obtain ⟨B,hB,hc⟩ := qar_a17_scaled_jet_coeff_bound q hq n T
+  refine ⟨2*B*M,R,by positivity,hR,?_⟩
+  intro k hk t ht
+  have hk1 : 1≤k := by linarith
+  have hk0 := zero_lt_one.trans_le hk1
+  obtain ⟨ha,hb⟩ := hc k hk1 t ht
+  obtain ⟨hy,hp'⟩ := h k hk t ht
+  rw [qar_a17_scaled_jet_actual q hq k hk0.ne' _ _ (qar_a17_reference_solution q L hL hq hp k),
+    norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0]
+  exact (mul_le_mul_of_nonneg_left (qar_a17_scaled_jet_value_bound q k _ _ n t M B hM hB ha hb hy hp') (by positivity)).trans_eq (mul_comm _ _)
+
+end
+end A17TimeJets
+
+/-! A17: actual mixed-time derivative estimates for the difference between
+an energy minimizing covariance and the single reference covariance.
+The reference basis is scaled by sqrt 2 to have determinant one. -/
+section A17DifferenceJets
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+def qarA17Delta (C : ℝ×ℝ×ℝ) : ℝ×ℝ×ℝ := (C.1-1/2,C.2.1,C.2.2-1/2)
+
+def qarA17RelativeJet (C : ℝ×ℝ×ℝ) (y : ℝ → ℂ) (i j : ℕ) (s t : ℝ) : ℝ :=
+  2*qarA16Bilinear (qarA17Delta C) (agActual y i s).re (agActual y i s).im (agActual y j t).re (agActual y j t).im
+
+theorem qar_a17_relative_jet_left (C : ℝ×ℝ×ℝ) (q : ℝ → ℝ) (hq : SmoothR q) (k : ℝ) (hk : k≠0) (y p : ℝ → ℂ)
+    (h : SAP.HillComplexODESolution q ((k:ℂ)^2) y p) (i j : ℕ) (s t : ℝ) :
+    HasDerivAt (fun u => qarA17RelativeJet C y i j u t) (qarA17RelativeJet C y (i+1) j s t) s := by
+  have hd := qar_a17_actual_jet_derivative q hq k hk y p h i s
+  exact (qar_a16_bilinear_deriv_left (qarA17Delta C) _ _ _ _ _ _ _
+    (Complex.reCLM.hasFDerivAt.comp_hasDerivAt s hd) (Complex.imCLM.hasFDerivAt.comp_hasDerivAt s hd)).const_mul 2
+
+theorem qar_a17_relative_jet_right (C : ℝ×ℝ×ℝ) (q : ℝ → ℝ) (hq : SmoothR q) (k : ℝ) (hk : k≠0) (y p : ℝ → ℂ)
+    (h : SAP.HillComplexODESolution q ((k:ℂ)^2) y p) (i j : ℕ) (s t : ℝ) :
+    HasDerivAt (fun u => qarA17RelativeJet C y i j s u) (qarA17RelativeJet C y i (j+1) s t) t := by
+  have hd := qar_a17_actual_jet_derivative q hq k hk y p h j t
+  exact (qar_a16_bilinear_deriv_right (qarA17Delta C) _ _ _ _ _ _ _
+    (Complex.reCLM.hasFDerivAt.comp_hasDerivAt t hd) (Complex.imCLM.hasFDerivAt.comp_hasDerivAt t hd)).const_mul 2
+
+theorem qar_a17_bilinear_abs_bound (C : ℝ×ℝ×ℝ) (x y u v D A B : ℝ)
+    (hD : 0≤D) (hA : 0≤A) (_hB : 0≤B) (h1 : |C.1|≤D) (h2 : |C.2.1|≤D) (h3 : |C.2.2|≤D)
+    (hx : |x|≤A) (hy : |y|≤A) (hu : |u|≤B) (hv : |v|≤B) : |qarA16Bilinear C x y u v|≤4*D*A*B := by
+  have hp (a b c : ℝ) (ha : |a|≤D) (hb : |b|≤A) (hc : |c|≤B) : |a*b*c|≤D*A*B := by
+    rw [abs_mul,abs_mul]
+    exact mul_le_mul (mul_le_mul ha hb (abs_nonneg _) hD) hc (abs_nonneg _) (mul_nonneg hD hA)
+  unfold qarA16Bilinear
+  rw [show C.1*x*u+C.2.1*(x*v+y*u)+C.2.2*y*v=C.1*x*u+C.2.1*x*v+C.2.1*y*u+C.2.2*y*v by ring]
+  apply (abs_add_le _ _).trans
+  have ha := abs_add_le (C.1*x*u+C.2.1*x*v) (C.2.1*y*u)
+  have hb := abs_add_le (C.1*x*u) (C.2.1*x*v)
+  linarith only [ha,hb,hp C.1 x u h1 hx hu,hp C.2.1 x v h2 hx hv,hp C.2.1 y u h2 hy hu,hp C.2.2 y v h3 hy hv]
+
+theorem qar_a17_relative_jet_bound (C : ℝ×ℝ×ℝ) (y : ℝ → ℂ) (i j : ℕ) (s t D A B : ℝ)
+    (hD : 0≤D) (hA : 0≤A) (hB : 0≤B)
+    (h1 : |C.1-1/2|≤D) (h2 : |C.2.1|≤D) (h3 : |C.2.2-1/2|≤D)
+    (hs : ‖agActual y i s‖≤A) (ht : ‖agActual y j t‖≤B) : |qarA17RelativeJet C y i j s t|≤8*D*A*B := by
+  unfold qarA17RelativeJet
+  rw [abs_mul,abs_of_nonneg (by norm_num : (0:ℝ)≤2)]
+  have h := qar_a17_bilinear_abs_bound (qarA17Delta C) _ _ _ _ D A B hD hA hB h1 h2 h3
+    ((Complex.abs_re_le_norm _).trans hs) ((Complex.abs_im_le_norm _).trans hs)
+    ((Complex.abs_re_le_norm _).trans ht) ((Complex.abs_im_le_norm _).trans ht)
+  linarith only [h,show 2*(4*D*A*B)=8*D*A*B by ring]
+
+def qarA17Minimizer (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L) (k : ℝ) : ℝ×ℝ×ℝ :=
+  qarA10OptimalCovariance (qarA13Matrix (qarA17SampleH q b w L hL hq hp k) (qarA17SampleZ q b w L hL hq hp k))
+
+-- For each derivative order and each compact time rectangle the
+-- actual difference mode has faster-than-any-power ultraviolet decay.
+theorem qar_a17_actual_difference_jet_rapid (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q)
+    (hp : Function.Periodic q L) (hb : SmoothR b) (hw : SmoothR w) (hc : HasCompactSupport w)
+    (hn : ∀ t,0≤w t) (hJ : 0<∫ t,w t) (T : ℝ) (hT : 0≤T) (hS : tsupport w⊆Icc (-T) T) (i j m : ℕ) :
+    ∃ A R : ℝ, 0≤A ∧ 2≤R ∧ ∀ k≥R, ∀ s∈Icc (-T) T, ∀ t∈Icc (-T) T,
+      k^m*|qarA17RelativeJet (qarA17Minimizer q b w L hL hq hp k) (qarA17RefY q L hL hq hp k) i j s t|≤A := by
+  obtain ⟨D,R,hD,hR,hC⟩ := qar_a17_actual_minimizer_uv q b w L hL hq hp hb hw hc hn hJ T hT hS (m+i+j)
+  obtain ⟨B,S,hB,_hS',hs⟩ := qar_a17_reference_actual_jet_bound q L hL hq hp i T hT
+  obtain ⟨E,U,hE,_hU,ht⟩ := qar_a17_reference_actual_jet_bound q L hL hq hp j T hT
+  let V := max (max R S) U
+  refine ⟨8*D*B*E,V,by positivity,hR.trans ((le_max_left _ _).trans (le_max_left _ _)),?_⟩
+  intro k hk s hs' t ht'
+  have hkR : R≤k := ((le_max_left R S).trans (le_max_left _ _)).trans hk
+  have hkS : S≤k := ((le_max_right R S).trans (le_max_left _ _)).trans hk
+  have hkU : U≤k := (le_max_right _ _).trans hk
+  have hk0 : 0<k := by linarith [hR.trans hkR]
+  have hpos : 0<k^(m+i+j) := pow_pos hk0 _
+  let C := qarA17Minimizer q b w L hL hq hp k
+  have h := hC k hkR
+  change qarA8Positive _ ∧ k^(m+i+j)*|C.1-1/2|≤D ∧ k^(m+i+j)*|C.2.1|≤D ∧ k^(m+i+j)*|C.2.2-1/2|≤D at h
+  have h1 : |C.1-1/2|≤D/k^(m+i+j) := (le_div_iff₀ hpos).2 (by simpa only [mul_comm] using h.2.1)
+  have h2 : |C.2.1|≤D/k^(m+i+j) := (le_div_iff₀ hpos).2 (by simpa only [mul_comm] using h.2.2.1)
+  have h3 : |C.2.2-1/2|≤D/k^(m+i+j) := (le_div_iff₀ hpos).2 (by simpa only [mul_comm] using h.2.2.2)
+  have hB' := qar_a17_relative_jet_bound C (qarA17RefY q L hL hq hp k) i j s t (D/k^(m+i+j)) (B*k^i) (E*k^j)
+    (by positivity) (by positivity) (by positivity) h1 h2 h3 (hs k hkS s hs') (ht k hkU t ht')
+  change k^m*|qarA17RelativeJet C (qarA17RefY q L hL hq hp k) i j s t|≤_
+  calc
+    _ ≤ k^m*(8*(D/k^(m+i+j))*(B*k^i)*(E*k^j)) := mul_le_mul_of_nonneg_left hB' (by positivity)
+    _ = _ := by rw [pow_add,pow_add]; field_simp [hk0.ne']
+
+end
+end A17DifferenceJets
+
+/-! Identification of the sampled covariance observable. This is an
+ordinary convergent time integral, not an assumed spacetime distribution. -/
+section A17ObservableIdentity
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+theorem qar_a17_mode_matrix_exact (b E : ℝ) (u v : ℂ) :
+    qarA13Matrix (qarA11HalfTrace (qarA13ModeMatrix b E u v)) (qarA13ModeZ b E u v)=qarA13ModeMatrix b E u v := by
+  have h : qarA13ModeZ b E u v=⟨((qarA13ModeMatrix b E u v).1-(qarA13ModeMatrix b E u v).2.2)/2,(qarA13ModeMatrix b E u v).2.1⟩ := by
+    apply Complex.ext
+    · exact qar_a13_mode_z_re b E u v
+    · exact qar_a13_mode_z_im b E u v
+  rw [h]
+  exact qar_a13_matrix_reconstruction _
+
+theorem qar_a17_mode_gap_positive (k b : ℝ) (u v : ℂ) (hk : 0<k) (hW : qarA13Wronskian u v=1/2) :
+    ‖qarA13ModeZ b (k^2) u v‖<qarA11HalfTrace (qarA13ModeMatrix b (k^2) u v) := by
+  have h := qar_a13_matrix_det (qarA11HalfTrace (qarA13ModeMatrix b (k^2) u v)) (qarA13ModeZ b (k^2) u v)
+  rw [qar_a17_mode_matrix_exact,qar_a13_mode_det,hW] at h
+  have hH := qar_a17_modeH_lower k b u v hk hW
+  have hD : 0<k^2*(1/2:ℝ)^2 := by positivity
+  apply (sq_lt_sq₀ (norm_nonneg _) (by linarith : 0≤qarA11HalfTrace (qarA13ModeMatrix b (k^2) u v))).mp
+  linarith only [h,hD]
+
+theorem qar_a17_sample_matrix_identity (b w : ℝ → ℝ) (E : ℝ) (u v : ℝ → ℂ)
+    (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w) (hu : Continuous u) (hv : Continuous v) :
+    qarA13Matrix (∫ t,w t*qarA11HalfTrace (qarA13ModeMatrix (b t) E (u t) (v t)))
+      (∫ t,(w t:ℂ)*qarA13ModeZ (b t) E (u t) (v t))=
+    qarA15Sample volume Set.univ w (fun t => qarA13ModeMatrix (b t) E (u t) (v t)) := by
+  let H := fun t => qarA11HalfTrace (qarA13ModeMatrix (b t) E (u t) (v t))
+  let Z := fun t => qarA13ModeZ (b t) E (u t) (v t)
+  have hH := qar_a17_modeH_continuous b E u v hb hu hv
+  have hZ := qar_a17_modeZ_continuous b E u v hb hu hv
+  have hi : Integrable (fun t => w t*H t) volume := (hw.mul hH).integrable_of_hasCompactSupport hc.mul_right
+  have hj : Integrable (fun t => (w t:ℂ)*Z t) volume := qar_a17_weighted_integrable w Z hw hc hZ
+  have hre : (∫ t,(w t:ℂ)*Z t).re=∫ t,w t*(Z t).re := by
+    have hh := (Complex.reCLM.integral_comp_comm hj).symm
+    change (∫ t,(w t:ℂ)*Z t).re=∫ t,((w t:ℂ)*Z t).re at hh
+    simpa only [Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero] using hh
+  have him : (∫ t,(w t:ℂ)*Z t).im=∫ t,w t*(Z t).im := by
+    have hh := (Complex.imCLM.integral_comp_comm hj).symm
+    change (∫ t,(w t:ℂ)*Z t).im=∫ t,((w t:ℂ)*Z t).im at hh
+    simpa only [Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,zero_mul,add_zero] using hh
+  have hri : Integrable (fun t => w t*(Z t).re) volume := (hw.mul (Complex.reCLM.continuous.comp hZ)).integrable_of_hasCompactSupport hc.mul_right
+  change qarA13Matrix (∫ t,w t*H t) (∫ t,(w t:ℂ)*Z t)=_
+  unfold qarA13Matrix qarA15Sample qarA10IntegratedObservable qarA15Scale
+  simp only [setIntegral_univ]
+  apply Prod.ext
+  · dsimp only
+    rw [hre,← MeasureTheory.integral_add hi hri]
+    apply integral_congr_ae
+    apply Eventually.of_forall
+    intro t
+    have he := congrArg Prod.fst (qar_a17_mode_matrix_exact (b t) E (u t) (v t))
+    change H t+(Z t).re=(qarA13ModeMatrix (b t) E (u t) (v t)).1 at he
+    rw [← he]
+    ring
+  · apply Prod.ext
+    · dsimp only
+      rw [him]
+      apply integral_congr_ae
+      exact Eventually.of_forall (fun t => by rw [show (Z t).im=(qarA13ModeMatrix (b t) E (u t) (v t)).2.1 from qar_a13_mode_z_im _ _ _ _])
+    · dsimp only
+      rw [hre,← MeasureTheory.integral_sub hi hri]
+      apply integral_congr_ae
+      apply Eventually.of_forall
+      intro t
+      have he := congrArg (fun K : ℝ×ℝ×ℝ => K.2.2) (qar_a17_mode_matrix_exact (b t) E (u t) (v t))
+      change H t-(Z t).re=(qarA13ModeMatrix (b t) E (u t) (v t)).2.2 at he
+      rw [← he]
+      ring
+
+theorem qar_a17_reference_sample_matrix (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w) (k : ℝ) :
+    qarA13Matrix (qarA17SampleH q b w L hL hq hp k) (qarA17SampleZ q b w L hL hq hp k)=
+      qarA15Sample volume Set.univ w (fun t => qarA13ModeMatrix (b t) (k^2) (qarA17RefY q L hL hq hp k t) (qarA17RefP q L hL hq hp k t)) := by
+  have h := qar_a17_reference_solution q L hL hq hp k
+  exact qar_a17_sample_matrix_identity b w _ _ _ hb hw hc
+    (continuous_iff_continuousAt.mpr (fun t => (h.1 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (h.2 t).continuousAt))
+
+-- A strict gap between the sampled diagonal and off-diagonal parts,
+-- for every positive momentum, not just asymptotically.
+theorem qar_a17_sample_gap_positive (b w : ℝ → ℝ) (u v : ℝ → ℂ) (k T : ℝ)
+    (hk : 0<k) (hT : 0≤T) (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w)
+    (hS : tsupport w⊆Icc (-T) T) (hn : ∀ t,0≤w t) (hJ : 0<∫ t,w t)
+    (hu : Continuous u) (hv : Continuous v) (hW : ∀ t,qarA13Wronskian (u t) (v t)=1/2) :
+    ‖∫ t,(w t:ℂ)*qarA13ModeZ (b t) (k^2) (u t) (v t)‖<∫ t,w t*qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t)) := by
+  let H := fun t => qarA11HalfTrace (qarA13ModeMatrix (b t) (k^2) (u t) (v t))
+  let Z := fun t => qarA13ModeZ (b t) (k^2) (u t) (v t)
+  have hH := qar_a17_modeH_continuous b (k^2) u v hb hu hv
+  have hZ := qar_a17_modeZ_continuous b (k^2) u v hb hu hv
+  have hgap (t : ℝ) : 0<H t-‖Z t‖ := sub_pos.mpr (qar_a17_mode_gap_positive k (b t) (u t) (v t) hk (hW t))
+  obtain ⟨t,_ht,hmin⟩ := isCompact_Icc.exists_isMinOn (show (Icc (-T) T).Nonempty from ⟨0,by constructor <;> linarith⟩)
+    (hH.sub hZ.norm).continuousOn
+  let e := H t-‖Z t‖
+  have he : 0<e := hgap t
+  have hI : Integrable (fun s => w s*H s) volume := (hw.mul hH).integrable_of_hasCompactSupport hc.mul_right
+  have hN : Integrable (fun s => w s*‖Z s‖) volume := (hw.mul hZ.norm).integrable_of_hasCompactSupport hc.mul_right
+  have hi : Integrable (fun s => e*w s) volume := (hw.integrable_of_hasCompactSupport hc).const_mul e
+  have hP : ∀ s, e*w s≤w s*H s-w s*‖Z s‖ := by
+    intro s
+    by_cases hs : s∈tsupport w
+    · have h := mul_le_mul_of_nonneg_right (hmin (hS hs)) (hn s)
+      dsimp [e] at h ⊢
+      linarith only [h,show (H s-‖Z s‖)*w s=w s*H s-w s*‖Z s‖ by ring]
+    · have hz : w s=0 := by
+        by_contra h
+        exact hs (subset_closure h)
+      simp [hz]
+  have hh := integral_mono hi (hI.sub hN) hP
+  rw [integral_const_mul,MeasureTheory.integral_sub hI hN] at hh
+  have hz := norm_integral_le_integral_norm (fun s => (w s:ℂ)*Z s)
+  have hz' : (∫ s,‖(w s:ℂ)*Z s‖)=∫ s,w s*‖Z s‖ := by
+    apply integral_congr_ae
+    exact Eventually.of_forall (fun s => by rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (hn s)])
+  rw [hz'] at hz
+  exact hz.trans_lt (by linarith [mul_pos he hJ])
+
+theorem qar_a17_reference_minimizer_pure (q b w : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : SmoothR q) (hp : Function.Periodic q L)
+    (hb : Continuous b) (hw : Continuous w) (hc : HasCompactSupport w) (T : ℝ) (hT : 0≤T)
+    (hS : tsupport w⊆Icc (-T) T) (hn : ∀ t,0≤w t) (hJ : 0<∫ t,w t) (k : ℝ) (hk : 0<k) :
+    qarA8Positive (qarA17Minimizer q b w L hL hq hp k) ∧ qarA8Det (qarA17Minimizer q b w L hL hq hp k)=1/4 := by
+  have h := qar_a17_reference_solution q L hL hq hp k
+  have hgap := qar_a17_sample_gap_positive b w _ _ k T hk hT hb hw hc hS hn hJ
+    (continuous_iff_continuousAt.mpr (fun t => (h.1 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (h.2 t).continuousAt))
+    (fun t => qar_a17_reference_wronskian q L hL hq hp k t hk)
+  have hK := qar_a13_matrix_positive (qarA17SampleH q b w L hL hq hp k) (qarA17SampleZ q b w L hL hq hp k) hgap
+  exact ⟨qar_a10_optimal_positive _ hK,qar_a10_optimal_det _ hK⟩
+
+end
+end A17ObservableIdentity
+
 end QAR
