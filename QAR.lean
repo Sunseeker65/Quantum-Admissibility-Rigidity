@@ -14722,7 +14722,10 @@ theorem qar_a10_integrated_pair {X : Type*} [MeasurableSpace X] (μ : Measure X)
   have hc := h3.mul_const C.2.2
   unfold qarA9Pair qarA10IntegratedObservable
   dsimp only
-  rw [MeasureTheory.integral_add (ha.add hb) hc, MeasureTheory.integral_add ha hb]
+  have hab : Integrable (fun x => (K x).1 * C.1 + 2 * (K x).2.1 * C.2.1) (μ.restrict S) := ha.add hb
+  have hsum := MeasureTheory.integral_add hab hc
+  have hsum₂ := MeasureTheory.integral_add ha hb
+  rw [hsum, hsum₂]
   simp only [MeasureTheory.integral_mul_const, MeasureTheory.integral_const_mul]
 
 theorem qar_a10_integrated_uncertainty_floor {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
