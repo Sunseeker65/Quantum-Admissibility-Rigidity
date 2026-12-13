@@ -23772,7 +23772,24 @@ theorem qar_a15_coercivity_continuousOn {X : Type*} [TopologicalSpace X]
   have hratio : ContinuousOn (fun t =>
       ((K t).1 * (K t).2.2 - (K t).2.1 ^ 2) / (2 * ((K t).1 + (K t).2.2))) S :=
     ((h1.mul h3).sub (h2.pow 2)).div (continuousOn_const.mul (h1.add h3)) hn
-  exact hhalf.min hratio
+  have hmin (f g : X → ℝ) (hf : ContinuousOn f S) (hg : ContinuousOn g S) :
+      ContinuousOn (fun t => min (f t) (g t)) S := by
+    have heq : (fun t => min (f t) (g t)) =
+        (fun t => (f t + g t - |f t - g t|) / 2) := by
+      funext t
+      by_cases h : f t ≤ g t
+      · rw [min_eq_left h, abs_of_nonpos (sub_nonpos.mpr h)]
+        ring
+      · have h' : g t ≤ f t := le_of_not_ge h
+        rw [min_eq_right h', abs_of_nonneg (sub_nonneg.mpr h')]
+        ring
+    rw [heq]
+    have ha : ContinuousOn (fun t => |f t - g t|) S :=
+      continuous_abs.comp_continuousOn (hf.sub hg)
+    exact ((hf.add hg).sub ha).div
+      (continuousOn_const : ContinuousOn (fun _ : X => (2 : ℝ)) S)
+      (fun _ _ => by norm_num)
+  exact hmin _ _ hhalf hratio
 
 theorem qar_a15_compact_coercivity (l r : ℝ) (hlr : l≤r) (K : ℝ → ℝ × ℝ × ℝ)
     (hc : ContinuousOn K (Icc l r)) (hp : ∀ t∈Icc l r,qarA8Positive (K t)) :
