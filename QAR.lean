@@ -17303,4 +17303,1690 @@ theorem qar_a11_sampled_balance_obstruction (F G P : ℕ → ℝ) (A R J B : ℝ
 
 end SampledBandA11
 
+
+
+/-! A12: EBP transport, local geometric subtraction and finite Hadamard recursion. -/
+section EBPTransportA12
+open MeasureTheory Set Filter Topology
+open scoped Topology SchwartzMap ENNReal BigOperators FourierTransform
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+noncomputable section
+
+theorem ax84_separation_diagonal (x : avSpaceTime) : separation (ax46Diagonal x) = 0 := by
+  change x-x=0
+  exact sub_self _
+
+noncomputable def scale4 (A B C D t _r : ℝ) : ℝ :=
+  ((A * t) + (B * (t)^2) + (C * (t)^3) + (D * (t)^4) + 1)
+
+noncomputable def factor4 (A B C D t r : ℝ) : ℝ :=
+  (((-1/180) * (A)^4 * (r)^2) + ((1/180) * r * (A)^4 * (t)^2) + ((1/60) * B * (A)^2 * (r)^2) + ((-1/60) * B * r * (A)^2 * (t)^2) + ((1/12) * r * (A)^2) + ((1/4) * (A)^2 * (t)^2) + ((1/6) * A * B * r * t) + ((1/3) * A * B * (t)^3) + ((3/20) * A * C * r * (t)^2) + ((1/4) * A * C * (t)^4) + (A * t) + ((4/45) * r * (B)^2 * (t)^2) + ((1/9) * (B)^2 * (t)^4) + ((2/3) * B * (t)^2) + ((1/2) * C * (t)^3) + ((2/5) * D * (t)^4) + 1)
+
+noncomputable def quotient2 (A B C D t r : ℝ) : ℝ :=
+  (((11/1440) * r * (A)^4) + ((-1/480) * (A)^4 * (t)^2) + ((-1/30) * B * r * (A)^2) + ((1/60) * B * (A)^2 * (t)^2) + ((1/12) * A * B * t) + ((1/20) * A * C * r) + ((1/10) * A * C * (t)^2) + ((1/40) * r * (B)^2) + ((13/360) * (B)^2 * (t)^2) + ((1/6) * B) + ((1/4) * C * t) + ((3/10) * D * (t)^2))
+
+noncomputable def regularRemainder (A B C D t r : ℝ) : ℝ :=
+  -quotient2 A B C D t r/(scale4 A B C D t r*factor4 A B C D t r)
+
+theorem ax94_scale4_origin (A B C D : ℝ) : scale4 A B C D 0 0 = 1 := by
+  norm_num [scale4]
+
+theorem ax94_factor4_origin (A B C D : ℝ) : factor4 A B C D 0 0 = 1 := by
+  norm_num [factor4]
+
+theorem ax94_scale4_smooth (A B C D : ℝ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun p : ℝ × ℝ => scale4 A B C D p.1 p.2) := by
+  unfold scale4
+  fun_prop
+
+theorem ax94_factor4_smooth (A B C D : ℝ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun p : ℝ × ℝ => factor4 A B C D p.1 p.2) := by
+  unfold factor4
+  fun_prop
+
+theorem ax94_quotient2_smooth (A B C D : ℝ) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun p : ℝ × ℝ => quotient2 A B C D p.1 p.2) := by
+  unfold quotient2
+  fun_prop
+
+theorem ax94_regular_smooth_at (A B C D : ℝ) (p : ℝ × ℝ) (ha : scale4 A B C D p.1 p.2≠0) (hF : factor4 A B C D p.1 p.2≠0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (fun z : ℝ × ℝ => regularRemainder A B C D z.1 z.2) p := by
+  unfold regularRemainder
+  exact (ax94_quotient2_smooth A B C D).contDiffAt.neg.div
+    ((ax94_scale4_smooth A B C D).mul (ax94_factor4_smooth A B C D)).contDiffAt (mul_ne_zero ha hF)
+
+noncomputable def pairJetCoordinates (q : avPairSpace) : ℝ × ℝ :=
+  (timeProjection (separation q),‖spaceProjection (separation q)‖^2)
+
+noncomputable def pairJetRemainder (A B C D : ℝ) (q : avPairSpace) : ℂ :=
+  (regularRemainder A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2 : ℂ)/(4*(Real.pi:ℂ)^2)
+
+theorem ax94_pair_coordinates_smooth : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) pairJetCoordinates := by
+  exact (timeProjection.contDiff.comp ax85c_separation_smooth).prodMk
+    ((spaceProjection.contDiff.comp ax85c_separation_smooth).norm_sq ℝ)
+
+theorem ax94_pair_coordinates_diagonal (x : avSpaceTime) : pairJetCoordinates (ax46Diagonal x)=(0,0) := by
+  unfold pairJetCoordinates
+  rw [ax84_separation_diagonal]
+  simp
+
+theorem ax94_pair_remainder_smooth_at (A B C D : ℝ) (q : avPairSpace)
+    (ha : scale4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2≠0)
+    (hF : factor4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2≠0) :
+    ContDiffAt ℝ ((⊤ : ENat) : WithTop ENat) (pairJetRemainder A B C D) q := by
+  have h := (ax94_regular_smooth_at A B C D (pairJetCoordinates q) ha hF).comp q ax94_pair_coordinates_smooth.contDiffAt
+  unfold pairJetRemainder
+  rw [show (fun q : avPairSpace => (regularRemainder A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2 : ℂ)/(4*(Real.pi:ℂ)^2)) =
+    (fun q => (regularRemainder A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2 : ℂ)*(4*(Real.pi:ℂ)^2)⁻¹) from funext (fun _ => div_eq_mul_inv _ _)]
+  exact (Complex.ofRealCLM.contDiff.contDiffAt.comp q h).mul contDiffAt_const
+
+theorem ax94_local_rational_extension (A B C D : ℝ) (x : avSpaceTime) :
+    ∃ (K : avPairSpace → ℂ) (r : ℝ), 0<r ∧ Function.HasTemperateGrowth K ∧
+      ∀ q∈Metric.closedBall (ax46Diagonal x) r, K q=pairJetRemainder A B C D q := by
+  let p := ax46Diagonal x
+  let F := fun q : avPairSpace => scale4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2 *
+    factor4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2
+  have hFc : Continuous F := ((ax94_scale4_smooth A B C D).continuous.comp ax94_pair_coordinates_smooth.continuous).mul
+    ((ax94_factor4_smooth A B C D).continuous.comp ax94_pair_coordinates_smooth.continuous)
+  have hp : F p≠0 := by
+    dsimp [F,p]
+    rw [ax94_pair_coordinates_diagonal]
+    change scale4 A B C D 0 0 * factor4 A B C D 0 0≠0
+    rw [ax94_scale4_origin,ax94_factor4_origin,one_mul]
+    exact one_ne_zero
+  have ho : IsOpen {q : avPairSpace | F q≠0} := isOpen_ne_fun hFc continuous_const
+  obtain ⟨R,hR,hRU⟩ := Metric.isOpen_iff.mp ho p hp
+  let b : ContDiffBump p := ⟨R/4,R/2,by positivity,by linarith⟩
+  let K := fun q : avPairSpace => (b q:ℂ)*pairJetRemainder A B C D q
+  have hb : HasCompactSupport (fun q => (b q:ℂ)) := by
+    apply HasCompactSupport.of_support_subset_isCompact (K := Metric.closedBall p (R/2)) (isCompact_closedBall _ _)
+    intro q hq
+    have hq' : q∈Function.support (b : avPairSpace → ℝ) := by
+      intro hz
+      exact hq (by change (b q:ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at hq'
+    exact Metric.ball_subset_closedBall hq'
+  have hKc : HasCompactSupport K := hb.mul_right
+  have hts : tsupport (fun q => (b q:ℂ)) ⊆ Metric.closedBall p (R/2) := by
+    apply closure_minimal _ Metric.isClosed_closedBall
+    intro q hq
+    have hq' : q∈Function.support (b : avPairSpace → ℝ) := by
+      intro hz
+      exact hq (by change (b q:ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at hq'
+    exact Metric.ball_subset_closedBall hq'
+  have hKs : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K := by
+    rw [contDiff_iff_contDiffAt]
+    intro q
+    by_cases hq : q∈tsupport (fun y => (b y:ℂ))
+    · have hqR : q∈Metric.ball p R := by
+        have hh := hts hq
+        rw [Metric.mem_closedBall] at hh
+        rw [Metric.mem_ball]
+        linarith
+      have hne : F q≠0 := hRU hqR
+      have ha : scale4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2≠0 := by
+        intro hz
+        exact hne (by unfold F; rw [hz,zero_mul])
+      have hF : factor4 A B C D (pairJetCoordinates q).1 (pairJetCoordinates q).2≠0 := by
+        intro hz
+        exact hne (by unfold F; rw [hz,mul_zero])
+      exact (Complex.ofRealCLM.contDiff.comp b.contDiff).contDiffAt.mul (ax94_pair_remainder_smooth_at A B C D q ha hF)
+    · apply (contDiff_const (c := (0:ℂ))).contDiffAt.congr_of_eventuallyEq
+      filter_upwards [isClosed_closure.isOpen_compl.mem_nhds hq] with y hy
+      have hz : (b y:ℂ)=0 := image_eq_zero_of_notMem_tsupport (f := fun y : avPairSpace => (b y:ℂ)) hy
+      simp [K,hz]
+  refine ⟨K,R/4,by positivity,hKc.hasTemperateGrowth hKs,?_⟩
+  intro q hq
+  change (b q:ℂ)*pairJetRemainder A B C D q=pairJetRemainder A B C D q
+  rw [b.one_of_mem_closedBall hq]
+  simp
+
+noncomputable def extendedNullAmplitude (a : ℝ → ℝ) (x y : ℝ) : ℝ :=
+  endpointAverage a (fun t => (a t)^2) 1 0 x y / (a x*a y)
+
+theorem ax98_null_extension_offdiag (a : ℝ → ℝ) (x y : ℝ)
+    (hx : a x ≠ 0) (hy : a y ≠ 0) (hxy : y ≠ x) :
+    extendedNullAmplitude a x y = nullAmplitude a x y := by
+  have h := ax97_moment_interval_average a (fun t => (a t)^2) 1 0 x y
+  rw [ax97_moment_zero_energy] at h
+  unfold extendedNullAmplitude nullAmplitude
+  rw [h]
+  field_simp [hx,hy,sub_ne_zero.mpr hxy]
+
+theorem ax98_primitive_reverse (g : ℝ → ℝ) (hg : Continuous g) (x y : ℝ) :
+    primitive g y x = -primitive g x y := by
+  have h := ax97_primitive_add g hg x y x
+  rw [ax97_primitive_diagonal] at h
+  linarith
+
+theorem ax101_null_block {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y : ℝ) (hz : (x,y,y-x)∈shotTube a lo hi M) :
+    -actualMixedBlock S x y (y-x)/((a x)^4*(a y)^4) = (nullAmplitude a x y)^2 := by
+  have hr : 0<y-x := sub_pos.mpr hz.2.1
+  have he := ax97_family_energy_null S ha hm hn (x,y,y-x) hz rfl
+  have hx := ax97_shotTube_nonzero hz hn x ⟨le_rfl,hz.2.1.le⟩
+  have hy := ax97_shotTube_nonzero hz hn y ⟨hz.2.1.le,le_rfl⟩
+  have hL := ne_of_gt (ax97_affineLength_pos a ha x y 0 hz.2.1 (ax97_shotTube_nonzero hz hn))
+  rw [ax100_actual_four_block S ha hm hn x y (y-x) hr hz]
+  unfold familyAffine
+  rw [he,ax97_radialJac_null,ax97_safeQ_zero_energy,ax97_safeQ_zero_energy]
+  rw [ax97_vanVleck_null _ _ _ _ hL hx hy (ne_of_gt hr),ax97_affineLength_null]
+  all_goals rfl
+
+theorem ax101_null_block_extended {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y : ℝ) (hz : (x,y,y-x)∈shotTube a lo hi M) :
+    -actualMixedBlock S x y (y-x)/((a x)^4*(a y)^4) = (extendedNullAmplitude a x y)^2 := by
+  rw [ax101_null_block S ha hm hn x y hz,ax98_null_extension_offdiag a x y
+    (ax97_shotTube_nonzero hz hn x ⟨le_rfl,hz.2.1.le⟩)
+    (ax97_shotTube_nonzero hz hn y ⟨hz.2.1.le,le_rfl⟩) (ne_of_gt hz.2.1)]
+
+-- Cancel the endpoint separation before passing to coincidence.  This
+-- construction uses the full energy parameter, not only the null ray.
+
+def normalizedBlock (a : ℝ → ℝ) (e x y : ℝ) : ℝ :=
+  (endpointAverage a (fun t => (a t)^2) 1 e x y)^3 /
+    (safeQ a e x * safeQ a e y * endpointAverage a (fun t => (a t)^2) 3 e x y *
+      (a x)^2 * (a y)^2 * (endpointAverage a (fun _ => 1) 1 e x y)^2)
+
+theorem ax101_normalized_diagonal (a : ℝ → ℝ) (e x : ℝ) (hx : a x≠0) :
+    normalizedBlock a e x x=1 := by
+  unfold normalizedBlock
+  simp only [ax97_endpointAverage_diagonal,one_mul,pow_one]
+  field_simp [hx,ne_of_gt (ax97_safeQ_pos a e x)]
+
+theorem ax101_normalized_den_diagonal (a : ℝ → ℝ) (e x : ℝ) (hx : a x≠0) :
+    safeQ a e x * safeQ a e x * endpointAverage a (fun t => (a t)^2) 3 e x x *
+      (a x)^2 * (a x)^2 * (endpointAverage a (fun _ => 1) 1 e x x)^2 ≠ 0 := by
+  simp only [ax97_endpointAverage_diagonal,one_mul,pow_one]
+  have hq := ne_of_gt (ax97_safeQ_pos a e x)
+  simp [hq,hx]
+
+theorem ax101_normalized_continuousAt (a : ℝ → ℝ) (ha : Continuous a) (e x : ℝ) (hx : a x≠0) :
+    ContinuousAt (fun z : ℝ × ℝ × ℝ => normalizedBlock a z.1 z.2.1 z.2.2) (e,x,x) := by
+  have hL := ax97_endpointAverage_joint a (fun t => (a t)^2) ha (ha.pow 2) 1
+  have hJ := ax97_endpointAverage_joint a (fun t => (a t)^2) ha (ha.pow 2) 3
+  have hR := ax97_endpointAverage_joint a (fun _ => 1) ha continuous_const 1
+  have hQx := (ax97_safeQ_joint a ha).comp (continuous_fst.prodMk continuous_snd.fst : Continuous (fun z : ℝ × ℝ × ℝ => (z.1,z.2.1)))
+  have hQy := (ax97_safeQ_joint a ha).comp (continuous_fst.prodMk continuous_snd.snd : Continuous (fun z : ℝ × ℝ × ℝ => (z.1,z.2.2)))
+  have hA := (ha.comp (continuous_snd.fst : Continuous (fun z : ℝ × ℝ × ℝ => z.2.1))).pow 2
+  have hB := (ha.comp (continuous_snd.snd : Continuous (fun z : ℝ × ℝ × ℝ => z.2.2))).pow 2
+  unfold normalizedBlock
+  exact (hL.pow 3).continuousAt.div (((((hQx.mul hQy).mul hJ).mul hA).mul hB).mul (hR.pow 2)).continuousAt
+    (ax101_normalized_den_diagonal a e x hx)
+
+theorem ax101_normalized_limit (a : ℝ → ℝ) (ha : Continuous a) (e x : ℝ) (hx : a x≠0) :
+    Tendsto (fun z : ℝ × ℝ × ℝ => normalizedBlock a z.1 z.2.1 z.2.2) (𝓝 (e,x,x)) (𝓝 1) := by
+  have h := ax101_normalized_continuousAt a ha e x hx
+  change Tendsto (fun z : ℝ × ℝ × ℝ => normalizedBlock a z.1 z.2.1 z.2.2) (𝓝 (e,x,x)) (𝓝 (normalizedBlock a e x x)) at h
+  rwa [ax101_normalized_diagonal a e x hx] at h
+
+theorem ax101_normalized_candidate (a : ℝ → ℝ) (e x y : ℝ) (hxy : y≠x)
+    (hJ : endpointAverage a (fun t => (a t)^2) 3 e x y≠0)
+    (hR : endpointAverage a (fun _ => 1) 1 e x y≠0) (hx : a x≠0) (hy : a y≠0) :
+    vanVleckCandidate (affineLength a x y e) (radialJac a x y e)
+      (safeQ a e x) (safeQ a e y) (a x) (a y) (radialEndpoint a x y e) = normalizedBlock a e x y := by
+  unfold vanVleckCandidate affineLength radialJac radialEndpoint normalizedBlock
+  simp only [ax97_moment_interval_average]
+  field_simp [sub_ne_zero.mpr hxy,hJ,hR,hx,hy,ne_of_gt (ax97_safeQ_pos a e x),ne_of_gt (ax97_safeQ_pos a e y)]
+
+-- The normalized extension agrees with the actual coordinate block on
+-- the existing open shooting tube, not merely with an abstract formula.
+
+theorem ax101_actual_normalized {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y r : ℝ) (hr : 0<r) (hz : (x,y,r)∈shotTube a lo hi M) :
+    -actualMixedBlock S x y r/((a x)^4*(a y)^4) = normalizedBlock a (S.energy (x,y,r)) x y := by
+  have hx := ax97_shotTube_nonzero hz hn x ⟨le_rfl,hz.2.1.le⟩
+  have hy := ax97_shotTube_nonzero hz hn y ⟨hz.2.1.le,le_rfl⟩
+  have hJ : endpointAverage a (fun t => (a t)^2) 3 (S.energy (x,y,r)) x y≠0 := by
+    intro h
+    have hp := ax97_radialJac_pos a ha x y (S.energy (x,y,r)) hz.2.1 (ax97_shotTube_nonzero hz hn)
+    unfold radialJac at hp
+    rw [ax97_moment_interval_average,h,mul_zero,zero_div] at hp
+    exact (lt_irrefl 0) hp
+  have hiR := S.inverse (x,y,r) hz
+  have hR : endpointAverage a (fun _ => 1) 1 (S.energy (x,y,r)) x y≠0 := by
+    intro h
+    change radialEndpoint a x y (S.energy (x,y,r))=r at hiR
+    unfold radialEndpoint at hiR
+    rw [ax97_moment_interval_average,h,mul_zero] at hiR
+    exact (ne_of_gt hr) hiR.symm
+  rw [ax100_actual_four_block S ha hm hn x y r hr hz]
+  have H := ax101_normalized_candidate a (S.energy (x,y,r)) x y (ne_of_gt hz.2.1) hJ hR hx hy
+  change radialEndpoint a x y (S.energy (x,y,r))=r at hiR
+  rw [hiR] at H
+  exact H
+
+theorem ax102_moment_dy (a b : ℝ → ℝ) (ha : Continuous a) (hb : Continuous b)
+    (n : ℕ) (e x y : ℝ) :
+    HasDerivAt (fun u => moment a b n x u e) (b y*(safeQ a e y)⁻¹^n) y :=
+  ax97_primitive_derivative _ (ax97_moment_integrand_continuous a b ha hb n e) x y
+
+theorem ax102_moment_reverse (a b : ℝ → ℝ) (ha : Continuous a) (hb : Continuous b)
+    (n : ℕ) (e x y : ℝ) : moment a b n y x e = -moment a b n x y e :=
+  ax98_primitive_reverse _ (ax97_moment_integrand_continuous a b ha hb n e) x y
+
+theorem ax102_length_dy (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ) :
+    HasDerivAt (fun u => affineLength a x u e) ((a y)^2/safeQ a e y) y := by
+  simpa only [affineLength,pow_one,div_eq_mul_inv] using ax102_moment_dy a (fun t => (a t)^2) ha (ha.pow 2) 1 e x y
+
+theorem ax102_radius_dy (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ) :
+    HasDerivAt (fun u => radialEndpoint a x u e) (1/safeQ a e y) y := by
+  simpa only [radialEndpoint,pow_one,div_eq_mul_inv,one_mul] using ax102_moment_dy a (fun _ => 1) ha continuous_const 1 e x y
+
+theorem ax102_jac_dy (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ) :
+    HasDerivAt (fun u => radialJac a x u e) ((a y)^2/(2*(safeQ a e y)^3)) y := by
+  have H := (ax102_moment_dy a (fun t => (a t)^2) ha (ha.pow 2) 3 e x y).div_const 2
+  apply H.congr_deriv
+  rw [inv_pow]
+  ring
+
+theorem ax102_length_reverse (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ) :
+    affineLength a y x e = -affineLength a x y e :=
+  ax102_moment_reverse a _ ha (ha.pow 2) 1 e x y
+
+theorem ax102_radius_reverse (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ) :
+    radialEndpoint a y x e = -radialEndpoint a x y e :=
+  ax102_moment_reverse a _ ha continuous_const 1 e x y
+
+theorem ax102_jac_reverse (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ) :
+    radialJac a y x e = -radialJac a x y e := by
+  unfold radialJac
+  rw [ax102_moment_reverse a (fun t => (a t)^2) ha (ha.pow 2) 3 e x y]
+  ring
+
+theorem ax102_sigma_reverse (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ) :
+    shootingSigma a y x e = shootingSigma a x y e := by
+  unfold shootingSigma
+  rw [ax102_length_reverse a ha]
+  ring
+
+theorem ax102_radius_positive (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ) (hxy : x<y) :
+    0<radialEndpoint a x y e :=
+  ax97_moment_positive a _ ha continuous_const 1 x y e hxy (fun _ _ => by norm_num)
+
+-- Differentiation of the root with both energy and metric varying.  The
+-- local unclipped condition is obtained from continuity of the radicand.
+
+theorem ax102_root_curve (a E : ℝ → ℝ) (t d k M : ℝ)
+    (ha : HasDerivAt a d t) (hE : HasDerivAt E k t)
+    (hb : |a t|≤M) (he : |E t|<energyRadius M) :
+    HasDerivAt (fun u => safeQ a (E u) u)
+      (-(k*(a t)^2+E t*(2*a t*d))/(2*safeQ a (E t) t)) t := by
+  have hrad := ax97_admissible_radicand (a t) (E t) M hb he
+  have hp : 0<1-E t*(a t)^2 := by linarith
+  have H := (hasDerivAt_const t (1:ℝ)).sub (hE.mul (ha.pow 2))
+  have Hs := H.sqrt (ne_of_gt hp)
+  have hq : safeQ a (E t) t=Real.sqrt (1-E t*(a t)^2) := by
+    rw [ax97_safeQ_exact a (E t) t M hb he]
+    simp [branchQ]
+  have H' : HasDerivAt (fun u => Real.sqrt (1-E u*(a u)^2))
+      (-(k*(a t)^2+E t*(2*a t*d))/(2*safeQ a (E t) t)) t := by
+    apply Hs.congr_deriv
+    rw [hq]
+    simp [Pi.sub_apply,Pi.mul_apply,Pi.pow_apply]
+  apply H'.congr_of_eventuallyEq
+  have hnear : ∀ᶠ u in 𝓝 t, (1/4:ℝ)<1-E u*(a u)^2 :=
+    continuousAt_const.eventually_lt H.continuousAt (by linarith)
+  filter_upwards [hnear] with u hu
+  unfold safeQ
+  rw [max_eq_right hu.le]
+
+theorem ax102_root_fixed (a : ℝ → ℝ) (e y d M : ℝ) (hd : HasDerivAt a d y)
+    (hb : |a y|≤M) (he : |e|<energyRadius M) :
+    HasDerivAt (safeQ a e) (-e*a y*d/safeQ a e y) y := by
+  have H := ax102_root_curve a (fun _ => e) y d 0 M hd (hasDerivAt_const y e) hb he
+  apply H.congr_deriv
+  ring
+
+-- The second derivatives in the final argument needed for the actual
+-- coordinate wave operator (as opposed to the mixed determinant).
+
+theorem ax102_final_root_dy {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y r d : ℝ) (hz : (x,y,r)∈shotTube a lo hi M) (hd : HasDerivAt a d y) :
+    HasDerivAt (fun u => safeQ a (S.energy (x,u,r)) u)
+      (-( (-1/safeQ a (S.energy (x,y,r)) y / radialJac a x y (S.energy (x,y,r)))*(a y)^2+
+        S.energy (x,y,r)*(2*a y*d))/(2*safeQ a (S.energy (x,y,r)) y)) y := by
+  have hb : |a y|≤M := ax97_shotTube_bound hz hm y (by rw [uIcc_of_le hz.2.1.le]; exact ⟨hz.2.1.le,le_rfl⟩)
+  exact ax102_root_curve a _ y d _ M hd (ax100_energy_dy S ha hm hn x y r hz) hb (S.admissible _ hz)
+
+theorem ax102_sigma_yy {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y r d : ℝ) (hz : (x,y,r)∈shotTube a lo hi M) (hd : HasDerivAt a d y) :
+    HasDerivAt (fun u => deriv (fun v => familySigma S (x,v,r)) u)
+      (-(((-1/safeQ a (S.energy (x,y,r)) y)/radialJac a x y (S.energy (x,y,r)))*affineJac a x y (S.energy (x,y,r))+(a y)^2/safeQ a (S.energy (x,y,r)) y)*safeQ a (S.energy (x,y,r)) y
+       -familyAffine S (x,y,r)*(-((-1/safeQ a (S.energy (x,y,r)) y/radialJac a x y (S.energy (x,y,r)))*(a y)^2+S.energy (x,y,r)*(2*a y*d))/(2*safeQ a (S.energy (x,y,r)) y))) y := by
+  have H := (ax100_affine_dy S ha hm hn x y r hz).neg.mul (ax102_final_root_dy S ha hm hn x y r d hz hd)
+  apply (H.congr_deriv (by simp only [Pi.neg_apply]; ring)).congr_of_eventuallyEq
+  have hc : Continuous (fun u : ℝ => (x,u,r)) := by fun_prop
+  filter_upwards [hc.continuousAt.tendsto.eventually ((ax97_shotTube_open a ha lo hi M).mem_nhds hz)] with u hu
+  exact (ax100_sigma_dy S ha hm hn x u r hu).deriv
+
+theorem ax102_sigma_rr {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y r : ℝ) (hz : (x,y,r)∈shotTube a lo hi M) :
+    HasDerivAt (fun u => deriv (fun v => familySigma S (x,y,v)) u)
+      (1/radialJac a x y (S.energy (x,y,r))*affineJac a x y (S.energy (x,y,r))) r := by
+  apply (ax100_affine_dr S ha hm hn x y r hz).congr_of_eventuallyEq
+  have hc : Continuous (fun u : ℝ => (x,y,u)) := by fun_prop
+  filter_upwards [hc.continuousAt.tendsto.eventually ((ax97_shotTube_open a ha lo hi M).mem_nhds hz)] with u hu
+  exact (ax100_sigma_dr S ha hm hn x y u hu).deriv
+
+-- The coordinate d'Alembertian of a radial scalar in conformal FLRW.
+
+def radialBox (A d r fy fyy fr frr : ℝ) : ℝ :=
+  (-fyy-2*(d/A)*fy+frr+2*fr/r)/A^2
+
+def boxValue (A d r L J q e : ℝ) : ℝ :=
+  1+L/A^2*(-e*A*d/q+A^2/(2*q^2*J)+2*(d/A)*q+2/r)
+
+theorem ax102_box_algebra (A d r L J K q e : ℝ) (hA : A≠0) (hq : q≠0) (hJ : J≠0) :
+    radialBox A d r (-L*q) (-((-1/q)/J*K+A^2/q)*q-L*(-((-1/q/J)*A^2+e*(2*A*d))/(2*q))) L (1/J*K)
+      =boxValue A d r L J q e := by
+  unfold radialBox boxValue
+  field_simp [hA,hq,hJ]
+  all_goals ring
+
+theorem ax102_actual_box {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (x y r d : ℝ) (hz : (x,y,r)∈shotTube a lo hi M) (hd : HasDerivAt a d y) :
+    radialBox (a y) d r (deriv (fun u => familySigma S (x,u,r)) y)
+      (deriv (fun u => deriv (fun v => familySigma S (x,v,r)) u) y)
+      (deriv (fun u => familySigma S (x,y,u)) r)
+      (deriv (fun u => deriv (fun v => familySigma S (x,y,v)) u) r) =
+      boxValue (a y) d r (familyAffine S (x,y,r)) (radialJac a x y (S.energy (x,y,r)))
+        (safeQ a (S.energy (x,y,r)) y) (S.energy (x,y,r)) := by
+  rw [(ax100_sigma_dy S ha hm hn x y r hz).deriv,(ax102_sigma_yy S ha hm hn x y r d hz hd).deriv,
+    (ax100_sigma_dr S ha hm hn x y r hz).deriv,(ax102_sigma_rr S ha hm hn x y r hz).deriv]
+  exact ax102_box_algebra _ _ _ _ _ _ _ _
+    (ax97_shotTube_nonzero hz hn y ⟨hz.2.1.le,le_rfl⟩)
+    (ne_of_gt (ax97_safeQ_pos a (S.energy (x,y,r)) y))
+    (ne_of_gt (ax97_radialJac_pos a ha x y (S.energy (x,y,r)) hz.2.1 (ax97_shotTube_nonzero hz hn)))
+
+-- Logarithmic derivative of the actual determinant on a fixed-energy ray.
+
+def logDeltaRate (A d r L J q e : ℝ) : ℝ :=
+  3*A^2/(q*L)+e*A*d/q^2-A^2/(2*q^3*J)-2*d/A-2/(q*r)
+
+theorem ax102_transport_algebra (A d r L J q e : ℝ)
+    (hA : A≠0) (hL : L≠0) (hq : q≠0) (hJ : J≠0) (hr : r≠0) :
+    L*q/A^2*logDeltaRate A d r L J q e+boxValue A d r L J q e-4=0 := by
+  unfold logDeltaRate boxValue
+  field_simp [hA,hL,hq,hJ,hr]
+  all_goals ring
+
+-- Derivative of the denominator in the determinant, with all endpoint
+-- variations retained (including the conformal volume).
+
+def deltaDen (a : ℝ → ℝ) (e x y : ℝ) : ℝ :=
+  2*safeQ a e x*safeQ a e y*radialJac a x y e*(a x)^2*(a y)^2*(radialEndpoint a x y e)^2
+
+def denRate (A d r J q e : ℝ) : ℝ :=
+  -e*A*d/q^2+A^2/(2*q^3*J)+2*d/A+2/(q*r)
+
+theorem ax102_den_rate_algebra (A d r J q e c : ℝ)
+    (hA : A≠0) (hr : r≠0) (hJ : J≠0) (hq : q≠0) :
+    ((c*(-e*A*d/q)*J+c*q*(A^2/(2*q^3)))*A^2+c*q*J*(2*A*d))*r^2+
+      c*q*J*A^2*(2*r*(1/q)) = c*q*J*A^2*r^2*denRate A d r J q e := by
+  unfold denRate
+  field_simp [hA,hr,hJ,hq]
+
+theorem ax102_den_derivative (a : ℝ → ℝ) (ha : Continuous a) (e x y d M : ℝ)
+    (hd : HasDerivAt a d y) (hb : |a y|≤M) (he : |e|<energyRadius M)
+    (hA : a y≠0) (hJ : radialJac a x y e≠0) (hr : radialEndpoint a x y e≠0) :
+    HasDerivAt (deltaDen a e x) (deltaDen a e x y*denRate (a y) d (radialEndpoint a x y e) (radialJac a x y e) (safeQ a e y) e) y := by
+  have H := (((((ax102_root_fixed a e y d M hd hb he).const_mul (2*safeQ a e x)).mul
+    (ax102_jac_dy a ha e x y)).mul_const ((a x)^2)).mul (hd.pow 2)).mul ((ax102_radius_dy a ha e x y).pow 2)
+  have H' : HasDerivAt (deltaDen a e x) _ y := H
+  apply H'.congr_deriv
+  unfold deltaDen
+  simp only [Pi.mul_apply,Pi.pow_apply]
+  have h := ax102_den_rate_algebra (a y) d (radialEndpoint a x y e) (radialJac a x y e) (safeQ a e y) e
+    (2*safeQ a e x*(a x)^2) hA hr hJ (ne_of_gt (ax97_safeQ_pos a e y))
+  linear_combination h
+
+def rayDelta (a : ℝ → ℝ) (e x y : ℝ) : ℝ :=
+  vanVleckCandidate (affineLength a x y e) (radialJac a x y e) (safeQ a e x) (safeQ a e y) (a x) (a y) (radialEndpoint a x y e)
+
+theorem ax102_ray_delta_derivative (a : ℝ → ℝ) (ha : Continuous a) (e x y d M : ℝ)
+    (hd : HasDerivAt a d y) (hb : |a y|≤M) (he : |e|<energyRadius M)
+    (hx : a x≠0) (hy : a y≠0) (hL : affineLength a x y e≠0)
+    (hJ : radialJac a x y e≠0) (hr : radialEndpoint a x y e≠0) :
+    HasDerivAt (rayDelta a e x) (rayDelta a e x y*logDeltaRate (a y) d (radialEndpoint a x y e) (affineLength a x y e) (radialJac a x y e) (safeQ a e y) e) y := by
+  have hq := ne_of_gt (ax97_safeQ_pos a e y)
+  have hqx := ne_of_gt (ax97_safeQ_pos a e x)
+  have hD : deltaDen a e x y≠0 := by
+    unfold deltaDen
+    exact mul_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hqx) hq) hJ) (pow_ne_zero 2 hx)) (pow_ne_zero 2 hy)) (pow_ne_zero 2 hr)
+  have H := ((ax102_length_dy a ha e x y).pow 3).div (ax102_den_derivative a ha e x y d M hd hb he hy hJ hr) hD
+  have H' : HasDerivAt (rayDelta a e x) _ y := H
+  apply H'.congr_deriv
+  unfold rayDelta vanVleckCandidate deltaDen logDeltaRate denRate
+  simp only [Pi.pow_apply]
+  field_simp [hx,hy,hL,hJ,hr,hq,hqx]
+  all_goals ring
+
+theorem ax102_ray_delta_positive (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ)
+    (hxy : x<y) (hn : ∀ u∈Icc x y, a u≠0) : 0<rayDelta a e x y :=
+  ax97_vanVleck_positive _ _ _ _ _ _ _ (ax97_affineLength_pos a ha x y e hxy hn)
+    (ax97_radialJac_pos a ha x y e hxy hn) (ax97_safeQ_pos a e x) (ax97_safeQ_pos a e y)
+    (hn x ⟨le_rfl,hxy.le⟩) (hn y ⟨hxy.le,le_rfl⟩) (ne_of_gt (ax102_radius_positive a ha e x y hxy))
+
+theorem ax102_ray_delta_transport (a : ℝ → ℝ) (ha : Continuous a) (e x y d M : ℝ)
+    (hd : HasDerivAt a d y) (hb : |a y|≤M) (he : |e|<energyRadius M)
+    (hxy : x<y) (hn : ∀ u∈Icc x y, a u≠0) :
+    affineLength a x y e*safeQ a e y/(a y)^2*deriv (rayDelta a e x) y+
+      (boxValue (a y) d (radialEndpoint a x y e) (affineLength a x y e) (radialJac a x y e) (safeQ a e y) e-4)*rayDelta a e x y=0 := by
+  have hx := hn x ⟨le_rfl,hxy.le⟩
+  have hy := hn y ⟨hxy.le,le_rfl⟩
+  have hL := ne_of_gt (ax97_affineLength_pos a ha x y e hxy hn)
+  have hJ := ne_of_gt (ax97_radialJac_pos a ha x y e hxy hn)
+  have hr := ne_of_gt (ax102_radius_positive a ha e x y hxy)
+  rw [(ax102_ray_delta_derivative a ha e x y d M hd hb he hx hy hL hJ hr).deriv]
+  linear_combination rayDelta a e x y * ax102_transport_algebra (a y) d (radialEndpoint a x y e) (affineLength a x y e) (radialJac a x y e) (safeQ a e y) e hy hL (ne_of_gt (ax97_safeQ_pos a e y)) hJ hr
+
+-- Square root transport: the leading Hadamard amplitude on the ray.
+
+def rayU (a : ℝ → ℝ) (e x y : ℝ) : ℝ := Real.sqrt (rayDelta a e x y)
+
+theorem ax102_ray_U_square (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ)
+    (hxy : x<y) (hn : ∀ u∈Icc x y, a u≠0) : (rayU a e x y)^2=rayDelta a e x y :=
+  Real.sq_sqrt (ax102_ray_delta_positive a ha e x y hxy hn).le
+
+theorem ax102_ray_U_positive (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ)
+    (hxy : x<y) (hn : ∀ u∈Icc x y, a u≠0) : 0<rayU a e x y :=
+  Real.sqrt_pos.2 (ax102_ray_delta_positive a ha e x y hxy hn)
+
+theorem ax102_ray_U_derivative (a : ℝ → ℝ) (ha : Continuous a) (e x y d M : ℝ)
+    (hd : HasDerivAt a d y) (hb : |a y|≤M) (he : |e|<energyRadius M)
+    (hxy : x<y) (hn : ∀ u∈Icc x y, a u≠0) :
+    HasDerivAt (rayU a e x) (rayU a e x y*logDeltaRate (a y) d (radialEndpoint a x y e) (affineLength a x y e) (radialJac a x y e) (safeQ a e y) e/2) y := by
+  have H := ax102_ray_delta_derivative a ha e x y d M hd hb he (hn x ⟨le_rfl,hxy.le⟩) (hn y ⟨hxy.le,le_rfl⟩)
+    (ne_of_gt (ax97_affineLength_pos a ha x y e hxy hn)) (ne_of_gt (ax97_radialJac_pos a ha x y e hxy hn))
+    (ne_of_gt (ax102_radius_positive a ha e x y hxy))
+  have H' := H.sqrt (ne_of_gt (ax102_ray_delta_positive a ha e x y hxy hn))
+  apply H'.congr_deriv
+  change rayDelta a e x y * _ / (2*rayU a e x y) = _
+  rw [← ax102_ray_U_square a ha e x y hxy hn]
+  field_simp [ne_of_gt (ax102_ray_U_positive a ha e x y hxy hn)]
+
+theorem ax102_ray_U_transport (a : ℝ → ℝ) (ha : Continuous a) (e x y d M : ℝ)
+    (hd : HasDerivAt a d y) (hb : |a y|≤M) (he : |e|<energyRadius M)
+    (hxy : x<y) (hn : ∀ u∈Icc x y, a u≠0) :
+    transport (affineLength a x y e*safeQ a e y/(a y)^2)
+      (boxValue (a y) d (radialEndpoint a x y e) (affineLength a x y e) (radialJac a x y e) (safeQ a e y) e)
+      (rayU a e x y) (deriv (rayU a e x) y)=0 := by
+  rw [(ax102_ray_U_derivative a ha e x y d M hd hb he hxy hn).deriv]
+  unfold transport
+  linear_combination rayU a e x y * ax102_transport_algebra (a y) d (radialEndpoint a x y e) (affineLength a x y e) (radialJac a x y e) (safeQ a e y) e
+    (hn y ⟨hxy.le,le_rfl⟩) (ne_of_gt (ax97_affineLength_pos a ha x y e hxy hn))
+    (ne_of_gt (ax97_safeQ_pos a e y)) (ne_of_gt (ax97_radialJac_pos a ha x y e hxy hn))
+    (ne_of_gt (ax102_radius_positive a ha e x y hxy))
+
+-- On the actual shooting tube the ray parameter is recovered by uniqueness,
+-- so the ray transport is attached to the very same mixed Hessian.
+
+theorem ax102_energy_recovered {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) :
+    S.energy (x,y,radialEndpoint a x y e)=e := by
+  apply (ax97_radialEndpoint_strictMono a ha x y M hz.2.1 (ax97_shotTube_nonzero hz hn) (ax97_shotTube_bound hz hm)).injOn
+    (abs_lt.mp (S.admissible _ hz)) (abs_lt.mp he)
+  exact S.inverse _ hz
+
+theorem ax102_actual_ray_sigma {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) :
+    familySigma S (x,y,radialEndpoint a x y e)=shootingSigma a x y e := by
+  unfold familySigma
+  rw [ax102_energy_recovered S ha hm hn e x y he hz]
+
+theorem ax102_actual_ray_affine {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) :
+    familyAffine S (x,y,radialEndpoint a x y e)=affineLength a x y e := by
+  unfold familyAffine
+  rw [ax102_energy_recovered S ha hm hn e x y he hz]
+
+theorem ax102_actual_ray_delta {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) :
+    -actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4)=rayDelta a e x y := by
+  rw [ax100_actual_four_block S ha hm hn x y _ (ax102_radius_positive a ha e x y hz.2.1) hz,
+    ax102_actual_ray_affine S ha hm hn e x y he hz,ax102_energy_recovered S ha hm hn e x y he hz]
+  all_goals rfl
+
+theorem ax102_ray_U_actual {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) :
+    Real.sqrt (-actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4))=rayU a e x y := by
+  rw [ax102_actual_ray_delta S ha hm hn e x y he hz]
+  all_goals rfl
+
+theorem ax102_ray_U_actual_derivative {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y d : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M)
+    (hd : HasDerivAt a d y) :
+    HasDerivAt (fun u => Real.sqrt (-actualMixedBlock S x u (radialEndpoint a x u e)/((a x)^4*(a u)^4)))
+      (rayU a e x y*logDeltaRate (a y) d (radialEndpoint a x y e) (affineLength a x y e) (radialJac a x y e) (safeQ a e y) e/2) y := by
+  have hb := ax97_shotTube_bound hz hm y (by rw [uIcc_of_le hz.2.1.le]; exact ⟨hz.2.1.le,le_rfl⟩)
+  apply (ax102_ray_U_derivative a ha e x y d M hd hb he hz.2.1 (ax97_shotTube_nonzero hz hn)).congr_of_eventuallyEq
+  have hc : ContinuousAt (fun u : ℝ => (x,u,radialEndpoint a x u e)) y :=
+    (continuousAt_const : ContinuousAt (fun _ : ℝ => x) y).prodMk
+      ((hasDerivAt_id y).continuousAt.prodMk (ax102_radius_dy a ha e x y).continuousAt)
+  filter_upwards [hc.tendsto.eventually ((ax97_shotTube_open a ha lo hi M).mem_nhds hz)] with u hu
+  exact ax102_ray_U_actual S ha hm hn e x u he hu
+
+theorem ax102_actual_ray_box {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y d : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) (hd : HasDerivAt a d y) :
+    radialBox (a y) d (radialEndpoint a x y e)
+      (deriv (fun u => familySigma S (x,u,radialEndpoint a x y e)) y)
+      (deriv (fun u => deriv (fun v => familySigma S (x,v,radialEndpoint a x y e)) u) y)
+      (deriv (fun u => familySigma S (x,y,u)) (radialEndpoint a x y e))
+      (deriv (fun u => deriv (fun v => familySigma S (x,y,v)) u) (radialEndpoint a x y e)) =
+      boxValue (a y) d (radialEndpoint a x y e) (affineLength a x y e) (radialJac a x y e) (safeQ a e y) e := by
+  rw [ax102_actual_box S ha hm hn x y _ d hz hd,ax102_actual_ray_affine S ha hm hn e x y he hz,
+    ax102_energy_recovered S ha hm hn e x y he hz]
+
+-- The pole transport for the actual Hessian square root, with the actual
+-- radial coordinate wave operator of the same world function.
+
+theorem ax102_actual_U_transport {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y d : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) (hd : HasDerivAt a d y) :
+    transport (affineLength a x y e*safeQ a e y/(a y)^2)
+      (radialBox (a y) d (radialEndpoint a x y e)
+        (deriv (fun u => familySigma S (x,u,radialEndpoint a x y e)) y)
+        (deriv (fun u => deriv (fun v => familySigma S (x,v,radialEndpoint a x y e)) u) y)
+        (deriv (fun u => familySigma S (x,y,u)) (radialEndpoint a x y e))
+        (deriv (fun u => deriv (fun v => familySigma S (x,y,v)) u) (radialEndpoint a x y e)))
+      (Real.sqrt (-actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4)))
+      (deriv (fun u => Real.sqrt (-actualMixedBlock S x u (radialEndpoint a x u e)/((a x)^4*(a u)^4))) y)=0 := by
+  have hb := ax97_shotTube_bound hz hm y (by rw [uIcc_of_le hz.2.1.le]; exact ⟨hz.2.1.le,le_rfl⟩)
+  rw [ax102_actual_ray_box S ha hm hn e x y d he hz hd,ax102_ray_U_actual S ha hm hn e x y he hz,
+    (ax102_ray_U_actual_derivative S ha hm hn e x y d he hz hd).deriv]
+  rw [← (ax102_ray_U_derivative a ha e x y d M hd hb he hz.2.1 (ax97_shotTube_nonzero hz hn)).deriv]
+  exact ax102_ray_U_transport a ha e x y d M hd hb he hz.2.1 (ax97_shotTube_nonzero hz hn)
+
+-- Normalized determinant and amplitude extend continuously to coincidence.
+
+theorem ax102_normalized_U_limit (a : ℝ → ℝ) (ha : Continuous a) (e x : ℝ) (hx : a x≠0) :
+    Tendsto (fun z : ℝ × ℝ × ℝ => Real.sqrt (normalizedBlock a z.1 z.2.1 z.2.2)) (𝓝 (e,x,x)) (𝓝 1) := by
+  have H := (Real.continuous_sqrt.continuousAt (x := (1:ℝ))).tendsto.comp (ax101_normalized_limit a ha e x hx)
+  simpa only [Function.comp_def,Real.sqrt_one] using H
+
+theorem ax102_average_positive (a b : ℝ → ℝ) (ha : Continuous a) (hb : Continuous b)
+    (n : ℕ) (e x y : ℝ) (hxy : x<y) (hp : ∀ t∈Icc x y, 0<b t) :
+    0<endpointAverage a b n e x y := by
+  have H := ax97_moment_positive a b ha hb n x y e hxy hp
+  rw [ax97_moment_interval_average] at H
+  exact pos_of_mul_pos_right H (sub_nonneg.mpr hxy.le)
+
+theorem ax102_ray_normalized (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ)
+    (hxy : x<y) (hn : ∀ t∈Icc x y, a t≠0) : rayDelta a e x y=normalizedBlock a e x y := by
+  unfold rayDelta
+  exact ax101_normalized_candidate a e x y (ne_of_gt hxy)
+    (ne_of_gt (ax102_average_positive a _ ha (ha.pow 2) 3 e x y hxy (fun t ht => sq_pos_of_ne_zero (hn t ht))))
+    (ne_of_gt (ax102_average_positive a _ ha continuous_const 1 e x y hxy (fun _ _ => by norm_num)))
+    (hn x ⟨le_rfl,hxy.le⟩) (hn y ⟨hxy.le,le_rfl⟩)
+
+-- Construct the inhomogeneous transport hierarchy by a genuine integral.
+-- The source P U or P V_n must be supplied by the coordinate wave operator;
+-- the theorem does not identify it with an arbitrary supplied function.
+
+def sourcePrimitive (F : ℝ → ℝ) (x y : ℝ) : ℝ := primitive F x y
+
+theorem ax102_sourcePrimitive_derivative (F : ℝ → ℝ) (hF : Continuous F) (x y : ℝ) :
+    HasDerivAt (sourcePrimitive F x) (F y) y := ax97_primitive_derivative F hF x y
+
+theorem ax102_sourcePrimitive_zero (F : ℝ → ℝ) (x : ℝ) : sourcePrimitive F x x=0 :=
+  ax97_primitive_diagonal F x
+
+def recursionWeight (L U : ℝ) (m : ℕ) : ℝ := U/L^m
+
+def recursionRate (L U dL dU : ℝ) (m : ℕ) : ℝ :=
+  dU/L^m-U*((m:ℝ)*L^(m-1)*dL)/(L^m)^2
+
+theorem ax102_recursionWeight_derivative (L U : ℝ → ℝ) (y l u : ℝ) (m : ℕ)
+    (hL : HasDerivAt L l y) (hU : HasDerivAt U u y) (hn : L y≠0) :
+    HasDerivAt (fun z => recursionWeight (L z) (U z) m) (recursionRate (L y) (U y) l u m) y := by
+  have H := hU.div (hL.pow m) (pow_ne_zero m hn)
+  apply H.congr_deriv
+  unfold recursionRate
+  simp only [Pi.pow_apply]
+  rw [sub_div]
+  have hp : L y ^ m ≠ 0 := pow_ne_zero m hn
+  have Hcancel : u * L y ^ m / (L y ^ m)^2 = u / L y ^ m := by
+    field_simp [hp]
+  rw [Hcancel]
+
+theorem ax102_power_log (L : ℝ) (m : ℕ) (_hL : L≠0) :
+    (m:ℝ)*L^(m-1)*L=(m:ℝ)*L^m := by
+  cases m with
+  | zero => simp
+  | succ m => simp only [Nat.succ_sub_one,pow_succ]; ring
+
+theorem ax102_recursion_rate_simplify (L U dL dU : ℝ) (m : ℕ) (hL : L≠0) :
+    recursionRate L U dL dU m = dU/L^m-(m:ℝ)*U*dL/L^(m+1) := by
+  unfold recursionRate
+  cases m with
+  | zero => simp
+  | succ m =>
+    simp only [Nat.succ_sub_one, pow_succ L (m+1), pow_succ L m]
+    field_simp [hL]
+
+theorem ax102_integrating_factor_algebra (L U dL dU s b I F : ℝ) (m : ℕ)
+    (hL : L≠0) (hclock : s*dL=L) (hU : 2*s*dU+(b-4)*U=0) :
+    2*s*((dU/L^m-(m:ℝ)*U*dL/L^(m+1))*I+U/L^m*F)+
+      (b-4+2*(m:ℝ))*(U/L^m*I)=2*s*U/L^m*F := by
+  rw [pow_succ L m]
+  field_simp [hL]
+  linear_combination I*L*hU-2*(m:ℝ)*U*I*hclock
+
+def recursionSolution (L U F : ℝ → ℝ) (m : ℕ) (x y : ℝ) : ℝ :=
+  recursionWeight (L y) (U y) m*sourcePrimitive F x y
+
+theorem ax102_recursionSolution_derivative (L U F : ℝ → ℝ) (m : ℕ) (x y l u : ℝ)
+    (hL : HasDerivAt L l y) (hU : HasDerivAt U u y) (hF : Continuous F) (hn : L y≠0) :
+    HasDerivAt (recursionSolution L U F m x)
+      ((u/(L y)^m-(m:ℝ)*U y*l/(L y)^(m+1))*sourcePrimitive F x y+recursionWeight (L y) (U y) m*F y) y := by
+  have H := (ax102_recursionWeight_derivative L U y l u m hL hU hn).mul (ax102_sourcePrimitive_derivative F hF x y)
+  rw [ax102_recursion_rate_simplify _ _ _ _ _ hn] at H
+  exact H
+
+theorem ax102_recursion_transport (L U F : ℝ → ℝ) (m : ℕ) (x y l u s b : ℝ)
+    (hL : HasDerivAt L l y) (hU : HasDerivAt U u y) (hF : Continuous F) (hn : L y≠0)
+    (hclock : s*l=L y) (ht : 2*s*u+(b-4)*U y=0) :
+    2*s*deriv (recursionSolution L U F m x) y+(b-4+2*(m:ℝ))*recursionSolution L U F m x y =
+      2*s*U y/(L y)^m*F y := by
+  rw [(ax102_recursionSolution_derivative L U F m x y l u hL hU hF hn).deriv]
+  unfold recursionSolution recursionWeight
+  exact ax102_integrating_factor_algebra _ _ _ _ _ _ _ _ _ hn hclock ht
+
+theorem ax102_recursion_source_cancel (s U L P : ℝ) (m : ℕ)
+    (hs : s≠0) (hU : U≠0) (hL : L≠0) :
+    2*s*U/L^m*(-P*L^m/(2*s*U)) = -P := by
+  field_simp [hs,hU,hL]
+
+theorem ax102_inhomogeneous_transport (L U F : ℝ → ℝ) (m : ℕ) (x y l u s b P : ℝ)
+    (hL : HasDerivAt L l y) (hU : HasDerivAt U u y) (hF : Continuous F) (hn : L y≠0)
+    (hs : s≠0) (hUn : U y≠0) (hclock : s*l=L y) (ht : 2*s*u+(b-4)*U y=0)
+    (hsource : F y = -P*(L y)^m/(2*s*U y)) :
+    2*s*deriv (recursionSolution L U F m x) y+(b-4+2*(m:ℝ))*recursionSolution L U F m x y = -P := by
+  rw [ax102_recursion_transport L U F m x y l u s b hL hU hF hn hclock ht,hsource]
+  exact ax102_recursion_source_cancel _ _ _ _ _ hs hUn hn
+
+-- Point-split subtraction is independent of the choice of cutoff extension
+-- when the same smooth germ is represented near coincidence.
+
+theorem ax102_cutoff_extension_germ (A B C D : ℝ) (x : avSpaceTime)
+    (K : avPairSpace → ℂ) (r : ℝ) (hr : 0<r)
+    (hK : ∀ q∈Metric.closedBall (ax46Diagonal x) r, K q=pairJetRemainder A B C D q) :
+    K =ᶠ[𝓝 (ax46Diagonal x)] pairJetRemainder A B C D := by
+  filter_upwards [Metric.ball_mem_nhds (ax46Diagonal x) hr] with q hq
+  exact hK q (Metric.ball_subset_closedBall hq)
+
+theorem ax102_cutoff_independence (A B C D : ℝ) (x : avSpaceTime)
+    (K J : avPairSpace → ℂ) (r s : ℝ) (hr : 0<r) (hs : 0<s)
+    (hK : ∀ q∈Metric.closedBall (ax46Diagonal x) r, K q=pairJetRemainder A B C D q)
+    (hJ : ∀ q∈Metric.closedBall (ax46Diagonal x) s, J q=pairJetRemainder A B C D q)
+    (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace) :
+    ax79LocalSplit N c vs K x=ax79LocalSplit N c vs J x :=
+  ax100_split_germ N c vs K J x ((ax102_cutoff_extension_germ A B C D x K r hr hK).trans
+    (ax102_cutoff_extension_germ A B C D x J s hs hJ).symm)
+
+theorem ax102_cutoff_split_limit (A B C D : ℝ) (x : avSpaceTime)
+    (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace) :
+    ∃ K : avPairSpace → ℂ, Function.HasTemperateGrowth K ∧
+      Tendsto (fun q : avPairSpace => ∑ i ∈ Finset.range N, c i x*ax79SmoothJet (vs i) K q)
+        (𝓝 (ax46Diagonal x)) (𝓝 (ax79LocalSplit N c vs (pairJetRemainder A B C D) x)) := by
+  obtain ⟨K,r,hr,hK,hEq⟩ := ax94_local_rational_extension A B C D x
+  refine ⟨K,hK,?_⟩
+  rw [← ax100_split_germ N c vs K (pairJetRemainder A B C D) x (ax102_cutoff_extension_germ A B C D x K r hr hEq)]
+  exact ax79_local_split_limit N c vs K hK.1 x
+
+def jet2 (f : ℝ → ℝ) (x : ℝ) : ℝ := deriv (deriv f) x
+
+theorem ax103_first_mul (f g : ℝ → ℝ) (x : ℝ)
+    (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) :
+    deriv (fun t => f t*g t) x = deriv f x*g x+f x*deriv g x :=
+  (hf.hasDerivAt.mul hg.hasDerivAt).deriv
+
+theorem ax103_second_mul (f g : ℝ → ℝ) (x : ℝ)
+    (hf : ∀ t, DifferentiableAt ℝ f t) (hg : ∀ t, DifferentiableAt ℝ g t)
+    (hff : DifferentiableAt ℝ (deriv f) x) (hgg : DifferentiableAt ℝ (deriv g) x) :
+    jet2 (fun t => f t*g t) x = jet2 f x*g x+2*deriv f x*deriv g x+f x*jet2 g x := by
+  have H : deriv (fun t => f t*g t) = fun t => deriv f t*g t+f t*deriv g t :=
+    funext (fun t => ax103_first_mul f g t (hf t) (hg t))
+  unfold jet2
+  rw [H]
+  change deriv (deriv f * g + f * deriv g) x = _
+  rw [((hff.hasDerivAt.mul (hg x).hasDerivAt).add ((hf x).hasDerivAt.mul hgg.hasDerivAt)).deriv]
+  ring
+
+theorem ax103_first_add (f g : ℝ → ℝ) (x : ℝ)
+    (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) :
+    deriv (fun t => f t+g t) x = deriv f x+deriv g x :=
+  (hf.hasDerivAt.add hg.hasDerivAt).deriv
+
+theorem ax103_second_add (f g : ℝ → ℝ) (x : ℝ)
+    (hf : ∀ t, DifferentiableAt ℝ f t) (hg : ∀ t, DifferentiableAt ℝ g t)
+    (hff : DifferentiableAt ℝ (deriv f) x) (hgg : DifferentiableAt ℝ (deriv g) x) :
+    jet2 (fun t => f t+g t) x = jet2 f x+jet2 g x := by
+  have H : deriv (fun t => f t+g t) = fun t => deriv f t+deriv g t :=
+    funext (fun t => ax103_first_add f g t (hf t) (hg t))
+  unfold jet2
+  rw [H]
+  change deriv (deriv f + deriv g) x = _
+  exact (hff.hasDerivAt.add hgg.hasDerivAt).deriv
+
+-- Actual radial coordinate Klein-Gordon expression (potential includes curvature).
+
+def radialField (a V : ℝ → ℝ) (f : ℝ → ℝ → ℝ) (y r : ℝ) : ℝ :=
+  radialBox (a y) (deriv a y) r (deriv (fun t => f t r) y)
+    (jet2 (fun t => f t r) y) (deriv (f y) r) (jet2 (f y) r) + V y*f y r
+
+def radialGradient (a : ℝ → ℝ) (f g : ℝ → ℝ → ℝ) (y r : ℝ) : ℝ :=
+  (-(deriv (fun t => f t r) y)*deriv (fun t => g t r) y + deriv (f y) r*deriv (g y) r)/(a y)^2
+
+-- Separate regularity of the actual slices suffices for this coordinate identity.
+
+def SliceC2 (f : ℝ → ℝ → ℝ) : Prop :=
+  (∀ r t, DifferentiableAt ℝ (fun u => f u r) t) ∧
+  (∀ r t, DifferentiableAt ℝ (deriv (fun u => f u r)) t) ∧
+  (∀ y r, DifferentiableAt ℝ (f y) r) ∧
+  (∀ y r, DifferentiableAt ℝ (deriv (f y)) r)
+
+theorem ax103_field_product (a V : ℝ → ℝ) (f g : ℝ → ℝ → ℝ) (y r : ℝ)
+    (hf : SliceC2 f) (hg : SliceC2 g) :
+    radialField a V (fun t z => f t z*g t z) y r =
+      g y r*radialField a V f y r+f y r*radialField a (fun _ => 0) g y r+2*radialGradient a f g y r := by
+  unfold radialField radialGradient radialBox
+  rw [ax103_first_mul _ _ y (hf.1 r y) (hg.1 r y),
+    ax103_second_mul _ _ y (hf.1 r) (hg.1 r) (hf.2.1 r y) (hg.2.1 r y),
+    ax103_first_mul _ _ r (hf.2.2.1 y r) (hg.2.2.1 y r),
+    ax103_second_mul _ _ r (hf.2.2.1 y) (hg.2.2.1 y) (hf.2.2.2 y r) (hg.2.2.2 y r)]
+  ring
+
+theorem ax103_field_add (a V : ℝ → ℝ) (f g : ℝ → ℝ → ℝ) (y r : ℝ)
+    (hf : SliceC2 f) (hg : SliceC2 g) :
+    radialField a V (fun t z => f t z+g t z) y r = radialField a V f y r+radialField a V g y r := by
+  unfold radialField radialBox
+  rw [ax103_first_add _ _ y (hf.1 r y) (hg.1 r y),
+    ax103_second_add _ _ y (hf.1 r) (hg.1 r) (hf.2.1 r y) (hg.2.1 r y),
+    ax103_first_add _ _ r (hf.2.2.1 y r) (hg.2.2.1 y r),
+    ax103_second_add _ _ r (hf.2.2.1 y) (hg.2.2.1 y) (hf.2.2.2 y r) (hg.2.2.2 y r)]
+  ring
+
+-- Source is now defined by the actual coordinate field expression, rather
+-- than by an independently chosen scalar P on the ray.
+
+def fieldSource (a V L U s : ℝ → ℝ) (f : ℝ → ℝ → ℝ) (R : ℝ → ℝ) (m : ℕ) (t : ℝ) : ℝ :=
+  -radialField a V f t (R t)*(L t)^m/(2*s t*U t)
+
+theorem ax103_field_source_transport (a V L U s : ℝ → ℝ) (f : ℝ → ℝ → ℝ)
+    (R : ℝ → ℝ) (m : ℕ) (x y l u b : ℝ)
+    (hL : HasDerivAt L l y) (hU : HasDerivAt U u y)
+    (hF : Continuous (fieldSource a V L U s f R m)) (hn : L y≠0)
+    (hs : s y≠0) (hUn : U y≠0) (hc : s y*l=L y) (ht : 2*s y*u+(b-4)*U y=0) :
+    2*s y*deriv (recursionSolution L U (fieldSource a V L U s f R m) m x) y+
+      (b-4+2*(m:ℝ))*recursionSolution L U (fieldSource a V L U s f R m) m x y =
+      -radialField a V f y (R y) := by
+  exact ax102_inhomogeneous_transport L U _ m x y l u (s y) b _ hL hU hF hn hs hUn hc ht rfl
+
+-- Conformal conjugation of the coordinate expression, using actual second jets.
+
+theorem ax103_conformal_jet_algebra (A d dd q qt qtt qr qrr r : ℝ) (hA : A≠0) :
+    radialBox A d r (qt/A-q*d/A^2)
+      (qtt/A-2*qt*d/A^2-q*dd/A^2+2*q*d^2/A^3) (qr/A) (qrr/A)
+      -dd/A^3*(q/A) = (-qtt+qrr+2*qr/r)/A^3 := by
+  unfold radialBox
+  field_simp [hA]
+  all_goals ring
+
+-- Off-cone Hadamard recursion: P(V_n sigma^n) and logarithmic residual.
+-- The identities below are algebraic contractions of actual jets when supplied
+-- by radialField and radialGradient. No distributional boundary is asserted.
+
+theorem ax103_power_contraction (s b v dv P : ℝ) (n : ℕ) :
+    s*(P)+ (n:ℝ)*(2*dv+(b+2*(n:ℝ)-2)*v) =
+    s*P+ (n:ℝ)*(2*dv+(b-4+2*((n:ℝ)+1))*v) := by ring
+
+theorem ax103_log_coefficient (s b v dv P : ℝ) (n : ℕ) :
+    (2*dv+(b-2+4*(n:ℝ))*v)+s*P =
+    s*P+2*dv+(b-2+4*(n:ℝ))*v := by ring
+
+theorem ax103_next_source_normalization (P : ℝ) (n : ℕ) :
+    ((n:ℝ)+1)*(-P/((n:ℝ)+1)) = -P := by
+  have h : (n:ℝ)+1≠0 := by positivity
+  field_simp [h]
+
+theorem ax103_recursion_coefficient_cancel (P T : ℝ) (n : ℕ)
+    (h : T = -P/((n:ℝ)+1)) : P+((n:ℝ)+1)*T=0 := by
+  rw [h,ax103_next_source_normalization]
+  ring
+
+-- Finite telescoping of the logarithmic coefficients to arbitrary order.
+
+theorem ax103_finite_residual (P T : ℕ → ℝ) (s : ℝ) (N : ℕ)
+    (h : ∀ n, P n+T (n+1)=0) :
+    (∑ n ∈ Finset.range N, (P n*s^n+T (n+1)*s^n))=0 := by
+  apply Finset.sum_eq_zero
+  intro n _hn
+  calc
+    _ = (P n+T (n+1))*s^n := by ring
+    _ = 0 := by rw [h n,zero_mul]
+
+theorem ax103_finite_log_tail (P T : ℕ → ℝ) (s : ℝ) (N : ℕ)
+    (h : ∀ n, P n+T (n+1)=0) :
+    (∑ n ∈ Finset.range N, (P n*s^n+T (n+1)*s^n))+P N*s^N=P N*s^N := by
+  rw [ax103_finite_residual P T s N h,zero_add]
+
+theorem ax104_power_first (f : ℝ → ℝ) (x : ℝ) (n : ℕ)
+    (hf : DifferentiableAt ℝ f x) :
+    deriv (fun t => f t^n) x = (n:ℝ)*f x^(n-1)*deriv f x := by
+  exact (hf.hasDerivAt.pow n).deriv
+
+theorem ax104_power_second_succ (f : ℝ → ℝ) (x : ℝ) (n : ℕ)
+    (hf : ∀ t, DifferentiableAt ℝ f t) (hff : DifferentiableAt ℝ (deriv f) x) :
+    jet2 (fun t => f t^(n+2)) x =
+      ((n:ℝ)+2)*(((n:ℝ)+1)*f x^n*(deriv f x)^2+f x^(n+1)*jet2 f x) := by
+  have he : deriv (fun t => f t^(n+2)) = fun t => ((n:ℝ)+2)*f t^(n+1)*deriv f t := by
+    funext t
+    rw [ax104_power_first f t (n+2) (hf t)]
+    have hn : n+2-1=n+1 := by omega
+    rw [hn]
+    push_cast
+    rfl
+  have H := (((hf x).hasDerivAt.pow (n+1)).const_mul ((n:ℝ)+2)).mul hff.hasDerivAt
+  unfold jet2
+  rw [he]
+  change deriv ((fun y => ((n:ℝ)+2)*(f^(n+1)) y) * deriv f) x = _
+  rw [H.deriv]
+  simp only [Pi.pow_apply,Nat.cast_add,Nat.cast_one,Nat.add_sub_cancel]
+  ring
+
+-- The following identities use the actual coordinate box formula.
+
+theorem ax104_box_chain (A d r fy fyy fr frr p p2 : ℝ) :
+    radialBox A d r (p*fy) (p2*fy^2+p*fyy) (p*fr) (p2*fr^2+p*frr) =
+      p*radialBox A d r fy fyy fr frr + p2*(-fy^2+fr^2)/A^2 := by
+  unfold radialBox
+  ring
+
+theorem ax104_chain_eikonal (A d r fy fyy fr frr s p p2 : ℝ)
+    (h : (-fy^2+fr^2)/A^2=2*s) :
+    radialBox A d r (p*fy) (p2*fy^2+p*fyy) (p*fr) (p2*fr^2+p*frr) =
+      p*radialBox A d r fy fyy fr frr+2*s*p2 := by
+  rw [ax104_box_chain,mul_div_assoc,h]
+  ring
+
+theorem ax104_inverse_chain (A d r fy fyy fr frr s : ℝ)
+    (hs : s≠0) (h : (-fy^2+fr^2)/A^2=2*s) :
+    radialBox A d r (-fy/s^2) (2*fy^2/s^3-fyy/s^2) (-fr/s^2) (2*fr^2/s^3-frr/s^2) =
+      (4-radialBox A d r fy fyy fr frr)/s^2 := by
+  have h1 (v : ℝ) : -v/s^2=(-1/s^2)*v := by ring
+  have h2 (v w : ℝ) : 2*v^2/s^3-w/s^2=(2/s^3)*v^2+(-1/s^2)*w := by ring
+  rw [h1 fy,h2 fy fyy,h1 fr,h2 fr frr,ax104_chain_eikonal A d r fy fyy fr frr s (-1/s^2) (2/s^3) h]
+  generalize radialBox A d r fy fyy fr frr=B
+  field_simp [hs]
+  ring
+
+theorem ax104_log_chain (A d r fy fyy fr frr s : ℝ)
+    (hs : s≠0) (h : (-fy^2+fr^2)/A^2=2*s) :
+    radialBox A d r (fy/s) (fyy/s-fy^2/s^2) (fr/s) (frr/s-fr^2/s^2) =
+      (radialBox A d r fy fyy fr frr-2)/s := by
+  have h1 (v : ℝ) : v/s=(1/s)*v := by ring
+  have h2 (v w : ℝ) : w/s-v^2/s^2=(-1/s^2)*v^2+(1/s)*w := by ring
+  rw [h1 fy,h2 fy fyy,h1 fr,h2 fr frr,ax104_chain_eikonal A d r fy fyy fr frr s (1/s) (-1/s^2) h]
+  generalize radialBox A d r fy fyy fr frr=B
+  field_simp [hs]
+  ring
+
+-- Hadamard pole and logarithmic product formulae, with independent contractions.
+
+def poleResidual (s b U PU D : ℝ) := PU/s+(4*U-b*U-2*D)/s^2
+
+def logResidual (s b V PV D : ℝ) := PV*Real.log |s|+((b-2)*V+2*D)/s
+
+theorem ax104_pole_transport_cancels (s b U PU D : ℝ)
+    (h : 2*D+(b-4)*U=0) : poleResidual s b U PU D=PU/s := by
+  unfold poleResidual
+  have hz : 4*U-b*U-2*D=0 := by linarith
+  rw [hz,zero_div,add_zero]
+
+theorem ax104_log_transport_cancels (s b V PV D PU : ℝ) (_hs : s≠0)
+    (h : 2*D+(b-2)*V = -PU) :
+    PU/s+logResidual s b V PV D=PV*Real.log |s| := by
+  unfold logResidual
+  rw [add_comm ((b-2)*V) (2*D),h]
+  rw [neg_div]
+  ring
+
+theorem ax104_parametrix_residual (s b U PU DU V PV DV : ℝ) (hs : s≠0)
+    (hU : 2*DU+(b-4)*U=0) (hV : 2*DV+(b-2)*V= -PU) :
+    poleResidual s b U PU DU+logResidual s b V PV DV=PV*Real.log |s| := by
+  rw [ax104_pole_transport_cancels _ _ _ _ _ hU]
+  exact ax104_log_transport_cancels _ _ _ _ _ _ hs hV
+
+-- For coefficient V_(n+1), the transport operator includes the integer factor.
+
+def coeffTransport (b v D : ℝ) (n : ℕ) := 2*D+(b+2*(n:ℝ))*v
+
+theorem ax104_coeff_recurrence (b v D P : ℝ) (n : ℕ)
+    (h : coeffTransport b v D n = -P/((n:ℝ)+1)) :
+    P+((n:ℝ)+1)*coeffTransport b v D n=0 := by
+  exact ax103_recursion_coefficient_cancel P _ n h
+
+theorem ax104_finite_telescoping (P T : ℕ → ℝ) (s : ℝ) (N : ℕ)
+    (h : ∀ n, P n+((n:ℝ)+1)*T n=0) :
+    (∑ n ∈ Finset.range N, (P n*s^n+((n:ℝ)+1)*T n*s^n))+P N*s^N=P N*s^N := by
+  have hz : (∑ n ∈ Finset.range N, (P n*s^n+((n:ℝ)+1)*T n*s^n))=0 := by
+    apply Finset.sum_eq_zero
+    intro n _
+    calc
+      _ = (P n+((n:ℝ)+1)*T n)*s^n := by ring
+      _ = 0 := by rw [h n,zero_mul]
+  rw [hz,zero_add]
+
+-- Uniqueness of the transported coefficient on a connected open interval.
+-- The integrating-factor derivative is derived, not assumed.
+
+def inverseWeight (L U : ℝ) (m : ℕ) := L^m/U
+
+theorem ax104_inverse_weight_derivative (L U : ℝ → ℝ) (m : ℕ) (y l u : ℝ)
+    (hL : HasDerivAt L l y) (hU : HasDerivAt U u y) (hn : U y≠0) :
+    HasDerivAt (fun z => inverseWeight (L z) (U z) m)
+      (((m:ℝ)*L y^(m-1)*l*U y-L y^m*u)/(U y)^2) y := by
+  have H := (hL.pow m).div hU hn
+  change HasDerivAt (L^m / U) _ y
+  exact H
+
+theorem ax104_inverse_weight_rate (L U l u s b : ℝ) (m : ℕ)
+    (hL : L≠0) (hU : U≠0) (hc : s*l=L) (ht : 2*s*u+(b-4)*U=0) :
+    2*s*(((m:ℝ)*L^(m-1)*l*U-L^m*u)/U^2) = (b-4+2*(m:ℝ))*inverseWeight L U m := by
+  have hp := ax102_power_log L m hL
+  unfold inverseWeight
+  field_simp [hU]
+  linear_combination 2*U*(m:ℝ)*L^(m-1)*hc - L^m*ht + 2*U*hp
+
+theorem ax104_homogeneous_weighted_derivative (L U W : ℝ → ℝ) (m : ℕ) (y l u w s b : ℝ)
+    (hL : HasDerivAt L l y) (hU : HasDerivAt U u y) (hW : HasDerivAt W w y)
+    (hnL : L y≠0) (hnU : U y≠0) (hs : s≠0)
+    (hc : s*l=L y) (ht : 2*s*u+(b-4)*U y=0)
+    (hw : 2*s*w+(b-4+2*(m:ℝ))*W y=0) :
+    HasDerivAt (fun z => inverseWeight (L z) (U z) m*W z) 0 y := by
+  let R := ((m:ℝ)*L y^(m-1)*l*U y-L y^m*u)/(U y)^2
+  let I := inverseWeight (L y) (U y) m
+  have hr : 2*s*R=(b-4+2*(m:ℝ))*I := ax104_inverse_weight_rate _ _ _ _ _ _ _ hnL hnU hc ht
+  have H := (ax104_inverse_weight_derivative L U m y l u hL hU hnU).mul hW
+  apply H.congr_deriv
+  change R*W y+I*w=0
+  have hz : 2*s*(R*W y+I*w)=0 := by
+    linear_combination W y*hr+I*hw
+  exact (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hs)
+
+theorem ax104_transport_difference (s b v w dv dw P : ℝ) (m : ℕ)
+    (hv : 2*s*dv+(b-4+2*(m:ℝ))*v=P)
+    (hw : 2*s*dw+(b-4+2*(m:ℝ))*w=P) :
+    2*s*(dv-dw)+(b-4+2*(m:ℝ))*(v-w)=0 := by
+  linear_combination hv-hw
+
+theorem ax104_inverse_weight_ne (L U : ℝ) (m : ℕ) (hL : L≠0) (hU : U≠0) :
+    inverseWeight L U m≠0 := div_ne_zero (pow_ne_zero m hL) hU
+
+theorem ax104_weighted_unique (L U W : ℝ → ℝ) (m : ℕ) (D : Set ℝ)
+    (ho : IsOpen D) (hc : IsPreconnected D) (x y : ℝ) (hx : x∈D) (hy : y∈D)
+    (hL : L y≠0) (hU : U y≠0) (h0 : W x=0)
+    (hd : ∀ t∈D, HasDerivAt (fun z => inverseWeight (L z) (U z) m*W z) 0 t) : W y=0 := by
+  have he := ho.is_const_of_deriv_eq_zero hc
+    (fun t ht => (hd t ht).differentiableAt.differentiableWithinAt)
+    (fun t ht => (hd t ht).deriv) hy hx
+  change inverseWeight (L y) (U y) m*W y=inverseWeight (L x) (U x) m*W x at he
+  rw [h0,mul_zero] at he
+  exact (mul_eq_zero.mp he).resolve_left (ax104_inverse_weight_ne _ _ _ hL hU)
+
+-- Distributional subtraction: a genuinely established smooth remainder is
+-- unique as a density (not merely as a formal jet).
+
+theorem ax104_remainder_unique (W H : TemperedDistribution avPairSpace ℂ)
+    (K J : avPairSpace → ℂ) (hK : Function.HasTemperateGrowth K) (hJ : Function.HasTemperateGrowth J)
+    (hk : SmoothDifference W H K) (hj : SmoothDifference W H J) : K=J := by
+  have hz : (fun x => K x-J x) = 0 := by
+    apply ax88_continuous_test_unique _ (hK.1.continuous.sub hJ.1.continuous)
+    intro g hg hc
+    let G := realTest g hg hc
+    have hG : ∀ y, G y = (g y : ℂ) := fun _ => rfl
+    have hcG : HasCompactSupport (G : avPairSpace → ℂ) := by
+      apply HasCompactSupport.of_support_subset_isCompact hc
+      intro y hy
+      apply subset_closure
+      intro hz
+      exact hy (by rw [hG,hz]; simp)
+    have he := (hk G hcG).symm.trans (hj G hcG)
+    have h1 := (G.continuous.mul hK.1.continuous).integrable_of_hasCompactSupport hcG.mul_right (μ:=volume)
+    have h2 := (G.continuous.mul hJ.1.continuous).integrable_of_hasCompactSupport hcG.mul_right (μ:=volume)
+    calc
+      _ = ∫ x, (G x*K x-G x*J x) := by
+        apply integral_congr_ae
+        exact Filter.Eventually.of_forall (fun x => by change (g x:ℂ)*(K x-J x)=G x*K x-G x*J x; rw [hG]; ring)
+      _ = 0 := by
+        change (∫ x, (⇑G * K) x - (⇑G * J) x) = 0
+        rw [integral_sub h1 h2]
+        exact sub_eq_zero.mpr he
+  funext x
+  exact sub_eq_zero.mp (congrFun hz x)
+
+theorem ax104_unique_split (W H : TemperedDistribution avPairSpace ℂ)
+    (K J : avPairSpace → ℂ) (hK : Function.HasTemperateGrowth K) (hJ : Function.HasTemperateGrowth J)
+    (hk : SmoothDifference W H K) (hj : SmoothDifference W H J)
+    (N : ℕ) (c : ℕ → avSpaceTime → ℂ) (vs : ℕ → List avPairSpace) (x : avSpaceTime) :
+    ax79LocalSplit N c vs K x=ax79LocalSplit N c vs J x := by
+  rw [ax104_remainder_unique W H K J hK hJ hk hj]
+
+-- A smooth multiplier identity gives the exact distributional difference;
+-- the identity is stronger than equality away from the null cone.
+
+theorem ax104_geometric_multiplier_identification (g : avSpaceTime → ℂ) (K M : avPairSpace → ℂ)
+    (h : ∀ q, M q=avPairWeight g q-pairDenominator q*K q) :
+    TemperedDistribution.smulLeftCLM ℂ M (avPairVacuum 0)=geometricSubtraction (avPairWeight g) K := by
+  unfold geometricSubtraction
+  rw [show M=(fun q => avPairWeight g q-pairDenominator q*K q) from funext h]
+
+-- Exact factorization on the actual shooting tube.  The divided difference
+-- comes from the proved integral identity, not a Taylor approximation.
+
+def radiusSlope (a : ℝ → ℝ) (x y e : ℝ) : ℝ := momentSlope a (fun _ => 1) 1 x y 0 e
+
+theorem ax104_radius_difference (a : ℝ → ℝ) (ha : Continuous a) (x y e M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) (he : |e|<energyRadius M) :
+    radialEndpoint a x y e-(y-x)=e*radiusSlope a x y e := by
+  have hz : |(0:ℝ)|<energyRadius M := by simpa using ax97_energyRadius_pos M
+  have H := ax97_moment_difference a (fun _ => 1) ha continuous_const 1 x y 0 e M hm hz he
+  change radialEndpoint a x y e-radialEndpoint a x y 0=(e-0)*radiusSlope a x y e at H
+  simpa only [ax97_radialEndpoint_null,sub_zero] using H
+
+theorem ax104_radiusSlope_continuous (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ) :
+    Continuous (radiusSlope a x y) := ax97_momentSlope_continuous a _ ha continuous_const 1 x y 0
+
+theorem ax104_radiusSlope_zero (a : ℝ → ℝ) (x y : ℝ) : radiusSlope a x y 0=affineLength a x y 0/2 := by
+  unfold radiusSlope
+  rw [ax97_momentSlope_diag a (fun _ => 1) 0 x y 0]
+  have hf : (fun t : ℝ => (1:ℝ)*(a t)^2)=(fun t => (a t)^2) := by funext t; simp
+  rw [hf]
+  have H := ax97_radialJac_null a x y
+  unfold radialJac at H
+  norm_num only [Nat.zero_add, Nat.cast_one]
+  linarith only [H]
+
+-- Second divided difference has an everywhere continuous integral kernel.
+
+def secondRadiusKernel (a : ℝ → ℝ) (e t : ℝ) : ℝ :=
+  (a t)^4*(safeQ a e t+2)/(2*safeQ a e t*(1+safeQ a e t)^2)
+
+def secondRadiusSlope (a : ℝ → ℝ) (x y e : ℝ) : ℝ := ∫ t in x..y, secondRadiusKernel a e t
+
+theorem ax104_second_kernel_joint (a : ℝ → ℝ) (ha : Continuous a) :
+    Continuous (fun z : ℝ × ℝ => secondRadiusKernel a z.1 z.2) := by
+  have hq := ax97_safeQ_joint a ha
+  unfold secondRadiusKernel
+  exact (((ha.comp continuous_snd).pow 4).mul (hq.add continuous_const)).div
+    ((continuous_const.mul hq).mul ((continuous_const.add hq).pow 2))
+    (fun z => ne_of_gt (mul_pos (mul_pos (by norm_num) (ax97_safeQ_pos a z.1 z.2))
+      (sq_pos_of_pos (add_pos (by norm_num) (ax97_safeQ_pos a z.1 z.2)))))
+
+theorem ax104_second_kernel_continuous (a : ℝ → ℝ) (ha : Continuous a) (e : ℝ) :
+    Continuous (secondRadiusKernel a e) :=
+  (ax104_second_kernel_joint a ha).comp (continuous_const.prodMk continuous_id)
+
+theorem ax104_secondSlope_continuous (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ) :
+    Continuous (secondRadiusSlope a x y) := by
+  unfold secondRadiusSlope
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ := volume) _ x y
+  exact ax104_second_kernel_joint a ha
+
+theorem ax104_second_point (A q e : ℝ) (hq : 0<q) (h : q^2=1-e*A^2) :
+    A^2/(q*(q+1))-A^2/2=e*(A^4*(q+2)/(2*q*(1+q)^2)) := by
+  have hq1 : q+1≠0 := by linarith
+  have h1q : 1+q≠0 := by linarith
+  calc
+    _ = A^2*(1-q^2)*(q+2)/(2*q*(1+q)^2) := by
+      field_simp [ne_of_gt hq,hq1,h1q]
+      ring
+    _ = _ := by rw [show 1-q^2=e*A^2 by linarith]; ring
+
+theorem ax104_second_moment_point (a : ℝ → ℝ) (e t M : ℝ) (hb : |a t|≤M)
+    (he : |e|<energyRadius M) :
+    momentDiff a (fun _ => 1) 1 0 e t-momentDiff a (fun _ => 1) 1 0 0 t = e*secondRadiusKernel a e t := by
+  unfold momentDiff secondRadiusKernel
+  simp only [ax97_safeQ_zero_energy,powerDiff,pow_zero,mul_zero,add_zero,one_mul,mul_one,inv_one]
+  have H := ax104_second_point (a t) (safeQ a e t) e (ax97_safeQ_pos a e t) (ax97_safeQ_exact_sq a e t M hb he)
+  convert H using 1
+  ring
+
+theorem ax104_second_radius_difference (a : ℝ → ℝ) (ha : Continuous a) (x y e M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) (he : |e|<energyRadius M) :
+    radiusSlope a x y e-radiusSlope a x y 0=e*secondRadiusSlope a x y e := by
+  unfold radiusSlope momentSlope secondRadiusSlope
+  rw [← intervalIntegral.integral_sub
+    ((ax97_momentDiff_continuous a _ ha continuous_const 1 0 e).intervalIntegrable x y)
+    ((ax97_momentDiff_continuous a _ ha continuous_const 1 0 0).intervalIntegrable x y),← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_congr
+  intro t ht
+  exact ax104_second_moment_point a e t M (hm t ht) he
+
+theorem ax104_radiusSlope_derivative_zero (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (radiusSlope a x y) (secondRadiusSlope a x y 0) 0 := by
+  apply hasDerivAt_iff_tendsto_slope.mpr
+  have ht : Tendsto (secondRadiusSlope a x y) (𝓝[≠] (0:ℝ)) (𝓝 (secondRadiusSlope a x y 0)) :=
+    (ax104_secondSlope_continuous a ha x y).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+  apply ht.congr'
+  have hnear : ∀ᶠ e in 𝓝 (0:ℝ), |e|<energyRadius M :=
+    continuous_abs.continuousAt.eventually_lt continuousAt_const (by simpa using ax97_energyRadius_pos M)
+  filter_upwards [self_mem_nhdsWithin,hnear.filter_mono nhdsWithin_le_nhds] with e hne he
+  have hn : e≠0 := hne
+  rw [slope_fun_def_field]
+  change secondRadiusSlope a x y e = (radiusSlope a x y e-radiusSlope a x y 0)/(e-0)
+  rw [ax104_second_radius_difference a ha x y e M hm he,sub_zero]
+  field_simp [hn]
+
+theorem ax104_secondSlope_zero (a : ℝ → ℝ) (x y : ℝ) :
+    secondRadiusSlope a x y 0=3/8*primitive (fun t => (a t)^4) x y := by
+  unfold secondRadiusSlope primitive
+  rw [← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_congr
+  intro t _
+  unfold secondRadiusKernel
+  rw [ax97_safeQ_zero_energy]
+  ring
+
+def flatFactor (a : ℝ → ℝ) (x y e : ℝ) : ℝ := radiusSlope a x y e*(radialEndpoint a x y e+(y-x))
+
+theorem ax104_flat_factorization (a : ℝ → ℝ) (ha : Continuous a) (x y e M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) (he : |e|<energyRadius M) :
+    (radialEndpoint a x y e)^2-(y-x)^2=e*flatFactor a x y e := by
+  unfold flatFactor
+  rw [← mul_assoc,← ax104_radius_difference a ha x y e M hm he]
+  ring
+
+theorem ax104_flatFactor_zero (a : ℝ → ℝ) (x y : ℝ) :
+    flatFactor a x y 0=affineLength a x y 0*(y-x) := by
+  unfold flatFactor
+  rw [ax104_radiusSlope_zero,ax97_radialEndpoint_null]
+  ring
+
+theorem ax104_flatFactor_derivative_zero (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    HasDerivAt (flatFactor a x y)
+      (secondRadiusSlope a x y 0*(radialEndpoint a x y 0+(y-x))+radiusSlope a x y 0*radialJac a x y 0) 0 := by
+  have hz : |(0:ℝ)|<energyRadius M := by simpa using ax97_energyRadius_pos M
+  exact (ax104_radiusSlope_derivative_zero a ha x y M hm).mul
+    ((ax97_radialEndpoint_derivative a ha x y 0 M hm hz).add_const (y-x))
+
+-- Actual ray amplitude at the null energy; positivity fixes the square-root sign.
+
+theorem ax104_rayU_zero (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ) (hxy : x<y)
+    (hp : ∀ t∈Icc x y, 0<a t) :
+    rayU a 0 x y=affineLength a x y 0/(a x*a y*(y-x)) := by
+  have hn : ∀ t∈Icc x y, a t≠0 := fun t ht => ne_of_gt (hp t ht)
+  have hx := hn x ⟨le_rfl,hxy.le⟩
+  have hy := hn y ⟨hxy.le,le_rfl⟩
+  have hL := ax97_affineLength_pos a ha x y 0 hxy hn
+  have hdt := sub_pos.mpr hxy
+  unfold rayU rayDelta
+  rw [ax97_radialJac_null,ax97_safeQ_zero_energy,ax97_safeQ_zero_energy,ax97_radialEndpoint_null,
+    ax97_vanVleck_null _ _ _ _ (ne_of_gt hL) hx hy (ne_of_gt hdt)]
+  exact Real.sqrt_sq (div_nonneg hL.le (mul_nonneg (mul_nonneg (hp x ⟨le_rfl,hxy.le⟩).le (hp y ⟨hxy.le,le_rfl⟩).le) hdt.le))
+
+def poleNumerator (a : ℝ → ℝ) (x y e : ℝ) : ℝ :=
+  (affineLength a x y e)^2-a x*a y*rayU a e x y*flatFactor a x y e
+
+def poleDenominator (a : ℝ → ℝ) (x y e : ℝ) : ℝ :=
+  a x*a y*flatFactor a x y e*(affineLength a x y e)^2
+
+theorem ax104_poleNumerator_zero (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ) (hxy : x<y)
+    (hp : ∀ t∈Icc x y, 0<a t) : poleNumerator a x y 0=0 := by
+  unfold poleNumerator
+  rw [ax104_rayU_zero a ha x y hxy hp,ax104_flatFactor_zero]
+  field_simp [ne_of_gt (hp x ⟨le_rfl,hxy.le⟩),ne_of_gt (hp y ⟨hxy.le,le_rfl⟩),ne_of_gt (sub_pos.mpr hxy)]
+  ring
+
+theorem ax104_poleDenominator_zero_energy_ne (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ) (hxy : x<y)
+    (hp : ∀ t∈Icc x y, 0<a t) : poleDenominator a x y 0≠0 := by
+  have hL := ax97_affineLength_pos a ha x y 0 hxy (fun t ht => ne_of_gt (hp t ht))
+  unfold poleDenominator
+  rw [ax104_flatFactor_zero]
+  exact mul_ne_zero (mul_ne_zero (mul_ne_zero (ne_of_gt (hp x ⟨le_rfl,hxy.le⟩)) (ne_of_gt (hp y ⟨hxy.le,le_rfl⟩)))
+    (mul_ne_zero (ne_of_gt hL) (ne_of_gt (sub_pos.mpr hxy)))) (pow_ne_zero 2 (ne_of_gt hL))
+
+-- The exact conformal pole minus the actual geometric pole, on the punctured ray.
+
+def rayPoleDifference (a : ℝ → ℝ) (x y e : ℝ) : ℝ :=
+  1/(a x*a y*((radialEndpoint a x y e)^2-(y-x)^2))-rayU a e x y/(2*shootingSigma a x y e)
+
+theorem ax104_rayPole_factor (a : ℝ → ℝ) (ha : Continuous a) (x y e M : ℝ)
+    (hm : ∀ t∈uIcc x y, |a t|≤M) (he : |e|<energyRadius M)
+    (he0 : e≠0) (hx : a x≠0) (hy : a y≠0) (hf : flatFactor a x y e≠0)
+    (hL : affineLength a x y e≠0) :
+    rayPoleDifference a x y e=(poleNumerator a x y e/e)/poleDenominator a x y e := by
+  unfold rayPoleDifference poleNumerator poleDenominator shootingSigma
+  rw [ax104_flat_factorization a ha x y e M hm he]
+  field_simp [he0,hx,hy,hf,hL]
+
+-- Finite limit on each fixed pair of distinct time endpoints.  Regularity of
+-- the quotient jointly in all pair variables at coincidence is a separate goal.
+
+theorem ax104_rayPole_limit_of_derivative (a : ℝ → ℝ) (ha : Continuous a) (x y M d : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) (hm : ∀ t∈uIcc x y, |a t|≤M)
+    (hN : HasDerivAt (poleNumerator a x y) d 0) :
+    Tendsto (rayPoleDifference a x y) (𝓝[≠] (0:ℝ)) (𝓝 (d/poleDenominator a x y 0)) := by
+  have hz : |(0:ℝ)|<energyRadius M := by simpa using ax97_energyRadius_pos M
+  have hL := ax97_affineLength_derivative a ha x y 0 M hm hz
+  have hF := ax104_flatFactor_derivative_zero a ha x y M hm
+  have hL0 : affineLength a x y 0≠0 := ne_of_gt (ax97_affineLength_pos a ha x y 0 hxy (fun t ht => ne_of_gt (hp t ht)))
+  have hF0 : flatFactor a x y 0≠0 := by rw [ax104_flatFactor_zero]; exact mul_ne_zero hL0 (ne_of_gt (sub_pos.mpr hxy))
+  have hD : ContinuousAt (poleDenominator a x y) 0 := by
+    unfold poleDenominator
+    exact (continuousAt_const.mul hF.continuousAt).mul (hL.continuousAt.pow 2)
+  have hS := hasDerivAt_iff_tendsto_slope.mp hN
+  have hT := hS.div (hD.tendsto.mono_left nhdsWithin_le_nhds) (ax104_poleDenominator_zero_energy_ne a ha x y hxy hp)
+  apply hT.congr'
+  have hnear : ∀ᶠ e in 𝓝 (0:ℝ), |e|<energyRadius M := continuous_abs.continuousAt.eventually_lt continuousAt_const hz
+  filter_upwards [self_mem_nhdsWithin,hnear.filter_mono nhdsWithin_le_nhds,
+    (hL.continuousAt.eventually_ne hL0).filter_mono nhdsWithin_le_nhds,
+    (hF.continuousAt.eventually_ne hF0).filter_mono nhdsWithin_le_nhds] with e he0 he hLe hFe
+  have hn : e≠0 := he0
+  rw [ax104_rayPole_factor a ha x y e M hm he hn (ne_of_gt (hp x ⟨le_rfl,hxy.le⟩)) (ne_of_gt (hp y ⟨hxy.le,le_rfl⟩)) hFe hLe,
+    slope_fun_def_field,ax104_poleNumerator_zero a ha x y hxy hp]
+  simp only [sub_zero]
+  rfl
+
+theorem ax104_rayDelta_energy_differentiable (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    DifferentiableAt ℝ (fun e => rayDelta a e x y) 0 := by
+  have hz : |(0:ℝ)|<energyRadius M := by simpa using ax97_energyRadius_pos M
+  have hx : x∈uIcc x y := by rw [uIcc_of_le hxy.le]; exact ⟨le_rfl,hxy.le⟩
+  have hy : y∈uIcc x y := by rw [uIcc_of_le hxy.le]; exact ⟨hxy.le,le_rfl⟩
+  have hL := (ax97_affineLength_derivative a ha x y 0 M hm hz).differentiableAt
+  have hR := (ax97_radialEndpoint_derivative a ha x y 0 M hm hz).differentiableAt
+  have hJ : DifferentiableAt ℝ (radialJac a x y) 0 := by
+    unfold radialJac
+    exact ((ax97_moment_derivative a (fun t => (a t)^2) ha (ha.pow 2) 2 x y 0 M hm hz).div_const 2).differentiableAt
+  have hqx := (ax100_root_moving_energy a (fun t => t) x 0 1 M (hm x hx) hz (hasDerivAt_id 0)).differentiableAt
+  have hqy := (ax100_root_moving_energy a (fun t => t) y 0 1 M (hm y hy) hz (hasDerivAt_id 0)).differentiableAt
+  have hj := ne_of_gt (ax97_radialJac_pos a ha x y 0 hxy (fun t ht => ne_of_gt (hp t ht)))
+  have hr : radialEndpoint a x y 0≠0 := by rw [ax97_radialEndpoint_null]; exact ne_of_gt (sub_pos.mpr hxy)
+  have ha0 := ne_of_gt (hp x ⟨le_rfl,hxy.le⟩)
+  have hb0 := ne_of_gt (hp y ⟨hxy.le,le_rfl⟩)
+  unfold rayDelta vanVleckCandidate
+  have hc : DifferentiableAt ℝ (fun _ : ℝ => (2:ℝ)) 0 := (hasDerivAt_const (0:ℝ) (2:ℝ)).differentiableAt
+  have hden := (((((hc.mul hqx).mul hqy).mul hJ).mul_const ((a x)^2)).mul_const ((a y)^2)).mul (hR.pow 2)
+  apply (hL.pow 3).div hden
+  simp [ax97_safeQ_zero_energy,hj,hr,ha0,hb0]
+
+theorem ax104_rayU_energy_differentiable (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    DifferentiableAt ℝ (fun e => rayU a e x y) 0 := by
+  unfold rayU
+  exact ((ax104_rayDelta_energy_differentiable a ha x y M hxy hp hm).hasDerivAt.sqrt
+    (ne_of_gt (ax102_ray_delta_positive a ha 0 x y hxy (fun t ht => ne_of_gt (hp t ht))))).differentiableAt
+
+theorem ax104_poleNumerator_differentiable (a : ℝ → ℝ) (ha : Continuous a) (x y M : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) (hm : ∀ t∈uIcc x y, |a t|≤M) :
+    DifferentiableAt ℝ (poleNumerator a x y) 0 := by
+  have hz : |(0:ℝ)|<energyRadius M := by simpa using ax97_energyRadius_pos M
+  have hL := (ax97_affineLength_derivative a ha x y 0 M hm hz).differentiableAt
+  have hU := ax104_rayU_energy_differentiable a ha x y M hxy hp hm
+  have hF := (ax104_flatFactor_derivative_zero a ha x y M hm).differentiableAt
+  unfold poleNumerator
+  exact (hL.pow 2).sub ((hU.const_mul (a x*a y)).mul hF)
+
+theorem ax104_actual_rayPole_limit (a : ℝ → ℝ) (ha : Continuous a) (x y : ℝ)
+    (hxy : x<y) (hp : ∀ t∈Icc x y, 0<a t) :
+    Tendsto (rayPoleDifference a x y) (𝓝[≠] (0:ℝ))
+      (𝓝 (deriv (poleNumerator a x y) 0/poleDenominator a x y 0)) := by
+  obtain ⟨M,_hM,hm⟩ := ax97_scale_compact_bound a ha x y
+  exact ax104_rayPole_limit_of_derivative a ha x y M _ hxy hp hm
+    (ax104_poleNumerator_differentiable a ha x y M hxy hp hm).hasDerivAt
+
+-- Transfer the punctured limit to the actual mixed coordinate Hessian.
+
+theorem ax104_actual_geometry_pole_factor {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
+    (e x y : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) :
+    1/(a x*a y*((radialEndpoint a x y e)^2-(y-x)^2))-
+      Real.sqrt (-actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4))/
+      (2*familySigma S (x,y,radialEndpoint a x y e))=rayPoleDifference a x y e := by
+  rw [ax102_ray_U_actual S ha hm hn e x y he hz,ax102_actual_ray_sigma S ha hm hn e x y he hz]
+  all_goals rfl
+
+theorem ax104_actual_geometry_pole_limit {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
+    (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hp : ∀ u∈Icc lo hi, 0<a u)
+    (x y : ℝ) (hz : (x,y,y-x)∈shotTube a lo hi M) :
+    Tendsto (fun e => 1/(a x*a y*((radialEndpoint a x y e)^2-(y-x)^2))-
+      Real.sqrt (-actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4))/
+      (2*familySigma S (x,y,radialEndpoint a x y e))) (𝓝[≠] (0:ℝ))
+      (𝓝 (deriv (poleNumerator a x y) 0/poleDenominator a x y 0)) := by
+  have hxy : x<y := hz.2.1
+  have hpos : ∀ t∈Icc x y, 0<a t := fun t ht => hp t ⟨hz.1.le.trans ht.1,ht.2.trans hz.2.2.1.le⟩
+  have hn : ∀ t∈Icc lo hi, a t≠0 := fun t ht => ne_of_gt (hp t ht)
+  apply (ax104_actual_rayPole_limit a ha x y hxy hpos).congr'
+  have hz0 : (x,y,radialEndpoint a x y 0)∈shotTube a lo hi M := by
+    rw [ax97_radialEndpoint_null]
+    exact hz
+  have hc : ContinuousAt (fun e : ℝ => (x,y,radialEndpoint a x y e)) 0 :=
+    (continuousAt_const : ContinuousAt (fun _ : ℝ => x) 0).prodMk
+      ((continuousAt_const : ContinuousAt (fun _ : ℝ => y) 0).prodMk (ax97_radialEndpoint_continuous a ha x y).continuousAt)
+  have hnear : ∀ᶠ e in 𝓝 (0:ℝ), (x,y,radialEndpoint a x y e)∈shotTube a lo hi M :=
+    hc.tendsto.eventually ((ax97_shotTube_open a ha lo hi M).mem_nhds hz0)
+  have he : ∀ᶠ e in 𝓝 (0:ℝ), |e|<energyRadius M :=
+    continuous_abs.continuousAt.eventually_lt continuousAt_const (by simpa using ax97_energyRadius_pos M)
+  filter_upwards [hnear.filter_mono nhdsWithin_le_nhds,he.filter_mono nhdsWithin_le_nhds] with e h1 h2
+  exact (ax104_actual_geometry_pole_factor S ha hm hn e x y h2 h1).symm
+
+end
+end EBPTransportA12
+
+/-! A12: nonnegative Riccati remainder. This includes sub-conformal
+massless scalar coupling and does not assume periodicity of the state. -/
+section SubconformalA12
+open Set Filter
+open scoped Topology
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA12FluxDensity (b r : ℝ → ℝ) (u v : ℝ → ℂ) (E t : ℝ) : ℝ :=
+  qarA8FluxDensity b u v E t+r t*((u t).re^2+(u t).im^2)
+
+theorem qar_a12_flux_derivative (q b r : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ)
+    (hb : ∀ t, HasDerivAt b (-(q t)-b t^2-r t) t)
+    (hu : SAP.HillComplexSolution q E u v) (t : ℝ) :
+    HasDerivAt (qarA8Flux b u v) (qarA12FluxDensity b r u v E t) t := by
+  have hr := hu.1.1 t
+  have hi := hu.2.1 t
+  have hvr := hu.1.2 t
+  have hvi := hu.2.2 t
+  have h := ((hr.mul hvr).add (hi.mul hvi)).sub ((hb t).mul ((hr.pow 2).add (hi.pow 2)))
+  apply h.congr_deriv
+  unfold qarA12FluxDensity qarA8FluxDensity
+  simp only [Pi.add_apply, Pi.pow_apply]
+  ring
+
+theorem qar_a12_flux_continuous (q b r : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ)
+    (hb : ∀ t, HasDerivAt b (-(q t)-b t^2-r t) t) (hc : Continuous r)
+    (hu : SAP.HillComplexSolution q E u v) : Continuous (qarA12FluxDensity b r u v E) := by
+  have hbc : Continuous b := continuous_iff_continuousAt.mpr (fun t => (hb t).continuousAt)
+  have hr : Continuous (fun t => (u t).re) := continuous_iff_continuousAt.mpr (fun t => (hu.1.1 t).continuousAt)
+  have hi : Continuous (fun t => (u t).im) := continuous_iff_continuousAt.mpr (fun t => (hu.2.1 t).continuousAt)
+  have hvr : Continuous (fun t => (v t).re) := continuous_iff_continuousAt.mpr (fun t => (hu.1.2 t).continuousAt)
+  have hvi : Continuous (fun t => (v t).im) := continuous_iff_continuousAt.mpr (fun t => (hu.2.2 t).continuousAt)
+  exact ((((hvr.sub (hbc.mul hr)).pow 2).add ((hvi.sub (hbc.mul hi)).pow 2)).sub
+    (continuous_const.mul ((hr.pow 2).add (hi.pow 2)))).add (hc.mul ((hr.pow 2).add (hi.pow 2)))
+
+theorem qar_a12_flux_lower (b r : ℝ → ℝ) (u v : ℝ → ℂ) (E t : ℝ) (hr : 0≤r t) :
+    qarA8FluxDensity b u v E t≤qarA12FluxDensity b r u v E t := by
+  unfold qarA12FluxDensity
+  exact le_add_of_nonneg_right (mul_nonneg hr (add_nonneg (sq_nonneg _) (sq_nonneg _)))
+
+theorem qar_a12_no_negative_bloch (q b r : ℝ → ℝ) (L E : ℝ) (hL : 0<L) (hE : E<0)
+    (hb : ∀ t, HasDerivAt b (-(q t)-b t^2-r t) t) (hp : Function.Periodic b L)
+    (hc : Continuous r) (hr : ∀ t, 0≤r t) : ¬ SAP.HillBlochBand q L E := by
+  rintro ⟨m,hm,u,v,hu,hn,hper⟩
+  have hz := qar_ebp_n_periodic_primitive_nonnegative (qarA8Flux b u v) (qarA12FluxDensity b r u v E) L hL
+    (qar_a8_flux_periodic b u v L m hp hm hper) (qar_a12_flux_continuous q b r u v E hb hc hu)
+    (qar_a12_flux_derivative q b r u v E hb hu)
+    (fun t => (qar_a8_flux_density_nonnegative b u v E hE.le t).trans (qar_a12_flux_lower b r u v E t (hr t)))
+  have hzero : qarA8FluxDensity b u v E 0=0 := by
+    apply le_antisymm _ (qar_a8_flux_density_nonnegative b u v E hE.le 0)
+    rw [← hz 0]
+    exact qar_a12_flux_lower b r u v E 0 (hr 0)
+  have he := qar_a8_flux_zero_forces_zero b u v E hE 0 hzero
+  exact hn.elim (fun h => h he.1) (fun h => h he.2)
+
+theorem qar_a12_spectrum_nonnegative (q b r : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hpq : Function.Periodic q L)
+    (hb : ∀ t, HasDerivAt b (-(q t)-b t^2-r t) t) (hpb : Function.Periodic b L)
+    (hc : Continuous r) (hr : ∀ t, 0≤r t) : SAP.hillRealSpectrum hq⊆Set.Ici (0:ℝ) := by
+  intro E hE
+  by_contra hn
+  have h := (SAP.hill_real_spectrum_iff_band (SAP.hillEnergyFrame q L hL hq hpq E) hq hpq hL).mp hE
+  have hneg : E < 0 := lt_of_not_ge (fun he => hn (Set.mem_Ici.mpr he))
+  exact qar_a12_no_negative_bloch q b r L E hL hneg hb hpb hc hr h
+
+noncomputable def qarA12Coupled (a dda : ℝ → ℝ) (c : ℝ) : ℝ → ℝ :=
+  fun t => c*qarA8Minimal a dda t
+noncomputable def qarA12Remainder (a da : ℝ → ℝ) (c : ℝ) : ℝ → ℝ :=
+  fun t => c*(1-c)*(qarA8Riccati a da t)^2
+
+theorem qar_a12_coupled_riccati (a da dda : ℝ → ℝ) (c : ℝ) (ha : ∀ t, 0<a t)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t) (t : ℝ) :
+    HasDerivAt (fun x => c*qarA8Riccati a da x)
+      (-(qarA12Coupled a dda c t)-(c*qarA8Riccati a da t)^2-qarA12Remainder a da c t) t := by
+  apply ((qar_a8_riccati_derivative a da dda ha hd hdd t).const_mul c).congr_deriv
+  unfold qarA12Coupled qarA12Remainder
+  ring
+
+theorem qar_a12_coupled_spectrum (a da dda : ℝ → ℝ) (c L : ℝ) (hL : 0<L)
+    (hc : 0≤c) (hc' : c≤1) (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA12Coupled a dda c)) (hpq : Function.Periodic (qarA12Coupled a dda c) L) :
+    SAP.hillRealSpectrum hq⊆Set.Ici (0:ℝ) := by
+  have hb : Function.Periodic (fun t => c*qarA8Riccati a da t) L := by
+    intro t
+    change c*qarA8Riccati a da (t+L)=c*qarA8Riccati a da t
+    rw [qar_a8_riccati_periodic a da L hp hd t]
+  have hbc : Continuous (qarA8Riccati a da) := continuous_iff_continuousAt.mpr
+    (fun t => (qar_a8_riccati_derivative a da dda ha hd hdd t).continuousAt)
+  have hr : Continuous (qarA12Remainder a da c) := continuous_const.mul (hbc.pow 2)
+  exact qar_a12_spectrum_nonnegative _ _ _ L hL hq hpq
+    (qar_a12_coupled_riccati a da dda c ha hd hdd) hb hr
+    (fun t => mul_nonneg (mul_nonneg hc (sub_nonneg.mpr hc')) (sq_nonneg _))
+
+theorem qar_a12_coupled_gapless_rigidity (a da dda : ℝ → ℝ) (c L : ℝ) (hL : 0<L)
+    (hc : 0<c) (hc' : c≤1) (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA12Coupled a dda c)) (hpq : Function.Periodic (qarA12Coupled a dda c) L)
+    (hs : Set.Ici (0:ℝ)⊆SAP.hillRealSpectrum hq) : ∀ t, a t=a 0 := by
+  have hconst := qar_a8_zero_genus_constant _ L hL hq hpq hs
+    (qar_a12_coupled_spectrum a da dda c L hL hc.le hc' ha hp hd hdd hq hpq)
+  let k : ℝ := dda 0/a 0
+  have he (t : ℝ) : dda t=k*a t := by
+    have hh := hconst t
+    unfold qarA12Coupled qarA8Minimal at hh
+    have heq : -(dda t/a t)=-(dda 0/a 0) := mul_left_cancel₀ hc.ne' hh
+    exact (div_eq_iff (ha t).ne').mp (neg_injective heq)
+  have hdd' (t : ℝ) : HasDerivAt da (k*a t) t := by rw [← he t]; exact hdd t
+  exact (qar_a6_periodic_positive_eigenprofile a da L k hL hp ha hd hdd').2
+
+theorem qar_a12_subconformal_sap (a da dda : ℝ → ℝ) (xi L : ℝ) (hL : 0<L)
+    (hx : 0≤xi) (hx' : xi<1/6) (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA12Coupled a dda (1-6*xi)))
+    (hpq : Function.Periodic (qarA12Coupled a dda (1-6*xi)) L)
+    (hs : SAP.HillSAPCanonicalPure hL hq hpq) : ∀ t, a t=a 0 :=
+  qar_a12_coupled_gapless_rigidity a da dda (1-6*xi) L hL (by linarith) (by linarith)
+    ha hp hd hdd hq hpq ((SAP.hill_sap_canonical_iff hL hq hpq).mp hs)
+
+theorem qar_a12_coupled_positive_gap (a da dda : ℝ → ℝ) (c L : ℝ) (hL : 0<L)
+    (hc : 0<c) (hc' : c≤1) (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA12Coupled a dda c)) (hpq : Function.Periodic (qarA12Coupled a dda c) L)
+    (hn : ∃ t, a t≠a 0) : ∃ E : ℝ, 0<E ∧ 4<(SAP.hillEnergyTrace _ L hL hq hpq E)^2 := by
+  by_contra! h
+  obtain ⟨t,ht⟩ := hn
+  apply ht
+  exact qar_a12_coupled_gapless_rigidity a da dda c L hL hc hc' ha hp hd hdd hq hpq
+    (qar_a8_positive_trace_halfline _ L hL hq hpq h) t
+
+theorem qar_a12_coupled_instability_band (a da dda : ℝ → ℝ) (c L : ℝ) (hL : 0<L)
+    (hc : 0<c) (hc' : c≤1) (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA12Coupled a dda c)) (hpq : Function.Periodic (qarA12Coupled a dda c) L)
+    (hn : ∃ t, a t≠a 0) : ∃ l E r : ℝ, 0<l ∧ l<E ∧ E<r ∧
+      ∀ x∈Set.Ioo l r, 4<(SAP.hillEnergyTrace _ L hL hq hpq x)^2 := by
+  obtain ⟨E,hE,hg⟩ := qar_a12_coupled_positive_gap a da dda c L hL hc hc' ha hp hd hdd hq hpq hn
+  obtain ⟨l,r,hl,hlE,hEr,hband⟩ := qar_a8_open_positive_gap _ L hL hq hpq E hE hg
+  exact ⟨l,E,r,hl,hlE,hEr,hband⟩
+
+end SubconformalA12
+
+/-! A12: explicit sufficient ultraviolet conditions in reference-adapted
+coordinates. The physical asymptotics of the sampled mode observable are
+not asserted by the following analytic implications. -/
+section UVMajorantA12
+open MeasureTheory Set Filter
+open scoped Topology
+
+noncomputable def qarA12Majorant (n : ℕ) (B h : ℝ) (p : avSpatial) : ℝ :=
+  (2*B^2/h)*avDecay n p
+
+theorem qar_a12_anisotropy_bound (K : ℝ × ℝ × ℝ) (B d : ℝ) (hB : 0≤B)
+    (hd : 0≤d) (hd' : d≤1)
+    (h1 : |(K.1-K.2.2)/2|≤B*d) (h2 : |K.2.1|≤B*d) :
+    qarA11OffDiagonalSq K≤2*B^2*d := by
+  have h1' := mul_le_mul h1 h1 (abs_nonneg _) (mul_nonneg hB hd)
+  have h2' := mul_le_mul h2 h2 (abs_nonneg _) (mul_nonneg hB hd)
+  have he1 : ((K.1-K.2.2)/2)^2≤(B*d)^2 := by
+    calc
+      _ = |(K.1-K.2.2)/2|*|(K.1-K.2.2)/2| := by
+        calc
+          _ = |(K.1-K.2.2)/2|^2 := (sq_abs _).symm
+          _ = _ := by ring
+      _ ≤ (B*d)*(B*d) := h1'
+      _ = _ := by ring
+  have he2 : K.2.1^2≤(B*d)^2 := by
+    calc
+      _ = |K.2.1|*|K.2.1| := by
+        calc
+          _ = |K.2.1|^2 := (sq_abs _).symm
+          _ = _ := by ring
+      _ ≤ (B*d)*(B*d) := h2'
+      _ = _ := by ring
+  have he3 : d^2≤d := by nlinarith [mul_nonneg hd (sub_nonneg.mpr hd')]
+  have he4 := mul_le_mul_of_nonneg_left he3 (sq_nonneg B)
+  unfold qarA11OffDiagonalSq
+  nlinarith
+
+theorem qar_a12_majorant_bound (K : avSpatial → ℝ × ℝ × ℝ) (n : ℕ) (B h : ℝ)
+    (hB : 0≤B) (hh : 0<h) (p : avSpatial)
+    (hH : h≤qarA11HalfTrace (K p))
+    (h1 : |((K p).1-(K p).2.2)/2|≤B*avDecay n p)
+    (h2 : |(K p).2.1|≤B*avDecay n p) :
+    qarA11OffDiagonalSq (K p)/qarA11HalfTrace (K p)≤qarA12Majorant n B h p := by
+  have hD := qar_a12_anisotropy_bound (K p) B (avDecay n p) hB (av_decay_positive n p).le (av_decay_le_one n p) h1 h2
+  calc
+    _ ≤ qarA11OffDiagonalSq (K p)/h := div_le_div_of_nonneg_left (qar_a11_offdiag_nonnegative _) hh hH
+    _ ≤ (2*B^2*avDecay n p)/h := div_le_div_of_nonneg_right hD hh.le
+    _ = _ := by unfold qarA12Majorant; ring
+
+theorem qar_a12_majorant_integrable (n : ℕ) (B h : ℝ)
+    (hi : Integrable (avDecay (E:=avSpatial) n) volume) :
+    Integrable (qarA12Majorant n B h) volume := hi.const_mul _
+
+theorem qar_a12_majorant_exists (B h : ℝ) : ∃ n : ℕ, Integrable (qarA12Majorant n B h) volume := by
+  obtain ⟨n,hn⟩ := av_volume_decay_integrable
+  exact ⟨n,qar_a12_majorant_integrable n B h hn⟩
+
+theorem qar_a12_relative_integrable_decay_bound (S : Set avSpatial) (hS : MeasurableSet S)
+    (K C : avSpatial → ℝ × ℝ × ℝ) (n : ℕ) (B h : ℝ) (hB : 0≤B) (hh : 0<h)
+    (hK : ∀ p∈S, qarA8Positive (K p)) (hC : ∀ p∈S, qarA8Positive (C p))
+    (hu : ∀ p∈S, 1/4≤qarA8Det (C p))
+    (hi : Integrable (avDecay (E:=avSpatial) n) volume)
+    (hF : IntegrableOn (fun p => qarA9Pair (K p) (C p)-qarA11HalfTrace (K p)) S volume)
+    (hH : ∀ p∈S, h≤qarA11HalfTrace (K p))
+    (h1 : ∀ p∈S, |((K p).1-(K p).2.2)/2|≤B*avDecay n p)
+    (h2 : ∀ p∈S, |(K p).2.1|≤B*avDecay n p) :
+    -(∫ p in S, qarA12Majorant n B h p)≤∫ p in S, qarA9Pair (K p) (C p)-qarA11HalfTrace (K p) := by
+  exact qar_a11_reference_majorant_integral volume S hS K C _ hK hC hu
+    (qar_a12_majorant_integrable n B h hi).integrableOn hF
+    (fun p hp => qar_a12_majorant_bound K n B h hB hh p (hH p hp) (h1 p hp) (h2 p hp))
+
+end UVMajorantA12
+
+/-! Mixed positive and negative powers at a single pole: the coefficient
+at exponent zero may vary in time, while every nonzero Laurent exponent
+is rigid on an uncountable admissible parameter family. -/
+section LaurentRigidityA12
+open Set Polynomial
+set_option maxHeartbeats 4000000
+
+theorem qar_a12_profile_head (a : ℕ → ℝ → ℝ) (n : ℕ) (x t : ℝ) :
+    qarA6RealProfile a (n+1) x t=a 0 t+x*qarA6RealProfile (fun k => a (k+1)) n x t := by
+  induction n with
+  | zero => simp only [qarA6RealProfile, pow_one]
+  | succ n ih =>
+    change qarA6RealProfile a (n+1) x t+x^(n+1+1)*a (n+1+1) t =
+      a 0 t+x*(qarA6RealProfile (fun k => a (k+1)) n x t+x^(n+1)*a (n+1+1) t)
+    rw [ih, pow_succ x (n+1)]
+    ring
+
+theorem qar_a12_reverse_profile (a : ℕ → ℝ → ℝ) (m : ℕ) (x t : ℝ) (hx : x≠0) :
+    qarA6RealProfile a m x t=x^m*qarA6RealProfile (fun k => a (m-k)) m x⁻¹ t := by
+  induction m with
+  | zero => simp [qarA6RealProfile]
+  | succ m ih =>
+    change qarA6RealProfile a m x t+x^(m+1)*a (m+1) t =
+      x^(m+1)*qarA6RealProfile (fun k => a (m+1-k)) (m+1) x⁻¹ t
+    rw [qar_a12_profile_head, ih]
+    have he : (fun k : ℕ => a (m+1-(k+1)))=(fun k : ℕ => a (m-k)) := by
+      funext k
+      congr 1
+      omega
+    rw [he, Nat.sub_zero, pow_succ x m]
+    field_simp [hx]
+    <;> ring
+
+theorem qar_a12_rational_reduce (a : ℕ → ℝ → ℝ) (d m : ℕ) (Q : Polynomial ℝ) (x : ℝ)
+    (hm : m≤d) (hc : ∀ k, m<k → k≤d → ∀ t, a k t=a k 0)
+    (h : qarA6Tail (qarA9RealRational a d Q x)) : qarA6Tail (qarA9RealRational a m Q x) := by
+  induction d with
+  | zero => have he : m=0 := by omega
+            subst m
+            exact h
+  | succ d ih =>
+    by_cases he : m=d+1
+    · subst m; exact h
+    · exact ih (by omega) (fun k hk hkd => hc k hk (by omega))
+        (qar_a10_rational_truncate_tail a d Q x (hc (d+1) (by omega) (by omega)) h)
+
+theorem qar_a12_laurent_rigidity (a : ℕ → ℝ → ℝ) (d m : ℕ) (hm : m≤d)
+    (S : Set ℝ) (hS : ¬ S.Countable) (hn : ∀ x∈S, x≠0)
+    (h : ∀ x∈S, qarA6Tail (qarA9RealRational a d (Polynomial.X^m) x)) :
+    ∀ k, k≤d → k≠m → ∀ t, a k t=a k 0 := by
+  let Q : Polynomial ℝ := Polynomial.X^m
+  have hQ : Q.natDegree=m := by simp [Q,Polynomial.natDegree_pow]
+  have hQc : (Q.map Complex.ofRealHom).natDegree=m := by simp [Q,Polynomial.natDegree_pow]
+  have htop : ∀ k, m<k → k≤d → ∀ t, a k t=a k 0 := by
+    intro k hk hkd
+    apply qar_a10_rational_high_coefficients a d Q S hS _ k (by omega) (by omega) hkd
+    intro x hx
+    refine ⟨?_,h x hx⟩
+    simpa [Q] using pow_ne_zero m (hn x hx)
+  have hlow (x : ℝ) (hx : x∈S) : qarA6Tail (qarA9RealRational a m Q x) :=
+    qar_a12_rational_reduce a d m Q x hm htop (h x hx)
+  have hrev : ∀ x∈S, qarA6Tail (fun t => qarA6RealProfile (fun k => a (m-k)) m x⁻¹ t+0) := by
+    intro x hx
+    have he : qarA9RealRational a m Q x=(fun t => qarA6RealProfile (fun k => a (m-k)) m x⁻¹ t+0) := by
+      funext t
+      unfold qarA9RealRational Q
+      rw [Polynomial.eval_pow,Polynomial.eval_X,qar_a12_reverse_profile a m x t (hn x hx),
+        ← mul_assoc,inv_mul_cancel₀ (pow_ne_zero m (hn x hx)),one_mul,add_zero]
+    rw [← he]
+    exact hlow x hx
+  have hf : ∀ y : ℝ, {x : ℝ | x⁻¹=y}.Countable := by
+    intro y
+    simpa only [sub_zero] using qar_a11_reciprocal_fibers 0 y
+  have hb := qar_a6_poly_reparam_rigidity (fun k => a (m-k)) m (fun x => x⁻¹) (fun _ => 0) hf S hS hrev
+  intro k hkd hk t
+  by_cases hg : m<k
+  · exact htop k hg hkd t
+  · have he := hb (m-k) (by omega) (by omega) t
+    have hk' : m-(m-k)=k := by omega
+    simpa only [hk'] using he
+
+end LaurentRigidityA12
+
 end QAR
