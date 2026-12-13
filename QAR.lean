@@ -26803,6 +26803,18 @@ open scoped FourierTransform Topology
 local notation "C" => avPairSpace
 set_option maxHeartbeats 16000000
 set_option synthInstance.maxHeartbeats 600000
+
+-- Resolve the analytic typeclasses once over abstract normed spaces.
+-- Instantiation at the concrete WithLp pair space then needs only its
+-- already available normed-space structure, not a new fderiv search.
+private theorem qar_a18_fderiv_apply_aux
+    {X Y : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    [NormedAddCommGroup Y] [NormedSpace ℝ Y]
+    {f : X → Y} {D : X →L[ℝ] Y} {x : X}
+    (h : HasFDerivAt f D x) (v : X) : qarA16IBP_D v f x = D v := by
+  unfold qarA16IBP_D
+  rw [h.fderiv]
+
 def qarA18Fourier_oscillation (ξ : C) (x : C) : ℂ :=
   Complex.exp (Complex.I * ↑(-(2 * Real.pi * inner ℝ x ξ)))
 
@@ -26858,8 +26870,7 @@ theorem qar_a18_fourier_phase_derivative (v q x : C) :
   have hosc := qar_a16_ibp_D_osc (X := C) v (fun y : C => L y) (-(2*Real.pi)) hsm x
   have hd : qarA16IBP_D v (fun y : C => L y) x = L v := by
     have hder : HasFDerivAt (fun y : C => L y) L x := L.hasFDerivAt
-    unfold qarA16IBP_D
-    rw [hder.fderiv]
+    exact qar_a18_fderiv_apply_aux (X := C) (Y := ℝ) hder v
   rw [he,hosc,hd,hL]
   unfold qarA18Fourier_coeff
   push_cast
@@ -26896,10 +26907,10 @@ theorem qar_a18_fourier_slice_derivative (v : C) (A : Z×C → ℂ) (hA : qarA16
   have ha := (hA.differentiable (by simp) (z,x)).hasFDerivAt
   have hh : HasFDerivAt (A ∘ g)
       ((fderiv ℝ A (z,x)).comp ((0 : C →L[ℝ] Z).prod (ContinuousLinearMap.id ℝ C))) x := ha.comp x hg
-  have he : fderiv ℝ (A ∘ g) x =
-      (fderiv ℝ A (z,x)).comp ((0 : C →L[ℝ] Z).prod (ContinuousLinearMap.id ℝ C)) := hh.fderiv
-  change (fderiv ℝ (A ∘ g) x) v = (fderiv ℝ A (z,x)) (0,v)
-  exact congrArg (fun D : C →L[ℝ] ℂ => D v) he
+  calc
+    _ = ((fderiv ℝ A (z,x)).comp ((0 : C →L[ℝ] Z).prod (ContinuousLinearMap.id ℝ C))) v :=
+      qar_a18_fderiv_apply_aux (X := C) (Y := ℂ) hh v
+    _ = _ := rfl
 
 theorem qar_a18_fourier_slice_jet_succ (v : C) (A : Z×C → ℂ) (hA : qarA16IBP_SmoothFn A) (z : Z) (n : ℕ) :
     (fun x : C => qarA18Fourier_jointJet v A (n+1) (z,x))=qarA16IBP_D v (fun x : C => qarA18Fourier_jointJet v A n (z,x)) := by
@@ -27139,11 +27150,11 @@ theorem qar_a18_integrated_congruence {X : Type*} [MeasurableSpace X] (μ : Meas
       (h1.const_mul r).add (h2.const_mul s)
     calc
       _ = (∫ x in S, r*(K x).1+s*(K x).2.1 ∂μ)+(∫ x in S,u*(K x).2.2 ∂μ) :=
-        integral_add h12 (h3.const_mul u)
+        MeasureTheory.integral_add h12 (h3.const_mul u)
       _ = _ := by
         rw [show (∫ x in S,r*(K x).1+s*(K x).2.1 ∂μ) =
           (∫ x in S,r*(K x).1 ∂μ)+(∫ x in S,s*(K x).2.1 ∂μ) from
-            integral_add (h1.const_mul r) (h2.const_mul s)]
+            MeasureTheory.integral_add (h1.const_mul r) (h2.const_mul s)]
         simp only [integral_const_mul]
   unfold qarA10IntegratedObservable qarA8Step
   exact Prod.ext (hlin (a^2) (2*a*b) (b^2))
