@@ -50,47 +50,22 @@ jobs:
           PYTHON_OUTCOME: ${{ steps.python_checks.outcome }}
         shell: bash
         run: |
-          python3 -c 'import json, os, pathlib, re
-          p = pathlib.Path('"'"'qar-report'"'"')
-          p.mkdir(exist_ok=True)
-          def load(name):
-              f = p / name
-              return json.loads(f.read_text(encoding='"'"'utf-8'"'"')) if f.exists() else {}
-          def lines(name):
-              f = p / name
-              return f.read_text(encoding='"'"'utf-8'"'"', errors='"'"'replace'"'"').splitlines() if f.exists() else []
-          lean, py = load('"'"'lean-report.json'"'"'), load('"'"'python-report.json'"'"')
-          source = load('"'"'source-manifest.json'"'"')
-          targets = set(source.get('"'"'expected_reports'"'"', []))
-          expected = len(targets)
-          accepted = lean.get('"'"'accepted'"'"')
-          green = (os.environ['"'"'LEAN_OUTCOME'"'"'] == '"'"'success'"'"' and lean.get('"'"'green'"'"') is True
-                   and os.environ['"'"'PYTHON_OUTCOME'"'"'] == '"'"'success'"'"' and py.get('"'"'green'"'"') is True
-                   and expected > 0 and accepted == expected)
-          out = ['"'"'# QAR — Full dynamic axiom and diagnostics report'"'"', '"'"''"'"',
-                 '"'"'Overall: '"'"' + ('"'"'GREEN'"'"' if green else '"'"'NOT GREEN'"'"'),
-                 f'"'"'Total registered QAR theorems/lemmas: {expected if expected else "unavailable"}'"'"',
-                 f'"'"'Accepted QAR axiom reports: {accepted if accepted is not None else "not completed"}/{expected}'"'"',
-                 f'"'"'Lean outcome: {os.environ["LEAN_OUTCOME"]}'"'"',
-                 f'"'"'Python: {py.get("passed", "not completed")}/{py.get("total", "unknown")}'"'"',
-                 f'"'"'Python outcome: {os.environ["PYTHON_OUTCOME"]}'"'"',
-                 '"'"'SAP source integrity: '"'"' + ('"'"'confirmed by prepare step'"'"' if source.get('"'"'sources'"'"', {}).get('"'"'SAP.lean'"'"') else '"'"'not confirmed'"'"'),
-                 '"'"'Commit: '"'"' + '"'"' '"'"'.join(lines('"'"'commit.txt'"'"')), '"'"''"'"']
-          if lean.get('"'"'error'"'"'): out.append('"'"'Lean error: '"'"' + str(lean['"'"'error'"'"']))
-          out += ['"'"'## Audit exceptions'"'"']
-          for key in ('"'"'missing'"'"','"'"'duplicate'"'"','"'"'unexpected'"'"','"'"'forbidden_axioms'"'"','"'"'diagnostics'"'"'):
-              val = lean.get(key)
-              out.append(f'"'"'{key}: {json.dumps(val, ensure_ascii=False) if val is not None else "not audited"}'"'"')
-          out += ['"'"''"'"', '"'"'## Build diagnostics (all modules; SAP informational axiom listings omitted)'"'"']
-          build = lines('"'"'build.log'"'"')
-          # Keep multiline messages, stopping at the next Lean info or Lake status line.
-          keep = False
-          diagnostics = []
-          for line in build:
-              if re.search(r'"'"'\b(?:error|warning):'"'"', line, re.I) or line.startswith('"'"'✖'"'"'):
-                  keep = True
-              elif re.match(r'"'"'^(?:info:|ℹ|✔|Build completed|Some required targets)'"'"', line):
-                  keep = False
-              if keep: diagnostics.append(line)
-          out += diagnostics or ['"'"'No error/warning lines found in build.log'"'"' if build else '"'"'Build log unavailable'"'"']
-          out += [line for line in build if '"'"'Build completed'"'"' in line or re.search(r'"'"'Built (?:SAP|QAR|QARTransfer)\b'"'"', line)]
+          python3 -c "import base64; exec(base64.b64decode('aW1wb3J0IGpzb24sIG9zLCBwYXRobGliLCByZQpwID0gcGF0aGxpYi5QYXRoKCdxYXItcmVwb3J0JykKcC5ta2RpcihleGlzdF9vaz1UcnVlKQpkZWYgbG9hZChuYW1lKToKICAgIGYgPSBwIC8gbmFtZQogICAgcmV0dXJuIGpzb24ubG9hZHMoZi5yZWFkX3RleHQoZW5jb2Rpbmc9J3V0Zi04JykpIGlmIGYuZXhpc3RzKCkgZWxzZSB7fQpkZWYgbGluZXMobmFtZSk6CiAgICBmID0gcCAvIG5hbWUKICAgIHJldHVybiBmLnJlYWRfdGV4dChlbmNvZGluZz0ndXRmLTgnLCBlcnJvcnM9J3JlcGxhY2UnKS5zcGxpdGxpbmVzKCkgaWYgZi5leGlzdHMoKSBlbHNlIFtdCmxlYW4sIHB5ID0gbG9hZCgnbGVhbi1yZXBvcnQuanNvbicpLCBsb2FkKCdweXRob24tcmVwb3J0Lmpzb24nKQpzb3VyY2UgPSBsb2FkKCdzb3VyY2UtbWFuaWZlc3QuanNvbicpCnRhcmdldHMgPSBzZXQoc291cmNlLmdldCgnZXhwZWN0ZWRfcmVwb3J0cycsIFtdKSkKZXhwZWN0ZWQgPSBsZW4odGFyZ2V0cykKYWNjZXB0ZWQgPSBsZWFuLmdldCgnYWNjZXB0ZWQnKQpncmVlbiA9IChvcy5lbnZpcm9uWydMRUFOX09VVENPTUUnXSA9PSAnc3VjY2VzcycgYW5kIGxlYW4uZ2V0KCdncmVlbicpIGlzIFRydWUKICAgICAgICAgYW5kIG9zLmVudmlyb25bJ1BZVEhPTl9PVVRDT01FJ10gPT0gJ3N1Y2Nlc3MnIGFuZCBweS5nZXQoJ2dyZWVuJykgaXMgVHJ1ZQogICAgICAgICBhbmQgZXhw
+      - name: Compact copy-ready diagnostics report
+        if: always()
+        env:
+          LEAN_OUTCOME: ${{ steps.lean_checks.outcome }}
+          PYTHON_OUTCOME: ${{ steps.python_checks.outcome }}
+        shell: bash
+        run: |
+          python3 -c "import base64; exec(base64.b64decode('aW1wb3J0IHBhdGhsaWIsIHJlLCBqc29uLCBvcwpwID0gcGF0aGxpYi5QYXRoKCdxYXItcmVwb3J0JykKcC5ta2RpcihleGlzdF9vaz1UcnVlKQpkZWYgcmVhZChuYW1lKToKICAgIGYgPSBwIC8gbmFtZQogICAgcmV0dXJuIGYucmVhZF90ZXh0KGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0ncmVwbGFjZScpIGlmIGYuZXhpc3RzKCkgZWxzZSAnJwpkZWYgbG9hZChuYW1lKToKICAgIHRyeToKICAgICAgICByZXR1cm4ganNvbi5sb2FkcyhyZWFkKG5hbWUpKQogICAgZXhjZXB0IChWYWx1ZUVycm9yLCBPU0Vycm9yKToKICAgICAgICByZXR1cm4ge30KbGVhbiA9IGxvYWQoJ2xlYW4tcmVwb3J0Lmpzb24nKQpweSA9IGxvYWQoJ3B5dGhvbi1yZXBvcnQuanNvbicpCnNvdXJjZSA9IGxvYWQoJ3NvdXJjZS1tYW5pZmVzdC5qc29uJykKdGFyZ2V0cyA9IHNvdXJjZS5nZXQoJ2V4cGVjdGVkX3JlcG9ydHMnLCBbXSkKaGVhZGVyID0gcmUuY29tcGlsZShyJ15ccyooPzplcnJvcnx3YXJuaW5nKTonLCByZS5JKQpib3VuZGFyeSA9IHJlLmNvbXBpbGUocideKD86aW5mbzp8dHJhY2U6fOKEuXzinJR84pyWfEJ1aWxkIGNvbXBsZXRlZHxTb21lIHJlcXVpcmVkIHRhcmdldHMpJykKZXJyb3JzLCB3YXJuaW5ncyA9IFtdLCBbXQpmb3IgZmlsZW5hbWUgaW4gKCdidWlsZC5sb2cnLCAnYXhpb21zLmxvZycpOgogICAgY3VycmVudCA9IE5vbmUKICAgIGZvciBs
+      - name: Upload diagnostic logs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qar-verification-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qar-report/
+            verification-manifest.json
+            lake-manifest.json
+          if-no-files-found: warn
