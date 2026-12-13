@@ -26337,7 +26337,9 @@ theorem qar_a17_minimizer_isotropic_bound (H : ℝ) (Z : ℂ) (hH : 0<H) (hZ : �
     exact he.2.trans h
   have hb : |H-s|≤‖Z‖ := by rw [abs_of_nonneg he.1]; exact hgap
   have ha (x : ℝ) (hx : |x|≤‖Z‖) : |(H+x)/(2*s)-1/2|≤2*‖Z‖/H := by
-    rw [show (H+x)/(2*s)-1/2=(H-s+x)/(2*s) by field_simp [hs0.ne'],abs_div,abs_of_pos (by positivity : 0<2*s)]
+    rw [show (H+x)/(2*s)-1/2=(H-s+x)/(2*s) by
+      field_simp [hs0.ne']
+      ring,abs_div,abs_of_pos (by positivity : 0<2*s)]
     calc
       _ ≤ (|H-s|+|x|)/(2*s) := div_le_div_of_nonneg_right (abs_add_le _ _) (by positivity)
       _ ≤ (2*‖Z‖)/(2*s) := div_le_div_of_nonneg_right (by linarith) (by positivity)
@@ -26764,7 +26766,8 @@ theorem qar_a17_sample_gap_positive (b w : ℝ → ℝ) (u v : ℝ → ℂ) (k T
   have hh := integral_mono hi (hI.sub hN) hP
   change (∫ s, e*w s) ≤ ∫ s, w s*H s-w s*‖Z s‖ at hh
   rw [integral_const_mul,MeasureTheory.integral_sub hI hN] at hh
-  have hz := norm_integral_le_integral_norm (fun s => (w s:ℂ)*Z s)
+  have hz : ‖∫ s : ℝ, (w s:ℂ)*Z s‖ ≤ ∫ s : ℝ, ‖(w s:ℂ)*Z s‖ :=
+    norm_integral_le_integral_norm _
   have hz' : (∫ s,‖(w s:ℂ)*Z s‖)=∫ s,w s*‖Z s‖ := by
     apply integral_congr_ae
     exact Eventually.of_forall (fun s => by rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (hn s)])
