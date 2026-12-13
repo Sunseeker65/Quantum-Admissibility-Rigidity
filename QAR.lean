@@ -20034,14 +20034,12 @@ theorem ax106_normDelta_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (
   apply ((ax106_meanA_smooth a ha).pow 3).div
     (((((hqx.mul hqy).mul (ax106_meanC_smooth a ha)).mul hax).mul hay).mul ((ax106_meanB_smooth a ha).pow 2))
   intro z
-  exact ne_of_gt (by
-    have h1 := ax106_smoothQ_pos a z.1 z.2.1
-    have h2 := ax106_smoothQ_pos a z.1 z.2.2
-    have h3 := ax106_meanC_pos a ha hp z.1 z.2.1 z.2.2
-    have h4 := hp z.2.1
-    have h5 := hp z.2.2
-    have h6 := ax106_meanB_pos a ha z.1 z.2.1 z.2.2
-    positivity)
+  change smoothQ a z.1 z.2.1 * smoothQ a z.1 z.2.2 * meanC a z.1 z.2.1 z.2.2 *
+    (a z.2.1)^2 * (a z.2.2)^2 * (meanB a z.1 z.2.1 z.2.2)^2 ≠ 0
+  exact ne_of_gt (mul_pos (mul_pos (mul_pos (mul_pos
+    (mul_pos (ax106_smoothQ_pos a z.1 z.2.1) (ax106_smoothQ_pos a z.1 z.2.2))
+    (ax106_meanC_pos a ha hp z.1 z.2.1 z.2.2)) (pow_pos (hp z.2.1) 2))
+    (pow_pos (hp z.2.2) 2)) (pow_pos (ax106_meanB_pos a ha z.1 z.2.1 z.2.2) 2))
 
 theorem ax106_normU_smooth (a : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t) :
     ContDiff ℝ smOrder (fun z : ℝ × ℝ × ℝ => normU a z.1 z.2.1 z.2.2) :=
@@ -21032,7 +21030,11 @@ theorem qar_a13_laurent_reparam (a : ℕ → ℝ → ℝ) (d m : ℕ) (hm : m≤
   have hI : ¬ (F '' S).Countable := by
     intro hc
     apply hS
-    exact (qar_a6_countable_preimage_fibers F (F '' S) hc hF).mono (fun x hx => ⟨x,hx,rfl⟩)
+    have hs : S ⊆ F ⁻¹' (F '' S) := by
+      intro x hx
+      change F x ∈ F '' S
+      exact Set.mem_image_of_mem F hx
+    exact (qar_a6_countable_preimage_fibers F (F '' S) hc hF).mono hs
   apply qar_a12_laurent_rigidity a d m hm (F '' S) hI
   · rintro y ⟨x,hx,rfl⟩
     exact hn x hx
