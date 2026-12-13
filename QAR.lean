@@ -28189,4 +28189,658 @@ theorem qar_a18_difference_energy (M : QARModelA18) (a k t : ℝ) :
 end
 end A18Coincidence
 
+
+/-! A19. Actual smooth state difference: instantiate the local differentiation
+engine with the canonical time jets and all polynomial spatial moments. -/
+section A19ActualKernel
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators ENNReal InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+
+structure QARSymbolA19 where
+  val : avSpatial → ℂ
+  measurable : Measurable val
+  order : ℕ
+  B : ℝ
+  nonneg : 0≤B
+  bound : ∀ p, ‖val p‖≤B*(1+‖p‖)^order
+
+def qarA19One : QARSymbolA19 := ⟨fun _=>1,measurable_const,0,1,by norm_num,fun _=>by simp⟩
+
+def qarA19Momentum (r : Fin 3) : avSpatial →L[ℝ] ℝ := innerSL ℝ (EuclideanSpace.single r (1:ℝ))
+
+theorem qar_a19_momentum_eval (r : Fin 3) (p : avSpatial) : qarA19Momentum r p=p r := by
+  change inner ℝ (EuclideanSpace.single r (1:ℝ)) p=p r
+  simp [EuclideanSpace.inner_single_left]
+
+theorem qar_a19_momentum_bound (r : Fin 3) (p : avSpatial) : |qarA19Momentum r p|≤‖p‖ := by
+  change |inner ℝ (EuclideanSpace.single r (1:ℝ)) p|≤‖p‖
+  simpa using abs_real_inner_le_norm (EuclideanSpace.single r (1:ℝ)) p
+
+def qarA19SpatialSymbol (P : QARSymbolA19) (r : Fin 3) : QARSymbolA19 where
+  val := fun p => (-Complex.I)*(qarA19Momentum r p:ℂ)*P.val p
+  measurable := (measurable_const.mul (Complex.continuous_ofReal.measurable.comp (qarA19Momentum r).continuous.measurable)).mul P.measurable
+  order := P.order+1
+  B := P.B
+  nonneg := P.nonneg
+  bound := by
+    intro p
+    rw [norm_mul,norm_mul,norm_neg,Complex.norm_I,one_mul,Complex.norm_real,Real.norm_eq_abs,pow_succ]
+    calc
+      _ ≤ ‖p‖*(P.B*(1+‖p‖)^P.order) := mul_le_mul (qar_a19_momentum_bound r p) (P.bound p) (norm_nonneg _) (norm_nonneg _)
+      _ ≤ (1+‖p‖)*(P.B*(1+‖p‖)^P.order) := mul_le_mul_of_nonneg_right (by linarith) (mul_nonneg P.nonneg (by positivity))
+      _ = _ := by ring
+
+abbrev QARIndexA19 := ℕ × ℕ × QARSymbolA19
+
+def qarA19Next (i : QARIndexA19) (r : Fin 5) : QARIndexA19 :=
+  Fin.cases (i.1+1,i.2.1,i.2.2) (Fin.cases (i.1,i.2.1+1,i.2.2) (fun j => (i.1,i.2.1,qarA19SpatialSymbol i.2.2 j))) r
+
+def qarA19Direction (r : Fin 5) : avPairSpace →L[ℝ] ℝ :=
+  Fin.cases qarA18LeftTime (Fin.cases qarA18RightTime (fun j => (qarA19Momentum j).comp qarA18SpaceDiff)) r
+
+-- The linear map z ↦ (v ↦ L(v) z) is bounded, not just algebraic.
+def qarA19Lift {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (L : X →L[ℝ] ℝ) : ℂ →L[ℝ] (X →L[ℝ] ℂ) :=
+  ( { toFun := fun z => L.smulRight z
+      map_add' := by intro a b; apply ContinuousLinearMap.ext; intro x; change L x • (a+b)=L x • a+L x • b; exact smul_add _ _ _
+      map_smul' := by intro a b; apply ContinuousLinearMap.ext; intro x; change L x • (a • b)=a • (L x • b); exact smul_comm _ _ _ } : ℂ →ₗ[ℝ] (X →L[ℝ] ℂ)).mkContinuous ‖L‖ (by
+    intro z
+    apply ContinuousLinearMap.opNorm_le_bound _ (by positivity)
+    intro x
+    change ‖L x • z‖≤‖L‖*‖z‖*‖x‖
+    rw [norm_smul]
+    calc
+      _ ≤ (‖L‖*‖x‖)*‖z‖ := mul_le_mul_of_nonneg_right (L.le_opNorm x) (norm_nonneg _)
+      _ = _ := by ring)
+
+theorem qar_a19_lift_apply {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (L : X →L[ℝ] ℝ) (z : ℂ) (x : X) : qarA19Lift L z x=(L x:ℂ)*z := by
+  change L x • z = _
+  rfl
+
+def qarA19F (M : QARModelA18) (i : QARIndexA19) := qarA18Density M i.1 i.2.1 i.2.2.val
+
+def qarA19Integrated (M : QARModelA18) (i : QARIndexA19) := qarA16Kernel volume (qarA19F M) i
+
+theorem qar_a19_F_measurable (M : QARModelA18) (i : QARIndexA19) (x : avPairSpace) : Measurable (qarA19F M i x) :=
+  qar_a18_density_measurable M _ _ _ i.2.2.measurable x
+
+theorem qar_a19_F_integrable (M : QARModelA18) (i : QARIndexA19) (x : avPairSpace) : Integrable (qarA19F M i x) volume :=
+  qar_a18_density_integrable M _ _ i.2.2.order _ i.2.2.measurable i.2.2.B i.2.2.nonneg i.2.2.bound x
+
+theorem qar_a19_slab_neighborhood (x : avPairSpace) : ∃ T : ℝ,0≤T ∧ qarA18Slab T∈𝓝 x := by
+  let T := |qarA18LeftTime x|+|qarA18RightTime x|+1
+  refine ⟨T,by dsimp [T]; positivity,?_⟩
+  have h1 : qarA18LeftTime x∈Ioo (-T) T := by
+    dsimp [T]; constructor <;> linarith [abs_nonneg (qarA18RightTime x),le_abs_self (qarA18LeftTime x),neg_abs_le (qarA18LeftTime x)]
+  have h2 : qarA18RightTime x∈Ioo (-T) T := by
+    dsimp [T]; constructor <;> linarith [abs_nonneg (qarA18LeftTime x),le_abs_self (qarA18RightTime x),neg_abs_le (qarA18RightTime x)]
+  apply Filter.mem_of_superset (((isOpen_Ioo.preimage qarA18LeftTime.continuous).inter (isOpen_Ioo.preimage qarA18RightTime.continuous)).mem_nhds (show x∈_ from ⟨h1,h2⟩))
+  intro y hy
+  exact ⟨⟨hy.1.1.le,hy.1.2.le⟩,⟨hy.2.1.le,hy.2.2.le⟩⟩
+
+theorem qar_a19_F_local (M : QARModelA18) (x : avPairSpace) : ∃ S : Set avPairSpace,S∈𝓝 x ∧
+    ∀ i : QARIndexA19, ∃ b : avSpatial→ℝ,Integrable b volume ∧ ∀ y∈S,∀ p,‖qarA19F M i y p‖≤b p := by
+  obtain ⟨T,hT,hx⟩ := qar_a19_slab_neighborhood x
+  refine ⟨qarA18Slab T,hx,?_⟩
+  intro i
+  obtain ⟨b,hb,_,h⟩ := qar_a18_density_majorant M T hT i.1 i.2.1 i.2.2.order i.2.2.val i.2.2.B i.2.2.nonneg i.2.2.bound
+  exact ⟨b,hb,h⟩
+
+-- Abstract-space proof avoids concrete WithLp typeclass-search blowup.
+private theorem qar_a19_bilinear_fderiv_aux {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (L R : X →L[ℝ] ℝ) (C : ℝ×ℝ×ℝ) (u v U V : ℝ→ℝ) (du dv dU dV : ℝ) (x : X)
+    (hu : HasDerivAt u du (L x)) (hv : HasDerivAt v dv (L x))
+    (hU : HasDerivAt U dU (R x)) (hV : HasDerivAt V dV (R x)) :
+    HasFDerivAt (fun y => qarA16Bilinear C (u (L y)) (v (L y)) (U (R y)) (V (R y)))
+      (L.smulRight (qarA16Bilinear C du dv (U (R x)) (V (R x)))+
+       R.smulRight (qarA16Bilinear C (u (L x)) (v (L x)) dU dV)) x := by
+  have a := hu.hasFDerivAt.comp x L.hasFDerivAt
+  have b := hv.hasFDerivAt.comp x L.hasFDerivAt
+  have c := hU.hasFDerivAt.comp x R.hasFDerivAt
+  have d := hV.hasFDerivAt.comp x R.hasFDerivAt
+  have h := (((a.const_mul C.1).mul c).add (((a.mul d).add (b.mul c)).const_mul C.2.1)).add ((b.const_mul C.2.2).mul d)
+  apply h.congr_fderiv
+  apply ContinuousLinearMap.ext
+  intro z
+  simp [qarA16Bilinear,ContinuousLinearMap.comp_apply,ContinuousLinearMap.smulRight_apply,smul_eq_mul]
+  ring
+
+private theorem qar_a19_phase_fderiv_aux {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (L : X →L[ℝ] ℝ) (x : X) : HasFDerivAt (fun y => Complex.exp (-Complex.I*(L y:ℂ)))
+    (qarA19Lift L (-Complex.I*Complex.exp (-Complex.I*(L x:ℂ)))) x := by
+  have h := ((Complex.ofRealCLM.hasFDerivAt.comp x L.hasFDerivAt).const_mul (-Complex.I)).cexp
+  apply h.congr_fderiv
+  apply ContinuousLinearMap.ext
+  intro z
+  simp [qar_a19_lift_apply,ContinuousLinearMap.comp_apply,smul_eq_mul]
+  ring
+
+theorem qar_a19_phase_inner (p : avSpatial) (x : avPairSpace) :
+    inner ℝ p (qarA18SpaceDiff x)=∑ r : Fin 3, qarA19Momentum r p*qarA19Momentum r (qarA18SpaceDiff x) := by
+  rw [PiLp.inner_apply]
+  apply Finset.sum_congr rfl
+  intro r _
+  rw [qar_a19_momentum_eval,qar_a19_momentum_eval]
+  simp [mul_comm]
+
+-- Product differentiation in abstract coordinates, then instantiate below.
+private theorem qar_a19_density_fderiv_aux {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X]
+    (L R D : X →L[ℝ] ℝ) (C : ℝ×ℝ×ℝ) (u v U V : ℝ→ℝ) (du dv dU dV : ℝ) (P : ℂ) (x : X)
+    (hu : HasDerivAt u du (L x)) (hv : HasDerivAt v dv (L x))
+    (hU : HasDerivAt U dU (R x)) (hV : HasDerivAt V dV (R x)) :
+    let A := fun y => qarA16Bilinear C (u (L y)) (v (L y)) (U (R y)) (V (R y))
+    let phase := fun y => Complex.exp (-Complex.I*(D y:ℂ))
+    HasFDerivAt (fun y => P*(A y:ℂ)*phase y)
+      (qarA19Lift L (P*(qarA16Bilinear C du dv (U (R x)) (V (R x)):ℂ)*phase x)+
+       qarA19Lift R (P*(qarA16Bilinear C (u (L x)) (v (L x)) dU dV:ℂ)*phase x)+
+       qarA19Lift D ((-Complex.I)*P*(A x:ℂ)*phase x)) x := by
+  dsimp only
+  have h := (((Complex.ofRealCLM.hasFDerivAt.comp x (qar_a19_bilinear_fderiv_aux L R C u v U V du dv dU dV x hu hv hU hV)).const_mul P).mul (qar_a19_phase_fderiv_aux D x))
+  apply h.congr_fderiv
+  apply ContinuousLinearMap.ext
+  intro z
+  simp [qar_a19_lift_apply,ContinuousLinearMap.comp_apply,ContinuousLinearMap.smulRight_apply,smul_eq_mul]
+  push_cast
+  ring
+
+theorem qar_a19_F_derivative (M : QARModelA18) (i : QARIndexA19) (x : avPairSpace) (p : avSpatial) :
+    HasFDerivAt (fun y => qarA19F M i y p)
+      (∑ r : Fin 5, qarA19Lift (qarA19Direction r) (qarA19F M (qarA19Next i r) x p)) x := by
+  by_cases hp : p=0
+  · subst p
+    simpa [qarA19F,qar_a18_density_zero] using (hasFDerivAt_const (0:ℂ) x)
+  let L := qarA18LeftTime
+  let R := qarA18RightTime
+  let D : avPairSpace →L[ℝ] ℝ := (innerSL ℝ p).comp qarA18SpaceDiff
+  let k := ‖p‖
+  let u := qarA18FirstJet M k i.1
+  let v := qarA18SecondJet M k i.1
+  let U := qarA18FirstJet M k i.2.1
+  let V := qarA18SecondJet M k i.2.1
+  have h := qar_a19_density_fderiv_aux L R D (qarA18Delta M k) u v U V
+    (qarA18FirstJet M k (i.1+1) (L x)) (qarA18SecondJet M k (i.1+1) (L x))
+    (qarA18FirstJet M k (i.2.1+1) (R x)) (qarA18SecondJet M k (i.2.1+1) (R x)) (i.2.2.val p) x
+    (qar_a18_first_jet_derivative M k i.1 (L x)) (qar_a18_second_jet_derivative M k i.1 (L x))
+    (qar_a18_first_jet_derivative M k i.2.1 (R x)) (qar_a18_second_jet_derivative M k i.2.1 (R x))
+  have hphase (y : avPairSpace) : Complex.exp (-Complex.I*(D y:ℂ))=qarA18Phase y p := by
+    unfold qarA18Phase
+    change Complex.exp (-Complex.I*(inner ℝ p (qarA18SpaceDiff y):ℂ))=_
+    congr 1
+    push_cast
+    ring
+  have hf : (fun y => i.2.2.val p*(qarA16Bilinear (qarA18Delta M k) (u (L y)) (v (L y)) (U (R y)) (V (R y)):ℂ)*Complex.exp (-Complex.I*(D y:ℂ)))=fun y=>qarA19F M i y p := by
+    funext y
+    rw [hphase]
+    simp [qarA19F,qarA18Density,hp,qarA18DifferenceJet,L,R,k,u,v,U,V]
+  change HasFDerivAt (fun y => i.2.2.val p*(qarA16Bilinear (qarA18Delta M k) (u (L y)) (v (L y)) (U (R y)) (V (R y)):ℂ)*Complex.exp (-Complex.I*(D y:ℂ))) _ x at h
+  rw [hf] at h
+  apply h.congr_fderiv
+  apply ContinuousLinearMap.ext
+  intro z
+  simp only [ContinuousLinearMap.add_apply,ContinuousLinearMap.sum_apply,qar_a19_lift_apply,hphase,Fin.sum_univ_succ,qarA19Direction,qarA19Next,Fin.cases_zero,Fin.cases_succ]
+  simp only [qarA19F,qarA18Density,ite_eq_right hp,qarA18DifferenceJet,qarA19SpatialSymbol]
+  have he := qar_a19_phase_inner p z
+  change D z= _ at he
+  rw [he]
+  simp only [Fin.sum_univ_succ,Fin.sum_univ_zero] 
+  push_cast
+  dsimp only [L,R,k,u,v,U,V]
+  ring
+
+theorem qar_a19_actual_kernel_smooth (M : QARModelA18) (i : QARIndexA19) :
+    ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (qarA19Integrated M i) :=
+  qar_a18_local_kernel_smooth volume (qarA19F M) qarA19Next (fun r=>qarA19Lift (qarA19Direction r))
+    (fun i x=>(qar_a19_F_measurable M i x).aestronglyMeasurable) (qar_a19_F_integrable M) (qar_a19_F_local M) (qar_a19_F_derivative M) i
+
+theorem qar_a19_actual_kernel_derivative (M : QARModelA18) (i : QARIndexA19) (x : avPairSpace) :
+    HasFDerivAt (qarA19Integrated M i) (∑ r : Fin 5, qarA19Lift (qarA19Direction r) (qarA19Integrated M (qarA19Next i r) x)) x :=
+  qar_a18_local_kernel_derivative volume (qarA19F M) qarA19Next (fun r=>qarA19Lift (qarA19Direction r))
+    (fun i x=>(qar_a19_F_measurable M i x).aestronglyMeasurable) (qar_a19_F_integrable M) (qar_a19_F_local M) (qar_a19_F_derivative M) i x
+
+def qarA19Difference (M : QARModelA18) := qarA18Kernel M 0 0 (fun _=>1)
+
+theorem qar_a19_difference_smooth (M : QARModelA18) : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (qarA19Difference M) :=
+  qar_a19_actual_kernel_smooth M (0,0,qarA19One)
+
+theorem qar_a19_difference_fubini (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ) (hf : HasCompactSupport (f : avPairSpace→ℂ)) :
+    (∫ p : avSpatial,∫ x : avPairSpace,f x*qarA18Density M 0 0 (fun _=>1) x p)=∫ x : avPairSpace,f x*qarA19Difference M x :=
+  qar_a18_unweighted_fubini M 0 0 f hf
+
+theorem qar_a19_actual_smooth_difference (M : QARModelA18) (W V : TemperedDistribution avPairSpace ℂ)
+    (h : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace→ℂ) →
+      W f-V f=∫ p : avSpatial,∫ x : avPairSpace,f x*qarA18Density M 0 0 (fun _=>1) x p) :
+    SmoothDifference W V (qarA19Difference M) := by
+  intro f hf
+  rw [h f hf,qar_a19_difference_fubini M f hf]
+
+theorem qar_a19_actual_wavefront_transfer (M : QARModelA18) (W V : TemperedDistribution avPairSpace ℂ)
+    (h : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace→ℂ) →
+      W f-V f=∫ p : avSpatial,∫ x : avPairSpace,f x*qarA18Density M 0 0 (fun _=>1) x p) :
+    ax47Wavefront W=ax47Wavefront V :=
+  ax79_wavefront_local_smooth_transfer W V _ (qar_a19_difference_smooth M) (qar_a19_actual_smooth_difference M W V h)
+
+end
+end A19ActualKernel
+
+/-! A19. The phase-stripped exact WKB amplitude, with an all-order
+finite-jet error estimate. The inhomogeneous residual is a third component
+of a scaled first-order system. This avoids assuming any momentum derivative
+of the measurable asymptotic summation used in A17. -/
+section A19Dephasing
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+def qarA19ErrorCoeffs (q : ℝ→ℝ) (F : ℝ→ℂ) : ℕ → ((ℝ×ℝ→ℂ) × (ℝ×ℝ→ℂ) × (ℝ×ℝ→ℂ))
+  | 0 => (fun _=>1,fun _=>0,fun _=>0)
+  | n+1 =>
+    let A := (qarA19ErrorCoeffs q F n).1
+    let B := (qarA19ErrorCoeffs q F n).2.1
+    let C := (qarA19ErrorCoeffs q F n).2.2
+    (fun z => (z.1:ℂ)*qarA17TimeD A z-Complex.I*A z-(1+(z.1:ℂ)^2*(q z.2:ℂ))*B z,
+     fun z => A z+(z.1:ℂ)*qarA17TimeD B z-Complex.I*B z,
+     fun z => (z.1:ℂ)*qarA17TimeD C z-(z.1:ℂ)^2*F z.2*B z)
+
+theorem qar_a19_error_coeff_smooth (q : ℝ→ℝ) (F : ℝ→ℂ) (hq : SmoothR q) (hF : SmoothC F) (n : ℕ) :
+    qarA16IBP_SmoothFn (qarA19ErrorCoeffs q F n).1 ∧ qarA16IBP_SmoothFn (qarA19ErrorCoeffs q F n).2.1 ∧
+    qarA16IBP_SmoothFn (qarA19ErrorCoeffs q F n).2.2 := by
+  induction n with
+  | zero => exact ⟨contDiff_const,contDiff_const,contDiff_const⟩
+  | succ n ih =>
+    have hr : qarA16IBP_SmoothFn (fun z : ℝ×ℝ => (z.1:ℂ)) := Complex.ofRealCLM.contDiff.comp contDiff_fst
+    have hq' : qarA16IBP_SmoothFn (fun z : ℝ×ℝ => (q z.2:ℂ)) := Complex.ofRealCLM.contDiff.comp (hq.comp contDiff_snd)
+    have hA := qar_a16_ibp_D_smooth ((0:ℝ),(1:ℝ)) _ ih.1
+    have hB := qar_a16_ibp_D_smooth ((0:ℝ),(1:ℝ)) _ ih.2.1
+    have hC := qar_a16_ibp_D_smooth ((0:ℝ),(1:ℝ)) _ ih.2.2
+    have hQ : qarA16IBP_SmoothFn (fun z : ℝ×ℝ => 1+(z.1:ℂ)^2*(q z.2:ℂ)) := contDiff_const.add ((hr.pow 2).mul hq')
+    exact ⟨((hr.mul hA).sub (contDiff_const.mul ih.1)).sub (hQ.mul ih.2.1),
+      (ih.1.add (hr.mul hB)).sub (contDiff_const.mul ih.2.1),
+      (hr.mul hC).sub (((hr.pow 2).mul (hF.comp contDiff_snd)).mul ih.2.1)⟩
+
+def qarA19ErrorValue (q : ℝ→ℝ) (F : ℝ→ℂ) (k : ℝ) (a b : ℝ→ℂ) (c : ℂ) (j : ℕ) (t : ℝ) : ℂ :=
+    (qarA19ErrorCoeffs q F j).1 (k⁻¹,t)*a t+(qarA19ErrorCoeffs q F j).2.1 (k⁻¹,t)*b t+(qarA19ErrorCoeffs q F j).2.2 (k⁻¹,t)*c
+
+theorem qar_a19_error_zero (q : ℝ→ℝ) (F : ℝ→ℂ) (k : ℝ) (a b : ℝ→ℂ) (c : ℂ) : qarA19ErrorValue q F k a b c 0=a := by
+  funext t; simp [qarA19ErrorValue,qarA19ErrorCoeffs]
+
+theorem qar_a19_error_derivative (q : ℝ→ℝ) (F : ℝ→ℂ) (hq : SmoothR q) (hF : SmoothC F)
+    (k : ℝ) (hk : k≠0) (a b : ℝ→ℂ) (c : ℂ)
+    (ha : ∀ t,HasDerivAt a ((k:ℂ)*(-Complex.I*a t+b t)) t)
+    (hb : ∀ t,HasDerivAt b ((k:ℂ)*(-(1+((k:ℂ)⁻¹)^2*(q t:ℂ))*a t-Complex.I*b t-((k:ℂ)⁻¹)^2*F t*c)) t)
+    (j : ℕ) (t : ℝ) : HasDerivAt (qarA19ErrorValue q F k a b c j) ((k:ℂ)*qarA19ErrorValue q F k a b c (j+1) t) t := by
+  have hs := qar_a19_error_coeff_smooth q F hq hF j
+  have hA := qar_a17_slice_hasDerivAt _ hs.1 k⁻¹ t
+  have hB := qar_a17_slice_hasDerivAt _ hs.2.1 k⁻¹ t
+  have hC := qar_a17_slice_hasDerivAt _ hs.2.2 k⁻¹ t
+  apply (((hA.mul (ha t)).add (hB.mul (hb t))).add (hC.mul_const c)).congr_deriv
+  unfold qarA19ErrorValue
+  simp only [qarA19ErrorCoeffs,Complex.ofReal_inv]
+  have hkC : (k:ℂ)≠0 := by exact_mod_cast hk
+  field_simp [hkC]
+  ring
+
+theorem qar_a19_error_actual (q : ℝ→ℝ) (F : ℝ→ℂ) (hq : SmoothR q) (hF : SmoothC F)
+    (k : ℝ) (hk : k≠0) (a b : ℝ→ℂ) (c : ℂ)
+    (ha : ∀ t,HasDerivAt a ((k:ℂ)*(-Complex.I*a t+b t)) t)
+    (hb : ∀ t,HasDerivAt b ((k:ℂ)*(-(1+((k:ℂ)⁻¹)^2*(q t:ℂ))*a t-Complex.I*b t-((k:ℂ)⁻¹)^2*F t*c)) t)
+    (j : ℕ) : agActual a j=(fun t=>(k:ℂ)^j*qarA19ErrorValue q F k a b c j t) := by
+  induction j with
+  | zero => simp [agActual,qar_a19_error_zero]
+  | succ j ih =>
+    change deriv (agActual a j)=_
+    rw [ih]
+    funext t
+    rw [((qar_a19_error_derivative q F hq hF k hk a b c ha hb j t).const_mul ((k:ℂ)^j)).deriv,pow_succ,mul_assoc]
+
+theorem qar_a19_error_coeff_bound (q : ℝ→ℝ) (F : ℝ→ℂ) (hq : SmoothR q) (hF : SmoothC F) (j : ℕ) (T : ℝ) :
+    ∃ B : ℝ,0≤B ∧ ∀ k≥1,∀ t∈Icc (-T) T,
+    ‖(qarA19ErrorCoeffs q F j).1 (k⁻¹,t)‖≤B ∧ ‖(qarA19ErrorCoeffs q F j).2.1 (k⁻¹,t)‖≤B ∧
+    ‖(qarA19ErrorCoeffs q F j).2.2 (k⁻¹,t)‖≤B := by
+  have hs := qar_a19_error_coeff_smooth q F hq hF j
+  have hc := (isCompact_Icc : IsCompact (Icc (0:ℝ) 1)).prod (isCompact_Icc : IsCompact (Icc (-T) T))
+  obtain ⟨A,hA⟩ := hc.exists_bound_of_continuousOn hs.1.continuous.continuousOn
+  obtain ⟨B,hB⟩ := hc.exists_bound_of_continuousOn hs.2.1.continuous.continuousOn
+  obtain ⟨C,hC⟩ := hc.exists_bound_of_continuousOn hs.2.2.continuous.continuousOn
+  let D := max (max A B) (max C 0)
+  refine ⟨D,(le_max_right C 0).trans (le_max_right _ _),?_⟩
+  intro k hk t ht
+  have hk0 : 0<k := zero_lt_one.trans_le hk
+  have hz : (k⁻¹,t)∈Icc (0:ℝ) 1 ×ˢ Icc (-T) T := ⟨⟨inv_nonneg.mpr hk0.le,(inv_le_one₀ hk0).2 hk⟩,ht⟩
+  exact ⟨(hA _ hz).trans ((le_max_left _ _).trans (le_max_left _ _)),
+    (hB _ hz).trans ((le_max_right _ _).trans (le_max_left _ _)),(hC _ hz).trans ((le_max_left _ _).trans (le_max_right _ _))⟩
+
+theorem qar_a19_error_value_bound (q : ℝ→ℝ) (F : ℝ→ℂ) (k : ℝ) (a b : ℝ→ℂ) (c : ℂ) (j : ℕ) (t B D : ℝ)
+    (hB : 0≤B) (_hD : 0≤D) (h1 : ‖(qarA19ErrorCoeffs q F j).1 (k⁻¹,t)‖≤B)
+    (h2 : ‖(qarA19ErrorCoeffs q F j).2.1 (k⁻¹,t)‖≤B) (h3 : ‖(qarA19ErrorCoeffs q F j).2.2 (k⁻¹,t)‖≤B)
+    (ha : ‖a t‖≤D) (hb : ‖b t‖≤D) (hc : ‖c‖≤D) : ‖qarA19ErrorValue q F k a b c j t‖≤3*B*D := by
+  unfold qarA19ErrorValue
+  have h := norm_add_le ((qarA19ErrorCoeffs q F j).1 (k⁻¹,t)*a t+(qarA19ErrorCoeffs q F j).2.1 (k⁻¹,t)*b t) ((qarA19ErrorCoeffs q F j).2.2 (k⁻¹,t)*c)
+  have h' := norm_add_le ((qarA19ErrorCoeffs q F j).1 (k⁻¹,t)*a t) ((qarA19ErrorCoeffs q F j).2.1 (k⁻¹,t)*b t)
+  rw [norm_mul] at h
+  rw [norm_mul,norm_mul] at h'
+  linarith only [h,h',mul_le_mul h1 ha (norm_nonneg _) hB,mul_le_mul h2 hb (norm_nonneg _) hB,mul_le_mul h3 hc (norm_nonneg _) hB,show B*D+B*D+B*D=3*B*D by ring]
+
+theorem qar_a19_osc_inverse (k t : ℝ) : osc id (-k) t*osc id k t=1 := by
+  unfold osc
+  rw [← Complex.exp_add]
+  have h : Complex.I*↑(-k*id t)+Complex.I*↑(k*id t)=0 := by push_cast; ring
+  rw [h,Complex.exp_zero]
+
+def qarA19Amplitude (M : QARModelA18) (k t : ℝ) : ℂ := osc id (-k) t*qarA17Y M.q M.L M.hL M.hq M.hp k t
+
+def qarA19ErrorA (M : QARModelA18) (n : ℕ) (k t : ℝ) : ℂ := osc id (-k) t*(qarA17Y M.q M.L M.hL M.hq M.hp k t-qarA14ScalarMode M.q k n t)
+
+def qarA19ErrorB (M : QARModelA18) (n : ℕ) (k t : ℝ) : ℂ := osc id (-k) t*((k:ℂ)⁻¹*(qarA17P M.q M.L M.hL M.hq M.hp k t-qarA14ScalarMomentum M.q k n t))
+
+def qarA19ResidualProfile (M : QARModelA18) (n : ℕ) := qarA14ScalarR M.q (qarA14ScalarCoeff M.q n)
+
+theorem qar_a19_residual_profile_smooth (M : QARModelA18) (n : ℕ) : SmoothC (qarA19ResidualProfile M n) :=
+  qar_a14_scalarR_smooth M.q _ M.hq (qar_a14_scalar_coeff_smooth M.q M.hq n)
+
+theorem qar_a19_error_amplitude (M : QARModelA18) (n : ℕ) (k : ℝ) :
+    qarA19ErrorA M n k=(fun t=>qarA19Amplitude M k t-qarA14ScalarJet M.q k n 0 t) := by
+  funext t
+  unfold qarA19ErrorA qarA19Amplitude qarA14ScalarMode
+  rw [mul_sub,show osc id (-k) t*(qarA14ScalarJet M.q k n 0 t*osc id k t)=qarA14ScalarJet M.q k n 0 t*(osc id (-k) t*osc id k t) by ring,qar_a19_osc_inverse,mul_one]
+
+theorem qar_a19_errorA_derivative (M : QARModelA18) (n : ℕ) (k : ℝ) (hk : k≠0) (t : ℝ) :
+    HasDerivAt (qarA19ErrorA M n k) ((k:ℂ)*(-Complex.I*qarA19ErrorA M n k t+qarA19ErrorB M n k t)) t := by
+  have h := qar_a17_exact_solution M.q M.L M.hL M.hq M.hp k
+  apply ((qar_a14_linear_phase_derivative (-k) t).mul ((h.1 t).sub (qar_a14_scalar_mode_derivative M.q M.hq k n t))).congr_deriv
+  unfold qarA19ErrorA qarA19ErrorB
+  have hkC : (k:ℂ)≠0 := by exact_mod_cast hk
+  push_cast
+  field_simp [hkC]
+  ring
+
+theorem qar_a19_errorB_derivative (M : QARModelA18) (n : ℕ) (k : ℝ) (hk : k≠0) (t : ℝ) :
+    HasDerivAt (qarA19ErrorB M n k) ((k:ℂ)*(-(1+((k:ℂ)⁻¹)^2*(M.q t:ℂ))*qarA19ErrorA M n k t-Complex.I*qarA19ErrorB M n k t-
+      ((k:ℂ)⁻¹)^2*qarA19ResidualProfile M n t*((k:ℂ)⁻¹)^n)) t := by
+  have h := qar_a17_exact_solution M.q M.L M.hL M.hq M.hp k
+  have hP := ((h.2 t).sub (qar_a14_scalar_momentum_derivative M.q M.hq k hk n t)).const_mul ((k:ℂ)⁻¹)
+  apply ((qar_a14_linear_phase_derivative (-k) t).mul hP).congr_deriv
+  have hkC : (k:ℂ)≠0 := by exact_mod_cast hk
+  have hs : osc id (-k) t*qarA14ScalarResidual M.q k n t =
+      qarA19ResidualProfile M n t*((k:ℂ)⁻¹)^n := by
+    unfold qarA14ScalarResidual qarA19ResidualProfile
+    calc
+      _ = (((k:ℂ)⁻¹)^n*qarA14ScalarR M.q (qarA14ScalarCoeff M.q n) t)*(osc id (-k) t*osc id k t) := by ring
+      _ = _ := by rw [qar_a19_osc_inverse,mul_one]; ring
+  unfold qarA19ErrorA qarA19ErrorB
+  calc
+    _ = (-(Complex.I*(k:ℂ)))*(osc id (-k) t*((k:ℂ)⁻¹*(qarA17P M.q M.L M.hL M.hq M.hp k t-qarA14ScalarMomentum M.q k n t))) -
+        (k:ℂ)⁻¹*((k:ℂ)^2+(M.q t:ℂ))*(osc id (-k) t*(qarA17Y M.q M.L M.hL M.hq M.hp k t-qarA14ScalarMode M.q k n t)) -
+        (k:ℂ)⁻¹*(osc id (-k) t*qarA14ScalarResidual M.q k n t) := by push_cast; ring
+    _ = _ := by rw [hs]; field_simp [hkC]; ring
+
+theorem qar_a19_error_initial_bounds (M : QARModelA18) (n : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T,
+    ‖qarA19ErrorA M n k t‖≤B*(k⁻¹)^n ∧ ‖qarA19ErrorB M n k t‖≤B*(k⁻¹)^n ∧ ‖((k:ℂ)⁻¹)^n‖≤B*(k⁻¹)^n := by
+  obtain ⟨B,R,hB,hR,h⟩ := qar_a17_exact_all_orders_norm M.q M.L M.hL M.hq M.hp n T hT
+  refine ⟨B+1,R,by linarith,hR,?_⟩
+  intro k hk t ht
+  have hk1 : 1≤k := by linarith
+  have hk0 : 0<k := by linarith
+  have h' := h k hk t ht
+  have hD : 0≤(k⁻¹)^n := by positivity
+  have hb' : B*(k⁻¹)^n≤(B+1)*(k⁻¹)^n := mul_le_mul_of_nonneg_right (by linarith) hD
+  constructor
+  · unfold qarA19ErrorA; rw [norm_mul,osc_norm,one_mul]; exact h'.1.trans hb'
+  constructor
+  · unfold qarA19ErrorB; rw [norm_mul,osc_norm,one_mul]; exact (qar_a17_norm_inv_mul k _ hk1).trans (h'.2.trans hb')
+  · rw [norm_pow,norm_inv,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0]
+    nlinarith [mul_nonneg hB hD]
+
+theorem qar_a19_dephased_error_all_orders (M : QARModelA18) (n j : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T,
+      ‖agActual (qarA19ErrorA M n k) j t‖≤B*(k^j*(k⁻¹)^n) := by
+  obtain ⟨D,R,hD,hR,hd⟩ := qar_a19_error_initial_bounds M n T hT
+  obtain ⟨B,hB,hb⟩ := qar_a19_error_coeff_bound M.q (qarA19ResidualProfile M n) M.hq (qar_a19_residual_profile_smooth M n) j T
+  refine ⟨3*B*D,R,by positivity,hR,?_⟩
+  intro k hk t ht
+  have hk0 : 0<k := by linarith
+  have hk1 : 1≤k := by linarith
+  have hc := hb k hk1 t ht
+  have he := hd k hk t ht
+  rw [qar_a19_error_actual M.q (qarA19ResidualProfile M n) M.hq (qar_a19_residual_profile_smooth M n) k hk0.ne'
+    (qarA19ErrorA M n k) (qarA19ErrorB M n k) (((k:ℂ)⁻¹)^n) (qar_a19_errorA_derivative M n k hk0.ne') (qar_a19_errorB_derivative M n k hk0.ne') j]
+  change ‖(k:ℂ)^j*qarA19ErrorValue M.q (qarA19ResidualProfile M n) k (qarA19ErrorA M n k) (qarA19ErrorB M n k) (((k:ℂ)⁻¹)^n) j t‖≤_
+  rw [norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0]
+  have hh := qar_a19_error_value_bound M.q (qarA19ResidualProfile M n) k _ _ _ j t B (D*(k⁻¹)^n) hB (by positivity) hc.1 hc.2.1 hc.2.2 he.1 he.2.1 he.2.2
+  exact (mul_le_mul_of_nonneg_left hh (by positivity)).trans_eq (by ring)
+
+theorem qar_a19_dephased_error_rapid (M : QARModelA18) (j m : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T,
+      ‖agActual (qarA19ErrorA M (j+m) k) j t‖≤B*(k⁻¹)^m := by
+  obtain ⟨B,R,hB,hR,h⟩ := qar_a19_dephased_error_all_orders M (j+m) j T hT
+  refine ⟨B,R,hB,hR,?_⟩
+  intro k hk t ht
+  have hk0 : k≠0 := by linarith
+  have he : k^j*(k⁻¹)^(j+m)=(k⁻¹)^m := by rw [pow_add,← mul_assoc,← mul_pow,mul_inv_cancel₀ hk0,one_pow,one_mul]
+  exact (h k hk t ht).trans_eq (by rw [he])
+
+end
+end A19Dephasing
+
+section A19AmplitudeJets
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 8000000
+
+-- The WKB error itself is smooth, by an exact finite derivative system.
+theorem qar_a19_error_smooth (q : ℝ→ℝ) (F : ℝ→ℂ) (hq : SmoothR q) (hF : SmoothC F)
+    (k : ℝ) (hk : k≠0) (a b : ℝ→ℂ) (c : ℂ)
+    (ha : ∀ t,HasDerivAt a ((k:ℂ)*(-Complex.I*a t+b t)) t)
+    (hb : ∀ t,HasDerivAt b ((k:ℂ)*(-(1+((k:ℂ)⁻¹)^2*(q t:ℂ))*a t-Complex.I*b t-((k:ℂ)⁻¹)^2*F t*c)) t) : SmoothC a := by
+  have hD (j : ℕ) (t : ℝ) := qar_a19_error_derivative q F hq hF k hk a b c ha hb j t
+  have hs : ∀ n : ℕ, ∀ j : ℕ, ContDiff ℝ (n : WithTop ENat) (qarA19ErrorValue q F k a b c j) := by
+    intro n
+    induction n with
+    | zero =>
+      intro j
+      exact contDiff_zero.mpr (continuous_iff_continuousAt.mpr (fun t => (hD j t).continuousAt))
+    | succ n ih =>
+      intro j
+      rw [Nat.cast_succ,contDiff_succ_iff_hasFDerivAt]
+      refine ⟨fun t => qarA19Lift (ContinuousLinearMap.id ℝ ℝ) ((k:ℂ)*qarA19ErrorValue q F k a b c (j+1) t),?_,?_⟩
+      · exact (qarA19Lift (ContinuousLinearMap.id ℝ ℝ)).contDiff.comp (contDiff_const.mul (ih (j+1)))
+      · intro t
+        exact (hD j t).hasFDerivAt
+  rw [← qar_a19_error_zero q F k a b c]
+  exact contDiff_iff_forall_nat_le.mpr (fun n _ => hs n 0)
+
+theorem qar_a19_actual_error_smooth (M : QARModelA18) (n : ℕ) (k : ℝ) (hk : k≠0) : SmoothC (qarA19ErrorA M n k) :=
+  qar_a19_error_smooth M.q (qarA19ResidualProfile M n) M.hq (qar_a19_residual_profile_smooth M n) k hk
+    (qarA19ErrorA M n k) (qarA19ErrorB M n k) (((k:ℂ)⁻¹)^n) (qar_a19_errorA_derivative M n k hk) (qar_a19_errorB_derivative M n k hk)
+
+theorem qar_a19_scalar_jet_smooth (q : ℝ→ℝ) (hq : SmoothR q) (k : ℝ) (n j : ℕ) : SmoothC (qarA14ScalarJet q k n j) := by
+  have h := qar_a16_fourier_slice_smooth (qarA16InverseJet q j n) (qar_a16_inverse_jet_smooth q hq j n) k⁻¹
+  have he : (fun t : ℝ => qarA16InverseJet q j n (k⁻¹,t))=qarA14ScalarJet q k n j := funext (qar_a16_inverse_jet_exact q j n k)
+  rwa [he] at h
+
+theorem qar_a19_amplitude_smooth (M : QARModelA18) (k : ℝ) (hk : k≠0) : SmoothC (qarA19Amplitude M k) := by
+  have h := (qar_a19_actual_error_smooth M 0 k hk).add (qar_a19_scalar_jet_smooth M.q M.hq k 0 0)
+  have he : (fun t => qarA19ErrorA M 0 k t+qarA14ScalarJet M.q k 0 0 t)=qarA19Amplitude M k := by
+    funext t
+    rw [qar_a19_error_amplitude]
+    change qarA19Amplitude M k t-qarA14ScalarJet M.q k 0 0 t+qarA14ScalarJet M.q k 0 0 t=_
+    ring
+  rw [← he]
+  exact h
+
+theorem qar_a19_actual_sub (f g : ℝ→ℂ) (hf : SmoothC f) (hg : SmoothC g) (j : ℕ) :
+    agActual (fun t=>f t-g t) j=(fun t=>agActual f j t-agActual g j t) := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (agActual (fun t=>f t-g t) j)=_
+    rw [ih]
+    funext t
+    exact deriv_sub (at_smooth_all_jets f hf j t) (at_smooth_all_jets g hg j t)
+
+theorem qar_a19_amplitude_jet_error (M : QARModelA18) (k : ℝ) (hk : k≠0) (n j : ℕ) :
+    agActual (qarA19ErrorA M n k) j=(fun t=>agActual (qarA19Amplitude M k) j t-qarA14ScalarJet M.q k n j t) := by
+  rw [qar_a19_error_amplitude,qar_a19_actual_sub _ _ (qar_a19_amplitude_smooth M k hk) (qar_a19_scalar_jet_smooth M.q M.hq k n 0),qar_a14_scalar_jet_actual M.q M.hq]
+
+theorem qar_a19_amplitude_asymptotic (M : QARModelA18) (j m : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T,
+      ‖agActual (qarA19Amplitude M k) j t-qarA14ScalarJet M.q k (j+m) j t‖≤B*(k⁻¹)^m := by
+  obtain ⟨B,R,hB,hR,h⟩ := qar_a19_dephased_error_rapid M j m T hT
+  refine ⟨B,R,hB,hR,?_⟩
+  intro k hk t ht
+  have he := h k hk t ht
+  rw [qar_a19_amplitude_jet_error M k (by linarith) (j+m) j] at he
+  exact he
+
+theorem qar_a19_amplitude_jet_uniform (M : QARModelA18) (j : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T, ‖agActual (qarA19Amplitude M k) j t‖≤B := by
+  obtain ⟨A,R,hA,hR,h⟩ := qar_a19_amplitude_asymptotic M j 0 T hT
+  obtain ⟨B,hB,hb⟩ := qar_a16_inverse_jet_uniform M.q M.hq j (j+0) (-T) T
+  refine ⟨A+B,R,by linarith,hR,?_⟩
+  intro k hk t ht
+  have he := h k hk t ht
+  rw [pow_zero,mul_one] at he
+  have hf := hb k (by linarith) t ht
+  calc
+    _ = ‖(agActual (qarA19Amplitude M k) j t-qarA14ScalarJet M.q k (j+0) j t)+qarA14ScalarJet M.q k (j+0) j t‖ := by rw [sub_add_cancel]
+    _ ≤ _ := (norm_add_le _ _).trans (add_le_add he hf)
+
+theorem qar_a19_amplitude_phase (M : QARModelA18) (k t : ℝ) :
+    qarA18U M k t=(qarA17Scale M.q k:ℂ)*qarA19Amplitude M k t*osc id k t := by
+  unfold qarA18U qarA17RefY qarA19Amplitude
+  calc
+    _ = ((qarA17Scale M.q k:ℂ)*qarA17Y M.q M.L M.hL M.hq M.hp k t) * (osc id (-k) t*osc id k t) := by rw [qar_a19_osc_inverse,mul_one]
+    _ = _ := by ring
+
+end
+end A19AmplitudeJets
+
+/-! Localized WKB pair: the exact characteristic shell phase is separated
+from a jointly smooth, compactly supported finite symbol. -/
+section A19ReferenceFourier
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 8000000
+
+def qarA19ShellFrequency (p : avSpatial) : avPairSpace := (2*Real.pi)⁻¹ • avPairEmbed (avShellPoint 0 p)
+
+theorem qar_a19_shell_inner (x : avPairSpace) (p : avSpatial) :
+    2*Real.pi*inner ℝ x (qarA19ShellFrequency p)=‖p‖*(qarA18LeftTime x-qarA18RightTime x)+inner ℝ p (qarA18SpaceDiff x) := by
+  unfold qarA19ShellFrequency
+  rw [real_inner_smul_right,ax84_pair_inner_difference]
+  have hp : 2*Real.pi≠0 := by positivity
+  have he : inner ℝ (separation x) (avShellPoint 0 p)=
+      (qarA18LeftTime x-qarA18RightTime x)*‖p‖+inner ℝ p (qarA18SpaceDiff x) := by
+    rw [WithLp.prod_inner_apply]
+    change (qarA18LeftTime x-qarA18RightTime x)*avEnergy 0 p+inner ℝ (qarA18SpaceDiff x) p=_
+    rw [av_massless_energy,real_inner_comm (qarA18SpaceDiff x) p]
+  rw [he]
+  field_simp [hp]
+  ring
+
+theorem qar_a19_shell_phase (x : avPairSpace) (p : avSpatial) :
+    osc id (-‖p‖) (qarA18LeftTime x)*osc id ‖p‖ (qarA18RightTime x)*qarA18Phase x p=
+      qarA18Fourier_oscillation (qarA19ShellFrequency p) x := by
+  unfold osc qarA18Phase qarA18Fourier_oscillation
+  rw [← Complex.exp_add,← Complex.exp_add,qar_a19_shell_inner]
+  congr 1
+  push_cast
+  ring
+
+def qarA19FinitePair (M : QARModelA18) (n : ℕ) (f : avPairSpace→ℂ) (z : ℝ×avPairSpace) : ℂ :=
+    f z.2*star (qarA16InverseJet M.q 0 n (z.1,qarA18LeftTime z.2))*qarA16InverseJet M.q 0 n (z.1,qarA18RightTime z.2)
+
+theorem qar_a19_finite_pair_smooth (M : QARModelA18) (n : ℕ) (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f) : qarA16IBP_SmoothFn (qarA19FinitePair M n f) := by
+  have hl : qarA16IBP_SmoothFn (fun z : ℝ×avPairSpace => (z.1,qarA18LeftTime z.2)) := contDiff_fst.prodMk (qarA18LeftTime.contDiff.comp contDiff_snd)
+  have hr : qarA16IBP_SmoothFn (fun z : ℝ×avPairSpace => (z.1,qarA18RightTime z.2)) := contDiff_fst.prodMk (qarA18RightTime.contDiff.comp contDiff_snd)
+  have h := qar_a16_inverse_jet_smooth M.q M.hq 0 n
+  exact (((hf.comp contDiff_snd).mul (Complex.conjCLE.toContinuousLinearMap.contDiff.comp (h.comp hl))).mul (h.comp hr))
+
+theorem qar_a19_finite_pair_support (M : QARModelA18) (n : ℕ) (f : avPairSpace→ℂ) (r : ℝ) :
+    tsupport (fun x=>qarA19FinitePair M n f (r,x))⊆tsupport f := by
+  apply closure_mono
+  intro x hx
+  by_contra he
+  have hz : f x=0 := by simpa only [Function.mem_support,not_not] using he
+  exact hx (by simp [qarA19FinitePair,hz])
+
+theorem qar_a19_finite_pair_exact (M : QARModelA18) (n : ℕ) (f : avPairSpace→ℂ) (k : ℝ) (x : avPairSpace) :
+    qarA19FinitePair M n f (k⁻¹,x)=f x*star (qarA14ScalarJet M.q k n 0 (qarA18LeftTime x))*qarA14ScalarJet M.q k n 0 (qarA18RightTime x) := by
+  unfold qarA19FinitePair
+  rw [qar_a16_inverse_jet_exact,qar_a16_inverse_jet_exact]
+
+theorem qar_a19_finite_pair_fourier (M : QARModelA18) (n j : ℕ) (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f)
+    (hc : HasCompactSupport f) (v : avPairSpace) :
+    ∃ B : ℝ,0≤B ∧ ∀ k≥1,∀ ξ : avPairSpace,
+      ‖qarA18Fourier_coeff v ξ‖^j*‖qarA18Fourier_sliceFourier (qarA19FinitePair M n f) k⁻¹ ξ‖≤B := by
+  obtain ⟨B,hB,h⟩ := qar_a18_fourier_uniform_directional_fourier v (qarA19FinitePair M n f) (qar_a19_finite_pair_smooth M n f hf)
+    (Icc (0:ℝ) 1) (tsupport f) isCompact_Icc hc (fun r _ => qar_a19_finite_pair_support M n f r) j
+  exact ⟨B,hB,fun k hk ξ => h k⁻¹ ⟨inv_nonneg.mpr (by linarith),(inv_le_one₀ (by linarith : 0<k)).2 hk⟩ ξ⟩
+
+theorem qar_a19_finite_pair_shifted_conic (M : QARModelA18) (n j : ℕ) (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f)
+    (hc : HasCompactSupport f) (v : avPairSpace) (c : ℝ) (hc0 : 0<c) :
+    ∃ B : ℝ,0≤B ∧ ∀ p : avSpatial, 1≤‖p‖ → ∀ ξ : avPairSpace,
+      c*‖ξ+qarA19ShellFrequency p‖≤‖qarA18Fourier_coeff v (ξ+qarA19ShellFrequency p)‖ →
+      ‖ξ+qarA19ShellFrequency p‖^j*‖qarA18Fourier_sliceFourier (qarA19FinitePair M n f) ‖p‖⁻¹ (ξ+qarA19ShellFrequency p)‖≤B := by
+  obtain ⟨B,hB,h⟩ := qar_a18_fourier_uniform_conic_fourier v (qarA19FinitePair M n f) (qar_a19_finite_pair_smooth M n f hf)
+    (Icc (0:ℝ) 1) (tsupport f) isCompact_Icc hc (fun r _ => qar_a19_finite_pair_support M n f r) c hc0 j
+  refine ⟨B,hB,?_⟩
+  intro p hp ξ hξ
+  exact h ‖p‖⁻¹ ⟨inv_nonneg.mpr (norm_nonneg p),(inv_le_one₀ (by linarith : 0<‖p‖)).2 hp⟩ _ hξ
+
+end
+end A19ReferenceFourier
+
+section A19FourierModulation
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 8000000
+
+theorem qar_a19_fourier_phase_add (x a b : avPairSpace) :
+    qarA18Fourier_oscillation a x*qarA18Fourier_oscillation b x=qarA18Fourier_oscillation (a+b) x := by
+  unfold qarA18Fourier_oscillation
+  rw [← Complex.exp_add,inner_add_right]
+  congr 1
+  push_cast
+  ring
+
+theorem qar_a19_localized_shell_transform (M : QARModelA18) (n : ℕ) (f : avPairSpace→ℂ) (p : avSpatial) (ξ : avPairSpace) :
+    (∫ x : avPairSpace, qarA19FinitePair M n f (‖p‖⁻¹,x)*
+      qarA18Fourier_oscillation (qarA19ShellFrequency p) x*qarA18Fourier_oscillation ξ x)=
+        qarA18Fourier_sliceFourier (qarA19FinitePair M n f) ‖p‖⁻¹ (ξ+qarA19ShellFrequency p) := by
+  unfold qarA18Fourier_sliceFourier
+  apply integral_congr_ae
+  apply Eventually.of_forall
+  intro x
+  rw [mul_assoc,qar_a19_fourier_phase_add,add_comm (qarA19ShellFrequency p) ξ]
+
+theorem qar_a19_localized_shell_conic (M : QARModelA18) (n j : ℕ) (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f)
+    (hc : HasCompactSupport f) (v : avPairSpace) (c d : ℝ) (hc0 : 0<c) (hd0 : 0<d) :
+    ∃ B : ℝ,0≤B ∧ ∀ p : avSpatial,1≤‖p‖ → ∀ ξ : avPairSpace,
+      c*‖ξ+qarA19ShellFrequency p‖≤‖qarA18Fourier_coeff v (ξ+qarA19ShellFrequency p)‖ →
+      d*‖ξ‖≤‖ξ+qarA19ShellFrequency p‖ →
+      ‖ξ‖^j*‖∫ x : avPairSpace, qarA19FinitePair M n f (‖p‖⁻¹,x)*
+        qarA18Fourier_oscillation (qarA19ShellFrequency p) x*qarA18Fourier_oscillation ξ x‖≤B := by
+  obtain ⟨B,hB,h⟩ := qar_a19_finite_pair_shifted_conic M n j f hf hc v c hc0
+  refine ⟨B/d^j,div_nonneg hB (by positivity),?_⟩
+  intro p hp ξ hξ hsep
+  rw [qar_a19_localized_shell_transform]
+  have h' := (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (mul_nonneg hd0.le (norm_nonneg ξ)) hsep j)
+    (norm_nonneg (qarA18Fourier_sliceFourier (qarA19FinitePair M n f) ‖p‖⁻¹ (ξ+qarA19ShellFrequency p)))).trans (h p hp ξ hξ)
+  rw [mul_pow,mul_assoc] at h'
+  apply (le_div_iff₀ (pow_pos hd0 j)).2
+  calc
+    _ = d^j*(‖ξ‖^j*‖qarA18Fourier_sliceFourier (qarA19FinitePair M n f) ‖p‖⁻¹ (ξ+qarA19ShellFrequency p)‖) := mul_comm _ _
+    _ ≤ B := h'
+
+end
+end A19FourierModulation
+
 end QAR
