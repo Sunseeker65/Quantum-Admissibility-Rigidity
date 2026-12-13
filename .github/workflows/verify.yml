@@ -48,49 +48,49 @@ jobs:
         env:
           LEAN_OUTCOME: ${{ steps.lean_checks.outcome }}
           PYTHON_OUTCOME: ${{ steps.python_checks.outcome }}
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib, re
-          p = pathlib.Path('qar-report')
-          p.mkdir(exist_ok=True)
-          def load(name):
-              f = p / name
-              return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
-          def lines(name):
-              f = p / name
-              return f.read_text(encoding='utf-8', errors='replace').splitlines() if f.exists() else []
-          lean, py = load('lean-report.json'), load('python-report.json')
-          source = load('source-manifest.json')
-          targets = set(source.get('expected_reports', []))
-          expected = len(targets)
-          accepted = lean.get('accepted')
-          green = (os.environ['LEAN_OUTCOME'] == 'success' and lean.get('green') is True
-                   and os.environ['PYTHON_OUTCOME'] == 'success' and py.get('green') is True
-                   and expected > 0 and accepted == expected)
-          out = ['# QAR — Full dynamic axiom and diagnostics report', '',
-                 'Overall: ' + ('GREEN' if green else 'NOT GREEN'),
-                 f'Total registered QAR theorems/lemmas: {expected if expected else "unavailable"}',
-                 f'Accepted QAR axiom reports: {accepted if accepted is not None else "not completed"}/{expected}',
-                 f'Lean outcome: {os.environ["LEAN_OUTCOME"]}',
-                 f'Python: {py.get("passed", "not completed")}/{py.get("total", "unknown")}',
-                 f'Python outcome: {os.environ["PYTHON_OUTCOME"]}',
-                 'SAP source integrity: ' + ('confirmed by prepare step' if source.get('sources', {}).get('SAP.lean') else 'not confirmed'),
-                 'Commit: ' + ' '.join(lines('commit.txt')), '']
-          if lean.get('error'): out.append('Lean error: ' + str(lean['error']))
-          out += ['## Audit exceptions']
-          for key in ('missing','duplicate','unexpected','forbidden_axioms','diagnostics'):
-              val = lean.get(key)
-              out.append(f'{key}: {json.dumps(val, ensure_ascii=False) if val is not None else "not audited"}')
-          out += ['', '## Build diagnostics (all modules; SAP informational axiom listings omitted)']
-          build = lines('build.log')
-          # Keep multiline messages, stopping at the next Lean info or Lake status line.
-          keep = False
-          diagnostics = []
-          for line in build:
-              if re.search(r'\b(?:error|warning):', line, re.I) or line.startswith('✖'):
-                  keep = True
-              elif re.match(r'^(?:info:|ℹ|✔|Build completed|Some required targets)', line):
-                  keep = False
-              if keep: diagnostics.append(line)
-          out += diagnostics or ['No error/warning lines found in build.log' if build else 'Build log unavailable']
-          out += [line for line in build if 'Build completed' in line or re.search(r'Built (?:SAP|QAR|QARTransfer)\b', line)]
+          REPORT_SCRIPT: |
+            import json, os, pathlib, re
+            p = pathlib.Path('qar-report')
+            p.mkdir(exist_ok=True)
+            def load(name):
+                f = p / name
+                return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
+            def lines(name):
+                f = p / name
+                return f.read_text(encoding='utf-8', errors='replace').splitlines() if f.exists() else []
+            lean, py = load('lean-report.json'), load('python-report.json')
+            source = load('source-manifest.json')
+            targets = set(source.get('expected_reports', []))
+            expected = len(targets)
+            accepted = lean.get('accepted')
+            green = (os.environ['LEAN_OUTCOME'] == 'success' and lean.get('green') is True
+                     and os.environ['PYTHON_OUTCOME'] == 'success' and py.get('green') is True
+                     and expected > 0 and accepted == expected)
+            out = ['# QAR — Full dynamic axiom and diagnostics report', '',
+                   'Overall: ' + ('GREEN' if green else 'NOT GREEN'),
+                   f'Total registered QAR theorems/lemmas: {expected if expected else "unavailable"}',
+                   f'Accepted QAR axiom reports: {accepted if accepted is not None else "not completed"}/{expected}',
+                   f'Lean outcome: {os.environ["LEAN_OUTCOME"]}',
+                   f'Python: {py.get("passed", "not completed")}/{py.get("total", "unknown")}',
+                   f'Python outcome: {os.environ["PYTHON_OUTCOME"]}',
+                   'SAP source integrity: ' + ('confirmed by prepare step' if source.get('sources', {}).get('SAP.lean') else 'not confirmed'),
+                   'Commit: ' + ' '.join(lines('commit.txt')), '']
+            if lean.get('error'): out.append('Lean error: ' + str(lean['error']))
+            out += ['## Audit exceptions']
+            for key in ('missing','duplicate','unexpected','forbidden_axioms','diagnostics'):
+                val = lean.get(key)
+                out.append(f'{key}: {json.dumps(val, ensure_ascii=False) if val is not None else "not audited"}')
+            out += ['', '## Build diagnostics (all modules; SAP informational axiom listings omitted)']
+            build = lines('build.log')
+            # Keep multiline messages, stopping at the next Lean info or Lake status line.
+            keep = False
+            diagnostics = []
+            for line in build:
+                if re.search(r'\b(?:error|warning):', line, re.I) or line.startswith('✖'):
+                    keep = True
+                elif re.match(r'^(?:info:|ℹ|✔|Build completed|Some required targets)', line):
+                    keep = False
+                if keep: diagnostics.append(line)
+            out += diagnostics or ['No error/warning lines found in build.log' if build else 'Build log unavailable']
+            out += [line for line in build if 'Build completed' in line or re.search(r'Built (?:SAP|QAR|QARTransfer)\b', line)]
+            out += ['', '## Full QAR axiom audit']
