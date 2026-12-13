@@ -23538,7 +23538,7 @@ theorem qar_a15_positive_of_quad_lower (K : ℝ × ℝ × ℝ) (e : ℝ) (he : 0
   have hq := hpos.trans_le h2
   have hh : K.1*qarA8Quad K (-K.2.1/K.1) 1=qarA8Det K := by
     unfold qarA8Quad SAP.quad qarA8Det
-    field_simp [hu.ne'] <;> ring
+    field_simp [hu.ne']; ring
   constructor
   · exact hu
   · change 0<qarA8Det K
@@ -23766,8 +23766,13 @@ theorem qar_a15_coercivity_continuousOn {X : Type*} [TopologicalSpace X]
     change 0<(K t).1+(K t).2.2 at h
     positivity
   unfold qarA15Coercivity qarA8Det qarA8Trace
-  exact (h1.div continuousOn_const (fun _ _ => by norm_num)).min
-    (((h1.mul h3).sub (h2.pow 2)).div (continuousOn_const.mul (h1.add h3)) hn)
+  have hhalf : ContinuousOn (fun t => (K t).1 / 2) S :=
+    h1.div (continuousOn_const : ContinuousOn (fun _ : X => (2 : ℝ)) S)
+      (fun _ _ => by norm_num)
+  have hratio : ContinuousOn (fun t =>
+      ((K t).1 * (K t).2.2 - (K t).2.1 ^ 2) / (2 * ((K t).1 + (K t).2.2))) S :=
+    ((h1.mul h3).sub (h2.pow 2)).div (continuousOn_const.mul (h1.add h3)) hn
+  exact hhalf.min hratio
 
 theorem qar_a15_compact_coercivity (l r : ℝ) (hlr : l≤r) (K : ℝ → ℝ × ℝ × ℝ)
     (hc : ContinuousOn K (Icc l r)) (hp : ∀ t∈Icc l r,qarA8Positive (K t)) :
@@ -24397,8 +24402,9 @@ theorem qar_a15_cutoff_positive (k : ℕ) : qarA15Cutoff k⊆Ioi (0:ℝ) := fun 
 theorem qar_a15_cutoff_covers (l r : ℝ) (hl : 0<l) : ∀ᶠ k in atTop,Ioo l r⊆qarA15Cutoff k := by
   have ht : Tendsto (fun k : ℕ => (k:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
   filter_upwards [ht (eventually_ge_atTop r)] with k hk
+  change r ≤ (k : ℝ) at hk
   intro E hE
-  exact ⟨hl.trans hE.1,by linarith [hE.2]⟩
+  exact ⟨hl.trans hE.1, by linarith [hE.2]⟩
 
 theorem qar_a15_standard_cutoff_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
     (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (P : ℕ → ℝ) (B : ℝ)
