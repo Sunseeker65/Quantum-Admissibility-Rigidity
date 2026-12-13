@@ -94,27 +94,3 @@ jobs:
               if keep: diagnostics.append(line)
           out += diagnostics or ['No error/warning lines found in build.log' if build else 'Build log unavailable']
           out += [line for line in build if 'Build completed' in line or re.search(r'Built (?:SAP|QAR|QARTransfer)\b', line)]
-          out += ['', '## Full QAR axiom audit']
-          ax = lines('axioms.log')
-          out += ax or ['Dedicated axiom audit not completed. No new formal certification claimed.']
-          out += ['', '## Python exact regression checks']
-          out += lines('python.log') or ['Python log unavailable']
-          if not build and not ax:
-              out += ['', '## Verification fallback log'] + lines('verification.log')[-100:]
-          out += ['', 'Scope: formal certification applies to the stated Lean declarations and their hypotheses.']
-          report = '\n'.join(out) + '\n'
-          (p/'full-dynamic-report.txt').write_text(report, encoding='utf-8')
-          print(report, end='')
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
-              f.write('\n'.join(out[:11]) + '\n\nFull details: open **Full dynamic axiom and diagnostics report** or download the diagnostic archive.\n')
-          PY
-      - name: Upload diagnostic logs
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: qar-verification-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            qar-report/
-            verification-manifest.json
-            lake-manifest.json
-          if-no-files-found: warn
