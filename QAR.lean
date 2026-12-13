@@ -14722,8 +14722,8 @@ theorem qar_a10_integrated_pair {X : Type*} [MeasurableSpace X] (μ : Measure X)
   have hc := h3.mul_const C.2.2
   unfold qarA9Pair qarA10IntegratedObservable
   dsimp only
-  rw [integral_add (ha.add hb) hc, integral_add ha hb]
-  simp only [integral_mul_const, integral_const_mul]
+  rw [MeasureTheory.integral_add (ha.add hb) hc, MeasureTheory.integral_add ha hb]
+  simp only [MeasureTheory.integral_mul_const, MeasureTheory.integral_const_mul]
 
 theorem qar_a10_integrated_uncertainty_floor {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
     (K : X → ℝ × ℝ × ℝ) (C : ℝ × ℝ × ℝ)
@@ -14755,7 +14755,9 @@ theorem qar_a10_optimal_attainment (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K
   have he : 0<qarA8Det K/K.2.2^2 := div_pos hK.2 (sq_pos_of_ne_zero hw.ne')
   rw [qar_a9_pair_shear K _ hw.ne']
   unfold qarA10OptimalCovariance
-  rw [qar_a9_ground_numerator _ _ he, Real.sqrt_div hK.2.le, Real.sqrt_sq_eq_abs, abs_of_pos hw]
+  rw [qar_a9_ground_numerator _ _ he]
+  have hd : 0 ≤ qarA8Det K := hK.2.le
+  rw [Real.sqrt_div hd, Real.sqrt_sq_eq_abs, abs_of_pos hw]
   field_simp [hw.ne']
 
 theorem qar_a10_integrated_attainment {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
