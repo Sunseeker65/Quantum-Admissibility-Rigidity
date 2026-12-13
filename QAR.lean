@@ -24950,6 +24950,7 @@ theorem qar_a16_weighted_rapid_integrable (f : avSpatial → ℂ) (hm : Measurab
   intro n
   obtain ⟨B,hB,hb⟩ := h (m+n)
   refine ⟨B,hB,fun p => ?_⟩
+  change ‖(((1+‖p‖)^m : ℝ) : ℂ)*f p‖≤B*avDecay n p
   rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (by positivity : 0≤(1+‖p‖)^m)]
   calc
     _ ≤ (1+‖p‖)^m*(B*avDecay (m+n) p) := mul_le_mul_of_nonneg_left (hb p) (by positivity)
@@ -24964,6 +24965,7 @@ variable {I : Type*} {d : ℕ}
 
 def qarA16Kernel (μ : Measure P) (F : I → X → P → ℂ) (i : I) (x : X) : ℂ := ∫ p, F i x p ∂μ
 
+omit [NormedAddCommGroup X] [NormedSpace ℝ X] in
 theorem qar_a16_symbol_integrable (μ : Measure P) (F : I → X → P → ℂ)
     (b : I → P → ℝ) (hm : ∀ i x, AEStronglyMeasurable (F i x) μ)
     (hb : ∀ i, Integrable (b i) μ) (hB : ∀ i x p, ‖F i x p‖≤b i p) (i : I) (x : X) :
@@ -25079,9 +25081,11 @@ theorem qar_a16_pair_fubini (F : avPairSpace → avSpatial → ℂ)
     (hb : Integrable b volume) (hB : ∀ x p, ‖F x p‖≤b p) (f : SchwartzMap avPairSpace ℂ) :
     (∫ p : avSpatial, ∫ x : avPairSpace, f x*F x p)=∫ x : avPairSpace, f x*(∫ p : avSpatial, F x p) := by
   have hi := qar_a16_pair_integrable F b hm hb hB f
+  have hi' : Integrable (Function.uncurry (fun (x : avPairSpace) (p : avSpatial) =>
+      qarA16PairIntegrand F f (x,p))) ((volume : Measure avPairSpace).prod (volume : Measure avSpatial)) := hi
   change (∫ p : avSpatial, ∫ x : avPairSpace, qarA16PairIntegrand F f (x,p))=_
   calc
-    _ = ∫ x : avPairSpace, ∫ p : avSpatial, qarA16PairIntegrand F f (x,p) := (integral_integral_swap hi).symm
+    _ = ∫ x : avPairSpace, ∫ p : avSpatial, qarA16PairIntegrand F f (x,p) := (integral_integral_swap hi').symm
     _ = _ := by
       apply integral_congr_ae
       exact Eventually.of_forall (fun x => by simp only [qarA16PairIntegrand,integral_const_mul])
@@ -25124,31 +25128,34 @@ set_option maxHeartbeats 8000000
 theorem qar_a16_optimal_first (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
     (qarA10OptimalCovariance K).1=K.2.2/(2*Real.sqrt (qarA8Det K)) := by
   have hw := SAP.positive_second hK
-  have hs := Real.sqrt_pos.2 hK.2
+  have hs : 0<Real.sqrt (qarA8Det K) := Real.sqrt_pos.2 hK.2
   unfold qarA10OptimalCovariance qarA9GroundCovariance
   dsimp only
-  rw [Real.sqrt_div hK.2.le,Real.sqrt_sq_eq_abs,abs_of_pos hw]
-  field_simp [hw.ne',hs.ne'] <;> ring
+  have hd : 0≤qarA8Det K := hK.2.le
+  rw [Real.sqrt_div hd,Real.sqrt_sq_eq_abs,abs_of_pos hw]
+  field_simp [hw.ne',hs.ne']
 
 theorem qar_a16_optimal_middle (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
     (qarA10OptimalCovariance K).2.1= -K.2.1/(2*Real.sqrt (qarA8Det K)) := by
   have hw := SAP.positive_second hK
-  have hs := Real.sqrt_pos.2 hK.2
+  have hs : 0<Real.sqrt (qarA8Det K) := Real.sqrt_pos.2 hK.2
   have he : (qarA10OptimalCovariance K).2.1=(-K.2.1/K.2.2)*(qarA10OptimalCovariance K).1 := rfl
   rw [he,qar_a16_optimal_first K hK]
-  field_simp [hw.ne',hs.ne'] <;> ring
+  field_simp [hw.ne',hs.ne']
 
 theorem qar_a16_optimal_last (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
     (qarA10OptimalCovariance K).2.2=K.1/(2*Real.sqrt (qarA8Det K)) := by
   have hw := SAP.positive_second hK
-  have hs := Real.sqrt_pos.2 hK.2
-  have hdet := qar_a10_optimal_det K hK
-  unfold qarA8Det at hdet
-  rw [qar_a16_optimal_first K hK,qar_a16_optimal_middle K hK] at hdet
+  have hs : 0<Real.sqrt (qarA8Det K) := Real.sqrt_pos.2 hK.2
+  have hpair := qar_a10_optimal_attainment K hK
+  unfold qarA9Pair at hpair
+  rw [qar_a16_optimal_first K hK,qar_a16_optimal_middle K hK] at hpair
   have hsq : (Real.sqrt (qarA8Det K))^2=K.1*K.2.2-K.2.1^2 := Real.sq_sqrt hK.2.le
-  have he : K.2.2*(qarA10OptimalCovariance K).2.2=K.2.2*(K.1/(2*Real.sqrt (qarA8Det K))) := by
-    field_simp [hs.ne'] at hdet ⊢
-    nlinarith only [hdet,hsq]
+  have hs' : Real.sqrt (qarA8Det K)≠0 := hs.ne'
+  field_simp [hs'] at hpair
+  apply (eq_div_iff (mul_ne_zero (by norm_num : (2:ℝ)≠0) hs')).2
+  have he : K.2.2*((qarA10OptimalCovariance K).2.2*(2*Real.sqrt (qarA8Det K)))=K.2.2*K.1 := by
+    nlinarith only [hpair,hsq]
   exact mul_left_cancel₀ hw.ne' he
 
 theorem qar_a16_optimal_mode_data (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
@@ -25160,8 +25167,8 @@ theorem qar_a16_optimal_mode_data (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K)
 theorem qar_a16_optimal_zero_cycle (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
     (hp : Function.Periodic q L) (K : ℝ → ℝ × ℝ × ℝ) (E : ℝ) (hK : qarA8Positive (K E)) :
     qarA15Raw q L hL hq hp K (fun e => qarA10OptimalCovariance (K e)) 0 E=qarA15Floor K E := by
-  unfold qarA15Raw qarA15Floor
-  rw [qarA8Orbit,qar_a10_optimal_attainment _ hK]
+  change qarA9Pair (K E) (qarA10OptimalCovariance (K E))=Real.sqrt (qarA8Det (K E))
+  exact qar_a10_optimal_attainment _ hK
 
 theorem qar_a16_pair_difference (K C D : ℝ × ℝ × ℝ) :
     qarA9Pair K C-qarA9Pair K D=qarA9Pair K (C.1-D.1,C.2.1-D.2.1,C.2.2-D.2.2) := by
@@ -25224,8 +25231,9 @@ theorem qar_a16_shared_subtraction_nonnegative {X : Type*} [MeasurableSpace X] (
     apply ge_of_tendsto hh
     apply Eventually.of_forall
     intro k
-    have h := setIntegral_mono_on (integrable_zero : IntegrableOn (fun _ : X => (0:ℝ)) (S k) μ)
-      ((ht k).sub (hj k)) (hS k) (fun x hx => sub_nonneg.mpr (hp k x hx))
+    have h0 : IntegrableOn (fun _ : X => (0:ℝ)) (S k) μ := integrable_zero X ℝ (μ.restrict (S k))
+    have hdiff : IntegrableOn (fun x => T x-J x) (S k) μ := (ht k).sub (hj k)
+    have h := setIntegral_mono_on h0 hdiff (hS k) (fun x hx => sub_nonneg.mpr (hp k x hx))
     simpa only [MeasureTheory.integral_zero] using h
   linarith
 
@@ -25357,7 +25365,8 @@ theorem qar_a16_scaled_anisotropy_exact (q b w : ℝ → ℝ) (n : ℕ) (k t : �
   simp only [qar_a16_inverse_jet_exact,Complex.ofReal_inv,Complex.ofReal_pow]
   rw [← qar_a13_osc_double]
   have hkC : (k:ℂ)≠0 := by exact_mod_cast hk
-  field_simp [hkC] <;> ring
+  field_simp [hkC]
+  ring
 
 theorem qar_a16_wkb_anisotropy_integral (q b w : ℝ → ℝ) (n : ℕ) (k : ℝ) (hk : k≠0) :
     (∫ t, (w t:ℂ)*qarA13ModeZ (b t) (k^2) (qarA14ScalarMode q k n t) (qarA14ScalarMomentum q k n t))=
@@ -25386,9 +25395,9 @@ theorem qar_a16_wkb_anisotropy_rapid (q b w : ℝ → ℝ) (hq : SmoothR q) (hb 
   let f := -k/Real.pi
   have hf : qarA16Fourier_coeff (1:ℝ) f=Complex.I*(2*k:ℝ) := by
     unfold qarA16Fourier_coeff f
-    simp only [Real.inner_apply,one_mul,mul_one]
+    simp only [Real.inner_apply,one_mul]
     push_cast
-    field_simp [Real.pi_ne_zero] <;> ring
+    field_simp [Real.pi_ne_zero]
   have hn : ‖qarA16Fourier_coeff (1:ℝ) f‖=2*k := by
     rw [hf,norm_mul,Complex.norm_I,one_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (by positivity)]
   have he : qarA16Fourier_sliceFourier A k⁻¹ f=oscillatoryIntegral id (2*k) (fun t => A (k⁻¹,t)) := by
@@ -25400,7 +25409,7 @@ theorem qar_a16_wkb_anisotropy_rapid (q b w : ℝ → ℝ) (hq : SmoothR q) (hb 
     simp only [id_eq,Real.inner_apply]
     congr 2
     push_cast
-    field_simp [Real.pi_ne_zero] <;> ring
+    field_simp [Real.pi_ne_zero]
   have h := hbound k⁻¹ ⟨inv_nonneg.mpr hk0.le,(inv_le_one₀ hk0).2 hk⟩ f
   rw [hn,he] at h
   rw [qar_a16_wkb_anisotropy_integral q b w n k hk0.ne',norm_mul,norm_pow,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hk0]
@@ -25454,6 +25463,8 @@ theorem qar_a16_bilinear_deriv_left (C : ℝ × ℝ × ℝ) (f g : ℝ → ℝ) 
     funext s
     unfold qarA16Bilinear
     ring
+  change HasDerivAt (fun s => C.1*(f s*u)+C.2.1*(f s*v+g s*u)+C.2.2*(g s*v))
+    (C.1*(df*u)+C.2.1*(df*v+dg*u)+C.2.2*(dg*v)) t at h
   rw [he] at h
   exact h.congr_deriv (by unfold qarA16Bilinear; ring)
 
@@ -25476,7 +25487,7 @@ theorem qar_a16_physical_mode_derivative (f df a da : ℝ → ℝ) (t : ℝ)
     HasDerivAt (qarA16PhysicalMode f a) (qarA16PhysicalVelocity f df a da t) t := by
   apply (hf.div ha hp).congr_deriv
   unfold qarA16PhysicalVelocity
-  field_simp [hp] <;> ring
+  field_simp [hp]
 
 def qarA16TimeKernel (C : ℝ × ℝ × ℝ) (f g a : ℝ → ℝ) (s t : ℝ) : ℝ :=
   qarA16Bilinear C (qarA16PhysicalMode f a s) (qarA16PhysicalMode g a s)
@@ -25504,13 +25515,14 @@ theorem qar_a16_time_mixed (C : ℝ × ℝ × ℝ) (f df g dg a da : ℝ → ℝ
   rw [he]
   exact qar_a16_bilinear_deriv_right C _ _ _ _ _ _ _
     (qar_a16_physical_mode_derivative f df a da t (hf t) (ha t) (hp t))
+    (qar_a16_physical_mode_derivative g dg a da t (hg t) (ha t) (hp t))
 
 -- A single spatial Fourier component. Summing its mixed derivatives
 -- gives the spatial momentum squared in the energy density.
 theorem qar_a16_spatial_left (k x y : ℝ) :
     HasDerivAt (fun u => Real.cos (k*(u-y))) (-k*Real.sin (k*(x-y))) x := by
   have h := (Real.hasDerivAt_cos (k*(x-y))).comp x (((hasDerivAt_id x).sub_const y).const_mul k)
-  exact h.congr_deriv (by simp <;> ring)
+  exact h.congr_deriv (by simp; ring)
 
 theorem qar_a16_spatial_mixed (k x y : ℝ) :
     HasDerivAt (fun v => deriv (fun u => Real.cos (k*(u-v))) x)
@@ -25519,7 +25531,7 @@ theorem qar_a16_spatial_mixed (k x y : ℝ) :
     funext (fun v => (qar_a16_spatial_left k x v).deriv)
   rw [he]
   have h := ((Real.hasDerivAt_sin (k*(x-y))).comp y (((hasDerivAt_const y x).sub (hasDerivAt_id y)).const_mul k)).const_mul (-k)
-  exact h.congr_deriv (by simp <;> ring)
+  exact h.congr_deriv (by simp; ring)
 
 theorem qar_a16_spatial_coincidence (k x : ℝ) :
     deriv (fun v => deriv (fun u => Real.cos (k*(u-v))) x) x=k^2 := by
@@ -25532,7 +25544,7 @@ theorem qar_a16_point_split_mode_energy {q : ℝ → ℝ} {E : ℝ} (F : SAP.Hil
       (qarA16PhysicalVelocity F.y F.p a da t) (qarA16PhysicalVelocity F.z F.r a da t)
      +E*qarA16TimeKernel C F.y F.z a t t)/(2*(a t)^2)=
       qarA8ModeEnergy (a t) (da t/a t) E (qarA15FrameCovariance F C t) := by
-  unfold qarA16Bilinear qarA16PhysicalVelocity qarA16TimeKernel qarA16PhysicalMode
+  unfold qarA16PhysicalVelocity qarA16TimeKernel qarA16PhysicalMode qarA16Bilinear
     qarA8ModeEnergy qarA15FrameCovariance qarA8Step
   rw [qar_a8_energy_numerator_formula]
   dsimp only
