@@ -4434,12 +4434,12 @@ theorem qar_a4_param_top_factor (f g : ℝ → ℂ) (p : ajPoly) (t : ℝ) (n : 
     by_cases he : a.2.length=n
     · have ht := qar_a4_param_mon_top f g t a.2
       rw [he] at ht
-      rw [ht,hm a List.mem_cons_self he,if_pos he]
+      rw [ht,hm a List.mem_cons_self he,ite_eq_left he]
       ring
     · have hd : (qarA4ParamMon f g t a.2).natDegree<n :=
         lt_of_le_of_lt (qar_a4_param_mon_degree f g t a.2)
           (lt_of_le_of_ne (h a List.mem_cons_self) he)
-      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hd,if_neg he]
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hd,ite_eq_right he]
       ring
 
 theorem qar_a4_gd_grade (n : ℕ) : ajGrade 0 (2*n) (ajGD n) := by
@@ -4552,8 +4552,8 @@ theorem qar_a4_top_sum_diff (p : ajPoly) (n : ℕ) :
     rw [qar_a4_top_sum_append,ih,qar_a4_top_sum_mapped a _ n
       (fun js hjs => (aj_dmon_stats a.2 js hjs).1),qar_a4_dmon_length]
     by_cases h : a.2.length=n
-    · rw [h,if_pos rfl]; ring
-    · rw [if_neg h]; ring
+    · rw [h,ite_eq_left rfl]; ring
+    · rw [ite_eq_right h]; ring
 
 noncomputable def qarA4PureCoefficient (n : ℕ) : ℂ := qarA4TopSum (ajGD n) n
 
@@ -5721,12 +5721,12 @@ theorem qar_a6_jet_value_top (J : ℕ → ℝ → Polynomial ℂ) (g : ℝ → �
     by_cases he : a.2.length=n
     · have hh := qar_a6_jet_mon_top J g d hd ht t a.2
       rw [he] at hh
-      rw [hh,hm a List.mem_cons_self he,if_pos he]
+      rw [hh,hm a List.mem_cons_self he,ite_eq_left he]
       ring
     · have hh : a.2.length<n := lt_of_le_of_ne (h a List.mem_cons_self) he
       have hlt : d*a.2.length<d*n := Nat.mul_lt_mul_of_pos_left hh hd0
       have hz := lt_of_le_of_lt (qar_a6_jet_mon_degree J d hd t a.2) hlt
-      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hz,if_neg he]
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hz,ite_eq_right he]
       ring
 
 theorem qar_a6_jet_flow_degree (J : ℕ → ℝ → Polynomial ℂ) (d : ℕ) (hd : ∀ j t, (J j t).natDegree≤d)
@@ -6005,7 +6005,7 @@ theorem qar_a6_real_poly_countable_smooth (a : ℕ → ℝ → ℝ) (d : ℕ) (h
     intro i
     by_cases hi : i≤d
     · simpa [b,hi] using (Complex.ofRealCLM.contDiff.comp (h i hi)).neg
-    · simp only [b,if_neg hi]
+    · simp only [b,ite_eq_right hi]
       exact contDiff_const
   have hbd : b d=(fun t => -(a d t:ℂ)) := by simp [b]
   have hi : (Set.range (b d)).Infinite := by
@@ -6029,7 +6029,7 @@ theorem qar_a6_real_poly_tail_countable_smooth (a : ℕ → ℝ → ℝ) (d : �
     apply qar_a6_real_poly_countable_smooth _ d hd
     · intro i hi
       by_cases hz : i=0
-      · simpa only [hz, if_true] using SAP.hill_smooth_add (h i hi) (SAP.hill_smooth_const (k:ℝ))
+      · simpa only [hz, ite_true] using SAP.hill_smooth_add (h i hi) (SAP.hill_smooth_const (k:ℝ))
       · simpa [hz] using h i hi
     · simpa [ne_of_gt hd] using hn
   apply (Set.countable_iUnion hc).mono
@@ -7052,12 +7052,12 @@ theorem qar_a7_clear_zero_top_sum (m : ℕ) (H : ℝ → ℂ) (p : ajPoly) (N n 
     change a.1*qarA7RegMon m H a.2 0*(↑(0:ℝ):ℂ)^(N-qarA7Weight m a.2)+qarA4TopSum p n*M=
       ((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)*M
     by_cases hl : a.2.length=n
-    · rw [(he a List.mem_cons_self).mpr hl,Nat.sub_self,pow_zero,mul_one,hm a List.mem_cons_self hl,if_pos hl]
+    · rw [(he a List.mem_cons_self).mpr hl,Nat.sub_self,pow_zero,mul_one,hm a List.mem_cons_self hl,ite_eq_left hl]
       ring
     · have hn : qarA7Weight m a.2≠N := fun h => hl ((he a List.mem_cons_self).mp h)
       have hlt : qarA7Weight m a.2 < N := lt_of_le_of_ne (hb a List.mem_cons_self) hn
       have hsub : N-qarA7Weight m a.2≠0 := by omega
-      rw [Complex.ofReal_zero,zero_pow hsub,mul_zero,if_neg hl]
+      rw [Complex.ofReal_zero,zero_pow hsub,mul_zero,ite_eq_right hl]
       ring
 
 theorem qar_a7_high_pole_top_value (H : ℝ → ℂ) (k n : ℕ) (hk : 0 < k) :
@@ -9939,7 +9939,7 @@ theorem ax86_height_law (p : UnitSphere) :
   apply Measure.ext_of_Ici
   intro c
   rw [Measure.map_apply (ax86_height_continuous _).measurable measurableSet_Ici,
-    Measure.smul_apply,Measure.restrict_apply measurableSet_Ici]
+    smul_apply,Measure.restrict_apply measurableSet_Ici]
   change sphereMeasure {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} =
     ENNReal.ofReal (2*Real.pi) * volume (Ici c ∩ Icc (-1:ℝ) 1)
   have hI : Ici c ∩ Icc (-1:ℝ) 1 = Icc (max c (-1)) 1 := by
@@ -12416,7 +12416,7 @@ theorem qar_a8_quad_nonnegative (C : ℝ × ℝ × ℝ) (hC : qarA8Positive C) (
     0≤qarA8Quad C x y := by
   by_cases hn : x≠0 ∨ y≠0
   · exact (SAP.quad_positive hC hn).le
-  · push_neg at hn
+  · push Not at hn
     simp [qarA8Quad,SAP.quad,hn.1,hn.2]
 
 theorem qar_a8_trace_quad_identity (C : ℝ × ℝ × ℝ) (x y : ℝ) :
@@ -13549,7 +13549,7 @@ theorem qar_a9_rational_stationary_countable (a : ℕ → ℝ → ℂ) (h : ∀ 
     {x : ℂ | Q.eval x≠0 ∧ ∃ n, qarA9Stationary (qarA9RationalProfile a d Q x) n}.Countable := by
   have he : {x : ℂ | Q.eval x≠0 ∧ ∃ n, qarA9Stationary (qarA9RationalProfile a d Q x) n}=
       ⋃ n : ℕ, {x : ℂ | Q.eval x≠0 ∧ qarA9Stationary (qarA9RationalProfile a d Q x) n} := by
-    ext x; simp only [Set.mem_setOf_eq,Set.mem_iUnion]; aesop
+    ext x; simp only [Set.mem_ofPred_eq,Set.mem_iUnion]; aesop
   rw [he]
   exact Set.countable_iUnion (fun n => (qar_a9_rational_stationary_finite a h d Q hQ hi n).countable)
 
@@ -13602,7 +13602,7 @@ theorem qar_a9_real_rational_countable_smooth (a : ℕ → ℝ → ℝ) (d : ℕ
     intro i
     by_cases hi : i≤d
     · simpa [b,hi] using (Complex.ofRealCLM.contDiff.comp (h i hi)).neg
-    · simp only [b,if_neg hi]
+    · simp only [b,ite_eq_right hi]
       exact contDiff_const
   have hbd : b d=(fun t => -(a d t:ℂ)) := by simp [b]
   have hi : (Set.range (b d)).Infinite := by
@@ -13849,7 +13849,7 @@ theorem qar_a9_rational_shift (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomia
   simp only [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_C,qar_a6_real_poly_eval] at he
   unfold qarA9RealRational
   rw [he]
-  field_simp [hx] <;> ring
+  field_simp [hx]
 
 theorem qar_a9_rational_tail_countable (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
     (hQ : Q.natDegree<d) (hQc : (Q.map Complex.ofRealHom).natDegree<d)
@@ -13914,7 +13914,7 @@ theorem qar_a9_pair_square_lower (K C : ℝ × ℝ × ℝ) (hK : qarA8Positive K
   have hE : 0≤qarA8Det K/K.2.2^2 := div_nonneg hK.2.le (by positivity)
   have hh := mul_le_mul_of_nonneg_left (qar_a9_energy_square_lower (-K.2.1/K.2.2) _ C hE) (sq_nonneg K.2.2)
   have he : K.2.2^2*(4*(qarA8Det K/K.2.2^2)*qarA8Det C)=4*qarA8Det K*qarA8Det C := by
-    field_simp [hW.ne'] <;> ring
+    field_simp [hW.ne']
   rw [he] at hh
   rw [qar_a9_pair_shear K C hW.ne',mul_pow]
   exact hh
@@ -13963,5 +13963,813 @@ theorem qar_a9_sampled_relative_floor {ι : Type*} (I : Finset ι) (w r : ι →
   linarith
 
 end SamplingA9
+
+
+/-! A10 transfer: EBP AX98 and AX99 algebra, canonical kernel dynamics,
+causal response and geometric transport. The continuum state and stress
+tensor identifications remain separate obligations. -/
+section EBPQuantumA10
+open Set Filter MeasureTheory Topology
+open scoped Topology SchwartzMap BigOperators FourierTransform
+noncomputable section
+set_option maxHeartbeats 4000000
+section Algebra
+variable {A : Type*} [Ring A]
+
+def qarA10_comm (a b : A) : A := a*b-b*a
+def qarA10_anti (a b : A) : A := a*b+b*a
+
+theorem comm_swap (a b : A) : qarA10_comm a b = -qarA10_comm b a := by
+  unfold qarA10_comm; noncomm_ring
+
+theorem comm_self (a : A) : qarA10_comm a a = 0 := by
+  unfold qarA10_comm; noncomm_ring
+
+theorem comm_add_left (a b c : A) : qarA10_comm (a+b) c = qarA10_comm a c + qarA10_comm b c := by
+  unfold qarA10_comm; noncomm_ring
+
+theorem comm_add_right (a b c : A) : qarA10_comm a (b+c) = qarA10_comm a b + qarA10_comm a c := by
+  unfold qarA10_comm; noncomm_ring
+
+theorem comm_mul_left (a b c : A) : qarA10_comm (a*b) c = a*qarA10_comm b c + qarA10_comm a c*b := by
+  unfold qarA10_comm; noncomm_ring
+
+theorem comm_mul_right (a b c : A) : qarA10_comm a (b*c) = qarA10_comm a b*c + b*qarA10_comm a c := by
+  unfold qarA10_comm; noncomm_ring
+
+theorem comm_jacobi (a b c : A) :
+    qarA10_comm a (qarA10_comm b c) + qarA10_comm b (qarA10_comm c a) + qarA10_comm c (qarA10_comm a b) = 0 := by
+  unfold qarA10_comm; noncomm_ring
+
+theorem comm_quad (a b c d : A) :
+    qarA10_comm (a*b) (c*d) = a*qarA10_comm b c*d + a*c*qarA10_comm b d +
+      qarA10_comm a c*d*b + c*qarA10_comm a d*b := by
+  unfold qarA10_comm; noncomm_ring
+
+theorem car_quad (a b c d : A) :
+    qarA10_comm (a*b) (c*d) = a*qarA10_anti b c*d - a*c*qarA10_anti b d +
+      qarA10_anti a c*d*b - c*qarA10_anti a d*b := by
+  unfold qarA10_comm qarA10_anti; noncomm_ring
+
+theorem car_linear (a b c : A) :
+    qarA10_comm (a*b) c = a*qarA10_anti b c - qarA10_anti a c*b := by
+  unfold qarA10_comm qarA10_anti; noncomm_ring
+
+theorem comm_central_sub (a b u v : A)
+    (hu : qarA10_comm u b = 0) (hv : qarA10_comm a v = 0) (huv : qarA10_comm u v = 0) :
+    qarA10_comm (a-u) (b-v) = qarA10_comm a b := by
+  unfold qarA10_comm at *
+  calc
+    (a-u)*(b-v)-(b-v)*(a-u) =
+      (a*b-b*a)-(u*b-b*u)-(a*v-v*a)+(u*v-v*u) := by noncomm_ring
+    _ = a*b-b*a := by rw [hu,hv,huv]; simp
+
+theorem comm_quad_locality (a b c d : A)
+    (hbc : qarA10_comm b c = 0) (hbd : qarA10_comm b d = 0)
+    (hac : qarA10_comm a c = 0) (had : qarA10_comm a d = 0) : qarA10_comm (a*b) (c*d) = 0 := by
+  rw [comm_quad,hbc,hbd,hac,had]; simp
+
+theorem car_quad_locality (a b c d : A)
+    (hbc : qarA10_anti b c = 0) (hbd : qarA10_anti b d = 0)
+    (hac : qarA10_anti a c = 0) (had : qarA10_anti a d = 0) : qarA10_comm (a*b) (c*d) = 0 := by
+  rw [car_quad,hbc,hbd,hac,had]; simp
+
+theorem boson_square (a b : A) (h : qarA10_comm a b*a = a*qarA10_comm a b)
+    (h' : qarA10_comm a b*b = b*qarA10_comm a b) :
+    qarA10_comm (a*a) (b*b) = 2*qarA10_comm a b*(a*b+b*a) := by
+  rw [comm_quad]
+  have h1 : a*qarA10_comm a b*b = qarA10_comm a b*a*b := by rw [h]
+  have h2 : a*b*qarA10_comm a b = qarA10_comm a b*a*b := by
+    calc
+      a*b*qarA10_comm a b = a*(b*qarA10_comm a b) := by noncomm_ring
+      _ = a*(qarA10_comm a b*b) := by rw [h']
+      _ = qarA10_comm a b*a*b := by rw [h]; noncomm_ring
+  have h3 : b*qarA10_comm a b*a = qarA10_comm a b*b*a := by rw [h']
+  rw [h1,h2,h3]
+  noncomm_ring
+
+end Algebra
+
+section Expectation
+variable {A : Type*} [Ring A] [Module ℂ A]
+
+-- The algebra action and the linear functional are supplied by a representation.
+-- No positivity or quasifree-state existence is asserted here.
+theorem expectation_comm_swap (ω : A →ₗ[ℂ] ℂ) (a b : A) :
+    ω (qarA10_comm a b) = -ω (qarA10_comm b a) := by
+  rw [comm_swap a b, map_neg]
+
+theorem expectation_comm_add (ω : A →ₗ[ℂ] ℂ) (a b c : A) :
+    ω (qarA10_comm (a+b) c) = ω (qarA10_comm a c) + ω (qarA10_comm b c) := by
+  rw [comm_add_left,map_add]
+
+theorem expectation_car_local (ω : A →ₗ[ℂ] ℂ) (a b c d : A)
+    (hbc : qarA10_anti b c = 0) (hbd : qarA10_anti b d = 0)
+    (hac : qarA10_anti a c = 0) (had : qarA10_anti a d = 0) : ω (qarA10_comm (a*b) (c*d)) = 0 := by
+  rw [car_quad_locality a b c d hbc hbd hac had,map_zero]
+
+theorem expectation_ccr_local (ω : A →ₗ[ℂ] ℂ) (a b c d : A)
+    (hbc : qarA10_comm b c = 0) (hbd : qarA10_comm b d = 0)
+    (hac : qarA10_comm a c = 0) (had : qarA10_comm a d = 0) : ω (qarA10_comm (a*b) (c*d)) = 0 := by
+  rw [comm_quad_locality a b c d hbc hbd hac had,map_zero]
+
+end Expectation
+
+section WickContractions
+-- Algebraic contractions of a complex two-point function, before taking
+-- coincident limits. The required analytic product is a separate problem.
+def qarA10_bosonCross (ac ad bc bd : ℂ) : ℂ := ac*bd+ad*bc
+def qarA10_fermionCross (ac ad bc bd : ℂ) : ℂ := -ac*bd+ad*bc
+
+theorem boson_wick_connected (ab cd ac ad bc bd : ℂ) :
+    ab*cd+ac*bd+ad*bc-ab*cd = qarA10_bosonCross ac ad bc bd := by
+  unfold qarA10_bosonCross; ring
+
+theorem fermion_wick_connected (ab cd ac ad bc bd : ℂ) :
+    ab*cd-ac*bd+ad*bc-ab*cd = qarA10_fermionCross ac ad bc bd := by
+  unfold qarA10_fermionCross; ring
+
+theorem boson_cross_swap_left (ac ad bc bd : ℂ) :
+    qarA10_bosonCross ac ad bc bd = qarA10_bosonCross bc bd ac ad := by
+  unfold qarA10_bosonCross; ring
+
+theorem fermion_cross_swap_left (ac ad bc bd : ℂ) :
+    qarA10_fermionCross ac ad bc bd = -qarA10_fermionCross bc bd ac ad := by
+  unfold qarA10_fermionCross; ring
+
+theorem boson_cross_factor (ac ad bc bd k l : ℂ) :
+    qarA10_bosonCross (k*ac) (k*ad) (l*bc) (l*bd) = k*l*qarA10_bosonCross ac ad bc bd := by
+  unfold qarA10_bosonCross; ring
+
+theorem fermion_cross_factor (ac ad bc bd k l : ℂ) :
+    qarA10_fermionCross (k*ac) (k*ad) (l*bc) (l*bd) = k*l*qarA10_fermionCross ac ad bc bd := by
+  unfold qarA10_fermionCross; ring
+
+theorem square_wick_difference (w z : ℂ) : 2*w^2-2*z^2 = 2*(w-z)*(w+z) := by ring
+
+theorem square_wick_response_nonzero (w z : ℂ) (h₁ : w ≠ z) (h₂ : w ≠ -z) :
+    2*w^2-2*z^2 ≠ 0 := by
+  rw [square_wick_difference]
+  have hd : w-z ≠ 0 := sub_ne_zero.mpr h₁
+  have hs : w+z ≠ 0 := by
+    intro h
+    apply h₂
+    calc
+      w = (w+z)-z := by ring
+      _ = -z := by rw [h,zero_sub]
+  exact mul_ne_zero (mul_ne_zero (by norm_num) hd) hs
+
+end WickContractions
+
+section PhaseSpace
+-- Exact two-dimensional canonical phase space of one scalar mode.
+def qarA10_symp (q p r s : ℝ) : ℝ := q*s-p*r
+
+theorem symp_skew (q p r s : ℝ) : qarA10_symp q p r s = -qarA10_symp r s q p := by
+  unfold qarA10_symp; ring
+
+theorem symp_alternating (q p : ℝ) : qarA10_symp q p q p = 0 := by
+  unfold qarA10_symp; ring
+
+theorem symp_nondegenerate (q p : ℝ) (h : ∀ r s : ℝ, qarA10_symp q p r s = 0) : q=0 ∧ p=0 := by
+  have hq := h 0 1
+  have hp := h 1 0
+  simp [qarA10_symp] at hq hp
+  exact ⟨hq,hp⟩
+
+theorem symp_matrix (a b c d q p r s : ℝ) :
+    qarA10_symp (a*q+b*p) (c*q+d*p) (a*r+b*s) (c*r+d*s) = (a*d-b*c)*qarA10_symp q p r s := by
+  unfold qarA10_symp; ring
+
+theorem symp_matrix_iff (a b c d : ℝ) :
+    (∀ q p r s : ℝ, qarA10_symp (a*q+b*p) (c*q+d*p) (a*r+b*s) (c*r+d*s) = qarA10_symp q p r s) ↔
+    a*d-b*c=1 := by
+  constructor
+  · intro h
+    have h₀ := h 1 0 0 1
+    simpa [qarA10_symp, mul_comm] using h₀
+  · intro h q p r s
+    rw [symp_matrix,h,one_mul]
+
+theorem symp_inverse_left (a b c d q p : ℝ) (h : a*d-b*c=1) :
+    d*(a*q+b*p)-b*(c*q+d*p)=q ∧ -c*(a*q+b*p)+a*(c*q+d*p)=p := by
+  constructor
+  · linear_combination q*h
+  · linear_combination p*h
+
+theorem symp_inverse_right (a b c d q p : ℝ) (h : a*d-b*c=1) :
+    a*(d*q-b*p)+b*(-c*q+a*p)=q ∧ c*(d*q-b*p)+d*(-c*q+a*p)=p := by
+  constructor
+  · linear_combination q*h
+  · linear_combination p*h
+
+theorem symp_composition (a b c d e f g h : ℝ) :
+    (a*e+b*g)*(c*f+d*h)-(a*f+b*h)*(c*e+d*g) = (a*d-b*c)*(e*h-f*g) := by ring
+
+theorem symp_ode_derivative (q p r s : ℝ → ℝ) (t Ω : ℝ)
+    (hq : HasDerivAt q (p t) t) (hp : HasDerivAt p (-Ω*q t) t)
+    (hr : HasDerivAt r (s t) t) (hs : HasDerivAt s (-Ω*r t) t) :
+    HasDerivAt (fun x => qarA10_symp (q x) (p x) (r x) (s x)) 0 t := by
+  have H := (hq.mul hs).sub (hp.mul hr)
+  unfold qarA10_symp
+  convert H using 1 <;> first | rfl | ring
+
+theorem symp_hamiltonian_derivative (q p r s : ℝ → ℝ) (t A B C : ℝ)
+    (hq : HasDerivAt q (A*q t+B*p t) t)
+    (hp : HasDerivAt p (C*q t-A*p t) t)
+    (hr : HasDerivAt r (A*r t+B*s t) t)
+    (hs : HasDerivAt s (C*r t-A*s t) t) :
+    HasDerivAt (fun x => qarA10_symp (q x) (p x) (r x) (s x)) 0 t := by
+  have H := (hq.mul hs).sub (hp.mul hr)
+  unfold qarA10_symp
+  convert H using 1 <;> first | rfl | ring
+
+theorem canonical_covariance_invariance (a b c d x y z : ℝ) :
+    (a^2*x+2*a*b*y+b^2*z)*(c^2*x+2*c*d*y+d^2*z)-
+      (a*c*x+(a*d+b*c)*y+b*d*z)^2 = (a*d-b*c)^2*(x*z-y^2) := by ring
+
+theorem canonical_uncertainty_invariance (a b c d x y z : ℝ) (h : a*d-b*c=1)
+    (hu : (1/4:ℝ) ≤ x*z-y^2) :
+    (1/4:ℝ) ≤ (a^2*x+2*a*b*y+b^2*z)*(c^2*x+2*c*d*y+d^2*z)-
+      (a*c*x+(a*d+b*c)*y+b*d*z)^2 := by
+  rw [canonical_covariance_invariance,h]
+  simpa using hu
+
+end PhaseSpace
+
+section CausalResponse
+variable {X : Type*}
+-- A pointwise qarA10_retarded kernel is NOT a multiplication of distributions.
+noncomputable def qarA10_retarded (past : X → X → Prop) (K : X → X → ℂ) (x y : X) : ℂ := by
+  classical
+  exact if past x y then -Complex.I*K x y else 0
+
+theorem retarded_future_zero (past : X → X → Prop) (K : X → X → ℂ) (x y : X)
+    (h : ¬ past x y) : qarA10_retarded past K x y = 0 := by
+  classical
+  simp [qarA10_retarded,h]
+
+theorem retarded_past_value (past : X → X → Prop) (K : X → X → ℂ) (x y : X)
+    (h : past x y) : qarA10_retarded past K x y = -Complex.I*K x y := by
+  classical
+  simp [qarA10_retarded,h]
+
+theorem retarded_nonzero (past : X → X → Prop) (K : X → X → ℂ) (x y : X)
+    (h : past x y) (hk : K x y ≠ 0) : qarA10_retarded past K x y ≠ 0 := by
+  rw [retarded_past_value past K x y h]
+  exact mul_ne_zero (neg_ne_zero.mpr Complex.I_ne_zero) hk
+
+theorem retarded_add (past : X → X → Prop) (K L : X → X → ℂ) (x y : X) :
+    qarA10_retarded past (fun u v => K u v+L u v) x y = qarA10_retarded past K x y+qarA10_retarded past L x y := by
+  classical
+  by_cases h : past x y <;> simp [qarA10_retarded,h,mul_add]
+
+theorem retarded_causal_split (past : X → X → Prop) (K : X → X → ℂ) (x y : X)
+    (hp : past x y) (hf : ¬ past y x) :
+    qarA10_retarded past K x y-qarA10_retarded past K y x = -Complex.I*K x y := by
+  rw [retarded_past_value past K x y hp, retarded_future_zero past K y x hf,sub_zero]
+
+-- Contact distributions are represented here by their defining annihilation
+-- on tests in a designated off-diagonal subspace. No topology is assumed.
+variable {V : Type*} [AddCommGroup V] [Module ℂ V]
+
+def qarA10_localOn (S : Submodule ℂ V) (L : V →ₗ[ℂ] ℂ) : Prop := ∀ f ∈ S, L f=0
+
+theorem local_add (S : Submodule ℂ V) (L M : V →ₗ[ℂ] ℂ)
+    (hL : qarA10_localOn S L) (hM : qarA10_localOn S M) : qarA10_localOn S (L+M) := by
+  intro f hf
+  change L f+M f=0
+  rw [hL f hf,hM f hf,add_zero]
+
+theorem local_smul (S : Submodule ℂ V) (L : V →ₗ[ℂ] ℂ) (c : ℂ)
+    (hL : qarA10_localOn S L) : qarA10_localOn S (c • L) := by
+  intro f hf
+  change c*L f=0
+  rw [hL f hf,mul_zero]
+
+theorem local_difference (S : Submodule ℂ V) (L M : V →ₗ[ℂ] ℂ)
+    (hL : qarA10_localOn S L) (hM : qarA10_localOn S M) : qarA10_localOn S (L-M) := by
+  intro f hf
+  change L f-M f=0
+  rw [hL f hf,hM f hf,sub_zero]
+
+theorem contact_cannot_cancel (S : Submodule ℂ V) (R L : V →ₗ[ℂ] ℂ)
+    (hL : qarA10_localOn S L) (f : V) (hf : f ∈ S) (hR : R f ≠ 0) : (R+L) f ≠ 0 := by
+  change R f+L f ≠ 0
+  rw [hL f hf,add_zero]
+  exact hR
+
+theorem contact_invariant_restriction (S : Submodule ℂ V) (R L : V →ₗ[ℂ] ℂ)
+    (hL : qarA10_localOn S L) : ∀ f ∈ S, (R+L) f=R f := by
+  intro f hf
+  change R f+L f=R f
+  rw [hL f hf,add_zero]
+
+theorem response_nonlocal_after_contact (S : Submodule ℂ V) (R L : V →ₗ[ℂ] ℂ)
+    (hL : qarA10_localOn S L) (hR : ¬ qarA10_localOn S R) : ¬ qarA10_localOn S (R+L) := by
+  intro h
+  apply hR
+  intro f hf
+  rw [← contact_invariant_restriction S R L hL f hf]
+  exact h f hf
+
+end CausalResponse
+
+section Geometry
+-- Geometric identities for radial Hessians, with actual differentiation
+-- of the radial world function still to be connected to the AX97 family.
+theorem radial_eigen_radial (u v x y z : ℝ) (h : x^2+y^2+z^2=1) :
+    (u*x*x+v*(1-x*x))*x + (u-v)*x*y*y + (u-v)*x*z*z=u*x := by
+  linear_combination ((u-v)*x)*h
+
+theorem radial_eigen_transverse (u v x y z a b c : ℝ) (h : x*a+y*b+z*c=0) :
+    (u*x*x+v*(1-x*x))*a+(u-v)*x*y*b+(u-v)*x*z*c=v*a := by
+  linear_combination ((u-v)*x)*h
+
+theorem radial_spatial_det (u v x y z : ℝ) (h : x^2+y^2+z^2=1) :
+    let A := v+(u-v)*x^2
+    let B := v+(u-v)*y^2
+    let C := v+(u-v)*z^2
+    let D := (u-v)*x*y
+    let E := (u-v)*x*z
+    let F := (u-v)*y*z
+    A*B*C+2*D*E*F-A*F^2-B*E^2-C*D^2 = u*v^2 := by
+  dsimp
+  linear_combination ((u-v)*v^2)*h
+
+theorem radial_four_det (a b c d v : ℝ) :
+    a*d*v*v-b*c*v*v=(a*d-b*c)*v^2 := by ring
+
+theorem radial_four_det_nonzero (a b c d v : ℝ) (h : a*d-b*c ≠ 0) (hv : v ≠ 0) :
+    (a*d-b*c)*v^2 ≠ 0 := mul_ne_zero h (pow_ne_zero 2 hv)
+
+-- Four dimensional conformal metric volume density = a^4 for positive a.
+theorem conformal_volume_positive (a : ℝ) (ha : 0<a) : 0<a^4 := by positivity
+
+theorem vanVleck_conformal_weight (D a b : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :
+    D/(a^4*b^4)*(a*b)^4=D := by
+  field_simp [ha,hb]
+
+theorem flat_world_eikonal (t x y z : ℝ) :
+    -t^2+x^2+y^2+z^2=2*((-t^2+x^2+y^2+z^2)/2) := by ring
+
+theorem conformal_massless_mode (a da dda q dq ddq k : ℝ) (ha : a ≠ 0) :
+    let φ := q/a
+    let dφ := dq/a-q*da/a^2
+    let ddφ := ddq/a-2*dq*da/a^2-q*dda/a^2+2*q*da^2/a^3
+    ddφ+2*(da/a)*dφ+(k^2+dda/a)*φ=(ddq+k^2*q)/a := by
+  dsimp
+  field_simp [ha] <;> ring
+
+theorem conformal_mode_solution (a da dda q dq ddq k : ℝ) (ha : a ≠ 0)
+    (h : ddq+k^2*q=0) :
+    (ddq/a-2*dq*da/a^2-q*dda/a^2+2*q*da^2/a^3)+
+    2*(da/a)*(dq/a-q*da/a^2)+(k^2+dda/a)*(q/a)=0 := by
+  calc
+    _ = (ddq+k^2*q)/a := conformal_massless_mode a da dda q dq ddq k ha
+    _ = 0 := by rw [h,zero_div]
+
+theorem conformal_canonical_symp (a da q p r s : ℝ) (ha : a ≠ 0) :
+    a^2*qarA10_symp (q/a) (p/a-q*da/a^2) (r/a) (s/a-r*da/a^2)=qarA10_symp q p r s := by
+  unfold qarA10_symp
+  field_simp [ha] <;> ring
+
+theorem conformal_mode_product (a b q r : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :
+    (q/a)*(r/b)*(a*b)=q*r := by field_simp [ha,hb]
+
+-- Differentiate an actual quotient rather than merely naming its jet.
+theorem conformal_field_derivative (a q : ℝ → ℝ) (t da dq : ℝ)
+    (ha : HasDerivAt a da t) (hq : HasDerivAt q dq t) (hn : a t ≠ 0) :
+    HasDerivAt (fun x => q x/a x) (dq/a t-q t*da/(a t)^2) t := by
+  have H := hq.div ha hn
+  convert H using 1 <;> first | rfl | field_simp [hn]
+
+-- Coincidence jet of reciprocal powers; these are actual first derivatives.
+theorem reciprocal_scale_derivative (a : ℝ → ℝ) (t da : ℝ)
+    (ha : HasDerivAt a da t) (hn : a t ≠ 0) :
+    HasDerivAt (fun x => 1/a x) (-da/(a t)^2) t := by
+  have H := (hasDerivAt_const t (1:ℝ)).div ha hn
+  convert H using 1 <;> first | rfl | simp
+
+end Geometry
+
+section Transport
+-- Product differentiation for the Hadamard transport amplitude. Inputs
+-- are derivatives of actual scalar functions on a parameterized curve.
+theorem transport_product (U V : ℝ → ℝ) (t u v c : ℝ)
+    (hU : HasDerivAt U u t) (hV : HasDerivAt V v t)
+    (hu : u+c*U t=0) (hv : v-c*V t=0) :
+    HasDerivAt (fun s => U s*V s) 0 t := by
+  have H := hU.mul hV
+  have hz : u*V t+U t*v=0 := by
+    linear_combination V t*hu+U t*hv
+  rw [hz] at H
+  exact H
+
+theorem transport_ratio (U V : ℝ → ℝ) (t u v c : ℝ)
+    (hU : HasDerivAt U u t) (hV : HasDerivAt V v t)
+    (hn : V t ≠ 0) (hu : u+c*U t=0) (hv : v+c*V t=0) :
+    HasDerivAt (fun s => U s/V s) 0 t := by
+  have H := hU.div hV hn
+  have hz : u*V t-U t*v=0 := by
+    linear_combination V t*hu-U t*hv
+  rw [hz,zero_div] at H
+  exact H
+
+theorem transport_square (U : ℝ → ℝ) (t u c : ℝ)
+    (hU : HasDerivAt U u t) (hu : u+c*U t=0) :
+    HasDerivAt (fun s => (U s)^2) (-2*c*(U t)^2) t := by
+  have H := hU.mul hU
+  have hz : u*U t+U t*u = -2*c*(U t)^2 := by
+    linear_combination (2*U t)*hu
+  rw [hz] at H
+  rw [show (fun s => (U s)^2) = (U * U) by
+    funext s
+    exact pow_two (U s)]
+  exact H
+
+theorem transport_square_root (U : ℝ → ℝ) (t u c : ℝ)
+    (hU : HasDerivAt U u t) (hn : U t ≠ 0)
+    (h : 2*U t*u+2*c*(U t)^2=0) : u+c*U t=0 := by
+  have hz : (2*U t)*(u+c*U t)=0 := by linear_combination h
+  exact (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (by norm_num) hn)
+
+-- Hadamard transport coefficient recurrence at coincidence in dimension four
+-- for the convention 2 sigma^mu nabla_mu U + (box sigma - 4) U = 0.
+-- The geometric values of box sigma and P U are external to these identities.
+theorem hadamard_V0_coincidence (v p : ℝ) (h : 2*v = -p) : v = -p/2 := by linarith
+
+theorem hadamard_recursion_coincidence (n : ℕ) (v p : ℝ)
+    (h : 2*((n:ℝ)+1)*((n:ℝ)+2)*v = -p) :
+    v = -p/(2*((n:ℝ)+1)*((n:ℝ)+2)) := by
+  have hd : 2*((n:ℝ)+1)*((n:ℝ)+2) ≠ 0 := by positivity
+  apply (eq_div_iff hd).2
+  linear_combination h
+
+end Transport
+
+section Canonical
+-- Time-dependent quadratic Hamiltonian, with both solutions on the same flow.
+theorem ax99_symplectic_flow (q p r s A B C : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (A t*q t+B t*p t) t)
+    (hp : ∀ t, HasDerivAt p (C t*q t-A t*p t) t)
+    (hr : ∀ t, HasDerivAt r (A t*r t+B t*s t) t)
+    (hs : ∀ t, HasDerivAt s (C t*r t-A t*s t) t) (x y : ℝ) :
+    qarA10_symp (q x) (p x) (r x) (s x) = qarA10_symp (q y) (p y) (r y) (s y) := by
+  have hd (t : ℝ) := symp_hamiltonian_derivative q p r s t (A t) (B t) (C t) (hq t) (hp t) (hr t) (hs t)
+  exact is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv) x y
+
+theorem ax99_oscillator_flow (q p r s Ω : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (p t) t) (hp : ∀ t, HasDerivAt p (-Ω t*q t) t)
+    (hr : ∀ t, HasDerivAt r (s t) t) (hs : ∀ t, HasDerivAt s (-Ω t*r t) t) (x y : ℝ) :
+    qarA10_symp (q x) (p x) (r x) (s x) = qarA10_symp (q y) (p y) (r y) (s y) := by
+  have hd (t : ℝ) := symp_ode_derivative q p r s t (Ω t) (hq t) (hp t) (hr t) (hs t)
+  exact is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv) x y
+
+theorem ax99_fundamental_det (q p r s Ω : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (p t) t) (hp : ∀ t, HasDerivAt p (-Ω t*q t) t)
+    (hr : ∀ t, HasDerivAt r (s t) t) (hs : ∀ t, HasDerivAt s (-Ω t*r t) t)
+    (h0 : q 0=1) (h1 : p 0=0) (h2 : r 0=0) (h3 : s 0=1) (t : ℝ) :
+    q t*s t-r t*p t=1 := by
+  have h := ax99_oscillator_flow q p r s Ω hq hp hr hs t 0
+  rw [h0,h1,h2,h3] at h
+  simpa [qarA10_symp,mul_comm] using h
+
+-- Kernel of the canonical commutator from a normalized fundamental pair.
+def qarA10_modeKernel (q r : ℝ → ℝ) (x y : ℝ) : ℝ := q y*r x-r y*q x
+
+theorem ax99_kernel_skew (q r : ℝ → ℝ) (x y : ℝ) :
+    qarA10_modeKernel q r x y = -qarA10_modeKernel q r y x := by unfold qarA10_modeKernel; ring
+
+theorem ax99_kernel_diagonal (q r : ℝ → ℝ) (x : ℝ) : qarA10_modeKernel q r x x=0 := by unfold qarA10_modeKernel; ring
+
+theorem ax99_kernel_dx (q p r s : ℝ → ℝ) (x y : ℝ)
+    (hq : HasDerivAt q (p x) x) (hr : HasDerivAt r (s x) x) :
+    HasDerivAt (fun t => qarA10_modeKernel q r t y) (q y*s x-r y*p x) x :=
+  (hr.const_mul (q y)).sub (hq.const_mul (r y))
+
+theorem ax99_kernel_dy (q p r s : ℝ → ℝ) (x y : ℝ)
+    (hq : HasDerivAt q (p y) y) (hr : HasDerivAt r (s y) y) :
+    HasDerivAt (qarA10_modeKernel q r x) (p y*r x-s y*q x) y :=
+  (hq.mul_const (r x)).sub (hr.mul_const (q x))
+
+theorem ax99_kernel_dx_diag (q p r s : ℝ → ℝ) (x : ℝ)
+    (hq : HasDerivAt q (p x) x) (hr : HasDerivAt r (s x) x)
+    (h : q x*s x-r x*p x=1) : HasDerivAt (fun t => qarA10_modeKernel q r t x) 1 x := by
+  rw [←h]
+  exact ax99_kernel_dx q p r s x x hq hr
+
+theorem ax99_kernel_dy_diag (q p r s : ℝ → ℝ) (x : ℝ)
+    (hq : HasDerivAt q (p x) x) (hr : HasDerivAt r (s x) x)
+    (h : q x*s x-r x*p x=1) : HasDerivAt (qarA10_modeKernel q r x) (-1) x := by
+  apply (ax99_kernel_dy q p r s x x hq hr).congr_deriv
+  linear_combination -h
+
+theorem ax99_kernel_ddx (q p r s Ω : ℝ → ℝ) (x y : ℝ)
+    (hp : HasDerivAt p (-Ω x*q x) x) (hs : HasDerivAt s (-Ω x*r x) x) :
+    HasDerivAt (fun t => q y*s t-r y*p t) (-Ω x*qarA10_modeKernel q r x y) x := by
+  apply ((hs.const_mul (q y)).sub (hp.const_mul (r y))).congr_deriv
+  unfold qarA10_modeKernel
+  ring
+
+theorem ax99_kernel_ddy (q p r s Ω : ℝ → ℝ) (x y : ℝ)
+    (hp : HasDerivAt p (-Ω y*q y) y) (hs : HasDerivAt s (-Ω y*r y) y) :
+    HasDerivAt (fun t => p t*r x-s t*q x) (-Ω y*qarA10_modeKernel q r x y) y := by
+  apply ((hp.mul_const (r x)).sub (hs.mul_const (q x))).congr_deriv
+  unfold qarA10_modeKernel
+  ring
+
+theorem ax99_kernel_basis (q r : ℝ → ℝ) (a b c d x y : ℝ) :
+    qarA10_modeKernel (fun t => a*q t+b*r t) (fun t => c*q t+d*r t) x y =
+      (a*d-b*c)*qarA10_modeKernel q r x y := by unfold qarA10_modeKernel; ring
+
+theorem ax99_kernel_basis_invariant (q r : ℝ → ℝ) (a b c d x y : ℝ) (h : a*d-b*c=1) :
+    qarA10_modeKernel (fun t => a*q t+b*r t) (fun t => c*q t+d*r t) x y = qarA10_modeKernel q r x y := by
+  rw [ax99_kernel_basis,h,one_mul]
+
+theorem ax99_kernel_plucker (q r : ℝ → ℝ) (x y z t : ℝ) :
+    qarA10_modeKernel q r x y*qarA10_modeKernel q r z t-qarA10_modeKernel q r x z*qarA10_modeKernel q r y t+
+      qarA10_modeKernel q r x t*qarA10_modeKernel q r y z=0 := by unfold qarA10_modeKernel; ring
+
+-- Actual second derivative equations in both variables, not just formal jets.
+theorem ax99_kernel_bisolution (q p r s Ω : ℝ → ℝ)
+    (hq : ∀ t, HasDerivAt q (p t) t) (hp : ∀ t, HasDerivAt p (-Ω t*q t) t)
+    (hr : ∀ t, HasDerivAt r (s t) t) (hs : ∀ t, HasDerivAt s (-Ω t*r t) t) (x y : ℝ) :
+    deriv (deriv (fun t => qarA10_modeKernel q r t y)) x + Ω x*qarA10_modeKernel q r x y=0 ∧
+    deriv (deriv (qarA10_modeKernel q r x)) y + Ω y*qarA10_modeKernel q r x y=0 := by
+  have hX : deriv (fun t => qarA10_modeKernel q r t y) = fun t => q y*s t-r y*p t := by
+    funext t
+    exact (ax99_kernel_dx q p r s t y (hq t) (hr t)).deriv
+  have hY : deriv (qarA10_modeKernel q r x) = fun t => p t*r x-s t*q x := by
+    funext t
+    exact (ax99_kernel_dy q p r s x t (hq t) (hr t)).deriv
+  rw [hX,hY,(ax99_kernel_ddx q p r s Ω x y (hp x) (hs x)).deriv,
+    (ax99_kernel_ddy q p r s Ω x y (hp y) (hs y)).deriv]
+  constructor <;> ring
+
+-- Positive-frequency normalized oscillator, actual trigonometric solutions.
+def qarA10_oscQ (k t : ℝ) : ℝ := Real.cos (k*t)
+def qarA10_oscR (k t : ℝ) : ℝ := Real.sin (k*t)/k
+
+theorem ax99_oscQ_derivative (k t : ℝ) : HasDerivAt (qarA10_oscQ k) (-k*Real.sin (k*t)) t := by
+  apply (((hasDerivAt_id t).const_mul k).cos).congr_deriv
+  simp only [id_eq]
+  ring
+
+theorem ax99_oscR_derivative (k t : ℝ) (hk : k≠0) : HasDerivAt (qarA10_oscR k) (Real.cos (k*t)) t := by
+  apply (((hasDerivAt_id t).const_mul k).sin.div_const k).congr_deriv
+  simp only [id_eq]
+  field_simp [hk]
+
+theorem ax99_osc_kernel (k x y : ℝ) : qarA10_modeKernel (qarA10_oscQ k) (qarA10_oscR k) x y=Real.sin (k*(x-y))/k := by
+  unfold qarA10_modeKernel qarA10_oscQ qarA10_oscR
+  rw [mul_sub,Real.sin_sub]
+  ring
+
+theorem ax99_osc_kernel_normalized (k x : ℝ) (hk : k≠0) :
+    HasDerivAt (fun t => qarA10_modeKernel (qarA10_oscQ k) (qarA10_oscR k) t x) 1 x := by
+  have H := ax99_kernel_dx (qarA10_oscQ k) (fun t => -k*Real.sin (k*t)) (qarA10_oscR k) (qarA10_oscQ k) x x
+    (ax99_oscQ_derivative k x) (ax99_oscR_derivative k x hk)
+  apply H.congr_deriv
+  unfold qarA10_oscQ qarA10_oscR
+  have h := Real.sin_sq_add_cos_sq (k*x)
+  calc
+    Real.cos (k*x)*Real.cos (k*x)-Real.sin (k*x)/k*(-k*Real.sin (k*x)) =
+      Real.sin (k*x)^2+Real.cos (k*x)^2 := by
+        field_simp [hk]
+        all_goals ring
+    _ = 1 := h
+
+end Canonical
+
+section Quadratic
+variable {A : Type*} [Ring A]
+-- Higher polynomial identities preserve locality of genuine algebra elements.
+theorem ax99_comm_neg_left (a b : A) : qarA10_comm (-a) b = -qarA10_comm a b := by unfold qarA10_comm; noncomm_ring
+
+theorem ax99_comm_neg_right (a b : A) : qarA10_comm a (-b) = -qarA10_comm a b := by unfold qarA10_comm; noncomm_ring
+
+theorem ax99_comm_sub_left (a b c : A) : qarA10_comm (a-b) c = qarA10_comm a c-qarA10_comm b c := by unfold qarA10_comm; noncomm_ring
+
+theorem ax99_comm_sub_right (a b c : A) : qarA10_comm a (b-c) = qarA10_comm a b-qarA10_comm a c := by unfold qarA10_comm; noncomm_ring
+
+theorem ax99_comm_one_left (a : A) : qarA10_comm 1 a=0 := by unfold qarA10_comm; simp
+
+theorem ax99_comm_one_right (a : A) : qarA10_comm a 1=0 := by unfold qarA10_comm; simp
+
+theorem ax99_comm_pow_local (a b : A) (h : qarA10_comm a b=0) (n : ℕ) : qarA10_comm (a^n) b=0 := by
+  induction n with
+  | zero => simpa using ax99_comm_one_left b
+  | succ n ih => rw [pow_succ,comm_mul_left,h,ih]; simp
+
+theorem ax99_comm_powers_local (a b : A) (h : qarA10_comm a b=0) (n m : ℕ) : qarA10_comm (a^n) (b^m)=0 := by
+  induction m with
+  | zero => simpa using ax99_comm_one_right (a^n)
+  | succ m ih => rw [pow_succ,comm_mul_right,ih,ax99_comm_pow_local a b h n]; simp
+
+theorem ax99_central_counterterm (a b : A) (n m : ℤ) : qarA10_comm (a-(n:A)) (b-(m:A)) = qarA10_comm a b := by
+  apply comm_central_sub
+  · exact sub_eq_zero.mpr (Int.cast_commute n b).eq
+  · exact sub_eq_zero.mpr (Int.cast_commute m a).eq.symm
+  · exact sub_eq_zero.mpr (Int.cast_commute n (m : A)).eq
+
+theorem ax99_ccr_quadratic (q p : A) (h : qarA10_comm q p=1) : qarA10_comm (q*q) p=q+q := by
+  rw [comm_mul_left,h]; simp
+
+theorem ax99_ccr_momentum (q p : A) (h : qarA10_comm q p=1) : qarA10_comm q (p*p)=p+p := by
+  rw [comm_mul_right,h]; simp
+
+theorem ax99_ccr_dilation_position (q p : A) (h : qarA10_comm q p=1) : qarA10_comm (q*p+p*q) q= -(q+q) := by
+  have h' : qarA10_comm p q = -1 := by rw [comm_swap p q,h]
+  simp only [comm_add_left,comm_mul_left,comm_self,h']
+  noncomm_ring
+
+theorem ax99_ccr_dilation_momentum (q p : A) (h : qarA10_comm q p=1) : qarA10_comm (q*p+p*q) p=p+p := by
+  simp only [comm_add_left,comm_mul_left,comm_self,h]
+  noncomm_ring
+
+theorem ax99_ccr_square_square (q p : A) (h : qarA10_comm q p=1) : qarA10_comm (q*q) (p*p)=2*(q*p+p*q) := by
+  rw [boson_square q p (by rw [h]; simp) (by rw [h]; simp),h,mul_one]
+
+theorem ax99_car_nilpotent (q : A) (h : qarA10_anti q q=0) (h2 : ∀ x : A, x+x=0 → x=0) : q*q=0 := by
+  exact h2 _ h
+
+theorem ax99_car_even_odd_local (a b c : A) (hac : qarA10_anti a c=0) (hbc : qarA10_anti b c=0) : qarA10_comm (a*b) c=0 := by
+  rw [car_linear,hac,hbc]; simp
+
+theorem ax99_car_even_pair_local (a b c d e : A)
+    (ha : qarA10_anti a e=0) (hb : qarA10_anti b e=0) (hc : qarA10_anti c e=0) (hd : qarA10_anti d e=0) :
+    qarA10_comm (a*b+c*d) e=0 := by
+  rw [comm_add_left,ax99_car_even_odd_local a b e ha hb,ax99_car_even_odd_local c d e hc hd]; simp
+
+end Quadratic
+
+section Wick
+-- Finite-rank contractions. Analytic products of singular distributions are
+-- not inferred from these identities.
+theorem ax99_boson_cross_add_left (a b c d e f : ℂ) :
+    qarA10_bosonCross (a+e) (b+f) c d=qarA10_bosonCross a b c d+qarA10_bosonCross e f c d := by unfold qarA10_bosonCross; ring
+
+theorem ax99_boson_cross_add_right (a b c d e f : ℂ) :
+    qarA10_bosonCross a b (c+e) (d+f)=qarA10_bosonCross a b c d+qarA10_bosonCross a b e f := by unfold qarA10_bosonCross; ring
+
+theorem ax99_fermion_cross_add_left (a b c d e f : ℂ) :
+    qarA10_fermionCross (a+e) (b+f) c d=qarA10_fermionCross a b c d+qarA10_fermionCross e f c d := by unfold qarA10_fermionCross; ring
+
+theorem ax99_fermion_cross_add_right (a b c d e f : ℂ) :
+    qarA10_fermionCross a b (c+e) (d+f)=qarA10_fermionCross a b c d+qarA10_fermionCross a b e f := by unfold qarA10_fermionCross; ring
+
+theorem ax99_boson_cross_transpose (a b c d : ℂ) : qarA10_bosonCross a b c d=qarA10_bosonCross a c b d := by unfold qarA10_bosonCross; ring
+
+theorem ax99_fermion_cross_transpose (a b c d : ℂ) : qarA10_fermionCross a b c d=qarA10_fermionCross a c b d := by unfold qarA10_fermionCross; ring
+
+theorem ax99_fermion_rankone_zero (a b c d : ℂ) : qarA10_fermionCross (a*c) (a*d) (b*c) (b*d)=0 := by unfold qarA10_fermionCross; ring
+
+theorem ax99_boson_rankone (a b c d : ℂ) : qarA10_bosonCross (a*c) (a*d) (b*c) (b*d)=2*a*b*c*d := by unfold qarA10_bosonCross; ring
+
+theorem ax99_wick_commutator_decompose (a b c d A B C D : ℂ) :
+    qarA10_bosonCross a b c d-qarA10_bosonCross A B C D =
+      (a-A)*d+A*(d-D)+(b-B)*c+B*(c-C) := by unfold qarA10_bosonCross; ring
+
+theorem ax99_car_commutator_decompose (a b c d A B C D : ℂ) :
+    qarA10_fermionCross a b c d-qarA10_fermionCross A B C D =
+      -(a-A)*d-A*(d-D)+(b-B)*c+B*(c-C) := by unfold qarA10_fermionCross; ring
+
+theorem ax99_wick_conformal_weight (w z a b : ℂ) :
+    2*(a*b*w)^2-2*(a*b*z)^2=(a*b)^2*(2*w^2-2*z^2) := by ring
+
+theorem ax99_wick_conformal_nonzero (w z a b : ℂ) (ha : a≠0) (hb : b≠0) (h : 2*w^2-2*z^2≠0) :
+    2*(a*b*w)^2-2*(a*b*z)^2≠0 := by
+  rw [ax99_wick_conformal_weight]
+  exact mul_ne_zero (pow_ne_zero 2 (mul_ne_zero ha hb)) h
+
+-- Real symmetric and imaginary antisymmetric parts of a scalar two-point value.
+theorem ax99_wick_real_imag (u v : ℝ) :
+    2*((u:ℂ)+Complex.I*(v:ℂ))^2-2*((u:ℂ)-Complex.I*(v:ℂ))^2=8*Complex.I*(u:ℂ)*(v:ℂ) := by ring
+
+theorem ax99_wick_retarded_real (u v : ℝ) :
+    -Complex.I*(2*((u:ℂ)+Complex.I*(v:ℂ))^2-2*((u:ℂ)-Complex.I*(v:ℂ))^2)=8*(u:ℂ)*(v:ℂ) := by
+  rw [ax99_wick_real_imag]
+  linear_combination (-8*(u:ℂ)*(v:ℂ))*Complex.I_sq
+
+end Wick
+
+end
+end EBPQuantumA10
+/-! A10: strip all numerator terms above the denominator degree, modulo
+parameter-dependent energy translations. No claim about the remaining proper
+rational part is made. -/
+section RationalDescentA10
+open Set Polynomial
+
+theorem qar_a10_rational_truncate (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ) (x : ℝ)
+    (hc : ∀ t, a (d+1) t=a (d+1) 0) :
+    qarA9RealRational a (d+1) Q x =
+      fun t => qarA9RealRational a d Q x t + (Q.eval x)⁻¹*(x^(d+1)*a (d+1) 0) := by
+  funext t
+  simp only [qarA9RealRational, qarA6RealProfile, hc t, mul_add]
+
+theorem qar_a10_rational_truncate_tail (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ) (x : ℝ)
+    (hc : ∀ t, a (d+1) t=a (d+1) 0)
+    (h : qarA6Tail (qarA9RealRational a (d+1) Q x)) :
+    qarA6Tail (qarA9RealRational a d Q x) := by
+  rw [qar_a10_rational_truncate a d Q x hc] at h
+  exact (qar_a6_tail_shift_iff _ _).mp h
+
+theorem qar_a10_rational_high_coefficients (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, Q.eval x≠0 ∧ qarA6Tail (qarA9RealRational a d Q x)) :
+    ∀ k, Q.natDegree<k → (Q.map Complex.ofRealHom).natDegree<k → k≤d → ∀ t, a k t=a k 0 := by
+  induction d with
+  | zero => intro k hk hkc hkd; omega
+  | succ d ih =>
+    intro k hk hkc hkd t
+    have htop := qar_a9_rational_tail_rigidity a (d+1) Q (by omega) (by omega) S hS h
+    by_cases he : k=d+1
+    · subst k; exact htop t
+    · have hlow : ∀ x∈S, Q.eval x≠0 ∧ qarA6Tail (qarA9RealRational a d Q x) := by
+        intro x hx
+        exact ⟨(h x hx).1, qar_a10_rational_truncate_tail a d Q x htop (h x hx).2⟩
+      exact ih hlow k hk hkc (by omega) t
+
+theorem qar_a10_rational_high_actual (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, Q.eval x≠0 ∧ qarA6AnyPeriod (qarA9RealRational a d Q x)) :
+    ∀ k, Q.natDegree<k → (Q.map Complex.ofRealHom).natDegree<k → k≤d → ∀ t, a k t=a k 0 :=
+  qar_a10_rational_high_coefficients a d Q S hS (fun x hx => ⟨(h x hx).1, ⟨0, by simpa using (h x hx).2⟩⟩)
+
+end RationalDescentA10
+
+/-! A10: time sampling before minimization. These inequalities apply to
+positive definite two-by-two integrated observables, not an asserted
+continuum stress tensor. -/
+section SampledEnergyA10
+open MeasureTheory Set Filter Topology
+open scoped BigOperators
+
+noncomputable def qarA10IntegratedObservable {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (S : Set X) (K : X → ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  (∫ x in S, (K x).1 ∂μ, ∫ x in S, (K x).2.1 ∂μ, ∫ x in S, (K x).2.2 ∂μ)
+
+theorem qar_a10_integrated_pair {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (K : X → ℝ × ℝ × ℝ) (C : ℝ × ℝ × ℝ)
+    (h1 : IntegrableOn (fun x => (K x).1) S μ)
+    (h2 : IntegrableOn (fun x => (K x).2.1) S μ)
+    (h3 : IntegrableOn (fun x => (K x).2.2) S μ) :
+    (∫ x in S, qarA9Pair (K x) C ∂μ)=qarA9Pair (qarA10IntegratedObservable μ S K) C := by
+  have ha := h1.mul_const C.1
+  have hb := (h2.const_mul 2).mul_const C.2.1
+  have hc := h3.mul_const C.2.2
+  unfold qarA9Pair qarA10IntegratedObservable
+  dsimp only
+  rw [integral_add (ha.add hb) hc, integral_add ha hb]
+  simp only [integral_mul_const, integral_const_mul]
+
+theorem qar_a10_integrated_uncertainty_floor {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (K : X → ℝ × ℝ × ℝ) (C : ℝ × ℝ × ℝ)
+    (h1 : IntegrableOn (fun x => (K x).1) S μ)
+    (h2 : IntegrableOn (fun x => (K x).2.1) S μ)
+    (h3 : IntegrableOn (fun x => (K x).2.2) S μ)
+    (hK : qarA8Positive (qarA10IntegratedObservable μ S K))
+    (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) :
+    Real.sqrt (qarA8Det (qarA10IntegratedObservable μ S K)) ≤ ∫ x in S, qarA9Pair (K x) C ∂μ := by
+  rw [qar_a10_integrated_pair μ S K C h1 h2 h3]
+  exact qar_a9_pair_uncertainty_floor _ _ hK hC hu
+
+noncomputable def qarA10OptimalCovariance (K : ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  qarA9GroundCovariance (-K.2.1/K.2.2) (qarA8Det K/K.2.2^2)
+
+theorem qar_a10_optimal_positive (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    qarA8Positive (qarA10OptimalCovariance K) := by
+  unfold qarA10OptimalCovariance
+  exact qar_a9_ground_positive _ _ (div_pos hK.2 (sq_pos_of_ne_zero (SAP.positive_second hK).ne'))
+
+theorem qar_a10_optimal_det (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    qarA8Det (qarA10OptimalCovariance K)=1/4 := by
+  unfold qarA10OptimalCovariance
+  exact qar_a9_ground_det _ _ (div_pos hK.2 (sq_pos_of_ne_zero (SAP.positive_second hK).ne'))
+
+theorem qar_a10_optimal_attainment (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    qarA9Pair K (qarA10OptimalCovariance K)=Real.sqrt (qarA8Det K) := by
+  have hw : 0<K.2.2 := SAP.positive_second hK
+  have he : 0<qarA8Det K/K.2.2^2 := div_pos hK.2 (sq_pos_of_ne_zero hw.ne')
+  rw [qar_a9_pair_shear K _ hw.ne']
+  unfold qarA10OptimalCovariance
+  rw [qar_a9_ground_numerator _ _ he, Real.sqrt_div hK.2.le, Real.sqrt_sq_eq_abs, abs_of_pos hw]
+  field_simp [hw.ne']
+
+theorem qar_a10_integrated_attainment {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (K : X → ℝ × ℝ × ℝ)
+    (h1 : IntegrableOn (fun x => (K x).1) S μ)
+    (h2 : IntegrableOn (fun x => (K x).2.1) S μ)
+    (h3 : IntegrableOn (fun x => (K x).2.2) S μ)
+    (hK : qarA8Positive (qarA10IntegratedObservable μ S K)) :
+    ∃ C : ℝ × ℝ × ℝ, qarA8Positive C ∧ qarA8Det C=1/4 ∧
+      (∫ x in S, qarA9Pair (K x) C ∂μ)=Real.sqrt (qarA8Det (qarA10IntegratedObservable μ S K)) := by
+  refine ⟨qarA10OptimalCovariance _, qar_a10_optimal_positive _ hK, qar_a10_optimal_det _ hK, ?_⟩
+  rw [qar_a10_integrated_pair μ S K _ h1 h2 h3]
+  exact qar_a10_optimal_attainment _ hK
+
+end SampledEnergyA10
 
 end QAR
