@@ -1495,9 +1495,9 @@ theorem qar_quadratic_second_deriv (a b c z : ℂ) :
     deriv (deriv (fun w : ℂ => a*w^2+b*w+c)) z=2*a := by
   rw [show deriv (fun w : ℂ => a*w^2+b*w+c) = fun w => 2*a*w+b from
     funext (qar_quadratic_first_deriv a b c)]
-  have hLinter := (((hasDerivAt_id z).const_mul (2*a)).add_const b).deriv
-  simp at hLinter
-  exact hLinter
+  simp
+
+
 
 /-- Equal divisors of quadratic-growth entire theta functions force equal
 potentials modulo an additive constant, away from the common zeros. -/
@@ -8715,9 +8715,9 @@ theorem ax83_polar_measure :
 
 theorem ax83_unit_ball : (volume : Measure avSpatial) (Metric.ball 0 1) =
     ENNReal.ofReal (Real.pi*4/3) := by
-  have hLinter := (EuclideanSpace.volume_ball_fin_three (0 : avSpatial) 1)
-  simp at hLinter
-  exact hLinter
+  simp
+
+
 
 theorem ax83_unit_ball_real : (volume : Measure avSpatial).real (Metric.ball 0 1) =
     Real.pi*4/3 := by
@@ -9219,9 +9219,9 @@ theorem ax85_difference_integrable (e t : ℝ) (he : 0<e) (y : avSpatial) :
 
 theorem ax85_unit_norm (u : UnitSphere) : ‖(u:avSpatial)‖ = 1 := by
   have h := u.property
-  have hLinter := h
-  simp [Metric.mem_sphere, dist_zero_right] at hLinter
-  exact hLinter
+  change dist (u : avSpatial) 0 = 1 at h
+  rw [dist_zero_right] at h
+  exact h
 
 theorem ax85_sphere_radial_norm (r : PositiveRadius) (u : UnitSphere) :
     ‖(r:ℝ) • (u:avSpatial)‖ = (r:ℝ) := by
@@ -14863,7 +14863,7 @@ theorem ax96_energy (a E p : ℝ) (ha : a ≠ 0) (h : 0 ≤ p^2-E*a^2) :
   unfold branchV branchW
   field_simp [ha]
   rw [ax96_q_sq a E p h]
-  all_goals ring
+  ring
 
 theorem ax96_momentum (a p : ℝ) (ha : a ≠ 0) : a^2*branchW a p=p := by
   unfold branchW
@@ -14881,7 +14881,7 @@ theorem ax96_q_derivative (a : ℝ → ℝ) (E p t d : ℝ)
   apply hs.congr_deriv
   simp only [Pi.sub_apply, Pi.pow_apply]
   field_simp [ne_of_gt (Real.sqrt_pos.2 h)]
-  all_goals ring
+  ring
 
 theorem ax96_w_derivative (a : ℝ → ℝ) (p t d : ℝ) (ha : a t ≠ 0)
     (hd : HasDerivAt a d t) :
@@ -14890,7 +14890,7 @@ theorem ax96_w_derivative (a : ℝ → ℝ) (p t d : ℝ) (ha : a t ≠ 0)
   apply ((hasDerivAt_const t p).div (hd.pow 2) (pow_ne_zero 2 ha)).congr_deriv
   simp only [Pi.pow_apply]
   field_simp [ha]
-  all_goals ring
+  ring
 
 theorem ax96_v_derivative (a : ℝ → ℝ) (E p t d : ℝ) (ha : a t ≠ 0)
     (h : 0 < p^2-E*(a t)^2) (hd : HasDerivAt a d t) :
@@ -14900,7 +14900,7 @@ theorem ax96_v_derivative (a : ℝ → ℝ) (E p t d : ℝ) (ha : a t ≠ 0)
   apply ((ax96_q_derivative a E p t d h hd).div (hd.pow 2) (pow_ne_zero 2 ha)).congr_deriv
   simp only [Pi.pow_apply]
   field_simp [ha, ne_of_gt (ax96_q_pos (a t) E p h)]
-  all_goals ring
+  ring
 
 theorem ax96_time_acceleration (a ap eta : ℝ → ℝ) (E p l : ℝ)
     (ha : a (eta l) ≠ 0) (h : 0 < p^2-E*(a (eta l))^2)
@@ -14919,7 +14919,7 @@ theorem ax96_time_acceleration (a ap eta : ℝ → ℝ) (E p l : ℝ)
     _ = -ap (eta l) * (E * a (eta l)^2 + 2 * branchQ (a (eta l)) E p ^ 2) /
         a (eta l)^5 := by
       field_simp [ha, hq]
-      all_goals ring
+      ring
     _ = -ap (eta l) * (branchQ (a (eta l)) E p ^ 2 + p^2) /
         a (eta l)^5 := by rw [hs]
     _ = _ := by
@@ -14992,7 +14992,7 @@ theorem ax96_endpoint_eikonal (a E p d : ℝ) (ha : a ≠ 0)
   field_simp [ha]
   ring_nf
   rw [ax96_q_sq a E p h]
-  all_goals ring
+  ring
 
 theorem ax96_q_momentum_derivative (a E p : ℝ) (h : 0 < p^2-E*a^2) :
     HasDerivAt (fun z => branchQ a E z) (p/branchQ a E p) p := by
@@ -15001,7 +15001,7 @@ theorem ax96_q_momentum_derivative (a E p : ℝ) (h : 0 < p^2-E*a^2) :
   apply (hd.sqrt (ne_of_gt h)).congr_deriv
   simp only [Pi.sub_apply, Pi.pow_apply, id_eq]
   field_simp [ne_of_gt (Real.sqrt_pos.2 h)]
-  all_goals ring
+  ring
 
 theorem ax96_radial_jacobian_integrand (a E p : ℝ) (h : 0 < p^2-E*a^2) :
     HasDerivAt (fun z => z/branchQ a E z) (-E*a^2/(branchQ a E p)^3) p := by
@@ -15009,7 +15009,7 @@ theorem ax96_radial_jacobian_integrand (a E p : ℝ) (h : 0 < p^2-E*a^2) :
   apply ((hasDerivAt_id p).div (ax96_q_momentum_derivative a E p h) hq).congr_deriv
   simp only [id_eq]
   field_simp [hq]
-  all_goals nlinarith [ax96_q_sq a E p h.le]
+  nlinarith [ax96_q_sq a E p h.le]
 
 
 section Clock
@@ -15424,7 +15424,7 @@ theorem ax97_momentDiff_diag (a b : ℝ → ℝ) (n : ℕ) (e t : ℝ) :
   have hq : safeQ a e t≠0 := ne_of_gt (ax97_safeQ_pos a e t)
   rw [pow_add,inv_pow]
   field_simp [hq]
-  all_goals ring
+  ring
 
 theorem ax97_momentSlope_diag (a b : ℝ → ℝ) (n : ℕ) (x y e : ℝ) :
     momentSlope a b (n+1) x y e e=((n+1:ℕ):ℝ)/2*moment a (fun t => b t*(a t)^2) (n+3) x y e := by
@@ -15606,7 +15606,7 @@ theorem ax97_local_inverse (F D : ℝ → ℝ) (u v lo hi : ℝ)
   let G : ℝ → ℝ := fun r => if hr : r∈J then Classical.choose (hex r hr) else 0
   have hG (r : ℝ) (hr : r∈J) : G r∈Ioo u v ∧ F (G r)=r := by
     dsimp only [G]
-    rw [dif_pos hr]
+    rw [dite_eq_left hr]
     exact Classical.choose_spec (hex r hr)
   have hmono : StrictMonoOn G J := by
     intro r hr s hs hrs
@@ -16080,7 +16080,7 @@ theorem ax97_implicit_increment_derivative (R X Y E A B C : ℝ → ℝ) (t dr d
   simp only [Pi.div_apply,slope_fun_def_field]
   rw [h]
   field_simp [sub_ne_zero.mpr hne,hcn]
-  all_goals ring
+  ring
 
 -- Full chain rule along arbitrary differentiable endpoint and energy curves.
 -- No joint differentiability of a geodesic map is postulated.
@@ -16199,7 +16199,7 @@ theorem ax97_sigma_moving_derivative (a : ℝ → ℝ) (ha : Continuous a) (X Y 
     _ = L*(dr-dy*((1-E t*(a (Y t))^2)/qy)+dx*((1-E t*(a (X t))^2)/qx)) := by
       dsimp only [de]
       field_simp [hjn,hqx,hqy]
-      all_goals ring
+      ring
     _ = _ := by rw [hdx,hdy]
 
 end MovingEndpoints
@@ -16226,7 +16226,7 @@ theorem ax97_parametric_inverse {P : Type*} [TopologicalSpace P]
   let G : P → ℝ := fun p => if hp : p∈D then Classical.choose (hex p hp) else 0
   have hG (p : P) (hp : p∈D) : G p∈Ioo u v ∧ F p (G p)=R p := by
     dsimp only [G]
-    rw [dif_pos hp]
+    rw [dite_eq_left hp]
     exact Classical.choose_spec (hex p hp)
   refine ⟨G,hG,?_⟩
   intro p hp
@@ -16430,7 +16430,7 @@ theorem ax97_mixed_det (L J K qx qy ax ay : ℝ) (hJ : J≠0) (hx : qx≠0) (hy 
     mixedDet L J K qx qy ax ay = -L*ay^2*ax^2/(2*qy*qx*J) := by
   unfold mixedDet mixed00 mixed01 mixed10 mixed11
   field_simp [hJ,hx,hy]
-  all_goals ring
+  ring
 
 noncomputable def vanVleckCandidate (L J qx qy ax ay r : ℝ) : ℝ :=
   L^3/(2*qx*qy*J*ax^2*ay^2*r^2)
@@ -16613,7 +16613,7 @@ theorem ax100_metric_compatibility (a d v w : ℝ) (_ha : a≠0) :
     2*a*d*v*(-v^2+w^2)+a^2*(2*v*gammaTime (d/a) v w-2*w*gammaSpace (d/a) v w)=0 := by
   unfold gammaTime gammaSpace
   field_simp [_ha]
-  all_goals ring
+  ring
 
 theorem ax100_momentum_compatibility (a d v w : ℝ) (_ha : a≠0) :
     2*a*d*v*w-a^2*gammaSpace (d/a) v w=0 := by
@@ -16671,7 +16671,7 @@ theorem ax100_pole_cancellation (σ u du boxσ gradσ P : ℝ) (hσ : σ≠0)
   calc
     _ = P/σ-(2*du+(boxσ-4)*u)/σ^2 := by
       field_simp [hσ]
-      all_goals ring
+      ring
     _ = _ := by rw [ht,zero_div,sub_zero]
 
 theorem ax100_log_cancellation (σ v dv boxσ gradσ P logσ : ℝ) (hσ : σ≠0)
@@ -16679,7 +16679,7 @@ theorem ax100_log_cancellation (σ v dv boxσ gradσ P logσ : ℝ) (hσ : σ≠
     P*logσ+2*dv/σ+v*boxσ/σ-v*gradσ/σ^2=P*logσ+(2*dv+(boxσ-2)*v)/σ := by
   rw [he]
   field_simp [hσ]
-  all_goals ring
+  ring
 
 theorem ax100_parametrix_pole (σ u du boxσ gradσ PU v dv PV logσ : ℝ) (hσ : σ≠0)
     (he : gradσ=2*σ) (ht : 2*du+(boxσ-4)*u=0)
@@ -16853,7 +16853,7 @@ theorem ax100_mixed01_actual {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a
     have hy := ne_of_gt (ax97_safeQ_pos a (S.energy (x,y,r)) y)
     simp only [Pi.neg_apply]
     field_simp [hJ,hy]
-    all_goals ring
+    ring
   apply H'.congr_of_eventuallyEq
   have hc : Continuous (fun u : ℝ => (x,y,u)) := by fun_prop
   have hnear : ∀ᶠ u in 𝓝 r, (x,y,u)∈shotTube a lo hi M :=
@@ -16936,7 +16936,7 @@ theorem ax100_transverse_radius_derivative (r s : ℝ) (hr : 0<r) :
   unfold transverseRadius
   simp only [Pi.add_apply,Pi.pow_apply,id_eq]
   field_simp [ne_of_gt (Real.sqrt_pos.2 hp)]
-  all_goals ring
+  ring
 
 theorem ax100_transverse_radius_derivative_axis (r : ℝ) (hr : 0<r) :
     HasDerivAt (transverseRadius r) 0 0 := by
@@ -17151,7 +17151,7 @@ theorem qar_a11_reference_floor_le (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K
     Real.sqrt (qarA8Det K)≤qarA11HalfTrace K := by
   have h := qar_a11_reference_discriminant K
   have hd := qar_a11_offdiag_nonnegative K
-  have hs := Real.sq_sqrt hK.2.le
+  have hs : (Real.sqrt (qarA8Det K))^2 = qarA8Det K := Real.sq_sqrt hK.2.le
   have ht : 0<qarA11HalfTrace K := div_pos (qar_a11_trace_positive K hK) (by norm_num)
   by_contra! hn
   have hm := mul_pos (sub_pos.mpr hn) (add_pos_of_pos_of_nonneg ht (Real.sqrt_nonneg (qarA8Det K)))
@@ -17164,7 +17164,9 @@ theorem qar_a11_reference_surplus_exact (K : ℝ × ℝ × ℝ) (hK : qarA8Posit
   apply (eq_div_iff (ne_of_gt (add_pos_of_pos_of_nonneg ht (Real.sqrt_nonneg _)))).2
   calc
     _ = qarA11HalfTrace K^2-(Real.sqrt (qarA8Det K))^2 := by ring
-    _ = _ := by rw [Real.sq_sqrt hK.2.le,qar_a11_reference_discriminant]
+    _ = _ := by
+      have hs : (Real.sqrt (qarA8Det K))^2 = qarA8Det K := Real.sq_sqrt hK.2.le
+      rw [hs,qar_a11_reference_discriminant]
 
 theorem qar_a11_reference_surplus_upper (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
     qarA11HalfTrace K-Real.sqrt (qarA8Det K)≤qarA11OffDiagonalSq K/qarA11HalfTrace K := by
@@ -17206,7 +17208,7 @@ theorem qar_a11_reciprocal_injective (p : ℝ) : Function.Injective (fun x : ℝ
   intro x y h
   have h' := congrArg (fun z : ℝ => z⁻¹) h
   simp only [inv_inv] at h'
-  exact sub_right_cancel h'
+  linarith
 
 theorem qar_a11_reciprocal_fibers (p y : ℝ) : {x : ℝ | (x-p)⁻¹=y}.Countable := by
   apply (Set.countable_singleton (p+y⁻¹)).mono
@@ -17296,7 +17298,7 @@ theorem qar_a11_sampled_balance_obstruction (F G P : ℕ → ℝ) (A R J B : ℝ
     (fun n => by linarith [hG n]) hP
   intro n
   have H := h n
-  dsimp only
+
   linarith
 
 end SampledBandA11
