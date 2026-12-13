@@ -21092,7 +21092,8 @@ theorem qar_a14_Projector_proj_idempotent (x y z : ℝ) (h : x^2+y^2+z^2=1) :
 
 theorem qar_a14_Projector_proj_trace_one (x y z : ℝ) :
     qar_a14_Projector_proj x y z 0 0 + qar_a14_Projector_proj x y z 1 1 = 1 := by
-  apply Complex.ext <;> simp [qar_a14_Projector_proj, Complex.add_re, Complex.add_im] <;> ring
+  apply Complex.ext <;> simp [qar_a14_Projector_proj, Complex.add_re, Complex.add_im]
+  ring
 
 theorem qar_a14_Projector_proj_hermitian_entries (x y z : ℝ) (i j : Fin 2) :
     star (qar_a14_Projector_proj x y z j i) = qar_a14_Projector_proj x y z i j := by
@@ -21121,7 +21122,8 @@ theorem qar_a14_Projector_normalized_axis (x y z : ℝ) (h : 0 < x^2+y^2+z^2) :
     (z / Real.sqrt (x^2+y^2+z^2))^2 = 1 := by
   have hs := Real.sq_sqrt (le_of_lt h)
   have hn : Real.sqrt (x^2+y^2+z^2) ≠ 0 := ne_of_gt (Real.sqrt_pos.2 h)
-  field_simp <;> nlinarith [hs]
+  field_simp
+  nlinarith [hs]
 
 def qar_a14_Projector_factor (r d : ℝ) : ℝ :=
   if 0 ≤ d then 1 / Real.sqrt r else -(1 / Real.sqrt r)
@@ -22987,6 +22989,7 @@ theorem qar_a14_scalar_momentum_derivative (q : ℝ → ℝ) (hq : SmoothR q) (k
   unfold qarA14ScalarMode qarA14ScalarResidual
   rw [← qar_a14_scalar_residual q hq k hk n t]
   unfold qarA14ScalarL
+  simp only [Pi.add_apply]
   linear_combination ((k:ℂ)^2*qarA14ScalarJet q k n 0 t*osc id k t)*Complex.I_sq
 
 theorem qar_a14_scalar_mode_initial (q : ℝ → ℝ) (k : ℝ) (n : ℕ) :
@@ -23019,8 +23022,8 @@ theorem qar_a14_scalar_exact_matching (q : ℝ → ℝ) (hq : SmoothR q) (L : �
   let B := qarA14ScalarMomentum q k n 0
   refine ⟨fun t => A*F.y t+B*F.z t,fun t => A*F.p t+B*F.r t,
     SAP.hill_complex_ode_linear_solution F.first F.second A B,?_,?_⟩
-  · simp [F.y0,F.z0]
-  · simp [F.p0,F.r0]
+  · simp [F.y0,F.z0,A]
+  · simp [F.p0,F.r0,B]
 
 -- Compact-interval version of the integrating-factor estimate. Unlike a
 -- global forcing hypothesis this only needs the bound on the sample interval.
@@ -23148,7 +23151,7 @@ theorem qar_a14_forced_energy_uniform (q : ℝ → ℝ) (u v r : ℝ → ℂ) (k
 theorem qar_a14_scalar_wkb_comparison (q : ℝ → ℝ) (hq : SmoothR q) (L : ℝ) (hL : 0<L)
     (hp : Function.Periodic q L) (Q T : ℝ) (hQ : 0≤Q) (hT : 0≤T)
     (hb : ∀ t∈Icc 0 T, |q t|≤Q) (n : ℕ) :
-    ∃ B : ℝ, 0≤B ∧ ∀ k≥1, ∃ y p : ℝ → ℂ,
+    ∃ B : ℝ, 0≤B ∧ ∀ (k : ℝ), 1 ≤ k → ∃ y p : ℝ → ℂ,
       SAP.HillComplexODESolution q ((k:ℂ)^2) y p ∧
       y 0=qarA14ScalarMode q k n 0 ∧ p 0=qarA14ScalarMomentum q k n 0 ∧
       ∀ t∈Icc 0 T, SAP.hillComplexWeightedEnergy k
