@@ -17471,7 +17471,7 @@ theorem ax101_null_block {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo 
   unfold familyAffine
   rw [he,ax97_radialJac_null,ax97_safeQ_zero_energy,ax97_safeQ_zero_energy]
   rw [ax97_vanVleck_null _ _ _ _ hL hx hy (ne_of_gt hr),ax97_affineLength_null]
-  all_goals rfl
+  rfl
 
 theorem ax101_null_block_extended {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -17687,7 +17687,7 @@ theorem ax102_box_algebra (A d r L J K q e : ℝ) (hA : A≠0) (hq : q≠0) (hJ 
       =boxValue A d r L J q e := by
   unfold radialBox boxValue
   field_simp [hA,hq,hJ]
-  all_goals ring
+  ring
 
 theorem ax102_actual_box {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -17715,7 +17715,7 @@ theorem ax102_transport_algebra (A d r L J q e : ℝ)
     L*q/A^2*logDeltaRate A d r L J q e+boxValue A d r L J q e-4=0 := by
   unfold logDeltaRate boxValue
   field_simp [hA,hL,hq,hJ,hr]
-  all_goals ring
+  ring
 
 -- Derivative of the denominator in the determinant, with all endpoint
 -- variations retained (including the conformal volume).
@@ -17766,7 +17766,7 @@ theorem ax102_ray_delta_derivative (a : ℝ → ℝ) (ha : Continuous a) (e x y 
   unfold rayDelta vanVleckCandidate deltaDen logDeltaRate denRate
   simp only [Pi.pow_apply]
   field_simp [hx,hy,hL,hJ,hr,hq,hqx]
-  all_goals ring
+  ring
 
 theorem ax102_ray_delta_positive (a : ℝ → ℝ) (ha : Continuous a) (e x y : ℝ)
     (hxy : x<y) (hn : ∀ u∈Icc x y, a u≠0) : 0<rayDelta a e x y :=
@@ -17856,14 +17856,14 @@ theorem ax102_actual_ray_delta {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily
     -actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4)=rayDelta a e x y := by
   rw [ax100_actual_four_block S ha hm hn x y _ (ax102_radius_positive a ha e x y hz.2.1) hz,
     ax102_actual_ray_affine S ha hm hn e x y he hz,ax102_energy_recovered S ha hm hn e x y he hz]
-  all_goals rfl
+  rfl
 
 theorem ax102_ray_U_actual {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
     (e x y : ℝ) (he : |e|<energyRadius M) (hz : (x,y,radialEndpoint a x y e)∈shotTube a lo hi M) :
     Real.sqrt (-actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4))=rayU a e x y := by
   rw [ax102_actual_ray_delta S ha hm hn e x y he hz]
-  all_goals rfl
+  rfl
 
 theorem ax102_ray_U_actual_derivative {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hn : ∀ u∈Icc lo hi, a u≠0)
@@ -18145,7 +18145,7 @@ theorem ax103_conformal_jet_algebra (A d dd q qt qtt qr qrr r : ℝ) (hA : A≠0
       -dd/A^3*(q/A) = (-qtt+qrr+2*qr/r)/A^3 := by
   unfold radialBox
   field_simp [hA]
-  all_goals ring
+  ring
 
 -- Off-cone Hadamard recursion: P(V_n sigma^n) and logarithmic residual.
 -- The identities below are algebraic contractions of actual jets when supplied
@@ -18375,8 +18375,7 @@ theorem ax104_remainder_unique (W H : TemperedDistribution avPairSpace ℂ)
         exact Filter.Eventually.of_forall (fun x => by change (g x:ℂ)*(K x-J x)=G x*K x-G x*J x; rw [hG]; ring)
       _ = 0 := by
         change (∫ x, (⇑G * K) x - (⇑G * J) x) = 0
-        rw [integral_sub h1 h2]
-        exact sub_eq_zero.mpr he
+        exact (MeasureTheory.integral_sub h1 h2).trans (sub_eq_zero.mpr he)
   funext x
   exact sub_eq_zero.mp (congrFun hz x)
 
@@ -18662,7 +18661,7 @@ theorem ax104_actual_geometry_pole_factor {a : ℝ → ℝ} {lo hi M : ℝ} (S :
       Real.sqrt (-actualMixedBlock S x y (radialEndpoint a x y e)/((a x)^4*(a y)^4))/
       (2*familySigma S (x,y,radialEndpoint a x y e))=rayPoleDifference a x y e := by
   rw [ax102_ray_U_actual S ha hm hn e x y he hz,ax102_actual_ray_sigma S ha hm hn e x y he hz]
-  all_goals rfl
+  rfl
 
 theorem ax104_actual_geometry_pole_limit {a : ℝ → ℝ} {lo hi M : ℝ} (S : ShotFamily a lo hi M)
     (ha : Continuous a) (hm : ∀ u∈Icc lo hi, |a u|≤M) (hp : ∀ u∈Icc lo hi, 0<a u)
@@ -18741,8 +18740,9 @@ theorem qar_a12_no_negative_bloch (q b r : ℝ → ℝ) (L E : ℝ) (hL : 0<L) (
     (fun t => (qar_a8_flux_density_nonnegative b u v E hE.le t).trans (qar_a12_flux_lower b r u v E t (hr t)))
   have hzero : qarA8FluxDensity b u v E 0=0 := by
     apply le_antisymm _ (qar_a8_flux_density_nonnegative b u v E hE.le 0)
-    rw [← hz 0]
-    exact qar_a12_flux_lower b r u v E 0 (hr 0)
+    calc
+      qarA8FluxDensity b u v E 0 ≤ qarA12FluxDensity b r u v E 0 := qar_a12_flux_lower b r u v E 0 (hr 0)
+      _ = 0 := hz 0
   have he := qar_a8_flux_zero_forces_zero b u v E hE 0 hzero
   exact hn.elim (fun h => h he.1) (fun h => h he.2)
 
@@ -18851,7 +18851,7 @@ theorem qar_a12_anisotropy_bound (K : ℝ × ℝ × ℝ) (B d : ℝ) (hB : 0≤B
   have h2' := mul_le_mul h2 h2 (abs_nonneg _) (mul_nonneg hB hd)
   have he1 : ((K.1-K.2.2)/2)^2≤(B*d)^2 := by
     calc
-      _ = |(K.1-K.2.2)/2|*|(K.1-K.2.2)/2| := by
+      _ = |(K.1-K.2.2)/2| * |(K.1-K.2.2)/2| := by
         calc
           _ = |(K.1-K.2.2)/2|^2 := (sq_abs _).symm
           _ = _ := by ring
@@ -18859,7 +18859,7 @@ theorem qar_a12_anisotropy_bound (K : ℝ × ℝ × ℝ) (B d : ℝ) (hB : 0≤B
       _ = _ := by ring
   have he2 : K.2.1^2≤(B*d)^2 := by
     calc
-      _ = |K.2.1|*|K.2.1| := by
+      _ = |K.2.1| * |K.2.1| := by
         calc
           _ = |K.2.1|^2 := (sq_abs _).symm
           _ = _ := by ring
@@ -18916,7 +18916,7 @@ set_option maxHeartbeats 4000000
 theorem qar_a12_profile_head (a : ℕ → ℝ → ℝ) (n : ℕ) (x t : ℝ) :
     qarA6RealProfile a (n+1) x t=a 0 t+x*qarA6RealProfile (fun k => a (k+1)) n x t := by
   induction n with
-  | zero => simp only [qarA6RealProfile, pow_one]
+  | zero => simp only [qarA6RealProfile, Nat.zero_add, pow_one]
   | succ n ih =>
     change qarA6RealProfile a (n+1) x t+x^(n+1+1)*a (n+1+1) t =
       a 0 t+x*(qarA6RealProfile (fun k => a (k+1)) n x t+x^(n+1)*a (n+1+1) t)
@@ -18937,7 +18937,7 @@ theorem qar_a12_reverse_profile (a : ℕ → ℝ → ℝ) (m : ℕ) (x t : ℝ) 
       omega
     rw [he, Nat.sub_zero, pow_succ x m]
     field_simp [hx]
-    <;> ring
+    ring
 
 theorem qar_a12_rational_reduce (a : ℕ → ℝ → ℝ) (d m : ℕ) (Q : Polynomial ℝ) (x : ℝ)
     (hm : m≤d) (hc : ∀ k, m<k → k≤d → ∀ t, a k t=a k 0)
@@ -18988,5 +18988,37 @@ theorem qar_a12_laurent_rigidity (a : ℕ → ℝ → ℝ) (d m : ℕ) (hm : m�
     simpa only [hk'] using he
 
 end LaurentRigidityA12
+
+/-! ## QAR literature and research boundary (2026-12-13)
+
+This note records external results for future formalization, not imported axioms.
+
+* H. Olbermann, States of Low Energy on Robertson-Walker Spacetimes,
+  Class. Quantum Grav. 24 (2007), 5011-5030, arXiv:0704.2986.
+  States minimizing smeared energy density in the stated setting are Hadamard.
+  Research route: identify the actual mode observable with the smeared stress
+  tensor, construct the minimizing modes and prove the ultraviolet estimates.
+  Do not infer a single minimizing state for all sampling windows, nor a
+  uniform bound across cycles, merely from this existence theorem.
+* R. Banerjee and M. Niedermaier, Bonus Properties of States of Low Energy,
+  J. Math. Phys. 61 (2020), 103511, arXiv:2006.08685. Investigate their mode construction and
+  ultraviolet expansion as a route to the A12 majorant hypotheses.
+* C. J. Fewster and L. W. Osterbrink, Quantum Energy Inequalities for the
+  Non-Minimally Coupled Scalar Field, J. Phys. A 41 (2008), 025402,
+  arXiv:0708.2450. State-dependent bounds require special care: the subconformal
+  spectral rigidity result does not imply a state-independent energy bound.
+* A. T. Mithani and A. Vilenkin, Instability of an Emergent Universe (2014),
+  and T. Damour and A. Vilenkin, Quantum Instability of an Oscillating Universe
+  (2019): compare precise geometry, mode spectra and instability assumptions.
+* Borg (1946), Its and Matveev (1975): classical inverse spectral and finite-gap
+  foundations. Priority candidates to check against the KdV literature are the
+  uncountable-parameter polynomial and Laurent rigidity statements and the
+  theta-free rank certificates, not Floquet resonance or smeared minimization
+  in isolation. No priority claim is established by this note or by Lean.
+
+Open proof obligations: actual Hadamard reference mode asymptotics implying
+A12 anisotropy bounds; state extraction and renormalized stress tensor equality;
+uniformity under repeated sampling; global meromorphic continuation from SAP.
+-/
 
 end QAR
