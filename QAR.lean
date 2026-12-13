@@ -26770,7 +26770,9 @@ theorem qar_a17_sample_gap_positive (b w : ℝ → ℝ) (u v : ℝ → ℂ) (k T
     norm_integral_le_integral_norm _
   have hz' : (∫ s,‖(w s:ℂ)*Z s‖)=∫ s,w s*‖Z s‖ := by
     apply integral_congr_ae
-    exact Eventually.of_forall (fun s => by rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (hn s)])
+    exact Eventually.of_forall (fun s => by
+      change ‖(w s : ℂ) * Z s‖ = w s * ‖Z s‖
+      rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (hn s)])
   rw [hz'] at hz
   exact hz.trans_lt (by linarith [mul_pos he hJ])
 
