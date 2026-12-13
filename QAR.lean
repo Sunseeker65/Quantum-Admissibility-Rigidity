@@ -23202,4 +23202,1238 @@ theorem qar_a14_scalar_wronskian_normalize (u v : ℂ) (h : 0<qarA13Wronskian u 
 end
 end ScalarWKBA14
 
+
+/-! A15: Structural selection by sampled minimum energy.
+
+The minimum of a positive sampled observable over quantum covariances is
+already constructed in A10. Subtract that minimum, rather than a general
+reference state: the excess is nonnegative at EVERY mode and cycle.
+Consequently the instability of a single band cannot be cancelled by other
+modes. The argument also works with cutoffs and arbitrary time-dependent
+symplectic transfers. No ultraviolet estimate is required for this implication.
+
+The physical input still to be supplied is the identification of the finite
+sampled renormalized energy differences with these spectral integrals. For
+minimally coupled Robertson--Walker fields the intended reference is the
+state of low energy of H. Olbermann, CQG 24 (2007), 5011--5030,
+DOI 10.1088/0264-9381/24/20/007. Its Hadamard theorem is NOT assumed as
+an axiom or claimed to be formalized here. In particular, the nonminimally
+coupled physical stress need not be positive as a quadratic form.
+-/
+section StructuralSelectionA15
+open Set Filter MeasureTheory
+open scoped Topology BigOperators ENNReal
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+
+noncomputable def qarA15Scale (w : ℝ) (K : ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  (w*K.1,w*K.2.1,w*K.2.2)
+
+noncomputable def qarA15Excess (K C : ℝ × ℝ × ℝ) : ℝ :=
+  qarA9Pair K C-Real.sqrt (qarA8Det K)
+
+noncomputable def qarA15FrobeniusSq (a b c d : ℝ) : ℝ := a^2+b^2+c^2+d^2
+
+theorem qar_a15_scale_det (w : ℝ) (K : ℝ × ℝ × ℝ) :
+    qarA8Det (qarA15Scale w K)=w^2*qarA8Det K := by
+  unfold qarA15Scale qarA8Det
+  dsimp only
+  ring
+
+theorem qar_a15_scale_positive (w : ℝ) (K : ℝ × ℝ × ℝ) (hw : 0<w) (hK : qarA8Positive K) :
+    qarA8Positive (qarA15Scale w K) := by
+  constructor
+  · exact mul_pos hw hK.1
+  · change 0<qarA8Det (qarA15Scale w K)
+    rw [qar_a15_scale_det]
+    exact mul_pos (pow_pos hw _) hK.2
+
+theorem qar_a15_scale_pair (w : ℝ) (K C : ℝ × ℝ × ℝ) :
+    qarA9Pair (qarA15Scale w K) C=w*qarA9Pair K C := by
+  unfold qarA15Scale qarA9Pair
+  dsimp only
+  ring
+
+theorem qar_a15_scale_quad (w : ℝ) (K : ℝ × ℝ × ℝ) (x y : ℝ) :
+    qarA8Quad (qarA15Scale w K) x y=w*qarA8Quad K x y := by
+  unfold qarA15Scale qarA8Quad SAP.quad
+  dsimp only
+  ring
+
+theorem qar_a15_step_compose (a b c d e f g h : ℝ) (C : ℝ × ℝ × ℝ) :
+    qarA8Step a b c d (qarA8Step e f g h C)=
+      qarA8Step (a*e+b*g) (a*f+b*h) (c*e+d*g) (c*f+d*h) C := by
+  unfold qarA8Step
+  dsimp only
+  apply Prod.ext
+  · ring
+  · apply Prod.ext <;> ring
+
+theorem qar_a15_step_identity (C : ℝ × ℝ × ℝ) : qarA8Step 1 0 0 1 C=C := by
+  rcases C with ⟨u,v,w⟩
+  norm_num [qarA8Step]
+
+theorem qar_a15_step_inverse (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (hd : a*d-b*c=1) :
+    qarA8Step d (-b) (-c) a (qarA8Step a b c d C)=C := by
+  rw [qar_a15_step_compose]
+  have h1 : d*a+(-b)*c=1 := by nlinarith only [hd]
+  have h2 : d*b+(-b)*d=0 := by ring
+  have h3 : (-c)*a+a*c=0 := by ring
+  have h4 : (-c)*b+a*d=1 := by nlinarith only [hd]
+  rw [h1,h2,h3,h4,qar_a15_step_identity]
+
+theorem qar_a15_step_uncertainty (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (hd : a*d-b*c=1)
+    (hu : 1/4≤qarA8Det C) : 1/4≤qarA8Det (qarA8Step a b c d C) := by
+  rwa [qar_a8_step_det,hd,one_pow,one_mul]
+
+theorem qar_a15_excess_nonnegative (K C : ℝ × ℝ × ℝ) (hK : qarA8Positive K)
+    (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) : 0≤qarA15Excess K C :=
+  sub_nonneg.mpr (qar_a9_pair_uncertainty_floor K C hK hC hu)
+
+theorem qar_a15_excess_attained (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    qarA15Excess K (qarA10OptimalCovariance K)=0 := by
+  unfold qarA15Excess
+  rw [qar_a10_optimal_attainment K hK,sub_self]
+
+theorem qar_a15_excess_reference_identity (K C : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    qarA15Excess K C=qarA9Pair K C-qarA9Pair K (qarA10OptimalCovariance K) := by
+  unfold qarA15Excess
+  rw [qar_a10_optimal_attainment K hK]
+
+theorem qar_a15_excess_minimum (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    ∃ C : ℝ × ℝ × ℝ, qarA8Positive C ∧ qarA8Det C=1/4 ∧ qarA15Excess K C=0 ∧
+      ∀ D : ℝ × ℝ × ℝ, qarA8Positive D → 1/4≤qarA8Det D →
+        qarA9Pair K C≤qarA9Pair K D := by
+  refine ⟨qarA10OptimalCovariance K,qar_a10_optimal_positive K hK,
+    qar_a10_optimal_det K hK,qar_a15_excess_attained K hK,?_⟩
+  intro D hD hu
+  rw [qar_a10_optimal_attainment K hK]
+  exact qar_a9_pair_uncertainty_floor K D hK hD hu
+
+theorem qar_a15_excess_transport_nonnegative (a b c d : ℝ) (K C : ℝ × ℝ × ℝ)
+    (hd : a*d-b*c=1) (hK : qarA8Positive K) (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) :
+    0≤qarA15Excess K (qarA8Step a b c d C) :=
+  qar_a15_excess_nonnegative K _ hK (qar_a8_step_positive a b c d C hd hC)
+    (qar_a15_step_uncertainty a b c d C hd hu)
+
+theorem qar_a15_excess_orbit_nonnegative (a b c d : ℝ) (K C : ℝ × ℝ × ℝ)
+    (hd : a*d-b*c=1) (hK : qarA8Positive K) (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) (n : ℕ) :
+    0≤qarA15Excess K (qarA8Orbit a b c d C n) :=
+  qar_a15_excess_nonnegative K _ hK (qar_a8_orbit_positive a b c d C hd hC n)
+    (qar_a8_orbit_uncertainty a b c d C hd hu n)
+
+-- Explicit coercivity, with a continuous positive lower-eigenvalue bound.
+noncomputable def qarA15Coercivity (K : ℝ × ℝ × ℝ) : ℝ :=
+  min (K.1/2) (qarA8Det K/(2*qarA8Trace K))
+
+theorem qar_a15_coercivity_positive (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    0<qarA15Coercivity K := by
+  have h1 : 0<K.1 := hK.1
+  have h2 : 0<qarA8Det K := hK.2
+  have h3 := qar_a11_trace_positive K hK
+  unfold qarA15Coercivity
+  exact lt_min (by positivity) (div_pos h2 (by positivity))
+
+theorem qar_a15_coercivity_shift (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    qarA8Positive (qarA11ShiftObservable K (qarA15Coercivity K)) := by
+  have hu : 0<K.1 := hK.1
+  have hd : 0<qarA8Det K := hK.2
+  have ht := qar_a11_trace_positive K hK
+  let e := qarA15Coercivity K
+  have he : 0<e := qar_a15_coercivity_positive K hK
+  have he1 : e≤K.1/2 := min_le_left _ _
+  have he2 : e≤qarA8Det K/(2*qarA8Trace K) := min_le_right _ _
+  have he3 : e*(2*qarA8Trace K)≤qarA8Det K := (le_div_iff₀ (by positivity)).mp he2
+  constructor
+  · change 0<K.1-e
+    linarith
+  · change 0<qarA8Det (qarA11ShiftObservable K e)
+    rw [qar_a11_shift_det]
+    nlinarith [sq_nonneg e]
+
+theorem qar_a15_shift_quad (K : ℝ × ℝ × ℝ) (e x y : ℝ) :
+    qarA8Quad (qarA11ShiftObservable K e) x y=qarA8Quad K x y-e*(x^2+y^2) := by
+  unfold qarA11ShiftObservable qarA8Quad SAP.quad
+  dsimp only
+  ring
+
+theorem qar_a15_quad_coercive (K : ℝ × ℝ × ℝ) (hK : qarA8Positive K) (x y : ℝ) :
+    qarA15Coercivity K*(x^2+y^2)≤qarA8Quad K x y := by
+  have h := qar_a8_quad_nonnegative _ (qar_a15_coercivity_shift K hK) x y
+  rw [qar_a15_shift_quad] at h
+  linarith
+
+theorem qar_a15_pair_coercive (K C : ℝ × ℝ × ℝ) (hK : qarA8Positive K) (hC : qarA8Positive C) :
+    qarA15Coercivity K*qarA8Trace C≤qarA9Pair K C := by
+  have h := qar_a9_pair_positive _ C (qar_a15_coercivity_shift K hK) hC
+  rw [qar_a11_shift_pair] at h
+  linarith
+
+theorem qar_a15_step_trace_rows (a b c d : ℝ) (C : ℝ × ℝ × ℝ) :
+    qarA8Trace (qarA8Step a b c d C)=qarA8Quad C a b+qarA8Quad C c d := by
+  unfold qarA8Trace qarA8Step qarA8Quad SAP.quad
+  dsimp only
+  ring
+
+theorem qar_a15_step_trace_frobenius (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (hC : qarA8Positive C) :
+    qarA15Coercivity C*qarA15FrobeniusSq a b c d≤qarA8Trace (qarA8Step a b c d C) := by
+  rw [qar_a15_step_trace_rows]
+  calc
+    qarA15Coercivity C*qarA15FrobeniusSq a b c d =
+        qarA15Coercivity C*(a^2+b^2)+qarA15Coercivity C*(c^2+d^2) := by
+      unfold qarA15FrobeniusSq
+      ring
+    _ ≤ _ := add_le_add (qar_a15_quad_coercive C hC a b) (qar_a15_quad_coercive C hC c d)
+
+theorem qar_a15_transfer_energy_lower (a b c d : ℝ) (K C : ℝ × ℝ × ℝ)
+    (hd : a*d-b*c=1) (hK : qarA8Positive K) (hC : qarA8Positive C) :
+    (qarA15Coercivity K*qarA15Coercivity C)*qarA15FrobeniusSq a b c d≤
+      qarA9Pair K (qarA8Step a b c d C) := by
+  rw [mul_assoc]
+  exact (mul_le_mul_of_nonneg_left (qar_a15_step_trace_frobenius a b c d C hC)
+    (qar_a15_coercivity_positive K hK).le).trans
+    (qar_a15_pair_coercive K _ hK (qar_a8_step_positive a b c d C hd hC))
+
+theorem qar_a15_transfer_norm_bound (a b c d : ℝ) (K C : ℝ × ℝ × ℝ) (B : ℝ)
+    (hd : a*d-b*c=1) (hK : qarA8Positive K) (hC : qarA8Positive C)
+    (hB : qarA15Excess K (qarA8Step a b c d C)≤B) :
+    qarA15FrobeniusSq a b c d≤(B+Real.sqrt (qarA8Det K))/(qarA15Coercivity K*qarA15Coercivity C) := by
+  apply (le_div_iff₀ (mul_pos (qar_a15_coercivity_positive K hK) (qar_a15_coercivity_positive C hC))).2
+  have h := qar_a15_transfer_energy_lower a b c d K C hd hK hC
+  unfold qarA15Excess at hB
+  linarith only [hB,h,show qarA15FrobeniusSq a b c d*(qarA15Coercivity K*qarA15Coercivity C)=
+    (qarA15Coercivity K*qarA15Coercivity C)*qarA15FrobeniusSq a b c d by ring]
+
+-- The following transport is the actual fundamental matrix, not a chosen
+-- monodromy unrelated to the differential equation.
+noncomputable def qarA15FrameCovariance {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E)
+    (C : ℝ × ℝ × ℝ) (t : ℝ) : ℝ × ℝ × ℝ :=
+  qarA8Step (F.y t) (F.z t) (F.p t) (F.r t) C
+
+theorem qar_a15_frame_initial {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E) (C : ℝ × ℝ × ℝ) :
+    qarA15FrameCovariance F C 0=C := by
+  unfold qarA15FrameCovariance
+  rw [F.y0,F.z0,F.p0,F.r0,qar_a15_step_identity]
+
+theorem qar_a15_frame_positive {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E) (C : ℝ × ℝ × ℝ)
+    (hC : qarA8Positive C) (t : ℝ) : qarA8Positive (qarA15FrameCovariance F C t) :=
+  qar_a8_step_positive _ _ _ _ C (SAP.hill_frame_det F t) hC
+
+theorem qar_a15_frame_det {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E) (C : ℝ × ℝ × ℝ) (t : ℝ) :
+    qarA8Det (qarA15FrameCovariance F C t)=qarA8Det C := by
+  unfold qarA15FrameCovariance
+  rw [qar_a8_step_det,SAP.hill_frame_det F t,one_pow,one_mul]
+
+theorem qar_a15_frame_period {q : ℝ → ℝ} {E L : ℝ} (F : SAP.HillFrame q E)
+    (hp : Function.Periodic q L) (C : ℝ × ℝ × ℝ) (t : ℝ) :
+    qarA15FrameCovariance F C (t+L)=
+      qarA15FrameCovariance F (qarA8Step (F.y L) (F.z L) (F.p L) (F.r L) C) t := by
+  obtain ⟨h1,h2,h3,h4⟩ := SAP.hill_frame_period F hp t
+  unfold qarA15FrameCovariance
+  rw [h1,h2,h3,h4,qar_a15_step_compose]
+
+theorem qar_a15_frame_cycles {q : ℝ → ℝ} {E L : ℝ} (F : SAP.HillFrame q E)
+    (hp : Function.Periodic q L) (C : ℝ × ℝ × ℝ) (n : ℕ) (t : ℝ) :
+    qarA15FrameCovariance F C (t+(n:ℝ)*L)=
+      qarA15FrameCovariance F (qarA8Orbit (F.y L) (F.z L) (F.p L) (F.r L) C n) t := by
+  induction n generalizing t with
+  | zero => simp [qarA8Orbit]
+  | succ n ih =>
+    have he : t+((n+1:ℕ):ℝ)*L=(t+L)+(n:ℝ)*L := by push_cast; ring
+    rw [he,ih,qar_a15_frame_period F hp,qarA8Orbit]
+
+-- Actual positive minimally coupled scalar energy, transported to the
+-- initial-data coordinates. The smearing weight is applied afterwards.
+noncomputable def qarA15Instant (a b E : ℝ) : ℝ × ℝ × ℝ :=
+  qarA15Scale (1/(2*a^4)) (b^2+E,-b,1)
+
+noncomputable def qarA15Pullback {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E)
+    (a b : ℝ → ℝ) (t : ℝ) : ℝ × ℝ × ℝ :=
+  qarA8Step (F.y t) (F.p t) (F.z t) (F.r t) (qarA15Instant (a t) (b t) E)
+
+theorem qar_a15_instant_positive (a b E : ℝ) (ha : 0<a) (hE : 0<E) :
+    qarA8Positive (qarA15Instant a b E) := by
+  unfold qarA15Instant
+  apply qar_a15_scale_positive _ _ (by positivity)
+  constructor
+  · change 0<b^2+E
+    positivity
+  · change 0<(b^2+E)*1-(-b)^2
+    nlinarith only [hE]
+
+theorem qar_a15_instant_energy (a b E : ℝ) (C : ℝ × ℝ × ℝ) :
+    qarA9Pair (qarA15Instant a b E) C=qarA8ModeEnergy a b E C := by
+  unfold qarA15Instant
+  rw [qar_a15_scale_pair]
+  unfold qarA8ModeEnergy
+  rw [qar_a8_energy_numerator_formula]
+  unfold qarA9Pair
+  dsimp only
+  ring
+
+theorem qar_a15_pullback_positive {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E)
+    (a b : ℝ → ℝ) (t : ℝ) (ha : 0<a t) (hE : 0<E) :
+    qarA8Positive (qarA15Pullback F a b t) := by
+  unfold qarA15Pullback
+  apply qar_a8_step_positive
+  · nlinarith only [SAP.hill_frame_det F t]
+  · exact qar_a15_instant_positive _ _ _ ha hE
+
+theorem qar_a15_pullback_energy {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E)
+    (a b : ℝ → ℝ) (C : ℝ × ℝ × ℝ) (t : ℝ) :
+    qarA9Pair (qarA15Pullback F a b t) C=qarA8ModeEnergy (a t) (b t) E (qarA15FrameCovariance F C t) := by
+  unfold qarA15Pullback qarA15FrameCovariance
+  rw [← qar_a9_pair_step_adjoint,qar_a15_instant_energy]
+
+theorem qar_a15_periodic_nat {f : ℝ → ℝ} {L : ℝ} (hp : Function.Periodic f L) (n : ℕ) (t : ℝ) :
+    f (t+(n:ℝ)*L)=f t := by
+  induction n generalizing t with
+  | zero => simp
+  | succ n ih =>
+    have he : t+((n+1:ℕ):ℝ)*L=(t+L)+(n:ℝ)*L := by push_cast; ring
+    rw [he,ih,hp t]
+
+theorem qar_a15_actual_cycle_energy {q : ℝ → ℝ} {E L : ℝ} (F : SAP.HillFrame q E)
+    (hp : Function.Periodic q L) (a b : ℝ → ℝ) (ha : Function.Periodic a L)
+    (hb : Function.Periodic b L) (C : ℝ × ℝ × ℝ) (n : ℕ) (t : ℝ) :
+    qarA8ModeEnergy (a (t+(n:ℝ)*L)) (b (t+(n:ℝ)*L)) E (qarA15FrameCovariance F C (t+(n:ℝ)*L))=
+      qarA9Pair (qarA15Pullback F a b t) (qarA8Orbit (F.y L) (F.z L) (F.p L) (F.r L) C n) := by
+  rw [qar_a15_periodic_nat ha n t,qar_a15_periodic_nat hb n t,qar_a15_frame_cycles F hp C n t,
+    qar_a15_pullback_energy]
+
+-- General positive sampling. These hypotheses are elementary finite
+-- integrability and a positive sampled coercivity bound, not field-theory
+-- assumptions. They allow arbitrary nonnegative smearing densities.
+noncomputable def qarA15Sample {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (w : X → ℝ) (K : X → ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  qarA10IntegratedObservable μ S (fun x => qarA15Scale (w x) (K x))
+
+noncomputable def qarA15RankOne (x y : ℝ) : ℝ × ℝ × ℝ := (x^2,x*y,y^2)
+
+theorem qar_a15_rankone_pair (K : ℝ × ℝ × ℝ) (x y : ℝ) :
+    qarA9Pair K (qarA15RankOne x y)=qarA8Quad K x y := by
+  unfold qarA9Pair qarA15RankOne qarA8Quad SAP.quad
+  dsimp only
+  ring
+
+theorem qar_a15_sample_quad {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (w : X → ℝ) (K : X → ℝ × ℝ × ℝ) (x y : ℝ)
+    (h1 : IntegrableOn (fun t => w t*(K t).1) S μ)
+    (h2 : IntegrableOn (fun t => w t*(K t).2.1) S μ)
+    (h3 : IntegrableOn (fun t => w t*(K t).2.2) S μ) :
+    qarA8Quad (qarA15Sample μ S w K) x y=∫ t in S,w t*qarA8Quad (K t) x y ∂μ := by
+  rw [← qar_a15_rankone_pair,qarA15Sample,← qar_a10_integrated_pair μ S
+    (fun t => qarA15Scale (w t) (K t)) (qarA15RankOne x y) h1 h2 h3]
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [qar_a15_scale_pair,qar_a15_rankone_pair]
+
+theorem qar_a15_positive_of_quad_lower (K : ℝ × ℝ × ℝ) (e : ℝ) (he : 0<e)
+    (h : ∀ x y : ℝ,e*(x^2+y^2)≤qarA8Quad K x y) : qarA8Positive K := by
+  have h1 := h 1 0
+  norm_num [qarA8Quad,SAP.quad] at h1
+  have hu : 0<K.1 := he.trans_le h1
+  have h2 := h (-K.2.1/K.1) 1
+  have hpos : 0<e*((-K.2.1/K.1)^2+1^2) := by positivity
+  have hq := hpos.trans_le h2
+  have hh : K.1*qarA8Quad K (-K.2.1/K.1) 1=qarA8Det K := by
+    unfold qarA8Quad SAP.quad qarA8Det
+    field_simp [hu.ne'] <;> ring
+  constructor
+  · exact hu
+  · change 0<qarA8Det K
+    rw [← hh]
+    exact mul_pos hu hq
+
+theorem qar_a15_sample_coercive {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (hS : MeasurableSet S) (w e : X → ℝ) (K : X → ℝ × ℝ × ℝ)
+    (h1 : IntegrableOn (fun t => w t*(K t).1) S μ)
+    (h2 : IntegrableOn (fun t => w t*(K t).2.1) S μ)
+    (h3 : IntegrableOn (fun t => w t*(K t).2.2) S μ)
+    (he : IntegrableOn e S μ)
+    (h : ∀ t∈S,∀ x y : ℝ,e t*(x^2+y^2)≤w t*qarA8Quad (K t) x y) (x y : ℝ) :
+    (∫ t in S,e t ∂μ)*(x^2+y^2)≤qarA8Quad (qarA15Sample μ S w K) x y := by
+  rw [qar_a15_sample_quad μ S w K x y h1 h2 h3,← MeasureTheory.integral_mul_const]
+  have hi : IntegrableOn (fun t => w t*qarA8Quad (K t) x y) S μ := by
+    have H : IntegrableOn (fun t => (w t*(K t).1)*x^2+(2*x)*(w t*(K t).2.1)*y+(w t*(K t).2.2)*y^2) S μ :=
+      ((h1.mul_const (x^2)).add ((h2.const_mul (2*x)).mul_const y)).add (h3.mul_const (y^2))
+    apply H.congr
+    filter_upwards with t
+    unfold qarA8Quad SAP.quad
+    ring
+  exact setIntegral_mono_on (he.mul_const _) hi hS (fun t ht => h t ht x y)
+
+theorem qar_a15_sample_positive {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (hS : MeasurableSet S) (w e : X → ℝ) (K : X → ℝ × ℝ × ℝ)
+    (h1 : IntegrableOn (fun t => w t*(K t).1) S μ)
+    (h2 : IntegrableOn (fun t => w t*(K t).2.1) S μ)
+    (h3 : IntegrableOn (fun t => w t*(K t).2.2) S μ)
+    (he : IntegrableOn e S μ) (hmass : 0<∫ t in S,e t ∂μ)
+    (h : ∀ t∈S,∀ x y : ℝ,e t*(x^2+y^2)≤w t*qarA8Quad (K t) x y) :
+    qarA8Positive (qarA15Sample μ S w K) :=
+  qar_a15_positive_of_quad_lower _ _ hmass (qar_a15_sample_coercive μ S hS w e K h1 h2 h3 he h)
+
+theorem qar_a15_sample_positive_weighted {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (hS : MeasurableSet S) (w : X → ℝ) (K : X → ℝ × ℝ × ℝ)
+    (h1 : IntegrableOn (fun t => w t*(K t).1) S μ)
+    (h2 : IntegrableOn (fun t => w t*(K t).2.1) S μ)
+    (h3 : IntegrableOn (fun t => w t*(K t).2.2) S μ)
+    (he : IntegrableOn (fun t => w t*qarA15Coercivity (K t)) S μ)
+    (hmass : 0<∫ t in S,w t*qarA15Coercivity (K t) ∂μ)
+    (hw : ∀ t∈S,0≤w t) (hK : ∀ t∈S,qarA8Positive (K t)) :
+    qarA8Positive (qarA15Sample μ S w K) := by
+  apply qar_a15_sample_positive μ S hS w _ K h1 h2 h3 he hmass
+  intro t ht x y
+  rw [mul_assoc]
+  exact mul_le_mul_of_nonneg_left (qar_a15_quad_coercive (K t) (hK t ht) x y) (hw t ht)
+
+theorem qar_a15_sample_pair {X : Type*} [MeasurableSpace X] (μ : Measure X) (S : Set X)
+    (w : X → ℝ) (K : X → ℝ × ℝ × ℝ) (C : ℝ × ℝ × ℝ)
+    (h1 : IntegrableOn (fun t => w t*(K t).1) S μ)
+    (h2 : IntegrableOn (fun t => w t*(K t).2.1) S μ)
+    (h3 : IntegrableOn (fun t => w t*(K t).2.2) S μ) :
+    qarA9Pair (qarA15Sample μ S w K) C=∫ t in S,w t*qarA9Pair (K t) C ∂μ := by
+  rw [qarA15Sample,← qar_a10_integrated_pair μ S (fun t => qarA15Scale (w t) (K t)) C h1 h2 h3]
+  apply integral_congr_ae
+  filter_upwards with t
+  exact qar_a15_scale_pair _ _ _
+
+theorem qar_a15_actual_sampled_cycles {q : ℝ → ℝ} {E L : ℝ} (F : SAP.HillFrame q E)
+    (hp : Function.Periodic q L) (a b : ℝ → ℝ) (ha : Function.Periodic a L) (hb : Function.Periodic b L)
+    (μ : Measure ℝ) (S : Set ℝ) (w : ℝ → ℝ) (C : ℝ × ℝ × ℝ) (n : ℕ)
+    (h1 : IntegrableOn (fun t => w t*(qarA15Pullback F a b t).1) S μ)
+    (h2 : IntegrableOn (fun t => w t*(qarA15Pullback F a b t).2.1) S μ)
+    (h3 : IntegrableOn (fun t => w t*(qarA15Pullback F a b t).2.2) S μ) :
+    (∫ t in S,w t*qarA8ModeEnergy (a (t+(n:ℝ)*L)) (b (t+(n:ℝ)*L)) E
+      (qarA15FrameCovariance F C (t+(n:ℝ)*L)) ∂μ)=
+      qarA9Pair (qarA15Sample μ S w (qarA15Pullback F a b))
+        (qarA8Orbit (F.y L) (F.z L) (F.p L) (F.r L) C n) := by
+  rw [qar_a15_sample_pair μ S w _ _ h1 h2 h3]
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [qar_a15_actual_cycle_energy F hp a b ha hb C n t]
+
+-- Integral comparison without any positive/negative remainder estimate.
+-- Only the excess, not the two individual UV divergent pieces, is assumed
+-- integrable on the full spectral domain.
+theorem qar_a15_nonnegative_integral_mono {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (S U : Set X) (hS : MeasurableSet S) (hU : MeasurableSet U) (hsub : U⊆S)
+    (f : X → ℝ) (hf : IntegrableOn f S μ) (hn : ∀ x∈S,0≤f x) :
+    (∫ x in U,f x ∂μ)≤∫ x in S,f x ∂μ := by
+  have hi : IntegrableOn (U.indicator f) S μ := by
+    unfold IntegrableOn
+    rw [integrable_indicator_iff hU]
+    change Integrable f ((μ.restrict S).restrict U)
+    rw [Measure.restrict_restrict hU,Set.inter_eq_left.mpr hsub]
+    exact hf.mono_set hsub
+  have hh := setIntegral_mono_on hi hf hS (fun x hx => by
+    by_cases hu : x∈U
+    · rw [Set.indicator_of_mem hu]
+    · rw [Set.indicator_of_notMem hu]
+      exact hn x hx)
+  rw [setIntegral_indicator hU,Set.inter_eq_right.mpr hsub] at hh
+  exact hh
+
+theorem qar_a15_band_excess_lower {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S U : Set X) (hS : MeasurableSet S) (hU : MeasurableSet U) (hsub : U⊆S)
+    (T J : X → ℝ) (hi : IntegrableOn (fun x => T x-J x) S μ)
+    (hT : IntegrableOn T U μ) (hJ : IntegrableOn J U μ) (hn : ∀ x∈S,J x≤T x) :
+    (∫ x in U,T x ∂μ)-(∫ x in U,J x ∂μ)≤∫ x in S,T x-J x ∂μ := by
+  have h := qar_a15_nonnegative_integral_mono μ S U hS hU hsub _ hi (fun x hx => sub_nonneg.mpr (hn x hx))
+  rw [MeasureTheory.integral_sub hT hJ] at h
+  exact h
+
+-- Abstract structural theorem for both Floquet and nonperiodic transfer
+-- models. A growing band and a fixed optimal floor force an unbounded
+-- sampled observable, even if all other modes behave arbitrarily.
+theorem qar_a15_integrated_excess_growth {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S U : Set X) (hS : MeasurableSet S) (hU : MeasurableSet U) (hsub : U⊆S)
+    (T : ℕ → X → ℝ) (J : X → ℝ) (A R : ℝ) (_hA : 0<A) (_hR : 1<R)
+    (hi : ∀ n,IntegrableOn (fun x => T n x-J x) S μ)
+    (hT : ∀ n,IntegrableOn (T n) U μ) (hJ : IntegrableOn J U μ)
+    (hn : ∀ n x,x∈S → J x≤T n x)
+    (hg : ∀ n,A*R^n≤∫ x in U,T n x ∂μ) :
+    ∃ B : ℝ,∀ n,A*R^n-B≤∫ x in S,T n x-J x ∂μ := by
+  refine ⟨∫ x in U,J x ∂μ,fun n => ?_⟩
+  exact (sub_le_sub_right (hg n) _).trans
+    (qar_a15_band_excess_lower μ S U hS hU hsub (T n) J (hi n) (hT n) hJ (hn n))
+
+theorem qar_a15_excess_no_bounded {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S U : Set X) (hS : MeasurableSet S) (hU : MeasurableSet U) (hsub : U⊆S)
+    (T : ℕ → X → ℝ) (J : X → ℝ) (A R : ℝ) (hA : 0<A) (hR : 1<R)
+    (hi : ∀ n,IntegrableOn (fun x => T n x-J x) S μ)
+    (hT : ∀ n,IntegrableOn (T n) U μ) (hJ : IntegrableOn J U μ)
+    (hn : ∀ n x,x∈S → J x≤T n x)
+    (hg : ∀ n,A*R^n≤∫ x in U,T n x ∂μ) :
+    ¬ ∃ B : ℝ,∀ n,(∫ x in S,T n x-J x ∂μ)≤B := by
+  obtain ⟨D,hD⟩ := qar_a15_integrated_excess_growth μ S U hS hU hsub T J A R hA hR hi hT hJ hn hg
+  rintro ⟨B,hB⟩
+  obtain ⟨n,h⟩ := qar_a8_exponential_lower_unbounded A R hA hR (fun n => A*R^n) (fun _ => le_rfl) (B+D)
+  linarith [hD n,hB n]
+
+theorem qar_a15_cutoff_band_lower {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (U : Set X) (hS : ∀ k,MeasurableSet (S k)) (hU : MeasurableSet U)
+    (hsub : ∀ᶠ k in atTop,U⊆S k) (T J : X → ℝ) (L : ℝ)
+    (hi : ∀ k,IntegrableOn (fun x => T x-J x) (S k) μ)
+    (hT : IntegrableOn T U μ) (hJ : IntegrableOn J U μ)
+    (hn : ∀ k x,x∈S k → J x≤T x)
+    (hlim : Tendsto (fun k => ∫ x in S k,T x-J x ∂μ) atTop (𝓝 L)) :
+    (∫ x in U,T x ∂μ)-(∫ x in U,J x ∂μ)≤L := by
+  apply ge_of_tendsto hlim
+  filter_upwards [hsub] with k hk
+  exact qar_a15_band_excess_lower μ (S k) U (hS k) hU hk T J (hi k) hT hJ (hn k)
+
+theorem qar_a15_cutoff_no_bounded {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (U : Set X) (hS : ∀ k,MeasurableSet (S k)) (hU : MeasurableSet U)
+    (hsub : ∀ᶠ k in atTop,U⊆S k) (T : ℕ → X → ℝ) (J : X → ℝ) (P : ℕ → ℝ)
+    (A R : ℝ) (hA : 0<A) (hR : 1<R)
+    (hi : ∀ n k,IntegrableOn (fun x => T n x-J x) (S k) μ)
+    (hT : ∀ n,IntegrableOn (T n) U μ) (hJ : IntegrableOn J U μ)
+    (hn : ∀ n k x,x∈S k → J x≤T n x)
+    (hg : ∀ n,A*R^n≤∫ x in U,T n x ∂μ)
+    (hlim : ∀ n,Tendsto (fun k => ∫ x in S k,T n x-J x ∂μ) atTop (𝓝 (P n))) :
+    ¬ ∃ B : ℝ,∀ n,P n≤B := by
+  rintro ⟨B,hB⟩
+  let D := ∫ x in U,J x ∂μ
+  obtain ⟨n,h⟩ := qar_a8_exponential_lower_unbounded A R hA hR (fun n => A*R^n) (fun _ => le_rfl) (B+D)
+  have hl := qar_a15_cutoff_band_lower μ S U hS hU hsub (T n) J (P n) (hi n) (hT n) hJ (hn n) (hlim n)
+  change (∫ x in U,T n x ∂μ)-D≤P n at hl
+  linarith [hg n,hB n]
+
+-- Abstract arbitrary-time (not necessarily periodic) version. Transfer
+-- growth is an explicit assumption; a geometric classification of such
+-- flows is NOT claimed by this theorem.
+noncomputable def qarA15TransferRaw {X : Type*} (a b c d : ℕ → X → ℝ)
+    (K C : X → ℝ × ℝ × ℝ) (n : ℕ) (x : X) : ℝ :=
+  qarA9Pair (K x) (qarA8Step (a n x) (b n x) (c n x) (d n x) (C x))
+
+theorem qar_a15_nonperiodic_band_growth {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (U : Set X) (hU : MeasurableSet U) (hμ : μ U≠0) (hfin : μ U≠⊤)
+    (a b c d : ℕ → X → ℝ) (K C : X → ℝ × ℝ × ℝ)
+    (hd : ∀ n x,x∈U → a n x*d n x-b n x*c n x=1)
+    (hK : ∀ x∈U,qarA8Positive (K x)) (hC : ∀ x∈U,qarA8Positive (C x))
+    (hm : ∀ n,Measurable (qarA15TransferRaw a b c d K C n))
+    (hi : ∀ n,IntegrableOn (qarA15TransferRaw a b c d K C n) U μ)
+    (hg : ∀ x∈U,∃ A R : ℝ,0<A ∧ 1<R ∧ ∀ n,A*R^n≤qarA15FrobeniusSq (a n x) (b n x) (c n x) (d n x)) :
+    ∃ A R : ℝ,0<A ∧ 1<R ∧ ∀ n,A*R^n≤∫ x in U,qarA15TransferRaw a b c d K C n x ∂μ := by
+  apply qar_a8_integrated_exponential_growth μ _ hm U hU hμ hfin hi
+  · intro n x hx
+    exact (qar_a9_pair_positive _ _ (hK x hx) (qar_a8_step_positive _ _ _ _ _ (hd n x hx) (hC x hx))).le
+  · intro x hx
+    obtain ⟨A,R,hA,hR,hg'⟩ := hg x hx
+    let e := qarA15Coercivity (K x)*qarA15Coercivity (C x)
+    have he : 0<e := mul_pos (qar_a15_coercivity_positive _ (hK x hx)) (qar_a15_coercivity_positive _ (hC x hx))
+    refine ⟨e*A,R,mul_pos he hA,hR,fun n => ?_⟩
+    rw [mul_assoc]
+    exact (mul_le_mul_of_nonneg_left (hg' n) he.le).trans
+      (qar_a15_transfer_energy_lower _ _ _ _ _ _ (hd n x hx) (hK x hx) (hC x hx))
+
+theorem qar_a15_nonperiodic_selection {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S U : Set X) (hS : MeasurableSet S) (hU : MeasurableSet U) (hsub : U⊆S)
+    (hμ : μ U≠0) (hfin : μ U≠⊤) (a b c d : ℕ → X → ℝ) (K C : X → ℝ × ℝ × ℝ)
+    (hd : ∀ n x,x∈S → a n x*d n x-b n x*c n x=1)
+    (hK : ∀ x∈S,qarA8Positive (K x)) (hC : ∀ x∈S,qarA8Positive (C x))
+    (hu : ∀ x∈S,1/4≤qarA8Det (C x))
+    (hm : ∀ n,Measurable (qarA15TransferRaw a b c d K C n))
+    (hi : ∀ n,IntegrableOn (qarA15TransferRaw a b c d K C n) U μ)
+    (hJ : IntegrableOn (fun x => Real.sqrt (qarA8Det (K x))) U μ)
+    (hI : ∀ n,IntegrableOn (fun x => qarA15TransferRaw a b c d K C n x-Real.sqrt (qarA8Det (K x))) S μ)
+    (hg : ∀ x∈U,∃ A R : ℝ,0<A ∧ 1<R ∧ ∀ n,A*R^n≤qarA15FrobeniusSq (a n x) (b n x) (c n x) (d n x)) :
+    ¬ ∃ B : ℝ,∀ n,(∫ x in S,qarA15TransferRaw a b c d K C n x-Real.sqrt (qarA8Det (K x)) ∂μ)≤B := by
+  obtain ⟨A,R,hA,hR,h⟩ := qar_a15_nonperiodic_band_growth μ U hU hμ hfin a b c d K C
+    (fun n x hx => hd n x (hsub hx)) (fun x hx => hK x (hsub hx)) (fun x hx => hC x (hsub hx)) hm hi hg
+  exact qar_a15_excess_no_bounded μ S U hS hU hsub (qarA15TransferRaw a b c d K C)
+    (fun x => Real.sqrt (qarA8Det (K x))) A R hA hR hI hi hJ
+    (fun n x hx => qar_a9_pair_transported_floor _ _ _ _ _ _ (hd n x hx) (hK x hx) (hC x hx) (hu x hx)) h
+
+end StructuralSelectionA15
+
+section SampledGeometryA15
+open Set Filter MeasureTheory
+open scoped Topology BigOperators ENNReal
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+
+theorem qar_a15_coercivity_continuousOn {X : Type*} [TopologicalSpace X]
+    (S : Set X) (K : X → ℝ × ℝ × ℝ) (hc : ContinuousOn K S)
+    (hp : ∀ t∈S,qarA8Positive (K t)) : ContinuousOn (fun t => qarA15Coercivity (K t)) S := by
+  have h1 : ContinuousOn (fun t => (K t).1) S := hc.fst
+  have h2 : ContinuousOn (fun t => (K t).2.1) S := hc.snd.fst
+  have h3 : ContinuousOn (fun t => (K t).2.2) S := hc.snd.snd
+  have hn : ∀ t∈S,2*((K t).1+(K t).2.2)≠0 := by
+    intro t ht
+    have h := qar_a11_trace_positive (K t) (hp t ht)
+    change 0<(K t).1+(K t).2.2 at h
+    positivity
+  unfold qarA15Coercivity qarA8Det qarA8Trace
+  exact (h1.div continuousOn_const (fun _ _ => by norm_num)).min
+    (((h1.mul h3).sub (h2.pow 2)).div (continuousOn_const.mul (h1.add h3)) hn)
+
+theorem qar_a15_compact_coercivity (l r : ℝ) (hlr : l≤r) (K : ℝ → ℝ × ℝ × ℝ)
+    (hc : ContinuousOn K (Icc l r)) (hp : ∀ t∈Icc l r,qarA8Positive (K t)) :
+    ∃ e : ℝ,0<e ∧ ∀ t∈Icc l r,∀ x y : ℝ,e*(x^2+y^2)≤qarA8Quad (K t) x y := by
+  have hne : (Icc l r).Nonempty := ⟨l,le_rfl,hlr⟩
+  obtain ⟨t,ht,hmin⟩ := isCompact_Icc.exists_isMinOn hne (qar_a15_coercivity_continuousOn _ K hc hp)
+  refine ⟨qarA15Coercivity (K t),qar_a15_coercivity_positive _ (hp t ht),?_⟩
+  intro s hs x y
+  exact (mul_le_mul_of_nonneg_right (hmin hs) (by positivity)).trans (qar_a15_quad_coercive _ (hp s hs) x y)
+
+theorem qar_a15_compact_sample_positive (l r : ℝ) (hlr : l≤r) (w : ℝ → ℝ) (K : ℝ → ℝ × ℝ × ℝ)
+    (hwc : ContinuousOn w (Icc l r)) (hKc : ContinuousOn K (Icc l r))
+    (hw : ∀ t∈Icc l r,0≤w t) (hK : ∀ t∈Icc l r,qarA8Positive (K t))
+    (hmass : 0<∫ t in Icc l r,w t) : qarA8Positive (qarA15Sample volume (Icc l r) w K) := by
+  obtain ⟨e,he,h⟩ := qar_a15_compact_coercivity l r hlr K hKc hK
+  have h1 : IntegrableOn (fun t => w t*(K t).1) (Icc l r) volume :=
+    (hwc.mul hKc.fst).integrableOn_compact isCompact_Icc
+  have h2 : IntegrableOn (fun t => w t*(K t).2.1) (Icc l r) volume :=
+    (hwc.mul hKc.snd.fst).integrableOn_compact isCompact_Icc
+  have h3 : IntegrableOn (fun t => w t*(K t).2.2) (Icc l r) volume :=
+    (hwc.mul hKc.snd.snd).integrableOn_compact isCompact_Icc
+  have hei : IntegrableOn (fun t => w t*e) (Icc l r) volume :=
+    (hwc.mul continuousOn_const).integrableOn_compact isCompact_Icc
+  have hep : 0<∫ t in Icc l r,w t*e := by
+    rw [MeasureTheory.integral_mul_const]
+    exact mul_pos hmass he
+  apply qar_a15_sample_positive volume (Icc l r) measurableSet_Icc w (fun t => w t*e) K h1 h2 h3 hei hep
+  intro t ht x y
+  rw [mul_assoc]
+  exact mul_le_mul_of_nonneg_left (h t ht x y) (hw t ht)
+
+theorem qar_a15_step_continuous {X : Type*} [TopologicalSpace X]
+    (a b c d : X → ℝ) (C : X → ℝ × ℝ × ℝ)
+    (ha : Continuous a) (hb : Continuous b) (hc : Continuous c) (hd : Continuous d) (hC : Continuous C) :
+    Continuous (fun x => qarA8Step (a x) (b x) (c x) (d x) (C x)) := by
+  have h1 : Continuous (fun x => (C x).1) := hC.fst
+  have h2 : Continuous (fun x => (C x).2.1) := hC.snd.fst
+  have h3 : Continuous (fun x => (C x).2.2) := hC.snd.snd
+  have hu : Continuous (fun x => (a x)^2*(C x).1+2*a x*b x*(C x).2.1+(b x)^2*(C x).2.2) :=
+    (((ha.pow 2).mul h1).add (((continuous_const.mul ha).mul hb).mul h2)).add ((hb.pow 2).mul h3)
+  have hv : Continuous (fun x => a x*c x*(C x).1+(a x*d x+b x*c x)*(C x).2.1+b x*d x*(C x).2.2) :=
+    (((ha.mul hc).mul h1).add (((ha.mul hd).add (hb.mul hc)).mul h2)).add ((hb.mul hd).mul h3)
+  have hw : Continuous (fun x => (c x)^2*(C x).1+2*c x*d x*(C x).2.1+(d x)^2*(C x).2.2) :=
+    (((hc.pow 2).mul h1).add (((continuous_const.mul hc).mul hd).mul h2)).add ((hd.pow 2).mul h3)
+  exact hu.prodMk (hv.prodMk hw)
+
+theorem qar_a15_orbit_continuous {X : Type*} [TopologicalSpace X]
+    (a b c d : X → ℝ) (C : X → ℝ × ℝ × ℝ)
+    (ha : Continuous a) (hb : Continuous b) (hc : Continuous c) (hd : Continuous d) (hC : Continuous C) (n : ℕ) :
+    Continuous (fun x => qarA8Orbit (a x) (b x) (c x) (d x) (C x) n) := by
+  induction n with
+  | zero => exact hC
+  | succ n ih => exact qar_a15_step_continuous a b c d _ ha hb hc hd ih
+
+theorem qar_a15_pair_continuous {X : Type*} [TopologicalSpace X]
+    (K C : X → ℝ × ℝ × ℝ) (hK : Continuous K) (hC : Continuous C) :
+    Continuous (fun t => qarA9Pair (K t) (C t)) := by
+  unfold qarA9Pair
+  exact ((hK.fst.mul hC.fst).add ((continuous_const.mul hK.snd.fst).mul hC.snd.fst)).add (hK.snd.snd.mul hC.snd.snd)
+
+theorem qar_a15_instant_continuous (a b : ℝ → ℝ) (E : ℝ) (ha : ∀ t,0<a t)
+    (hac : Continuous a) (hbc : Continuous b) : Continuous (fun t => qarA15Instant (a t) (b t) E) := by
+  have hs : Continuous (fun t => 1/(2*a t^4)) :=
+    continuous_const.div (continuous_const.mul (hac.pow 4)) (fun t => by
+      have ht := ha t
+      positivity)
+  unfold qarA15Instant qarA15Scale
+  exact (hs.mul ((hbc.pow 2).add continuous_const)).prodMk ((hs.mul hbc.neg).prodMk (hs.mul continuous_const))
+
+theorem qar_a15_pullback_continuous {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E)
+    (a b : ℝ → ℝ) (ha : ∀ t,0<a t) (hac : Continuous a) (hbc : Continuous b) :
+    Continuous (qarA15Pullback F a b) := by
+  unfold qarA15Pullback
+  exact qar_a15_step_continuous F.y F.p F.z F.r _
+    (continuous_iff_continuousAt.mpr (fun t => (F.first.1 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (F.first.2 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (F.second.1 t).continuousAt))
+    (continuous_iff_continuousAt.mpr (fun t => (F.second.2 t).continuousAt))
+    (qar_a15_instant_continuous a b E ha hac hbc)
+
+noncomputable def qarA15ActualSample {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E)
+    (a b w : ℝ → ℝ) (l r : ℝ) : ℝ × ℝ × ℝ :=
+  qarA15Sample volume (Icc l r) w (qarA15Pullback F a b)
+
+theorem qar_a15_actual_sample_positive {q : ℝ → ℝ} {E : ℝ} (F : SAP.HillFrame q E)
+    (a b w : ℝ → ℝ) (l r : ℝ) (hlr : l≤r) (hE : 0<E) (ha : ∀ t,0<a t)
+    (hac : Continuous a) (hbc : Continuous b) (hwc : Continuous w)
+    (hw : ∀ t∈Icc l r,0≤w t) (hmass : 0<∫ t in Icc l r,w t) :
+    qarA8Positive (qarA15ActualSample F a b w l r) := by
+  unfold qarA15ActualSample
+  exact qar_a15_compact_sample_positive l r hlr w _ hwc.continuousOn
+    (qar_a15_pullback_continuous F a b ha hac hbc).continuousOn hw
+    (fun t _ => qar_a15_pullback_positive F a b t (ha t) hE) hmass
+
+theorem qar_a15_actual_sample_cycle_identity {q : ℝ → ℝ} {E L : ℝ} (F : SAP.HillFrame q E)
+    (hp : Function.Periodic q L) (a b w : ℝ → ℝ) (l r : ℝ) (ha : ∀ t,0<a t)
+    (hac : Continuous a) (hbc : Continuous b) (hwc : Continuous w)
+    (hap : Function.Periodic a L) (hbp : Function.Periodic b L) (C : ℝ × ℝ × ℝ) (n : ℕ) :
+    (∫ t in Icc l r,w t*qarA8ModeEnergy (a (t+(n:ℝ)*L)) (b (t+(n:ℝ)*L)) E
+      (qarA15FrameCovariance F C (t+(n:ℝ)*L)))=
+      qarA9Pair (qarA15ActualSample F a b w l r) (qarA8Orbit (F.y L) (F.z L) (F.p L) (F.r L) C n) := by
+  have hc := qar_a15_pullback_continuous F a b ha hac hbc
+  exact qar_a15_actual_sampled_cycles F hp a b hap hbp volume (Icc l r) w C n
+    ((hwc.mul hc.fst).continuousOn.integrableOn_compact isCompact_Icc)
+    ((hwc.mul hc.snd.fst).continuousOn.integrableOn_compact isCompact_Icc)
+    ((hwc.mul hc.snd.snd).continuousOn.integrableOn_compact isCompact_Icc)
+
+-- Positive-frequency spectral domain and actual Hill monodromy.
+noncomputable def qarA15Raw (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (n : ℕ) (E : ℝ) : ℝ :=
+  let F := SAP.hillEnergyFrame q L hL hq hp E
+  qarA9Pair (K E) (qarA8Orbit (F.y L) (F.z L) (F.p L) (F.r L) (C E) n)
+
+noncomputable def qarA15Floor (K : ℝ → ℝ × ℝ × ℝ) (E : ℝ) : ℝ := Real.sqrt (qarA8Det (K E))
+
+noncomputable def qarA15Relative (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (n : ℕ) (E : ℝ) : ℝ :=
+  qarA15Raw q L hL hq hp K C n E-qarA15Floor K E
+
+theorem qar_a15_floor_continuous (K : ℝ → ℝ × ℝ × ℝ) (hK : Continuous K) : Continuous (qarA15Floor K) := by
+  unfold qarA15Floor qarA8Det
+  exact Real.continuous_sqrt.comp ((hK.fst.mul hK.snd.snd).sub (hK.snd.fst.pow 2))
+
+theorem qar_a15_monodromy_continuous (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) :
+    Continuous (fun E => (SAP.hillEnergyFrame q L hL hq hp E).y L) ∧
+    Continuous (fun E => (SAP.hillEnergyFrame q L hL hq hp E).p L) ∧
+    Continuous (fun E => (SAP.hillEnergyFrame q L hL hq hp E).z L) ∧
+    Continuous (fun E => (SAP.hillEnergyFrame q L hL hq hp E).r L) := by
+  obtain ⟨hy,hp',hz,hr⟩ := SAP.hill_periodic_family_joint q L hL.ne' hq hp
+  have hc : Continuous (fun E : ℝ => (E,L)) := continuous_id.prodMk continuous_const
+  exact ⟨hy.comp hc,hp'.comp hc,hz.comp hc,hr.comp hc⟩
+
+theorem qar_a15_raw_continuous (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (hK : Continuous K) (hC : Continuous C) (n : ℕ) :
+    Continuous (qarA15Raw q L hL hq hp K C n) := by
+  obtain ⟨hy,hp',hz,hr⟩ := qar_a15_monodromy_continuous q L hL hq hp
+  unfold qarA15Raw
+  exact qar_a15_pair_continuous K _ hK (qar_a15_orbit_continuous _ _ _ _ C hy hz hp' hr hC n)
+
+theorem qar_a15_relative_nonnegative (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (n : ℕ) (E : ℝ)
+    (hK : qarA8Positive (K E)) (hC : qarA8Positive (C E)) (hu : 1/4≤qarA8Det (C E)) :
+    0≤qarA15Relative q L hL hq hp K C n E := by
+  let F := SAP.hillEnergyFrame q L hL hq hp E
+  exact qar_a15_excess_orbit_nonnegative (F.y L) (F.z L) (F.p L) (F.r L) (K E) (C E)
+    (SAP.hill_frame_det F L) hK hC hu n
+
+theorem qar_a15_relative_reference (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (n : ℕ) (E : ℝ)
+    (hK : qarA8Positive (K E)) :
+    qarA15Relative q L hL hq hp K C n E=qarA15Raw q L hL hq hp K C n E-
+      qarA9Pair (K E) (qarA10OptimalCovariance (K E)) := by
+  unfold qarA15Relative qarA15Floor
+  rw [qar_a10_optimal_attainment _ hK]
+
+theorem qar_a15_band_growth (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (l r : ℝ) (hl : 0<l) (hlr : l<r)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n,IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hg : ∀ E∈Ioo l r,4<(SAP.hillEnergyTrace q L hL hq hp E)^2) :
+    ∃ A R : ℝ,0<A ∧ 1<R ∧ ∀ n,A*R^n≤∫ E in Ioo l r,qarA15Raw q L hL hq hp K C n E := by
+  have hμ : (volume : Measure ℝ) (Ioo l r)≠0 :=
+    SAP.spectral_volume_open_nonzero _ isOpen_Ioo ⟨(l+r)/2,by constructor <;> linarith⟩
+  have hfin : (volume : Measure ℝ) (Ioo l r)≠⊤ := ne_of_lt (lt_of_le_of_lt
+    (measure_mono (Ioo_subset_Icc_self : Ioo l r⊆Icc l r)) (isCompact_Icc.measure_lt_top (μ:=volume)))
+  let F := fun E => SAP.hillEnergyFrame q L hL hq hp E
+  exact qar_a11_sampled_band_growth volume (Ioo l r) measurableSet_Ioo hμ hfin
+    (fun E => (F E).y L) (fun E => (F E).z L) (fun E => (F E).p L) (fun E => (F E).r L) K C
+    (fun E _ => SAP.hill_frame_det (F E) L) (fun E hE => hg E hE)
+    (fun E hE => hK E (hl.trans hE.1)) (fun E hE => hC E (hl.trans hE.1)) hm hi
+
+-- Main structural certificate. Physical meaning is conditional on the
+-- sampled renormalized stress difference being this exact excess integral.
+-- The certificate is an explicit hypothesis, never an extra Lean axiom.
+structure QARSampleBoundA15 (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) where
+  K : ℝ → ℝ × ℝ × ℝ
+  C : ℝ → ℝ × ℝ × ℝ
+  observable_positive : ∀ E,0<E → qarA8Positive (K E)
+  covariance_positive : ∀ E,0<E → qarA8Positive (C E)
+  uncertainty : ∀ E,0<E → 1/4≤qarA8Det (C E)
+  raw_measurable : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n)
+  raw_local : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume
+  floor_local : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume
+  relative_integrable : ∀ n,IntegrableOn (qarA15Relative q L hL hq hp K C n) (Ioi 0) volume
+  bound : ℝ
+  bounded : ∀ n,(∫ E in Ioi 0,qarA15Relative q L hL hq hp K C n E)≤bound
+
+theorem qar_a15_no_gap_of_sample_bound (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (D : QARSampleBoundA15 q L hL hq hp) :
+    ∀ E,0<E → (SAP.hillEnergyTrace q L hL hq hp E)^2≤4 := by
+  intro E hE
+  by_contra! hg
+  obtain ⟨l,r,hl,hlE,hEr,hband⟩ := qar_a8_open_positive_gap q L hL hq hp E hE hg
+  have hlr := hlE.trans hEr
+  obtain ⟨A,R,hA,hR,hgrowth⟩ := qar_a15_band_growth q L hL hq hp D.K D.C l r hl hlr
+    D.observable_positive D.covariance_positive D.raw_measurable (fun n => D.raw_local n l r hl hlr) hband
+  have hsub : Ioo l r⊆Ioi (0:ℝ) := fun _ hx => hl.trans hx.1
+  have hn (n : ℕ) (x : ℝ) (hx : x∈Ioi (0:ℝ)) :
+      qarA15Floor D.K x≤qarA15Raw q L hL hq hp D.K D.C n x :=
+    sub_nonneg.mp (qar_a15_relative_nonnegative q L hL hq hp D.K D.C n x
+      (D.observable_positive x hx) (D.covariance_positive x hx) (D.uncertainty x hx))
+  exact (qar_a15_excess_no_bounded volume (Ioi 0) (Ioo l r) measurableSet_Ioi measurableSet_Ioo hsub
+    (qarA15Raw q L hL hq hp D.K D.C) (qarA15Floor D.K) A R hA hR D.relative_integrable
+    (fun n => D.raw_local n l r hl hlr) (D.floor_local l r hl hlr) hn hgrowth) ⟨D.bound,D.bounded⟩
+
+theorem qar_a15_spectral_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (D : QARSampleBoundA15 q L hL hq hp) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum hq :=
+  qar_a8_positive_trace_halfline q L hL hq hp (qar_a15_no_gap_of_sample_bound q L hL hq hp D)
+
+theorem qar_a15_sap_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (D : QARSampleBoundA15 q L hL hq hp) : SAP.HillSAPCanonicalPure hL hq hp :=
+  (SAP.hill_sap_canonical_iff hL hq hp).mpr (qar_a15_spectral_selection q L hL hq hp D)
+
+theorem qar_a15_analytic_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (D : QARSampleBoundA15 q L hL hq hp) :
+    (∀ t,AnalyticAt ℝ q t) ∧ SAP.HillSmooth q :=
+  ⟨(SAP.hill_sap_main_integrability hL hq hp (qar_a15_sap_selection q L hL hq hp D)).1,
+    (SAP.hill_sap_main_integrability hL hq hp (qar_a15_sap_selection q L hL hq hp D)).2.1⟩
+
+theorem qar_a15_finite_gap_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (D : QARSampleBoundA15 q L hL hq hp) :
+    (∀ t,AnalyticAt ℝ q t) ∧ SAP.HillSmooth q ∧
+    ∃ (A : Finset ℝ) (m : ℕ) (P : ℝ → Polynomial ℝ),
+      (∀ E,E∈A ↔ SAP.HillSimpleEdge hL hq hp E) ∧ (∀ e∈A,e≤0) ∧ A.card=2*m+1 ∧
+      (∀ t,(P t).Monic ∧ (P t).natDegree=m) ∧
+      (∀ j : ℕ,SAP.HillSmooth (fun t => (P t).coeff j)) ∧
+      ∀ u : ℝ → ℝ,SAP.HillSmooth u →
+        SAP.HillSmooth (SAP.hillLaxA m q P u) ∧
+        SAP.hillLaxL q (SAP.hillLaxA m q P u)=SAP.hillLaxA m q P (SAP.hillLaxL q u) ∧
+        SAP.hillLaxA m q P (SAP.hillLaxA m q P u)=
+          (fun t => -SAP.hillLaxPolynomial q (SAP.hillEndpointPolynomial A) u t) :=
+  SAP.hill_sap_main_integrability hL hq hp (qar_a15_sap_selection q L hL hq hp D)
+
+-- A convenience constructor for the continuum certificate. The local
+-- integrability hypotheses follow from continuous energy-coordinate data.
+-- Relative integrability, unlike raw UV integrability, is still required.
+def qarA15Bounded {q : ℝ → ℝ} : Prop :=
+  ∃ (L : ℝ) (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L),
+    Nonempty (QARSampleBoundA15 q L hL hq hp)
+
+noncomputable def qarA15ContinuousCertificate (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ)
+    (hKc : Continuous K) (hCc : Continuous C)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hi : ∀ n,IntegrableOn (qarA15Relative q L hL hq hp K C n) (Ioi 0) volume)
+    (B : ℝ) (hB : ∀ n,(∫ E in Ioi 0,qarA15Relative q L hL hq hp K C n E)≤B) :
+    QARSampleBoundA15 q L hL hq hp where
+  K := K
+  C := C
+  observable_positive := hK
+  covariance_positive := hC
+  uncertainty := hu
+  raw_measurable := fun n => (qar_a15_raw_continuous q L hL hq hp K C hKc hCc n).measurable
+  raw_local := fun n l r _ _ => ((qar_a15_raw_continuous q L hL hq hp K C hKc hCc n).continuousOn.integrableOn_compact
+    (isCompact_Icc : IsCompact (Icc l r))).mono_set Ioo_subset_Icc_self
+  floor_local := fun l r _ _ => ((qar_a15_floor_continuous K hKc).continuousOn.integrableOn_compact
+    (isCompact_Icc : IsCompact (Icc l r))).mono_set Ioo_subset_Icc_self
+  relative_integrable := hi
+  bound := B
+  bounded := hB
+
+theorem qar_a15_bounded_implies_sap (q : ℝ → ℝ) (h : qarA15Bounded (q:=q)) : qarA6AnyPeriod q := by
+  obtain ⟨L,hL,hq,hp,⟨D⟩⟩ := h
+  exact ⟨L,hL,hq,hp,qar_a15_sap_selection q L hL hq hp D⟩
+
+theorem qar_a15_affine_selection (f g : ℝ → ℝ) (S : Set ℝ) (hS : ¬S.Countable)
+    (h : ∀ x∈S,qarA15Bounded (q:=fun t => f t+x*g t)) : ∀ t,g t=g 0 :=
+  qar_a6_any_uncountable_rigidity f g S hS (fun x hx => qar_a15_bounded_implies_sap _ (h x hx))
+
+theorem qar_a15_polynomial_selection (a : ℕ → ℝ → ℝ) (d : ℕ) (S : Set ℝ) (hS : ¬S.Countable)
+    (h : ∀ x∈S,qarA15Bounded (q:=qarA6RealProfile a d x)) :
+    ∀ k,0<k → k≤d → ∀ t,a k t=a k 0 :=
+  qar_a6_real_poly_actual_rigidity a d S hS (fun x hx => qar_a15_bounded_implies_sap _ (h x hx))
+
+theorem qar_a15_mass_selection (f a : ℝ → ℝ) (ha : ∀ t,0<a t) (S : Set ℝ) (hS : ¬S.Countable)
+    (h : ∀ x∈S,qarA15Bounded (q:=scalarMode a f x)) : ∀ t,a t=a 0 :=
+  qar_a6_any_scalar_rigidity f a ha S hS (fun x hx => qar_a15_bounded_implies_sap _ (h x hx))
+
+-- Conditional physical main theorem. In the massless minimally coupled
+-- case the Hilbert-space energy has the positive mode form above; the
+-- spectral certificate yields the actual geometric rigidity conclusion.
+theorem qar_a15_subconformal_selection (a da dda : ℝ → ℝ) (c L : ℝ) (hL : 0<L)
+    (hc : 0<c) (hc' : c≤1) (ha : ∀ t,0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA12Coupled a dda c)) (hpq : Function.Periodic (qarA12Coupled a dda c) L)
+    (D : QARSampleBoundA15 (qarA12Coupled a dda c) L hL hq hpq) : ∀ t,a t=a 0 :=
+  qar_a12_coupled_gapless_rigidity a da dda c L hL hc hc' ha hp hd hdd hq hpq
+    (qar_a15_spectral_selection _ L hL hq hpq D)
+
+theorem qar_a15_minimal_selection (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t,0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (D : QARSampleBoundA15 (qarA8Minimal a dda) L hL hq hpq) : ∀ t,a t=a 0 :=
+  qar_a8_minimal_gapless_rigidity a da dda L hL ha hp hd hdd hq hpq
+    (qar_a15_spectral_selection _ L hL hq hpq D)
+
+-- Explicit interface for the one missing continuum equality. R is a
+-- physically computed sampled renormalized observable, J a fixed finite
+-- reference value. Neither is defined to be the spectral integral.
+theorem qar_a15_renormalized_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (R : ℕ → ℝ) (J B : ℝ)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hj : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume)
+    (hI : ∀ n,IntegrableOn (qarA15Relative q L hL hq hp K C n) (Ioi 0) volume)
+    (hphys : ∀ n,R n-J=∫ E in Ioi 0,qarA15Relative q L hL hq hp K C n E)
+    (hB : ∀ n,R n≤B) : Ici (0:ℝ)⊆SAP.hillRealSpectrum hq := by
+  let D : QARSampleBoundA15 q L hL hq hp :=
+    ⟨K,C,hK,hC,hu,hm,hi,hj,hI,B-J,fun n => by rw [← hphys n]; exact sub_le_sub_right (hB n) J⟩
+  exact qar_a15_spectral_selection q L hL hq hp D
+
+end SampledGeometryA15
+
+section ContinuumInterfaceA15
+open Set Filter MeasureTheory
+open scoped Topology BigOperators ENNReal
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+
+-- A positive spectral density can be absorbed into the observable,
+-- including the radial phase-space measure when using E=k^2.
+theorem qar_a15_scale_floor (w : ℝ) (K : ℝ × ℝ × ℝ) (hw : 0≤w) :
+    Real.sqrt (qarA8Det (qarA15Scale w K))=w*Real.sqrt (qarA8Det K) := by
+  rw [qar_a15_scale_det,Real.sqrt_mul (sq_nonneg w),Real.sqrt_sq_eq_abs,abs_of_nonneg hw]
+
+theorem qar_a15_scale_excess (w : ℝ) (K C : ℝ × ℝ × ℝ) (hw : 0≤w) :
+    qarA15Excess (qarA15Scale w K) C=w*qarA15Excess K C := by
+  unfold qarA15Excess
+  rw [qar_a15_scale_pair,qar_a15_scale_floor w K hw]
+  ring
+
+theorem qar_a15_scaled_minimizer (w : ℝ) (K : ℝ × ℝ × ℝ) (hw : 0<w) (hK : qarA8Positive K) :
+    qarA15Excess (qarA15Scale w K) (qarA10OptimalCovariance K)=0 := by
+  rw [qar_a15_scale_excess w K _ hw.le,qar_a15_excess_attained K hK,mul_zero]
+
+theorem qar_a15_instant_joint (a b : ℝ → ℝ) (ha : ∀ t,0<a t)
+    (hac : Continuous a) (hbc : Continuous b) :
+    Continuous (fun x : ℝ × ℝ => qarA15Instant (a x.2) (b x.2) x.1) := by
+  have h1 : Continuous (fun x : ℝ × ℝ => a x.2) := hac.comp continuous_snd
+  have h2 : Continuous (fun x : ℝ × ℝ => b x.2) := hbc.comp continuous_snd
+  have hs : Continuous (fun x : ℝ × ℝ => 1/(2*a x.2^4)) :=
+    continuous_const.div (continuous_const.mul (h1.pow 4)) (fun x => by
+      have ht := ha x.2
+      positivity)
+  unfold qarA15Instant qarA15Scale
+  exact (hs.mul ((h2.pow 2).add continuous_fst)).prodMk ((hs.mul h2.neg).prodMk (hs.mul continuous_const))
+
+theorem qar_a15_pullback_joint (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a b : ℝ → ℝ) (ha : ∀ t,0<a t) (hac : Continuous a) (hbc : Continuous b) :
+    Continuous (fun x : ℝ × ℝ => qarA15Pullback (SAP.hillEnergyFrame q L hL hq hp x.1) a b x.2) := by
+  obtain ⟨hy,hp',hz,hr⟩ := SAP.hill_periodic_family_joint q L hL.ne' hq hp
+  unfold qarA15Pullback
+  exact qar_a15_step_continuous _ _ _ _ _ hy hp' hz hr (qar_a15_instant_joint a b ha hac hbc)
+
+theorem qar_a15_sample_component_continuous (w : ℝ → ℝ) (K : ℝ → ℝ → ℝ)
+    (hw : Continuous w) (hK : Continuous (Function.uncurry K)) (l r : ℝ) (hlr : l≤r) :
+    Continuous (fun E => ∫ t in Icc l r,w t*K E t) := by
+  have h : Continuous (fun E => ∫ t in l..r,w t*K E t) := by
+    apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' (μ:=volume) _ l r
+    exact (hw.comp continuous_snd).mul hK
+  have he : (fun E => ∫ t in Icc l r,w t*K E t)=(fun E => ∫ t in l..r,w t*K E t) := by
+    funext E
+    rw [integral_Icc_eq_integral_Ioc,← intervalIntegral.integral_of_le hlr]
+  rw [he]
+  exact h
+
+theorem qar_a15_sample_family_continuous (w : ℝ → ℝ) (K : ℝ → ℝ → ℝ × ℝ × ℝ)
+    (hw : Continuous w) (hK : Continuous (Function.uncurry K)) (l r : ℝ) (hlr : l≤r) :
+    Continuous (fun E => qarA15Sample volume (Icc l r) w (K E)) := by
+  have h1 : Continuous (Function.uncurry (fun E t => (K E t).1)) := hK.fst
+  have h2 : Continuous (Function.uncurry (fun E t => (K E t).2.1)) := hK.snd.fst
+  have h3 : Continuous (Function.uncurry (fun E t => (K E t).2.2)) := hK.snd.snd
+  unfold qarA15Sample qarA10IntegratedObservable qarA15Scale
+  exact (qar_a15_sample_component_continuous w _ hw h1 l r hlr).prodMk
+    ((qar_a15_sample_component_continuous w _ hw h2 l r hlr).prodMk
+      (qar_a15_sample_component_continuous w _ hw h3 l r hlr))
+
+noncomputable def qarA15FLRWObservable (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a b w j : ℝ → ℝ) (l r : ℝ) (E : ℝ) : ℝ × ℝ × ℝ :=
+  qarA15Scale (j E) (qarA15ActualSample (SAP.hillEnergyFrame q L hL hq hp E) a b w l r)
+
+theorem qar_a15_flrw_observable_positive (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a b w j : ℝ → ℝ) (l r : ℝ) (hlr : l≤r)
+    (ha : ∀ t,0<a t) (hac : Continuous a) (hbc : Continuous b) (hwc : Continuous w)
+    (hw : ∀ t∈Icc l r,0≤w t) (hmass : 0<∫ t in Icc l r,w t)
+    (hj : ∀ E,0<E → 0<j E) (E : ℝ) (hE : 0<E) :
+    qarA8Positive (qarA15FLRWObservable q L hL hq hp a b w j l r E) :=
+  qar_a15_scale_positive _ _ (hj E hE)
+    (qar_a15_actual_sample_positive _ a b w l r hlr hE ha hac hbc hwc hw hmass)
+
+theorem qar_a15_flrw_observable_continuous (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a b w j : ℝ → ℝ) (l r : ℝ) (hlr : l≤r)
+    (ha : ∀ t,0<a t) (hac : Continuous a) (hbc : Continuous b) (hwc : Continuous w) (hj : Continuous j) :
+    Continuous (qarA15FLRWObservable q L hL hq hp a b w j l r) := by
+  have hK : Continuous (Function.uncurry (fun E t => qarA15Pullback (SAP.hillEnergyFrame q L hL hq hp E) a b t)) :=
+    qar_a15_pullback_joint q L hL hq hp a b ha hac hbc
+  have h := qar_a15_sample_family_continuous w _ hwc hK l r hlr
+  unfold qarA15FLRWObservable qarA15ActualSample qarA15Scale
+  exact (hj.mul h.fst).prodMk ((hj.mul h.snd.fst).prodMk (hj.mul h.snd.snd))
+
+theorem qar_a15_flrw_raw_identity (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a b w j : ℝ → ℝ) (l r : ℝ) (ha : ∀ t,0<a t)
+    (hac : Continuous a) (hbc : Continuous b) (hwc : Continuous w)
+    (hap : Function.Periodic a L) (hbp : Function.Periodic b L) (C : ℝ → ℝ × ℝ × ℝ) (n : ℕ) (E : ℝ) :
+    qarA15Raw q L hL hq hp (qarA15FLRWObservable q L hL hq hp a b w j l r) C n E=
+      j E*(∫ t in Icc l r,w t*qarA8ModeEnergy (a (t+(n:ℝ)*L)) (b (t+(n:ℝ)*L)) E
+        (qarA15FrameCovariance (SAP.hillEnergyFrame q L hL hq hp E) (C E) (t+(n:ℝ)*L))) := by
+  unfold qarA15Raw qarA15FLRWObservable
+  rw [qar_a15_scale_pair,qar_a15_actual_sample_cycle_identity _ hp a b w l r ha hac hbc hwc hap hbp (C E) n]
+
+-- Measurability without requiring continuity at zero momentum. The
+-- continuum certificate below permits locally continuous covariances
+-- on the positive halfline and arbitrary measurable extensions elsewhere.
+theorem qar_a15_step_measurable {X : Type*} [MeasurableSpace X]
+    (a b c d : X → ℝ) (C : X → ℝ × ℝ × ℝ)
+    (ha : Measurable a) (hb : Measurable b) (hc : Measurable c) (hd : Measurable d) (hC : Measurable C) :
+    Measurable (fun x => qarA8Step (a x) (b x) (c x) (d x) (C x)) := by
+  have h1 : Measurable (fun x => (C x).1) := measurable_fst.comp hC
+  have h2 : Measurable (fun x => (C x).2.1) := measurable_fst.comp (measurable_snd.comp hC)
+  have h3 : Measurable (fun x => (C x).2.2) := measurable_snd.comp (measurable_snd.comp hC)
+  unfold qarA8Step
+  fun_prop
+
+theorem qar_a15_orbit_measurable {X : Type*} [MeasurableSpace X]
+    (a b c d : X → ℝ) (C : X → ℝ × ℝ × ℝ)
+    (ha : Measurable a) (hb : Measurable b) (hc : Measurable c) (hd : Measurable d) (hC : Measurable C) (n : ℕ) :
+    Measurable (fun x => qarA8Orbit (a x) (b x) (c x) (d x) (C x) n) := by
+  induction n with
+  | zero => exact hC
+  | succ n ih => exact qar_a15_step_measurable a b c d _ ha hb hc hd ih
+
+theorem qar_a15_pair_measurable {X : Type*} [MeasurableSpace X]
+    (K C : X → ℝ × ℝ × ℝ) (hK : Measurable K) (hC : Measurable C) :
+    Measurable (fun t => qarA9Pair (K t) (C t)) := by
+  unfold qarA9Pair
+  fun_prop
+
+theorem qar_a15_raw_measurable (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (hK : Measurable K) (hC : Measurable C) (n : ℕ) :
+    Measurable (qarA15Raw q L hL hq hp K C n) := by
+  obtain ⟨hy,hp',hz,hr⟩ := qar_a15_monodromy_continuous q L hL hq hp
+  unfold qarA15Raw
+  exact qar_a15_pair_measurable K _ hK (qar_a15_orbit_measurable _ _ _ _ C hy.measurable hz.measurable hp'.measurable hr.measurable hC n)
+
+theorem qar_a15_step_continuousOn {X : Type*} [TopologicalSpace X] (S : Set X)
+    (a b c d : X → ℝ) (C : X → ℝ × ℝ × ℝ)
+    (ha : ContinuousOn a S) (hb : ContinuousOn b S) (hc : ContinuousOn c S) (hd : ContinuousOn d S)
+    (hC : ContinuousOn C S) : ContinuousOn (fun x => qarA8Step (a x) (b x) (c x) (d x) (C x)) S := by
+  have h1 : ContinuousOn (fun x => (C x).1) S := hC.fst
+  have h2 : ContinuousOn (fun x => (C x).2.1) S := hC.snd.fst
+  have h3 : ContinuousOn (fun x => (C x).2.2) S := hC.snd.snd
+  unfold qarA8Step
+  fun_prop
+
+theorem qar_a15_orbit_continuousOn {X : Type*} [TopologicalSpace X] (S : Set X)
+    (a b c d : X → ℝ) (C : X → ℝ × ℝ × ℝ)
+    (ha : ContinuousOn a S) (hb : ContinuousOn b S) (hc : ContinuousOn c S) (hd : ContinuousOn d S)
+    (hC : ContinuousOn C S) (n : ℕ) : ContinuousOn (fun x => qarA8Orbit (a x) (b x) (c x) (d x) (C x) n) S := by
+  induction n with
+  | zero => exact hC
+  | succ n ih => exact qar_a15_step_continuousOn S a b c d _ ha hb hc hd ih
+
+theorem qar_a15_pair_continuousOn {X : Type*} [TopologicalSpace X] (S : Set X)
+    (K C : X → ℝ × ℝ × ℝ) (hK : ContinuousOn K S) (hC : ContinuousOn C S) :
+    ContinuousOn (fun t => qarA9Pair (K t) (C t)) S := by
+  unfold qarA9Pair
+  exact ((hK.fst.mul hC.fst).add ((continuousOn_const.mul hK.snd.fst).mul hC.snd.fst)).add (hK.snd.snd.mul hC.snd.snd)
+
+theorem qar_a15_raw_continuousOn (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (S : Set ℝ) (K C : ℝ → ℝ × ℝ × ℝ)
+    (hK : ContinuousOn K S) (hC : ContinuousOn C S) (n : ℕ) :
+    ContinuousOn (qarA15Raw q L hL hq hp K C n) S := by
+  obtain ⟨hy,hp',hz,hr⟩ := qar_a15_monodromy_continuous q L hL hq hp
+  unfold qarA15Raw
+  exact qar_a15_pair_continuousOn S K _ hK
+    (qar_a15_orbit_continuousOn S _ _ _ _ C hy.continuousOn hz.continuousOn hp'.continuousOn hr.continuousOn hC n)
+
+theorem qar_a15_raw_local_integrable (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ)
+    (hK : ContinuousOn K (Ioi 0)) (hC : ContinuousOn C (Ioi 0)) (n : ℕ) (l r : ℝ) (hl : 0<l) :
+    IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume := by
+  have hsub : Icc l r⊆Ioi (0:ℝ) := fun _ hx => hl.trans_le hx.1
+  have h := qar_a15_raw_continuousOn q L hL hq hp (Icc l r) K C (hK.mono hsub) (hC.mono hsub) n
+  exact (h.integrableOn_compact isCompact_Icc).mono_set Ioo_subset_Icc_self
+
+-- Cutoff formulation of the structural main theorem. No assertion that
+-- a finite Bochner integral exists is made merely from its totalized value.
+theorem qar_a15_cutoff_spectral_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (S : ℕ → Set ℝ) (P : ℕ → ℝ) (B : ℝ)
+    (hS : ∀ k,MeasurableSet (S k)) (hpos : ∀ k,S k⊆Ioi 0)
+    (hcover : ∀ l r,0<l → l<r → ∀ᶠ k in atTop,Ioo l r⊆S k)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hJ : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume)
+    (hI : ∀ n k,IntegrableOn (qarA15Relative q L hL hq hp K C n) (S k) volume)
+    (hlim : ∀ n,Tendsto (fun k => ∫ E in S k,qarA15Relative q L hL hq hp K C n E) atTop (𝓝 (P n)))
+    (hB : ∀ n,P n≤B) : Ici (0:ℝ)⊆SAP.hillRealSpectrum hq := by
+  apply qar_a8_positive_trace_halfline q L hL hq hp
+  intro E hE
+  by_contra! hg
+  obtain ⟨l,r,hl,hlE,hEr,hband⟩ := qar_a8_open_positive_gap q L hL hq hp E hE hg
+  have hlr := hlE.trans hEr
+  obtain ⟨A,R,hA,hR,hgrowth⟩ := qar_a15_band_growth q L hL hq hp K C l r hl hlr hK hC hm
+    (fun n => hi n l r hl hlr) hband
+  have hn (n k : ℕ) (x : ℝ) (hx : x∈S k) : qarA15Floor K x≤qarA15Raw q L hL hq hp K C n x :=
+    sub_nonneg.mp (qar_a15_relative_nonnegative q L hL hq hp K C n x
+      (hK x (hpos k hx)) (hC x (hpos k hx)) (hu x (hpos k hx)))
+  exact (qar_a15_cutoff_no_bounded volume S (Ioo l r) hS measurableSet_Ioo (hcover l r hl hlr)
+    (qarA15Raw q L hL hq hp K C) (qarA15Floor K) P A R hA hR hI
+    (fun n => hi n l r hl hlr) (hJ l r hl hlr) hn hgrowth hlim) ⟨B,hB⟩
+
+-- Fully assembled minimally coupled scalar geometric conclusion at the
+-- level of the exact finite spectral stress-difference representation.
+-- hphys and hI are the remaining continuum QFT obligations. No state
+-- invariance under the time translation is assumed.
+theorem qar_a15_actual_flrw_selection (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t,0<a t) (hap : Function.Periodic a L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (w j : ℝ → ℝ) (l r : ℝ) (hlr : l≤r) (hwc : Continuous w) (hjc : Continuous j)
+    (hw : ∀ t∈Icc l r,0≤w t) (hmass : 0<∫ t in Icc l r,w t) (hj : ∀ E,0<E → 0<j E)
+    (C : ℝ → ℝ × ℝ × ℝ) (hCm : Measurable C) (hCc : ContinuousOn C (Ioi 0))
+    (hC : ∀ E,0<E → qarA8Positive (C E)) (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (R : ℕ → ℝ) (J B : ℝ)
+    (hI : ∀ n,IntegrableOn (qarA15Relative _ L hL hq hpq
+      (qarA15FLRWObservable _ L hL hq hpq a (fun t => da t/a t) w j l r) C n) (Ioi 0) volume)
+    (hphys : ∀ n,R n-J=∫ E in Ioi 0,qarA15Relative _ L hL hq hpq
+      (qarA15FLRWObservable _ L hL hq hpq a (fun t => da t/a t) w j l r) C n E)
+    (hB : ∀ n,R n≤B) : ∀ t,a t=a 0 := by
+  let q := qarA8Minimal a dda
+  let b := fun t => da t/a t
+  let K := qarA15FLRWObservable q L hL hq hpq a b w j l r
+  have hac : Continuous a := continuous_iff_continuousAt.mpr (fun t => (hd t).continuousAt)
+  have hdc : Continuous da := continuous_iff_continuousAt.mpr (fun t => (hdd t).continuousAt)
+  have hbc : Continuous b := hdc.div hac (fun t => (ha t).ne')
+  have hKc : Continuous K := qar_a15_flrw_observable_continuous q L hL hq hpq a b w j l r hlr ha hac hbc hwc hjc
+  have hK : ∀ E,0<E → qarA8Positive (K E) :=
+    qar_a15_flrw_observable_positive q L hL hq hpq a b w j l r hlr ha hac hbc hwc hw hmass hj
+  apply qar_a8_minimal_gapless_rigidity a da dda L hL ha hap hd hdd hq hpq
+  exact qar_a15_renormalized_selection q L hL hq hpq K C R J B hK hC hu
+    (fun n => qar_a15_raw_measurable q L hL hq hpq K C hKc.measurable hCm n)
+    (fun n x y hx _ => qar_a15_raw_local_integrable q L hL hq hpq K C hKc.continuousOn hCc n x y hx)
+    (fun x y _ _ => ((qar_a15_floor_continuous K hKc).continuousOn.integrableOn_compact
+      (isCompact_Icc : IsCompact (Icc x y))).mono_set Ioo_subset_Icc_self)
+    hI hphys hB
+
+end ContinuumInterfaceA15
+
+section MainConsequencesA15
+open MeasureTheory Set Filter
+open scoped Topology BigOperators
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+
+-- No independent global subtraction constant needs to be bounded mode
+-- by mode. A single finite renormalized reference value suffices.
+theorem qar_a15_relative_band_growth (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (l r : ℝ) (hl : 0<l) (hlr : l<r)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n,IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hJ : IntegrableOn (qarA15Floor K) (Ioo l r) volume)
+    (hI : ∀ n,IntegrableOn (qarA15Relative q L hL hq hp K C n) (Ioi 0) volume)
+    (hg : ∀ E∈Ioo l r,4<(SAP.hillEnergyTrace q L hL hq hp E)^2) :
+    ∃ A R D : ℝ,0<A ∧ 1<R ∧ ∀ n,A*R^n-D≤∫ E in Ioi 0,qarA15Relative q L hL hq hp K C n E := by
+  obtain ⟨A,R,hA,hR,hg'⟩ := qar_a15_band_growth q L hL hq hp K C l r hl hlr hK hC hm hi hg
+  have hsub : Ioo l r⊆Ioi (0:ℝ) := fun _ hx => hl.trans hx.1
+  obtain ⟨D,hD⟩ := qar_a15_integrated_excess_growth volume (Ioi 0) (Ioo l r) measurableSet_Ioi
+    measurableSet_Ioo hsub (qarA15Raw q L hL hq hp K C) (qarA15Floor K) A R hA hR hI hi hJ
+    (fun n x hx => sub_nonneg.mp (qar_a15_relative_nonnegative q L hL hq hp K C n x
+      (hK x hx) (hC x hx) (hu x hx))) hg'
+  exact ⟨A,R,D,hA,hR,hD⟩
+
+theorem qar_a15_positive_gap_renormalized_growth (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (R : ℕ → ℝ) (J : ℝ)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hj : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume)
+    (hI : ∀ n,IntegrableOn (qarA15Relative q L hL hq hp K C n) (Ioi 0) volume)
+    (hphys : ∀ n,R n-J=∫ E in Ioi 0,qarA15Relative q L hL hq hp K C n E)
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace q L hL hq hp E)^2) :
+    ∃ A ρ D : ℝ,0<A ∧ 1<ρ ∧ ∀ n,A*ρ^n-D≤R n := by
+  obtain ⟨E,hE,hg'⟩ := hg
+  obtain ⟨l,r,hl,hlE,hEr,hband⟩ := qar_a8_open_positive_gap q L hL hq hp E hE hg'
+  have hlr := hlE.trans hEr
+  obtain ⟨A,ρ,D,hA,hρ,h⟩ := qar_a15_relative_band_growth q L hL hq hp K C l r hl hlr hK hC hu hm
+    (fun n => hi n l r hl hlr) (hj l r hl hlr) hI hband
+  refine ⟨A,ρ,D-J,hA,hρ,fun n => ?_⟩
+  have hh := h n
+  rw [← hphys n] at hh
+  linarith
+
+theorem qar_a15_renormalized_balance (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (R G : ℕ → ℝ) (J : ℝ)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hj : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume)
+    (hI : ∀ n,IntegrableOn (qarA15Relative q L hL hq hp K C n) (Ioi 0) volume)
+    (hphys : ∀ n,R n-J=∫ E in Ioi 0,qarA15Relative q L hL hq hp K C n E)
+    (hbal : ∀ n,R n=G n) (hG : ∀ n,G n=G 0) : Ici (0:ℝ)⊆SAP.hillRealSpectrum hq :=
+  qar_a15_renormalized_selection q L hL hq hp K C R J (G 0) hK hC hu hm hi hj hI hphys
+    (fun n => le_of_eq ((hbal n).trans (hG n)))
+
+-- A concrete exhausting cutoff which discards E=0 but eventually
+-- contains every compact positive band.
+def qarA15Cutoff (k : ℕ) : Set ℝ := Ioo 0 ((k:ℝ)+1)
+
+theorem qar_a15_cutoff_measurable (k : ℕ) : MeasurableSet (qarA15Cutoff k) := measurableSet_Ioo
+
+theorem qar_a15_cutoff_positive (k : ℕ) : qarA15Cutoff k⊆Ioi (0:ℝ) := fun _ hx => hx.1
+
+theorem qar_a15_cutoff_covers (l r : ℝ) (hl : 0<l) : ∀ᶠ k in atTop,Ioo l r⊆qarA15Cutoff k := by
+  have ht : Tendsto (fun k : ℕ => (k:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
+  filter_upwards [ht (eventually_ge_atTop r)] with k hk
+  intro E hE
+  exact ⟨hl.trans hE.1,by linarith [hE.2]⟩
+
+theorem qar_a15_standard_cutoff_selection (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (K C : ℝ → ℝ × ℝ × ℝ) (P : ℕ → ℝ) (B : ℝ)
+    (hK : ∀ E,0<E → qarA8Positive (K E)) (hC : ∀ E,0<E → qarA8Positive (C E))
+    (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (hm : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n))
+    (hi : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume)
+    (hJ : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume)
+    (hI : ∀ n k,IntegrableOn (qarA15Relative q L hL hq hp K C n) (qarA15Cutoff k) volume)
+    (hlim : ∀ n,Tendsto (fun k => ∫ E in qarA15Cutoff k,qarA15Relative q L hL hq hp K C n E) atTop (𝓝 (P n)))
+    (hB : ∀ n,P n≤B) : Ici (0:ℝ)⊆SAP.hillRealSpectrum hq :=
+  qar_a15_cutoff_spectral_selection q L hL hq hp K C qarA15Cutoff P B qar_a15_cutoff_measurable
+    qar_a15_cutoff_positive (fun l r hl _ => qar_a15_cutoff_covers l r hl) hK hC hu hm hi hJ hI hlim hB
+
+-- The absence of nonconstant periodic massless minimally coupled FLRW
+-- solutions follows from the physical representation, not from assuming
+-- the state itself is periodic. The conclusion uses the actual sampled
+-- observable and permits an arbitrary bounded geometric source.
+theorem qar_a15_actual_flrw_balance (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t,0<a t) (hap : Function.Periodic a L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (w j : ℝ → ℝ) (l r : ℝ) (hlr : l≤r) (hwc : Continuous w) (hjc : Continuous j)
+    (hw : ∀ t∈Icc l r,0≤w t) (hmass : 0<∫ t in Icc l r,w t) (hj : ∀ E,0<E → 0<j E)
+    (C : ℝ → ℝ × ℝ × ℝ) (hCm : Measurable C) (hCc : ContinuousOn C (Ioi 0))
+    (hC : ∀ E,0<E → qarA8Positive (C E)) (hu : ∀ E,0<E → 1/4≤qarA8Det (C E))
+    (R G : ℕ → ℝ) (J : ℝ)
+    (hI : ∀ n,IntegrableOn (qarA15Relative _ L hL hq hpq
+      (qarA15FLRWObservable _ L hL hq hpq a (fun t => da t/a t) w j l r) C n) (Ioi 0) volume)
+    (hphys : ∀ n,R n-J=∫ E in Ioi 0,qarA15Relative _ L hL hq hpq
+      (qarA15FLRWObservable _ L hL hq hpq a (fun t => da t/a t) w j l r) C n E)
+    (hbal : ∀ n,R n=G n) (hG : ∀ n,G n=G 0) : ∀ t,a t=a 0 :=
+  qar_a15_actual_flrw_selection a da dda L hL ha hap hd hdd hq hpq w j l r hlr hwc hjc hw hmass hj
+    C hCm hCc hC hu R J (G 0) hI hphys (fun n => le_of_eq ((hbal n).trans (hG n)))
+
+end MainConsequencesA15
+
 end QAR
