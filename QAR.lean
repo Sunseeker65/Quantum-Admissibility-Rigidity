@@ -12630,7 +12630,6 @@ theorem qar_a8_flux_derivative (q b : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ)
   apply h.congr_deriv
   unfold qarA8FluxDensity
   simp only [Pi.add_apply, Pi.pow_apply]
-  dsimp only
   ring
 
 theorem qar_a8_flux_density_continuous (q b : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ)
