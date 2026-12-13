@@ -12341,4 +12341,970 @@ theorem qar_a7_nonconstant_periodic_hadamard_reference :
 
 end PeriodicHadamardA7
 
+
+/-! A8. Cyclic stability without an invariant initial state. The covariance
+is evolved by the actual real two-dimensional monodromy. The trace is the
+sum of the two variances, not yet a renormalized stress tensor. -/
+section CyclicStabilityA8
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA8Step (a b c d : ℝ) (C : ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  (a^2*C.1+2*a*b*C.2.1+b^2*C.2.2,
+   a*c*C.1+(a*d+b*c)*C.2.1+b*d*C.2.2,
+   c^2*C.1+2*c*d*C.2.1+d^2*C.2.2)
+
+noncomputable def qarA8Orbit (a b c d : ℝ) (C : ℝ × ℝ × ℝ) : ℕ → ℝ × ℝ × ℝ
+  | 0 => C
+  | n+1 => qarA8Step a b c d (qarA8Orbit a b c d C n)
+
+noncomputable def qarA8Det (C : ℝ × ℝ × ℝ) : ℝ := C.1*C.2.2-C.2.1^2
+noncomputable def qarA8Trace (C : ℝ × ℝ × ℝ) : ℝ := C.1+C.2.2
+noncomputable def qarA8Quad (C : ℝ × ℝ × ℝ) (x y : ℝ) : ℝ := SAP.quad C.1 C.2.1 C.2.2 x y
+
+def qarA8Positive (C : ℝ × ℝ × ℝ) : Prop := SAP.PositiveForm C.1 C.2.1 C.2.2
+
+def qarA8Bounded (a b c d : ℝ) : Prop :=
+  ∃ C : ℝ × ℝ × ℝ, qarA8Positive C ∧ 1/4 ≤ qarA8Det C ∧
+    ∃ B : ℝ, ∀ n : ℕ, qarA8Trace (qarA8Orbit a b c d C n) ≤ B
+
+theorem qar_a8_step_quad (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (x y : ℝ) :
+    qarA8Quad (qarA8Step a b c d C) x y=qarA8Quad C (a*x+c*y) (b*x+d*y) := by
+  unfold qarA8Quad qarA8Step SAP.quad
+  dsimp only
+  ring
+
+theorem qar_a8_step_det (a b c d : ℝ) (C : ℝ × ℝ × ℝ) :
+    qarA8Det (qarA8Step a b c d C)=(a*d-b*c)^2*qarA8Det C := by
+  unfold qarA8Det qarA8Step
+  dsimp only
+  ring
+
+theorem qar_a8_step_positive (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (hd : a*d-b*c=1)
+    (hC : qarA8Positive C) : qarA8Positive (qarA8Step a b c d C) := by
+  have hn : a≠0 ∨ b≠0 := by
+    by_contra! h
+    rw [h.1,h.2] at hd
+    norm_num at hd
+  constructor
+  · have hp := SAP.quad_positive hC hn
+    change 0<a^2*C.1+2*a*b*C.2.1+b^2*C.2.2
+    unfold SAP.quad at hp
+    convert hp using 1 <;> ring
+  · change 0<qarA8Det (qarA8Step a b c d C)
+    rw [qar_a8_step_det,hd,one_pow,one_mul]
+    exact hC.2
+
+theorem qar_a8_orbit_det (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (hd : a*d-b*c=1) (n : ℕ) :
+    qarA8Det (qarA8Orbit a b c d C n)=qarA8Det C := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [qarA8Orbit,qar_a8_step_det,hd,one_pow,one_mul,ih]
+
+theorem qar_a8_orbit_positive (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (hd : a*d-b*c=1)
+    (hC : qarA8Positive C) (n : ℕ) : qarA8Positive (qarA8Orbit a b c d C n) := by
+  induction n with
+  | zero => exact hC
+  | succ n ih => exact qar_a8_step_positive a b c d _ hd ih
+
+theorem qar_a8_orbit_uncertainty (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (hd : a*d-b*c=1)
+    (hC : 1/4≤qarA8Det C) (n : ℕ) : 1/4≤qarA8Det (qarA8Orbit a b c d C n) := by
+  rwa [qar_a8_orbit_det a b c d C hd n]
+
+theorem qar_a8_quad_nonnegative (C : ℝ × ℝ × ℝ) (hC : qarA8Positive C) (x y : ℝ) :
+    0≤qarA8Quad C x y := by
+  by_cases hn : x≠0 ∨ y≠0
+  · exact (SAP.quad_positive hC hn).le
+  · push_neg at hn
+    simp [qarA8Quad,SAP.quad,hn.1,hn.2]
+
+theorem qar_a8_trace_quad_identity (C : ℝ × ℝ × ℝ) (x y : ℝ) :
+    qarA8Quad C x y+qarA8Quad C (-y) x=qarA8Trace C*(x^2+y^2) := by
+  unfold qarA8Quad qarA8Trace SAP.quad
+  ring
+
+theorem qar_a8_quad_le_trace (C : ℝ × ℝ × ℝ) (hC : qarA8Positive C) (x y : ℝ) :
+    qarA8Quad C x y≤qarA8Trace C*(x^2+y^2) := by
+  linarith [qar_a8_trace_quad_identity C x y,qar_a8_quad_nonnegative C hC (-y) x]
+
+theorem qar_a8_quad_scale (C : ℝ × ℝ × ℝ) (r x y : ℝ) :
+    qarA8Quad C (r*x) (r*y)=r^2*qarA8Quad C x y := SAP.quad_scale r _ _ _ x y
+
+theorem qar_a8_eigen_observable (a b c d r x y : ℝ) (C : ℝ × ℝ × ℝ)
+    (hx : a*x+c*y=r*x) (hy : b*x+d*y=r*y) (n : ℕ) :
+    qarA8Quad (qarA8Orbit a b c d C n) x y=(r^2)^n*qarA8Quad C x y := by
+  induction n with
+  | zero => simp [qarA8Orbit]
+  | succ n ih =>
+    rw [qarA8Orbit,qar_a8_step_quad,hx,hy,qar_a8_quad_scale,ih,pow_succ]
+    ring
+
+theorem qar_a8_eigen_trace_lower (a b c d r x y : ℝ) (C : ℝ × ℝ × ℝ)
+    (hd : a*d-b*c=1) (hC : qarA8Positive C) (hn : x≠0 ∨ y≠0)
+    (hx : a*x+c*y=r*x) (hy : b*x+d*y=r*y) (n : ℕ) :
+    (qarA8Quad C x y/(x^2+y^2))*(r^2)^n≤qarA8Trace (qarA8Orbit a b c d C n) := by
+  have hs : 0<x^2+y^2 := by
+    rcases hn with h|h
+    · exact add_pos_of_pos_of_nonneg (sq_pos_of_ne_zero h) (sq_nonneg y)
+    · exact add_pos_of_nonneg_of_pos (sq_nonneg x) (sq_pos_of_ne_zero h)
+  have h := qar_a8_quad_le_trace _ (qar_a8_orbit_positive a b c d C hd hC n) x y
+  rw [qar_a8_eigen_observable a b c d r x y C hx hy n] at h
+  have hh : (r^2)^n*qarA8Quad C x y/(x^2+y^2)≤qarA8Trace (qarA8Orbit a b c d C n) :=
+    (div_le_iff₀ hs).2 h
+  convert hh using 1 <;> ring
+
+theorem qar_a8_hyperbolic_trace_growth (a b c d : ℝ) (C : ℝ × ℝ × ℝ)
+    (hd : a*d-b*c=1) (hg : 4<(a+d)^2) (hC : qarA8Positive C) :
+    ∃ A R : ℝ, 0<A ∧ 1<R ∧ ∀ n : ℕ, A*R^n≤qarA8Trace (qarA8Orbit a b c d C n) := by
+  obtain ⟨m,r,hm,hr,hmr,hm0,hm1,hr1⟩ := SAP.hill_hyperbolic_root_separation (a+d) hg
+  have hdt : a*d-c*b=1 := by linarith [show c*b=b*c by ring]
+  obtain ⟨x,y,hn,hx,hy⟩ := (SAP.hill_real_multiplier_iff hdt).mpr hr
+  have hs : 0<x^2+y^2 := by
+    rcases hn with h|h
+    · exact add_pos_of_pos_of_nonneg (sq_pos_of_ne_zero h) (sq_nonneg y)
+    · exact add_pos_of_nonneg_of_pos (sq_nonneg x) (sq_pos_of_ne_zero h)
+  refine ⟨qarA8Quad C x y/(x^2+y^2),r^2,div_pos (SAP.quad_positive hC hn) hs,?_,?_⟩
+  · rw [← sq_abs r]
+    nlinarith [sq_nonneg (|r|-1)]
+  · exact qar_a8_eigen_trace_lower a b c d r x y C hd hC hn hx hy
+
+theorem qar_a8_exponential_lower_unbounded (A R : ℝ) (hA : 0<A) (hR : 1<R)
+    (f : ℕ → ℝ) (h : ∀ n, A*R^n≤f n) : ∀ B : ℝ, ∃ n, B<f n := by
+  intro B
+  have ht : Tendsto (fun n : ℕ => R^n) atTop atTop := by
+    first | exact tendsto_pow_atTop_atTop_of_one_lt hR | exact?
+  have he : ∀ᶠ n : ℕ in atTop, B/A+1≤R^n := ht (eventually_ge_atTop _)
+  obtain ⟨n,hn⟩ := he.exists
+  refine ⟨n,lt_of_lt_of_le ?_ (h n)⟩
+  have hh := mul_le_mul_of_nonneg_left hn hA.le
+  have heq : A*(B/A+1)=B+A := by field_simp <;> ring
+  rw [heq] at hh
+  linarith
+
+theorem qar_a8_hyperbolic_unbounded (a b c d : ℝ) (C : ℝ × ℝ × ℝ)
+    (hd : a*d-b*c=1) (hg : 4<(a+d)^2) (hC : qarA8Positive C) :
+    ∀ B : ℝ, ∃ n, B<qarA8Trace (qarA8Orbit a b c d C n) := by
+  obtain ⟨A,R,hA,hR,h⟩ := qar_a8_hyperbolic_trace_growth a b c d C hd hg hC
+  exact qar_a8_exponential_lower_unbounded A R hA hR _ h
+
+theorem qar_a8_bounded_trace_band (a b c d : ℝ) (hd : a*d-b*c=1)
+    (h : qarA8Bounded a b c d) : (a+d)^2≤4 := by
+  obtain ⟨C,hC,_,B,hB⟩ := h
+  by_contra! hg
+  obtain ⟨n,hn⟩ := qar_a8_hyperbolic_unbounded a b c d C hd hg hC B
+  exact (not_lt_of_ge (hB n)) hn
+
+theorem qar_a8_invariant_step (a b c d : ℝ) (C : ℝ × ℝ × ℝ)
+    (h : SAP.InvariantForm a c b d C.1 C.2.1 C.2.2) : qarA8Step a b c d C=C := by
+  obtain ⟨h1,h2,h3⟩ := SAP.invariant_coefficients h
+  apply Prod.ext
+  · change a^2*C.1+2*a*b*C.2.1+b^2*C.2.2=C.1
+    linear_combination h1
+  · apply Prod.ext
+    · change a*c*C.1+(a*d+b*c)*C.2.1+b*d*C.2.2=C.2.1
+      linear_combination h2
+    · change c^2*C.1+2*c*d*C.2.1+d^2*C.2.2=C.2.2
+      linear_combination h3
+
+theorem qar_a8_invariant_orbit (a b c d : ℝ) (C : ℝ × ℝ × ℝ)
+    (h : SAP.InvariantForm a c b d C.1 C.2.1 C.2.2) (n : ℕ) : qarA8Orbit a b c d C n=C := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [qarA8Orbit,ih,qar_a8_invariant_step a b c d C h]
+
+theorem qar_a8_covariance_bounded (a b c d u v w : ℝ) (h : SAP.QuantumCovariance a b c d u v w) :
+    qarA8Bounded a b c d := by
+  refine ⟨(u,v,w),h.1,h.2.2,u+w,fun n => ?_⟩
+  rw [qar_a8_invariant_orbit a b c d (u,v,w) h.2.1]
+  exact le_rfl
+
+/-- Bounded trace of at least one genuine uncertainty-satisfying covariance
+at every positive energy. No invariance of the initial covariance is assumed. -/
+def qarA8CyclicStable (q : ℝ → ℝ) : Prop :=
+  ∃ (L : ℝ) (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L),
+    ∀ E : ℝ, 0<E → let F := SAP.hillEnergyFrame q L hL hq hp E
+      qarA8Bounded (F.y L) (F.z L) (F.p L) (F.r L)
+
+theorem qar_a8_positive_trace_halfline (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L)
+    (h : ∀ E : ℝ, 0<E → (SAP.hillEnergyTrace q L hL hq hp E)^2≤4) :
+    Set.Ici (0:ℝ)⊆SAP.hillRealSpectrum hq := by
+  rw [SAP.hill_real_spectrum_eq_discriminant hq hp hL]
+  let A : Set ℝ := {E | (SAP.hillEnergyTrace q L hL hq hp E)^2≤4}
+  have hc : IsClosed A := isClosed_le ((SAP.hill_energy_trace_continuous hL hq hp).pow 2) continuous_const
+  have hs : Set.Ioi (0:ℝ)⊆A := fun E hE => h E hE
+  have hh := closure_minimal hs hc
+  rw [closure_Ioi] at hh
+  exact hh
+
+theorem qar_a8_cyclic_stable_iff (q : ℝ → ℝ) : qarA8CyclicStable q ↔ qarA6AnyPeriod q := by
+  constructor
+  · rintro ⟨L,hL,hq,hp,h⟩
+    refine ⟨L,hL,hq,hp,(SAP.hill_sap_canonical_iff hL hq hp).mpr ?_⟩
+    apply qar_a8_positive_trace_halfline q L hL hq hp
+    intro E hE
+    let F := SAP.hillEnergyFrame q L hL hq hp E
+    exact qar_a8_bounded_trace_band _ _ _ _ (SAP.hill_frame_det F L) (h E hE)
+  · rintro ⟨L,hL,hq,hp,h⟩
+    refine ⟨L,hL,hq,hp,fun E hE => ?_⟩
+    obtain ⟨u,v,w,hw⟩ := (SAP.hill_sap_positive_covariance_iff hL hq hp).mpr
+      ((SAP.hill_sap_canonical_iff hL hq hp).mp h) E hE
+    exact qar_a8_covariance_bounded _ _ _ _ u v w hw
+
+theorem qar_a8_cyclic_affine_rigidity (f g : ℝ → ℝ) (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, qarA8CyclicStable (fun t => f t+x*g t)) : ∀ t, g t=g 0 :=
+  qar_a6_any_uncountable_rigidity f g S hS (fun x hx => (qar_a8_cyclic_stable_iff _).mp (h x hx))
+
+theorem qar_a8_cyclic_polynomial_rigidity (a : ℕ → ℝ → ℝ) (d : ℕ) (S : Set ℝ)
+    (hS : ¬ S.Countable) (h : ∀ x∈S, qarA8CyclicStable (qarA6RealProfile a d x)) :
+    ∀ k, 0<k → k≤d → ∀ t, a k t=a k 0 :=
+  qar_a6_real_poly_actual_rigidity a d S hS (fun x hx => (qar_a8_cyclic_stable_iff _).mp (h x hx))
+
+theorem qar_a8_cyclic_scalar_rigidity (a f : ℝ → ℝ) (ha : ∀ t, 0<a t) (S : Set ℝ)
+    (hS : ¬ S.Countable) (h : ∀ x∈S, qarA8CyclicStable (scalarMode a f x)) : ∀ t, a t=a 0 :=
+  qar_a6_any_scalar_rigidity f a ha S hS (fun x hx => (qar_a8_cyclic_stable_iff _).mp (h x hx))
+
+end CyclicStabilityA8
+
+/-! A8. Massless minimal scalar: a positive periodic scale factor is a
+zero-energy ground profile. An exact Riccati factorization excludes all
+negative Bloch energies. The SAP finite-edge reconstruction then proves
+that absence of positive gaps forces a constant scale factor. -/
+section MinimalScalarA8
+open Set Filter Polynomial
+open scoped Topology
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA8Minimal (a dda : ℝ → ℝ) : ℝ → ℝ := fun t => -(dda t/a t)
+noncomputable def qarA8Riccati (a da : ℝ → ℝ) : ℝ → ℝ := fun t => da t/a t
+noncomputable def qarA8Flux (b : ℝ → ℝ) (u v : ℝ → ℂ) (t : ℝ) : ℝ :=
+  (u t).re*(v t).re+(u t).im*(v t).im-b t*((u t).re^2+(u t).im^2)
+noncomputable def qarA8FluxDensity (b : ℝ → ℝ) (u v : ℝ → ℂ) (E t : ℝ) : ℝ :=
+  ((v t).re-b t*(u t).re)^2+((v t).im-b t*(u t).im)^2-E*((u t).re^2+(u t).im^2)
+
+theorem qar_a8_riccati_derivative (a da dda : ℝ → ℝ) (ha : ∀ t, 0<a t)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t) (t : ℝ) :
+    HasDerivAt (qarA8Riccati a da) (-(qarA8Minimal a dda t)-(qarA8Riccati a da t)^2) t := by
+  apply ((hdd t).div (hd t) (ne_of_gt (ha t))).congr_deriv
+  unfold qarA8Minimal qarA8Riccati
+  field_simp [ne_of_gt (ha t)] <;> ring
+
+theorem qar_a8_riccati_periodic (a da : ℝ → ℝ) (L : ℝ) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) : Function.Periodic (qarA8Riccati a da) L := by
+  have hdp := qar_ebp_p_periodic_derivative_profile a da L hp hd
+  intro t
+  simp only [qarA8Riccati,hp t,hdp t]
+
+theorem qar_a8_complex_square_rotation (m z : ℂ) (hm : SAP.HillUnitMultiplier m) :
+    (m*z).re^2+(m*z).im^2=z.re^2+z.im^2 := by
+  simp only [Complex.mul_re,Complex.mul_im]
+  change m.re^2+m.im^2=1 at hm
+  calc
+    _ = (m.re^2+m.im^2)*(z.re^2+z.im^2) := by ring
+    _ = _ := by rw [hm,one_mul]
+
+theorem qar_a8_complex_inner_rotation (m z w : ℂ) (hm : SAP.HillUnitMultiplier m) :
+    (m*z).re*(m*w).re+(m*z).im*(m*w).im=z.re*w.re+z.im*w.im := by
+  simp only [Complex.mul_re,Complex.mul_im]
+  change m.re^2+m.im^2=1 at hm
+  calc
+    _ = (m.re^2+m.im^2)*(z.re*w.re+z.im*w.im) := by ring
+    _ = _ := by rw [hm,one_mul]
+
+theorem qar_a8_flux_periodic (b : ℝ → ℝ) (u v : ℝ → ℂ) (L : ℝ) (m : ℂ)
+    (hb : Function.Periodic b L) (hm : SAP.HillUnitMultiplier m)
+    (hp : ∀ t, u (t+L)=m*u t ∧ v (t+L)=m*v t) : Function.Periodic (qarA8Flux b u v) L := by
+  intro t
+  unfold qarA8Flux
+  rw [(hp t).1,(hp t).2,hb t,qar_a8_complex_inner_rotation m _ _ hm,qar_a8_complex_square_rotation m _ hm]
+
+theorem qar_a8_flux_derivative (q b : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ)
+    (hb : ∀ t, HasDerivAt b (-(q t)-b t^2) t) (hu : SAP.HillComplexSolution q E u v) (t : ℝ) :
+    HasDerivAt (qarA8Flux b u v) (qarA8FluxDensity b u v E t) t := by
+  have hr := hu.1.1 t
+  have hi := hu.2.1 t
+  have hvr := hu.1.2 t
+  have hvi := hu.2.2 t
+  have h := ((hr.mul hvr).add (hi.mul hvi)).sub ((hb t).mul ((hr.pow 2).add (hi.pow 2)))
+  apply h.congr_deriv
+  unfold qarA8FluxDensity
+  dsimp only
+  ring
+
+theorem qar_a8_flux_density_continuous (q b : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ)
+    (hb : ∀ t, HasDerivAt b (-(q t)-b t^2) t) (hu : SAP.HillComplexSolution q E u v) :
+    Continuous (qarA8FluxDensity b u v E) := by
+  have hc : Continuous b := continuous_iff_continuousAt.mpr (fun t => (hb t).continuousAt)
+  have hr : Continuous (fun t => (u t).re) := continuous_iff_continuousAt.mpr (fun t => (hu.1.1 t).continuousAt)
+  have hi : Continuous (fun t => (u t).im) := continuous_iff_continuousAt.mpr (fun t => (hu.2.1 t).continuousAt)
+  have hvr : Continuous (fun t => (v t).re) := continuous_iff_continuousAt.mpr (fun t => (hu.1.2 t).continuousAt)
+  have hvi : Continuous (fun t => (v t).im) := continuous_iff_continuousAt.mpr (fun t => (hu.2.2 t).continuousAt)
+  exact (((hvr.sub (hc.mul hr)).pow 2).add ((hvi.sub (hc.mul hi)).pow 2)).sub
+    (continuous_const.mul ((hr.pow 2).add (hi.pow 2)))
+
+theorem qar_a8_flux_density_nonnegative (b : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ) (hE : E≤0) (t : ℝ) :
+    0≤qarA8FluxDensity b u v E t := by
+  unfold qarA8FluxDensity
+  have h := mul_nonpos_of_nonpos_of_nonneg hE (add_nonneg (sq_nonneg (u t).re) (sq_nonneg (u t).im))
+  linarith [sq_nonneg ((v t).re-b t*(u t).re),sq_nonneg ((v t).im-b t*(u t).im)]
+
+theorem qar_a8_flux_zero_forces_zero (b : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ) (hE : E<0) (t : ℝ)
+    (h : qarA8FluxDensity b u v E t=0) : u t=0 ∧ v t=0 := by
+  have h1 := sq_nonneg ((v t).re-b t*(u t).re)
+  have h2 := sq_nonneg ((v t).im-b t*(u t).im)
+  have h3 := sq_nonneg (u t).re
+  have h4 := sq_nonneg (u t).im
+  have h5 := mul_nonneg (neg_nonneg.mpr hE.le) (add_nonneg h3 h4)
+  unfold qarA8FluxDensity at h
+  have hz : (-E)*((u t).re^2+(u t).im^2)=0 := by linarith
+  have hs := (mul_eq_zero.mp hz).resolve_left (neg_ne_zero.mpr hE.ne)
+  have hr : (u t).re=0 := by nlinarith
+  have hi : (u t).im=0 := by nlinarith
+  have hv : (v t).re^2+(v t).im^2=0 := by simpa [hr,hi] using h
+  constructor
+  · apply Complex.ext <;> simp [hr,hi]
+  · apply Complex.ext
+    · have hvr : (v t).re=0 := by nlinarith [sq_nonneg (v t).im]
+      simpa using hvr
+    · have hvi : (v t).im=0 := by nlinarith [sq_nonneg (v t).re]
+      simpa using hvi
+
+theorem qar_a8_riccati_no_negative_bloch (q b : ℝ → ℝ) (L E : ℝ) (hL : 0<L) (hE : E<0)
+    (hb : ∀ t, HasDerivAt b (-(q t)-b t^2) t) (hp : Function.Periodic b L) :
+    ¬ SAP.HillBlochBand q L E := by
+  rintro ⟨m,hm,u,v,hu,hn,hper⟩
+  have hz := qar_ebp_n_periodic_primitive_nonnegative (qarA8Flux b u v) (qarA8FluxDensity b u v E) L hL
+    (qar_a8_flux_periodic b u v L m hp hm hper) (qar_a8_flux_density_continuous q b u v E hb hu)
+    (qar_a8_flux_derivative q b u v E hb hu) (qar_a8_flux_density_nonnegative b u v E hE.le)
+  have he := qar_a8_flux_zero_forces_zero b u v E hE 0 (hz 0)
+  exact hn.elim (fun h => h he.1) (fun h => h he.2)
+
+theorem qar_a8_riccati_spectrum_nonnegative (q b : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hpq : Function.Periodic q L)
+    (hb : ∀ t, HasDerivAt b (-(q t)-b t^2) t) (hpb : Function.Periodic b L) :
+    SAP.hillRealSpectrum hq⊆Set.Ici (0:ℝ) := by
+  intro E hE
+  by_contra! hn
+  have h := (SAP.hill_real_spectrum_iff_band (SAP.hillEnergyFrame q L hL hq hpq E) hq hpq hL).mp hE
+  exact qar_a8_riccati_no_negative_bloch q b L E hL hn hb hpb h
+
+theorem qar_a8_no_negative_minimal_spectrum (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L) :
+    SAP.hillRealSpectrum hq⊆Set.Ici (0:ℝ) :=
+  qar_a8_riccati_spectrum_nonnegative _ _ L hL hq hpq (qar_a8_riccati_derivative a da dda ha hd hdd)
+    (qar_a8_riccati_periodic a da L hp hd)
+
+theorem qar_a8_minimal_periodic (a da dda : ℝ → ℝ) (L : ℝ) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t) :
+    Function.Periodic (qarA8Minimal a dda) L := by
+  have hdp := qar_ebp_p_periodic_derivative_profile a da L hp hd
+  have hddp := qar_ebp_p_periodic_derivative_profile da dda L hdp hdd
+  intro t
+  simp only [qarA8Minimal,hp t,hddp t]
+
+theorem qar_a8_minimal_continuous (a dda : ℝ → ℝ) (ha : Continuous a) (hdda : Continuous dda)
+    (hpos : ∀ t, 0<a t) : Continuous (qarA8Minimal a dda) :=
+  (hdda.div ha (fun t => (hpos t).ne')).neg
+
+theorem qar_a8_simple_edge_in_spectrum (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L) (E : ℝ)
+    (h : SAP.HillSimpleEdge hL hq hp E) : E∈SAP.hillRealSpectrum hq := by
+  rw [SAP.hill_real_spectrum_eq_discriminant hq hp hL]
+  exact h.1.le
+
+theorem qar_a8_zero_genus_constant (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L) (hb : Set.Ici (0:ℝ)⊆SAP.hillRealSpectrum hq)
+    (hn : SAP.hillRealSpectrum hq⊆Set.Ici (0:ℝ)) : ∀ t, q t=q 0 := by
+  obtain ⟨d,hd⟩ := SAP.hill_s300_admissible_actual_data hL hq hp ((SAP.hill_sap_canonical_iff hL hq hp).mpr hb)
+  have hsub : d.A⊆({0}:Finset ℝ) := by
+    intro E hE
+    have he := (SAP.hill_s300_data_edges hL d E).mpr hE
+    have he' := (SAP.hill_s300_edge_congr hL hd (SAP.hill_s300_data_continuous d)
+      (SAP.hill_s300_data_periodic d) hq hp E).mp he
+    have hpos : 0≤E := hn (qar_a8_simple_edge_in_spectrum q L hL hq hp E he')
+    simpa using le_antisymm (d.nonpositive E hE) hpos
+  have hcard := Finset.card_le_card hsub
+  rw [Finset.card_singleton,d.card_eq] at hcard
+  have hm : d.m=0 := by omega
+  let s := SAP.hillS300DataSolution d
+  have hP (t : ℝ) : s.P t=1 := by
+    have hdeg := (s.degreeP t).trans hm
+    have he := Polynomial.eq_C_of_natDegree_eq_zero hdeg
+    have hlead := s.monic t
+    change (s.P t).leadingCoeff=1 at hlead
+    rw [Polynomial.leadingCoeff,hdeg] at hlead
+    rw [he,hlead,map_one]
+  have ht (t : ℝ) : s.q t=(SAP.hillS300SortedCurve d.A d.card_eq).R.coeff 0 := by
+    rw [s.trace t,hP t]
+    have hz : 2*d.m=0 := by omega
+    rw [hz]
+    simp
+  intro t
+  have he : s.q=q := hd
+  rw [← he,ht t,ht 0]
+
+theorem qar_a8_minimal_gapless_rigidity (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (hb : Set.Ici (0:ℝ)⊆SAP.hillRealSpectrum hq) : ∀ t, a t=a 0 := by
+  have hconst := qar_a8_zero_genus_constant _ L hL hq hpq hb
+    (qar_a8_no_negative_minimal_spectrum a da dda L hL ha hp hd hdd hq hpq)
+  let c : ℝ := dda 0/a 0
+  have he (t : ℝ) : dda t=c*a t := by
+    have hh := hconst t
+    unfold qarA8Minimal at hh
+    apply (div_eq_iff (ha t).ne').mp
+    exact neg_injective hh
+  have hdd' (t : ℝ) : HasDerivAt da (c*a t) t := by rw [← he t]; exact hdd t
+  exact (qar_a6_periodic_positive_eigenprofile a da L c hL hp ha hd hdd').2
+
+theorem qar_a8_minimal_sap_rigidity (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (h : SAP.HillSAPCanonicalPure hL hq hpq) : ∀ t, a t=a 0 :=
+  qar_a8_minimal_gapless_rigidity a da dda L hL ha hp hd hdd hq hpq ((SAP.hill_sap_canonical_iff hL hq hpq).mp h)
+
+theorem qar_a8_minimal_positive_gap (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (hn : ∃ t, a t≠a 0) : ∃ E : ℝ, 0<E ∧ 4<(SAP.hillEnergyTrace _ L hL hq hpq E)^2 := by
+  by_contra! h
+  obtain ⟨t,ht⟩ := hn
+  apply ht
+  exact qar_a8_minimal_gapless_rigidity a da dda L hL ha hp hd hdd hq hpq
+    (qar_a8_positive_trace_halfline _ L hL hq hpq h) t
+
+theorem qar_a8_open_positive_gap (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (E : ℝ) (hE : 0<E) (hg : 4<(SAP.hillEnergyTrace q L hL hq hp E)^2) :
+    ∃ l r : ℝ, 0<l ∧ l<E ∧ E<r ∧ ∀ x∈Set.Ioo l r, 4<(SAP.hillEnergyTrace q L hL hq hp x)^2 := by
+  let S : Set ℝ := Set.Ioi 0 ∩ {x | 4<(SAP.hillEnergyTrace q L hL hq hp x)^2}
+  have hs : IsOpen S := isOpen_Ioi.inter (isOpen_lt continuous_const ((SAP.hill_energy_trace_continuous hL hq hp).pow 2))
+  obtain ⟨ε,hε,hball⟩ := Metric.isOpen_iff.mp hs E ⟨hE,hg⟩
+  let δ := min (ε/2) (E/2)
+  have hδ : 0<δ := lt_min (by linarith) (by linarith)
+  have hδε : δ<ε := lt_of_le_of_lt (min_le_left _ _) (by linarith)
+  have hδE : δ<E := lt_of_le_of_lt (min_le_right _ _) (by linarith)
+  refine ⟨E-δ,E+δ,by linarith,by linarith,by linarith,?_⟩
+  intro x hx
+  have hm : x∈Metric.ball E ε := by
+    rw [Metric.mem_ball,Real.dist_eq]
+    exact abs_lt.mpr ⟨by linarith [hx.1],by linarith [hx.2]⟩
+  exact (hball hm).2
+
+theorem qar_a8_minimal_instability_band (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (hn : ∃ t, a t≠a 0) : ∃ l r : ℝ, 0<l ∧ l<r ∧
+    ∀ x∈Set.Ioo l r, 4<(SAP.hillEnergyTrace _ L hL hq hpq x)^2 := by
+  obtain ⟨E,hE,hg⟩ := qar_a8_minimal_positive_gap a da dda L hL ha hp hd hdd hq hpq hn
+  obtain ⟨l,r,hl,h1,h2,h⟩ := qar_a8_open_positive_gap _ L hL hq hpq E hE hg
+  exact ⟨l,r,hl,h1.trans h2,h⟩
+
+theorem qar_a8_minimal_every_covariance_growth (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (hn : ∃ t, a t≠a 0) : ∃ l r : ℝ, 0<l ∧ l<r ∧
+    ∀ E∈Set.Ioo l r, ∀ C : ℝ × ℝ × ℝ, qarA8Positive C →
+      let F := SAP.hillEnergyFrame _ L hL hq hpq E
+      ∃ A R : ℝ, 0<A ∧ 1<R ∧ ∀ n : ℕ, A*R^n≤qarA8Trace (qarA8Orbit (F.y L) (F.z L) (F.p L) (F.r L) C n) := by
+  obtain ⟨l,r,hl,hr,hg⟩ := qar_a8_minimal_instability_band a da dda L hL ha hp hd hdd hq hpq hn
+  refine ⟨l,r,hl,hr,fun E hE C hC => ?_⟩
+  let F := SAP.hillEnergyFrame _ L hL hq hpq E
+  exact qar_a8_hyperbolic_trace_growth _ _ _ _ C (SAP.hill_frame_det F L) (hg E hE) hC
+
+end MinimalScalarA8
+
+/-! A8. From pointwise exponential growth to integrated growth. There is
+no uniform choice of a Floquet eigenvector or initial covariance needed.
+Countable exhaustion finds a positive-measure subset with a common bound.
+The final renormalized-energy transfer explicitly takes a lower bound on
+all remaining contributions; deriving that bound from QEI is separate. -/
+section IntegratedGrowthA8
+open Set Filter MeasureTheory
+open scoped Topology ENNReal MeasureTheory
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA8Rate (k : ℕ) : ℝ := 1+1/((k:ℝ)+1)
+noncomputable def qarA8Amplitude (k : ℕ) : ℝ := 1/((k:ℝ)+1)
+
+theorem qar_a8_amplitude_positive (k : ℕ) : 0<qarA8Amplitude k := by
+  unfold qarA8Amplitude
+  positivity
+
+theorem qar_a8_rate_gt_one (k : ℕ) : 1<qarA8Rate k := by
+  have h := qar_a8_amplitude_positive k
+  change 1<1+qarA8Amplitude k
+  linarith
+
+theorem qar_a8_small_amplitude (A R : ℝ) (hA : 0<A) (hR : 1<R) :
+    ∃ k : ℕ, qarA8Amplitude k≤A ∧ qarA8Rate k≤R := by
+  obtain ⟨k,hk⟩ := exists_nat_gt (max (1/A) (1/(R-1)))
+  have hk1 : 1/A<(k:ℝ)+1 := by linarith [le_max_left (1/A) (1/(R-1))]
+  have hk2 : 1/(R-1)<(k:ℝ)+1 := by linarith [le_max_right (1/A) (1/(R-1))]
+  have hkpos : 0<(k:ℝ)+1 := by positivity
+  have h1 := (div_lt_iff₀ hA).mp hk1
+  have h2 := (div_lt_iff₀ (sub_pos.mpr hR)).mp hk2
+  refine ⟨k,?_,?_⟩
+  · unfold qarA8Amplitude
+    exact (div_le_iff₀ hkpos).mpr (by linarith)
+  · unfold qarA8Rate
+    have h : 1/((k:ℝ)+1)≤R-1 := (div_le_iff₀ hkpos).mpr (by linarith)
+    linarith
+
+theorem qar_a8_growth_discretization (A R : ℝ) (hA : 0<A) (hR : 1<R)
+    (f : ℕ → ℝ) (h : ∀ n, A*R^n≤f n) :
+    ∃ k : ℕ, ∀ n, qarA8Amplitude k*(qarA8Rate k)^n≤f n := by
+  obtain ⟨k,hk,hkr⟩ := qar_a8_small_amplitude A R hA hR
+  refine ⟨k,fun n => le_trans ?_ (h n)⟩
+  exact mul_le_mul hk (pow_le_pow_left₀ (by linarith [qar_a8_rate_gt_one k]) hkr n)
+    (pow_nonneg (by linarith [qar_a8_rate_gt_one k]) _) hA.le
+
+def qarA8GrowthSet {X : Type*} (T : ℕ → X → ℝ) (k : ℕ) : Set X :=
+  {x | ∀ n, qarA8Amplitude k*(qarA8Rate k)^n≤T n x}
+
+theorem qar_a8_growth_set_measurable {X : Type*} [MeasurableSpace X]
+    (T : ℕ → X → ℝ) (hT : ∀ n, Measurable (T n)) (k : ℕ) : MeasurableSet (qarA8GrowthSet T k) := by
+  have he : qarA8GrowthSet T k=⋂ n : ℕ, {x | qarA8Amplitude k*(qarA8Rate k)^n≤T n x} := by
+    ext x
+    simp [qarA8GrowthSet]
+  rw [he]
+  exact MeasurableSet.iInter (fun n => measurableSet_le measurable_const (hT n))
+
+theorem qar_a8_growth_set_cover {X : Type*} (T : ℕ → X → ℝ) (S : Set X)
+    (h : ∀ x∈S, ∃ A R : ℝ, 0<A ∧ 1<R ∧ ∀ n, A*R^n≤T n x) :
+    S⊆⋃ k : ℕ, qarA8GrowthSet T k := by
+  intro x hx
+  obtain ⟨A,R,hA,hR,hb⟩ := h x hx
+  obtain ⟨k,hk⟩ := qar_a8_growth_discretization A R hA hR (fun n => T n x) hb
+  exact Set.mem_iUnion.mpr ⟨k,hk⟩
+
+theorem qar_a8_positive_growth_subset {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (T : ℕ → X → ℝ) (hT : ∀ n, Measurable (T n))
+    (S : Set X) (hS : MeasurableSet S) (hμ : μ S≠0)
+    (h : ∀ x∈S, ∃ A R : ℝ, 0<A ∧ 1<R ∧ ∀ n, A*R^n≤T n x) :
+    ∃ (k : ℕ) (U : Set X), MeasurableSet U ∧ U⊆S ∧ μ U≠0 ∧
+      ∀ x∈U, ∀ n, qarA8Amplitude k*(qarA8Rate k)^n≤T n x := by
+  classical
+  let U := fun k : ℕ => S∩qarA8GrowthSet T k
+  have hc : S⊆⋃ k, U k := by
+    intro x hx
+    obtain ⟨k,hk⟩ := Set.mem_iUnion.mp (qar_a8_growth_set_cover T S h hx)
+    exact Set.mem_iUnion.mpr ⟨k,hx,hk⟩
+  have hne : ∃ k, μ (U k)≠0 := by
+    by_contra! hn
+    exact hμ (le_antisymm ((measure_mono hc).trans_eq (measure_iUnion_null hn)) bot_le)
+  obtain ⟨k,hk⟩ := hne
+  exact ⟨k,U k,hS.inter (qar_a8_growth_set_measurable T hT k),fun _ hx => hx.1,hk,fun _ hx => hx.2⟩
+
+theorem qar_a8_integrated_growth_on_subset {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (T : ℕ → X → ℝ) (S U : Set X) (hS : MeasurableSet S)
+    (hU : MeasurableSet U) (hsub : U⊆S) (hμ : μ U≠0) (hfin : μ U≠⊤)
+    (hi : ∀ n, IntegrableOn (T n) S μ) (hn : ∀ n x, x∈S → 0≤T n x)
+    (A R : ℝ) (hA : 0<A) (hR : 1<R) (h : ∀ x∈U, ∀ n, A*R^n≤T n x) :
+    ∃ B : ℝ, 0<B ∧ ∀ n, B*R^n≤∫ x in S, T n x ∂μ := by
+  have hpos : 0<(μ U).toReal := ENNReal.toReal_pos hμ hfin
+  refine ⟨A*(μ U).toReal,mul_pos hA hpos,fun n => ?_⟩
+  have hc : IntegrableOn (fun _ : X => A*R^n) U μ := integrableOn_const hfin (by simp)
+  have hci : IntegrableOn (U.indicator (fun _ : X => A*R^n)) S μ := by
+    unfold IntegrableOn
+    rw [integrable_indicator_iff hU,Measure.restrict_restrict hU,Set.inter_eq_left.mpr hsub]
+    exact hc
+  have hb := setIntegral_mono_on hci (hi n) hS (fun x hx => by
+    by_cases hxu : x∈U
+    · simpa [Set.indicator_of_mem hxu] using h x hxu n
+    · simpa [Set.indicator_of_notMem hxu] using hn n x hx)
+  have he : (∫ x in S, U.indicator (fun _ : X => A*R^n) x ∂μ)=(A*R^n)*(μ U).toReal := by
+    rw [setIntegral_indicator hU,Set.inter_eq_right.mpr hsub]
+    simp [setIntegral_const,smul_eq_mul,Measure.real,mul_comm]
+  rw [he] at hb
+  convert hb using 1 <;> ring
+
+theorem qar_a8_integrated_exponential_growth {X : Type*} [MeasurableSpace X]
+    (μ : Measure X) (T : ℕ → X → ℝ) (hT : ∀ n, Measurable (T n))
+    (S : Set X) (hS : MeasurableSet S) (hμ : μ S≠0) (hfin : μ S≠⊤)
+    (hi : ∀ n, IntegrableOn (T n) S μ) (hn : ∀ n x, x∈S → 0≤T n x)
+    (h : ∀ x∈S, ∃ A R : ℝ, 0<A ∧ 1<R ∧ ∀ n, A*R^n≤T n x) :
+    ∃ B R : ℝ, 0<B ∧ 1<R ∧ ∀ n, B*R^n≤∫ x in S, T n x ∂μ := by
+  obtain ⟨k,U,hU,hsub,hne,hb⟩ := qar_a8_positive_growth_subset μ T hT S hS hμ h
+  have hUfin : μ U≠⊤ := ne_of_lt (lt_of_le_of_lt (measure_mono hsub) (lt_top_iff_ne_top.mpr hfin))
+  obtain ⟨B,hB,hg⟩ := qar_a8_integrated_growth_on_subset μ T S U hS hU hsub hne hUfin hi hn
+    (qarA8Amplitude k) (qarA8Rate k) (qar_a8_amplitude_positive k) (qar_a8_rate_gt_one k) hb
+  exact ⟨B,qarA8Rate k,hB,qar_a8_rate_gt_one k,hg⟩
+
+theorem qar_a8_lower_bounded_remainder (F G : ℕ → ℝ) (A R K : ℝ)
+    (hA : 0<A) (hR : 1<R) (hF : ∀ n, A*R^n≤F n) (hG : ∀ n, -K≤G n) :
+    ∀ B : ℝ, ∃ n, B<F n+G n := by
+  intro B
+  obtain ⟨n,hn⟩ := qar_a8_exponential_lower_unbounded A R hA hR F hF (B+K)
+  exact ⟨n,by linarith [hG n]⟩
+
+theorem qar_a8_no_bounded_total_with_remainder (F G : ℕ → ℝ) (A R K : ℝ)
+    (hA : 0<A) (hR : 1<R) (hF : ∀ n, A*R^n≤F n) (hG : ∀ n, -K≤G n) :
+    ¬ ∃ B : ℝ, ∀ n, F n+G n≤B := by
+  rintro ⟨B,hB⟩
+  obtain ⟨n,hn⟩ := qar_a8_lower_bounded_remainder F G A R K hA hR hF hG B
+  exact (not_lt_of_ge (hB n)) hn
+
+theorem qar_a8_no_periodic_sample_balance (F G P : ℕ → ℝ) (A R K : ℝ)
+    (hA : 0<A) (hR : 1<R) (hF : ∀ n, A*R^n≤F n) (hG : ∀ n, -K≤G n)
+    (hP : ∀ n, P n=P 0) : ¬ ∀ n, F n+G n=P n := by
+  intro h
+  apply qar_a8_no_bounded_total_with_remainder F G A R K hA hR hF hG
+  exact ⟨P 0,fun n => le_of_eq ((h n).trans (hP n))⟩
+
+end IntegratedGrowthA8
+
+/-! A8. The local arithmetic obstruction no longer needs theta functions.
+A local stationary germ at a shared pole is the explicit hypothesis. This
+is not an assertion that every real SAP potential has such a continuation. -/
+section PoleArithmeticA8
+open Set Filter
+open scoped Topology
+set_option maxHeartbeats 4000000
+
+def qarA8LocalStationary (V : ℝ → ℂ) (U : Set ℝ) : Prop :=
+  ∃ n : ℕ, 0<n ∧ ∃ c : ℕ → ℂ, ∀ t∈U, ajValue V (ajStationary n c) t=0
+
+noncomputable def qarA8PoleProfile (H : ℝ → ℂ) (m : ℕ) : ℝ → ℂ := fun t => H t/(t:ℂ)^m
+
+theorem qar_a8_local_pole_quantization (H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H)
+    (h0 : H 0≠0) (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hs : qarA8LocalStationary (qarA8PoleProfile H m) U) :
+    m=2 ∧ ∃ k : ℕ, 0<k ∧ H 0=(k:ℂ)*((k:ℂ)+1) := by
+  obtain ⟨n,hn,c,hc⟩ := hs
+  obtain ⟨he,k,hk,_,hval⟩ := qar_a7_finite_pole_quantization _ H m hm hH h0 U hU hU0 hnear (fun _ _ => rfl) n hn c hc
+  exact ⟨he,k,hk,hval⟩
+
+theorem qar_a8_local_double_quantized (H : ℝ → ℂ) (hH : atSmooth H) (U : Set ℝ)
+    (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
+    (hs : qarA8LocalStationary (qarA8PoleProfile H 2) U) : ∃ k : ℕ, H 0=(k:ℂ)*((k:ℂ)+1) := by
+  by_cases h0 : H 0=0
+  · exact ⟨0,by simpa using h0⟩
+  · obtain ⟨_,k,_,hk⟩ := qar_a8_local_pole_quantization H 2 (by omega) hH h0 U hU hU0 hnear hs
+    exact ⟨k,hk⟩
+
+theorem qar_a8_triangular_integral (k : ℕ) : Integral ((k:ℝ)*((k:ℝ)+1)) := by
+  refine ⟨(k:ℤ)*((k:ℤ)+1),?_⟩
+  push_cast
+  ring
+
+theorem qar_a8_local_coefficient_integral (H : ℝ → ℂ) (hH : atSmooth H) (U : Set ℝ)
+    (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
+    (hs : qarA8LocalStationary (qarA8PoleProfile H 2) U) : Integral (H 0).re := by
+  obtain ⟨k,hk⟩ := qar_a8_local_double_quantized H hH U hU hU0 hnear hs
+  have he : (H 0).re=(k:ℝ)*((k:ℝ)+1) := by
+    simpa [Complex.mul_re,Complex.add_re,Complex.add_im] using congrArg Complex.re hk
+  rw [he]
+  exact qar_a8_triangular_integral k
+
+theorem qar_a8_local_affine_integral (F G : ℝ → ℂ) (hF : atSmooth F) (hG : atSmooth G)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
+    (x : ℝ) (hs : qarA8LocalStationary (qarA8PoleProfile (fun t => F t+(x:ℂ)*G t) 2) U) :
+    Integral ((F 0).re+x*(G 0).re) := by
+  have h := qar_a8_local_coefficient_integral (fun t => F t+(x:ℂ)*G t)
+    (hF.add (contDiff_const.mul hG)) U hU hU0 hnear hs
+  simpa [Complex.add_re,Complex.mul_re] using h
+
+theorem qar_a8_local_affine_grid (F G : ℝ → ℂ) (hF : atSmooth F) (hG : atSmooth G)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
+    (hG0 : (G 0).re≠0) (x0 x : ℝ)
+    (hs0 : qarA8LocalStationary (qarA8PoleProfile (fun t => F t+(x0:ℂ)*G t) 2) U)
+    (hs : qarA8LocalStationary (qarA8PoleProfile (fun t => F t+(x:ℂ)*G t) 2) U) :
+    ∃ j : ℤ, x=x0+(j:ℝ)/(G 0).re :=
+  affine_integral_grid hG0 (qar_a8_local_affine_integral F G hF hG U hU hU0 hnear x hs)
+    (qar_a8_local_affine_integral F G hF hG U hU hU0 hnear x0 hs0)
+
+theorem qar_a8_local_affine_separation (F G : ℝ → ℂ) (hF : atSmooth F) (hG : atSmooth G)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
+    (hG0 : (G 0).re≠0) (x y : ℝ) (hxy : x≠y)
+    (hsx : qarA8LocalStationary (qarA8PoleProfile (fun t => F t+(x:ℂ)*G t) 2) U)
+    (hsy : qarA8LocalStationary (qarA8PoleProfile (fun t => F t+(y:ℂ)*G t) 2) U) :
+    1/|(G 0).re|≤|x-y| :=
+  affine_integral_separation hG0 hxy (qar_a8_local_affine_integral F G hF hG U hU hU0 hnear x hsx)
+    (qar_a8_local_affine_integral F G hF hG U hU hU0 hnear y hsy)
+
+theorem qar_a8_local_affine_three (F G : ℝ → ℂ) (hF : atSmooth F) (hG : atSmooth G)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
+    (x0 x1 x2 : ℝ) (hne : x1≠x0) (hr : NoIntRatio ((x2-x0)/(x1-x0)))
+    (h0 : qarA8LocalStationary (qarA8PoleProfile (fun t => F t+(x0:ℂ)*G t) 2) U)
+    (h1 : qarA8LocalStationary (qarA8PoleProfile (fun t => F t+(x1:ℂ)*G t) 2) U)
+    (h2 : qarA8LocalStationary (qarA8PoleProfile (fun t => F t+(x2:ℂ)*G t) 2) U) : (G 0).re=0 := by
+  have hi0 := qar_a8_local_affine_integral F G hF hG U hU hU0 hnear x0 h0
+  have hi1 := qar_a8_local_affine_integral F G hF hG U hU hU0 hnear x1 h1
+  have hi2 := qar_a8_local_affine_integral F G hF hG U hU hU0 hnear x2 h2
+  have hD : Integral ((x1-x0)*(G 0).re) := affine_integral_difference hi1 hi0
+  have hD2 : Integral ((x2-x0)*(G 0).re) := affine_integral_difference hi2 hi0
+  have he : ((x2-x0)/(x1-x0))*((x1-x0)*(G 0).re)=(x2-x0)*(G 0).re := by
+    field_simp [sub_ne_zero.mpr hne] <;> ring
+  have hD3 : Integral (((x2-x0)/(x1-x0))*((x1-x0)*(G 0).re)) := by rw [he]; exact hD2
+  have hz := integral_irrational_product_zero hr hD hD3
+  exact (mul_eq_zero.mp hz).resolve_left (sub_ne_zero.mpr hne)
+
+/-- At a shared nonzero pole of two positively scaled stationary profiles,
+the ratio of the scaling constants is a ratio of triangular integers. -/
+theorem qar_a8_two_scale_pole_ratio (H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H) (h0 : H 0≠0)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
+    (p q : ℝ) (hp : 0<p) (hq : 0<q)
+    (hs : qarA8LocalStationary (qarA8PoleProfile (fun t => (p:ℂ)*H t) m) U)
+    (ht : qarA8LocalStationary (qarA8PoleProfile (fun t => (q:ℂ)*H t) m) U) :
+    m=2 ∧ ∃ j k : ℕ, 0<j ∧ 0<k ∧ q/p=((k:ℝ)*((k:ℝ)+1))/((j:ℝ)*((j:ℝ)+1)) := by
+  have hp0 : (p:ℂ)≠0 := by exact_mod_cast hp.ne'
+  have hq0 : (q:ℂ)≠0 := by exact_mod_cast hq.ne'
+  obtain ⟨he,j,hj,hjv⟩ := qar_a8_local_pole_quantization (fun t => (p:ℂ)*H t) m hm
+    (contDiff_const.mul hH) (mul_ne_zero hp0 h0) U hU hU0 hnear hs
+  obtain ⟨_,k,hk,hkv⟩ := qar_a8_local_pole_quantization (fun t => (q:ℂ)*H t) m hm
+    (contDiff_const.mul hH) (mul_ne_zero hq0 h0) U hU hU0 hnear ht
+  have hj' : p*(H 0).re=(j:ℝ)*((j:ℝ)+1) := by
+    simpa [Complex.mul_re,Complex.add_re,Complex.add_im] using congrArg Complex.re hjv
+  have hk' : q*(H 0).re=(k:ℝ)*((k:ℝ)+1) := by
+    simpa [Complex.mul_re,Complex.add_re,Complex.add_im] using congrArg Complex.re hkv
+  have hjr : (0:ℝ)<(j:ℝ) := by exact_mod_cast hj
+  have hj0 : (j:ℝ)*((j:ℝ)+1)≠0 := by positivity
+  refine ⟨he,j,k,hj,hk,?_⟩
+  apply (div_eq_div_iff hp.ne' hj0).mpr
+  rw [← hj',← hk']
+  ring
+
+theorem qar_a8_triangular_ratio_not_irrational (j k : ℕ) (hj : 0<j) :
+    ¬ NoIntRatio (((k:ℝ)*((k:ℝ)+1))/((j:ℝ)*((j:ℝ)+1))) := by
+  intro h
+  have hj' : (0:ℤ)<(j:ℤ) := by exact_mod_cast hj
+  let B : ℤ := (j:ℤ)*((j:ℤ)+1)
+  let A : ℤ := (k:ℤ)*((k:ℤ)+1)
+  have hb : B≠0 := by dsimp [B]; positivity
+  apply h A B hb
+  dsimp [A,B]
+  push_cast
+  have hjr : (0:ℝ)<(j:ℝ) := by exact_mod_cast hj
+  have hne : (j:ℝ)*((j:ℝ)+1)≠0 := by positivity
+  exact div_mul_cancel₀ _ hne
+
+theorem qar_a8_two_scale_irrational_no_shared_pole (H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H) (h0 : H 0≠0)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
+    (p q : ℝ) (hp : 0<p) (hq : 0<q) (hr : NoIntRatio (q/p))
+    (hs : qarA8LocalStationary (qarA8PoleProfile (fun t => (p:ℂ)*H t) m) U)
+    (ht : qarA8LocalStationary (qarA8PoleProfile (fun t => (q:ℂ)*H t) m) U) : False := by
+  obtain ⟨_,j,k,hj,_,he⟩ := qar_a8_two_scale_pole_ratio H m hm hH h0 U hU hU0 hnear p q hp hq hs ht
+  rw [he] at hr
+  exact qar_a8_triangular_ratio_not_irrational j k hj hr
+
+end PoleArithmeticA8
+
+/-! A8. The trace growth is converted to the actual quadratic expression
+of the massless minimally coupled mode energy in conformal variables.
+No renormalized stress tensor is identified with this positive band term. -/
+section ModeEnergyA8
+open Set Filter MeasureTheory
+open scoped Topology MeasureTheory ENNReal
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA8EnergyNumerator (b E : ℝ) (C : ℝ × ℝ × ℝ) : ℝ :=
+  qarA8Quad C (-b) 1+E*C.1
+
+noncomputable def qarA8ModeEnergy (a b E : ℝ) (C : ℝ × ℝ × ℝ) : ℝ :=
+  qarA8EnergyNumerator b E C/(2*a^4)
+
+noncomputable def qarA8EnergyFactor (b E : ℝ) : ℝ := 2+(1+2*b^2)/E
+
+theorem qar_a8_energy_numerator_formula (b E : ℝ) (C : ℝ × ℝ × ℝ) :
+    qarA8EnergyNumerator b E C=C.2.2-2*b*C.2.1+(b^2+E)*C.1 := by
+  unfold qarA8EnergyNumerator qarA8Quad SAP.quad
+  ring
+
+theorem qar_a8_energy_numerator_nonnegative (b E : ℝ) (C : ℝ × ℝ × ℝ)
+    (hC : qarA8Positive C) (hE : 0≤E) : 0≤qarA8EnergyNumerator b E C := by
+  unfold qarA8EnergyNumerator
+  exact add_nonneg (qar_a8_quad_nonnegative C hC _ _) (mul_nonneg hE hC.1.le)
+
+theorem qar_a8_energy_numerator_positive (b E : ℝ) (C : ℝ × ℝ × ℝ)
+    (hC : qarA8Positive C) (hE : 0<E) : 0<qarA8EnergyNumerator b E C := by
+  unfold qarA8EnergyNumerator
+  exact add_pos_of_nonneg_of_pos (qar_a8_quad_nonnegative C hC _ _) (mul_pos hE hC.1)
+
+theorem qar_a8_energy_factor_positive (b E : ℝ) (hE : 0<E) : 0<qarA8EnergyFactor b E := by
+  unfold qarA8EnergyFactor
+  positivity
+
+theorem qar_a8_energy_trace_control (b E : ℝ) (C : ℝ × ℝ × ℝ)
+    (hC : qarA8Positive C) (hE : 0<E) :
+    qarA8Trace C≤qarA8EnergyFactor b E*qarA8EnergyNumerator b E C := by
+  let J := qarA8Quad C (-b) 1
+  let N := qarA8EnergyNumerator b E C
+  have hJ : 0≤J := qar_a8_quad_nonnegative C hC _ _
+  have hN : N=J+E*C.1 := rfl
+  have hU : 0≤C.1 := hC.1.le
+  have hJU : J≤N := by linarith [mul_nonneg hE.le hU]
+  have hUC : C.1≤N/E := (le_div_iff₀ hE).mpr (by linarith)
+  have hW : C.2.2≤2*J+2*b^2*C.1 := by
+    have hh := qar_a8_quad_nonnegative C hC (-2*b) 1
+    unfold J
+    unfold qarA8Quad SAP.quad at hh ⊢
+    linarith
+  have hb : 0≤1+2*b^2 := by positivity
+  have hM := mul_le_mul_of_nonneg_left hUC hb
+  change C.1+C.2.2≤(2+(1+2*b^2)/E)*N
+  have hrel : (1+2*b^2)*(N/E)=(1+2*b^2)/E*N := by ring
+  rw [hrel] at hM
+  linarith
+
+theorem qar_a8_mode_energy_nonnegative (a b E : ℝ) (C : ℝ × ℝ × ℝ)
+    (hC : qarA8Positive C) (hE : 0≤E) : 0≤qarA8ModeEnergy a b E C :=
+  div_nonneg (qar_a8_energy_numerator_nonnegative b E C hC hE) (by positivity)
+
+theorem qar_a8_mode_energy_trace_control (a b E : ℝ) (C : ℝ × ℝ × ℝ)
+    (ha : 0<a) (hC : qarA8Positive C) (hE : 0<E) :
+    qarA8Trace C≤(2*a^4*qarA8EnergyFactor b E)*qarA8ModeEnergy a b E C := by
+  have he : (2*a^4*qarA8EnergyFactor b E)*qarA8ModeEnergy a b E C=
+      qarA8EnergyFactor b E*qarA8EnergyNumerator b E C := by
+    unfold qarA8ModeEnergy
+    field_simp [ha.ne'] <;> ring
+  rw [he]
+  exact qar_a8_energy_trace_control b E C hC hE
+
+theorem qar_a8_hyperbolic_mode_energy_growth (A B C D a b E : ℝ) (S : ℝ × ℝ × ℝ)
+    (hd : A*D-B*C=1) (hg : 4<(A+D)^2) (ha : 0<a) (hE : 0<E) (hS : qarA8Positive S) :
+    ∃ K R : ℝ, 0<K ∧ 1<R ∧ ∀ n, K*R^n≤qarA8ModeEnergy a b E (qarA8Orbit A B C D S n) := by
+  obtain ⟨K,R,hK,hR,h⟩ := qar_a8_hyperbolic_trace_growth A B C D S hd hg hS
+  let Z := 2*a^4*qarA8EnergyFactor b E
+  have hZ : 0<Z := mul_pos (by positivity) (qar_a8_energy_factor_positive b E hE)
+  refine ⟨K/Z,R,div_pos hK hZ,hR,fun n => ?_⟩
+  have hh := (h n).trans (qar_a8_mode_energy_trace_control a b E _ ha
+    (qar_a8_orbit_positive A B C D S hd hS n) hE)
+  have he : (K*R^n)/Z≤qarA8ModeEnergy a b E (qarA8Orbit A B C D S n) :=
+    (div_le_iff₀ hZ).mpr (by simpa only [mul_comm] using hh)
+  convert he using 1 <;> ring
+
+theorem qar_a8_weighted_mode_growth (A B C D a b E w : ℝ) (S : ℝ × ℝ × ℝ)
+    (hd : A*D-B*C=1) (hg : 4<(A+D)^2) (ha : 0<a) (hE : 0<E) (hw : 0<w)
+    (hS : qarA8Positive S) : ∃ K R : ℝ, 0<K ∧ 1<R ∧
+      ∀ n, K*R^n≤w*qarA8ModeEnergy a b E (qarA8Orbit A B C D S n) := by
+  obtain ⟨K,R,hK,hR,h⟩ := qar_a8_hyperbolic_mode_energy_growth A B C D a b E S hd hg ha hE hS
+  refine ⟨w*K,R,mul_pos hw hK,hR,fun n => ?_⟩
+  rw [mul_assoc]
+  exact mul_le_mul_of_nonneg_left (h n) hw.le
+
+noncomputable def qarA8BandEnergy (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a b : ℝ) (w : ℝ → ℝ) (C : ℝ → ℝ × ℝ × ℝ)
+    (n : ℕ) (E : ℝ) : ℝ :=
+  let F := SAP.hillEnergyFrame q L hL hq hp E
+  w E*qarA8ModeEnergy a b E (qarA8Orbit (F.y L) (F.z L) (F.p L) (F.r L) (C E) n)
+
+theorem qar_a8_band_energy_growth (q : ℝ → ℝ) (L : ℝ) (hL : 0<L) (hq : Continuous q)
+    (hp : Function.Periodic q L) (a b : ℝ) (ha : 0<a) (w : ℝ → ℝ) (C : ℝ → ℝ × ℝ × ℝ)
+    (l r : ℝ) (hl : 0<l) (hlr : l<r)
+    (hg : ∀ E∈Set.Ioo l r, 4<(SAP.hillEnergyTrace q L hL hq hp E)^2)
+    (hw : ∀ E∈Set.Ioo l r, 0<w E) (hC : ∀ E∈Set.Ioo l r, qarA8Positive (C E))
+    (μ : Measure ℝ) (hμ : μ (Set.Ioo l r)≠0) (hfin : μ (Set.Ioo l r)≠⊤)
+    (hm : ∀ n, Measurable (qarA8BandEnergy q L hL hq hp a b w C n))
+    (hi : ∀ n, IntegrableOn (qarA8BandEnergy q L hL hq hp a b w C n) (Set.Ioo l r) μ) :
+    ∃ K R : ℝ, 0<K ∧ 1<R ∧ ∀ n, K*R^n≤∫ E in Set.Ioo l r, qarA8BandEnergy q L hL hq hp a b w C n E ∂μ := by
+  apply qar_a8_integrated_exponential_growth μ _ hm _ measurableSet_Ioo hμ hfin hi
+  · intro n E hE
+    let F := SAP.hillEnergyFrame q L hL hq hp E
+    exact mul_nonneg (hw E hE).le (qar_a8_mode_energy_nonnegative a b E _
+      (qar_a8_orbit_positive _ _ _ _ (C E) (SAP.hill_frame_det F L) (hC E hE) n) (hl.trans hE.1).le)
+  · intro E hE
+    let F := SAP.hillEnergyFrame q L hL hq hp E
+    exact qar_a8_weighted_mode_growth _ _ _ _ a b E (w E) (C E)
+      (SAP.hill_frame_det F L) (hg E hE) ha (hl.trans hE.1) (hw E hE) (hC E hE)
+
+theorem qar_a8_minimal_band_energy_growth (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (hn : ∃ t, a t≠a 0) (w : ℝ → ℝ) (C : ℝ → ℝ × ℝ × ℝ)
+    (hw : ∀ E, 0<E → 0<w E) (hC : ∀ E, 0<E → qarA8Positive (C E))
+    (hm : ∀ n, Measurable (qarA8BandEnergy _ L hL hq hpq (a 0) (da 0/a 0) w C n))
+    (hi : ∀ n l r, 0<l → l<r → IntegrableOn
+      (qarA8BandEnergy _ L hL hq hpq (a 0) (da 0/a 0) w C n) (Set.Ioo l r) volume) :
+    ∃ l r K R : ℝ, 0<l ∧ l<r ∧ 0<K ∧ 1<R ∧ ∀ n,
+      K*R^n≤∫ E in Set.Ioo l r, qarA8BandEnergy _ L hL hq hpq (a 0) (da 0/a 0) w C n E := by
+  obtain ⟨l,r,hl,hlr,hg⟩ := qar_a8_minimal_instability_band a da dda L hL ha hp hd hdd hq hpq hn
+  have hμ : (volume : Measure ℝ) (Set.Ioo l r)≠0 :=
+    SAP.spectral_volume_open_nonzero _ isOpen_Ioo ⟨(l+r)/2,by constructor <;> linarith⟩
+  have hfin : (volume : Measure ℝ) (Set.Ioo l r)≠⊤ := ne_of_lt (lt_of_le_of_lt
+    (measure_mono (Set.Ioo_subset_Icc_self : Set.Ioo l r⊆Set.Icc l r)) (isCompact_Icc.measure_lt_top (μ:=volume)))
+  obtain ⟨K,R,hK,hR,h⟩ := qar_a8_band_energy_growth _ L hL hq hpq (a 0) (da 0/a 0) (ha 0) w C l r hl hlr hg
+    (fun E hE => hw E (hl.trans hE.1)) (fun E hE => hC E (hl.trans hE.1)) volume hμ hfin hm
+    (fun n => hi n l r hl hlr)
+  exact ⟨l,r,K,R,hl,hlr,hK,hR,h⟩
+
+end ModeEnergyA8
+
+/-! A8. Almost everywhere cyclic boundedness also suffices. A nonempty
+open hyperbolic energy interval cannot be ignored by a.e. boundedness. -/
+section AECyclicA8
+open Set Filter MeasureTheory
+open scoped Topology MeasureTheory
+set_option maxHeartbeats 4000000
+
+def qarA8AECyclicStable (q : ℝ → ℝ) : Prop :=
+  ∃ (L : ℝ) (hL : 0<L) (hq : Continuous q) (hp : Function.Periodic q L),
+    ∀ᵐ E ∂(volume : Measure ℝ), 0<E → let F := SAP.hillEnergyFrame q L hL hq hp E
+      qarA8Bounded (F.y L) (F.z L) (F.p L) (F.r L)
+
+theorem qar_a8_ae_trace_nonhyperbolic (D : ℝ → ℝ) (hD : Continuous D)
+    (h : ∀ᵐ E ∂(volume : Measure ℝ), 0<E → (D E)^2≤4) : ∀ E, 0<E → (D E)^2≤4 := by
+  intro E hE
+  by_contra! hg
+  let U : Set ℝ := Set.Ioi 0∩{x | 4<(D x)^2}
+  have hU : IsOpen U := isOpen_Ioi.inter (isOpen_lt continuous_const (hD.pow 2))
+  have hne : U.Nonempty := ⟨E,hE,hg⟩
+  have hsub : U⊆{x | ¬(0<x → (D x)^2≤4)} := by
+    intro x hx hh
+    exact (not_lt_of_ge (hh hx.1)) hx.2
+  have hz := MeasureTheory.ae_iff.mp h
+  have hzero : (volume : Measure ℝ) U=0 := le_antisymm ((measure_mono hsub).trans_eq hz) bot_le
+  exact (SAP.spectral_volume_open_nonzero U hU hne) hzero
+
+theorem qar_a8_ae_cyclic_stable_iff (q : ℝ → ℝ) : qarA8AECyclicStable q↔qarA6AnyPeriod q := by
+  constructor
+  · rintro ⟨L,hL,hq,hp,h⟩
+    refine ⟨L,hL,hq,hp,(SAP.hill_sap_canonical_iff hL hq hp).mpr ?_⟩
+    apply qar_a8_positive_trace_halfline q L hL hq hp
+    apply qar_a8_ae_trace_nonhyperbolic _ (SAP.hill_energy_trace_continuous hL hq hp)
+    filter_upwards [h] with E hE
+    intro hpos
+    let F := SAP.hillEnergyFrame q L hL hq hp E
+    exact qar_a8_bounded_trace_band _ _ _ _ (SAP.hill_frame_det F L) (hE hpos)
+  · intro h
+    obtain ⟨L,hL,hq,hp,hb⟩ := (qar_a8_cyclic_stable_iff q).mpr h
+    exact ⟨L,hL,hq,hp,Filter.Eventually.of_forall hb⟩
+
+theorem qar_a8_ae_cyclic_covariance_equiv (q : ℝ → ℝ) : qarA8AECyclicStable q↔qarA6AECovariance q :=
+  (qar_a8_ae_cyclic_stable_iff q).trans (qar_a6_ae_covariance_iff q).symm
+
+theorem qar_a8_ae_cyclic_affine_rigidity (f g : ℝ → ℝ) (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, qarA8AECyclicStable (fun t => f t+x*g t)) : ∀ t, g t=g 0 :=
+  qar_a6_any_uncountable_rigidity f g S hS (fun x hx => (qar_a8_ae_cyclic_stable_iff _).mp (h x hx))
+
+theorem qar_a8_ae_cyclic_polynomial_rigidity (a : ℕ → ℝ → ℝ) (d : ℕ) (S : Set ℝ)
+    (hS : ¬ S.Countable) (h : ∀ x∈S, qarA8AECyclicStable (qarA6RealProfile a d x)) :
+    ∀ k, 0<k → k≤d → ∀ t, a k t=a k 0 :=
+  qar_a6_real_poly_actual_rigidity a d S hS (fun x hx => (qar_a8_ae_cyclic_stable_iff _).mp (h x hx))
+
+theorem qar_a8_ae_cyclic_minimal_rigidity (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t, HasDerivAt a (da t) t) (hdd : ∀ t, HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (h : ∀ᵐ E ∂(volume : Measure ℝ), 0<E → let F := SAP.hillEnergyFrame _ L hL hq hpq E
+      qarA8Bounded (F.y L) (F.z L) (F.p L) (F.r L)) : ∀ t, a t=a 0 := by
+  apply qar_a8_minimal_gapless_rigidity a da dda L hL ha hp hd hdd hq hpq
+  apply qar_a8_positive_trace_halfline _ L hL hq hpq
+  apply qar_a8_ae_trace_nonhyperbolic _ (SAP.hill_energy_trace_continuous hL hq hpq)
+  filter_upwards [h] with E hE
+  intro hpos
+  let F := SAP.hillEnergyFrame _ L hL hq hpq E
+  exact qar_a8_bounded_trace_band _ _ _ _ (SAP.hill_frame_det F L) (hE hpos)
+
+end AECyclicA8
+
 end QAR
