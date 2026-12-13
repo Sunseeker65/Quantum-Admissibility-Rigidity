@@ -59,15 +59,16 @@ def prepare():
 
 def audit(path, targets, permitted):
     counts=collections.Counter(); forbidden={}; unexpected=[]
-    for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
-        match=re.search(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", line)
-        if not match: continue
+    content=path.read_text(encoding='utf-8', errors='replace')
+    # Lean may wrap a long axiom report across several physical lines.
+    # Parse complete reports, retaining every axiom and all audit checks.
+    for match in re.finditer(r"'([^'\n]+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", content):
         name, raw=match.groups(); counts[name]+=1
         bad=set(a.strip() for a in (raw or '').split(',') if a.strip())-set(permitted)
         if bad: forbidden[name]=sorted(bad)
         if name not in targets: unexpected.append(name)
     missing=sorted(set(targets)-set(counts)); duplicate=sorted(k for k,v in counts.items() if v!=1)
-    diagnostics=[l for l in path.read_text(encoding='utf-8', errors='replace').splitlines() if re.search(r'\b(?:error|warning):',l,re.I)]
+    diagnostics=[l for l in content.splitlines() if re.search(r'\b(?:error|warning):',l,re.I)]
     return {'expected':len(targets),'accepted':sum(counts[t]==1 and t not in forbidden for t in targets),'missing':missing,'duplicate':duplicate,'unexpected':unexpected,'forbidden_axioms':forbidden,'diagnostics':diagnostics,'green':not any([missing,duplicate,unexpected,forbidden,diagnostics])}
 
 def run_log(cmd, filename):
