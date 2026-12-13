@@ -1489,7 +1489,7 @@ theorem qar_quadratic_first_deriv (a b c z : ℂ) :
     deriv (fun w : ℂ => a*w^2+b*w+c) z=2*a*z+b := by
   have h := ((((hasDerivAt_id z).pow 2).const_mul a).add
       ((hasDerivAt_id z).const_mul b)).add_const c
-  convert h.deriv using 1; simp <;> ring
+  convert h.deriv using 1 <;> simp <;> ring
 
 theorem qar_quadratic_second_deriv (a b c z : ℂ) :
     deriv (deriv (fun w : ℂ => a*w^2+b*w+c)) z=2*a := by
@@ -6799,8 +6799,8 @@ theorem qar_a7_lenard_regularized (V H : ℝ → ℂ) (hH : atSmooth H)
   have hF := qar_a7_flow_scaled V H t hj
   have h0 : H t=(t:ℂ)^2*V t := by simpa [qarA7RegJet,agActual] using hj 0
   have h1 : qarA7RegJet 2 H 1 t=(t:ℂ)^3*agActual V 1 t := by simpa using hj 1
-  have hp1 : (t:ℂ)^2*(t:ℂ)^(2*n+1)=(t:ℂ)^(2*n+3) := by rw [← pow_add]
-  have hp2 : (t:ℂ)^3*(t:ℂ)^(2*n+0)=(t:ℂ)^(2*n+3) := by rw [← pow_add]
+  have hp1 : (t:ℂ)^2*(t:ℂ)^(2*n+1)=(t:ℂ)^(2*n+3) := by rw [← pow_add] <;> congr 1 <;> omega
+  have hp2 : (t:ℂ)^3*(t:ℂ)^(2*n+0)=(t:ℂ)^(2*n+3) := by rw [← pow_add] <;> congr 1 <;> omega
   have hm1 : 4*((t:ℂ)^2*V t)*((t:ℂ)^(2*n+1)*aoF V 1 n t)=
       (t:ℂ)^(2*n+3)*(4*V t*aoF V 1 n t) := by rw [← hp1]; ring
   have hm2 : 2*((t:ℂ)^3*agActual V 1 t)*((t:ℂ)^(2*n+0)*aoF V 0 n t)=
@@ -7228,6 +7228,7 @@ noncomputable def avDecay {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
 theorem av_decay_eq_rpow {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     avDecay n x=(1+‖x‖)^(-(n:ℝ)) := by
   rw [Real.rpow_neg (by positivity : 0≤1+‖x‖),Real.rpow_natCast]
+  all_goals rfl
 
 theorem av_decay_positive {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     0<avDecay n x := by unfold avDecay; positivity
@@ -7268,6 +7269,7 @@ theorem av_shell_weight_measurable (m : ℝ) : Measurable (avShellWeight m) := b
 theorem av_massless_weight_eq (p : avSpatial) :
     avShellWeight 0 p=(4*Real.pi)⁻¹*‖p‖⁻¹ := by
   rw [avShellWeight,av_massless_energy,one_div,mul_inv_rev]
+  all_goals ring
 
 theorem av_massive_weight_bound (m : ℝ) (hm : m≠0) (p : avSpatial) :
     avShellWeight m p≤(4*Real.pi*|m|)⁻¹ := by
@@ -8721,6 +8723,7 @@ theorem ax83_unit_ball_real : (volume : Measure avSpatial).real (Metric.ball 0 1
 theorem ax83_sphere_area : (volume : Measure avSpatial).toSphere.real Set.univ = 4*Real.pi := by
   rw [Measure.toSphere_real_apply_univ, ax83_dim, ax83_unit_ball_real]
   norm_num [nsmul_eq_mul]
+  all_goals ring
 
 theorem ax83_radial_integrable (f : ℝ → ℂ) :
     Integrable (fun p : avSpatial => f ‖p‖) ↔
@@ -9316,6 +9319,7 @@ theorem ax85b_angular_scalar_zero_space (r : ℝ) :
       (1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency r ‖(0:avSpatial)‖*(u:ℂ)) := by
   rw [ax85b_angular_zero_space]
   simp [angularFrequency]
+  all_goals norm_num
 
 theorem ax85b_radius_density (F : ℝ → ℂ) :
     (∫ r : PositiveRadius, F (r:ℝ) ∂radiusMeasure) =
@@ -9835,6 +9839,7 @@ theorem ax86_axial_section_integral (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
         norm_num
   rw [← intervalIntegral.integral_add_adjacent_intervals (H.intervalIntegrable 0 c) (H.intervalIntegrable c 1),ha,hb]
   field_simp [hc.ne']
+  all_goals ring
 
 -- The cap area is computed rather than introduced as a hypothesis.
 
@@ -9997,6 +10002,7 @@ theorem ax86_scalar_angular_marginal : ScalarAngularMarginal := by
   have hpi : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_pos.ne'
   have hcoef : (4*(Real.pi:ℂ))⁻¹ * (2*(Real.pi:ℂ)) = (1:ℂ)/2 := by
     field_simp [hpi]
+    all_goals ring
   rw [← mul_assoc,hcoef]
 
 -- All of the previously conditional physical endpoints now use the
@@ -12199,6 +12205,7 @@ theorem ax94_denominator_smooth_multiplier (K : avPairSpace → ℂ) (hK : Funct
     rw [SchwartzMap.smulLeftCLM_apply_apply hDK,ax87_denominator_test_eval]
     change _=pairDenominator x*(SchwartzMap.smulLeftCLM ℂ K f) x
     rw [SchwartzMap.smulLeftCLM_apply_apply hK]
+    all_goals ring
   rw [hEq,ax87_denominator_distribution]
   apply integral_congr_ae
   exact Filter.Eventually.of_forall (fun x => by
@@ -12225,6 +12232,7 @@ theorem ax94_distributional_subtraction (g : avSpaceTime → ℂ) (hg : Function
       SchwartzMap.smulLeftCLM ℂ M f x - SchwartzMap.smulLeftCLM ℂ DK f x
     rw [SchwartzMap.smulLeftCLM_apply_apply hSub,SchwartzMap.smulLeftCLM_apply_apply hM,
       SchwartzMap.smulLeftCLM_apply_apply hDK]
+    all_goals ring
   rw [he,map_sub,sub_sub_cancel]
   exact ax94_denominator_smooth_multiplier K hK f
 
@@ -13330,7 +13338,7 @@ theorem qar_a9_hom_degree (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial �
           (qar_a6_jet_mon_degree J d hd t a.2)
       have h2 : (Q^(n-a.2.length)).natDegree≤d*(n-a.2.length) := by
         rw [Polynomial.natDegree_pow]
-        exact Nat.mul_le_mul_right _ hQ
+        simpa [Nat.mul_comm] using (Nat.mul_le_mul_left (n-a.2.length) hQ)
       have h3 := Polynomial.natDegree_mul_le_of_le h1 h2
       have hl := h a List.mem_cons_self
       rw [← Nat.mul_add, Nat.add_sub_of_le hl] at h3
@@ -13356,15 +13364,18 @@ theorem qar_a9_hom_top (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ)
       have hh := qar_a6_jet_mon_top J g d hd ht t a.2
       rw [he] at hh
       rw [hh,hm a List.mem_cons_self he]
-      simp [he] <;> ring
+      simp <;> ring
     · have hl : a.2.length<n := lt_of_le_of_ne (h a List.mem_cons_self) he
       have h1 := (Polynomial.natDegree_C_mul_le a.1 (qarA6JetMon J t a.2)).trans
           (qar_a6_jet_mon_degree J d hd t a.2)
       have h2 : (Q^(n-a.2.length)).natDegree<d*(n-a.2.length) := by
         rw [Polynomial.natDegree_pow]
-        exact Nat.mul_lt_mul_of_pos_right hQ (by omega)
+        have hk : 0 < n-a.2.length := Nat.sub_pos_of_lt hl
+        simpa [Nat.mul_comm] using (Nat.mul_lt_mul_of_pos_left hQ hk)
       have hb' : (Polynomial.C a.1 * qarA6JetMon J t a.2 * Q^(n-a.2.length)).natDegree<d*n := by
-        have hh := Polynomial.natDegree_mul_le (Polynomial.C a.1 * qarA6JetMon J t a.2) (Q^(n-a.2.length))
+        have hh : (Polynomial.C a.1 * qarA6JetMon J t a.2 * Q^(n-a.2.length)).natDegree ≤
+            (Polynomial.C a.1 * qarA6JetMon J t a.2).natDegree + (Q^(n-a.2.length)).natDegree :=
+          Polynomial.natDegree_mul_le
         have hsum : d*a.2.length+d*(n-a.2.length)=d*n := by rw [← Nat.mul_add,Nat.add_sub_of_le hl.le]
         omega
       rw [Polynomial.coeff_eq_zero_of_natDegree_lt hb']
@@ -13758,7 +13769,7 @@ theorem qar_a9_relative_integral_floor {X : Type*} [MeasurableSpace X] (μ : Mea
     (hF : IntegrableOn F S μ) (hG : IntegrableOn G S μ) (h : ∀ x∈S, -G x≤F x) :
     -(∫ x in S,G x ∂μ)≤∫ x in S,F x ∂μ := by
   have hh := setIntegral_mono_on hG.neg hF hS h
-  simpa only [integral_neg] using hh
+  simpa only [MeasureTheory.integral_neg, Pi.neg_apply] using hh
 
 theorem qar_a9_reference_surplus_bound {X : Type*} [MeasurableSpace X] (μ : Measure X)
     (S : Set X) (hS : MeasurableSet S) (T : ℕ → X → ℝ) (G : X → ℝ)
@@ -13769,7 +13780,7 @@ theorem qar_a9_reference_surplus_bound {X : Type*} [MeasurableSpace X] (μ : Mea
 
 theorem qar_a9_cutoff_limit_floor (f : ℕ → ℝ) (L B : ℝ) (hf : Tendsto f atTop (𝓝 L))
     (h : ∀ n, B≤f n) : B≤L := by
-  exact le_of_tendsto hf (Filter.Eventually.of_forall h)
+  exact ge_of_tendsto hf (Filter.Eventually.of_forall h)
 
 theorem qar_a9_relative_cutoff_uniform {X : Type*} [MeasurableSpace X] (μ : Measure X)
     (S : ℕ → Set X) (T : ℕ → X → ℝ) (G : X → ℝ) (L : ℕ → ℝ) (B : ℝ)
@@ -13823,7 +13834,7 @@ theorem qar_a9_shift_numerator (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomi
   by_cases hi : i≤d
   · rw [qar_a6_real_poly_coeff _ d i hi t,Polynomial.coeff_add,qar_a6_real_poly_coeff _ d i hi t,
       Polynomial.coeff_C_mul]
-  · have hh : d<i := by omega
+  · have hh : d < i := by omega
     rw [Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (qar_a6_real_poly_degree _ d t) hh),
       Polynomial.coeff_add,Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (qar_a6_real_poly_degree a d t) hh),
       Polynomial.coeff_C_mul,Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt hQ hh)]
