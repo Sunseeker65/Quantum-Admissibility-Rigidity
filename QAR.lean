@@ -28556,7 +28556,6 @@ theorem qar_a19_errorA_derivative (M : QARModelA18) (n : ℕ) (k : ℝ) (hk : k�
   simp only [Pi.sub_apply]
   push_cast
   field_simp [hkC]
-  ring
 
 theorem qar_a19_errorB_derivative (M : QARModelA18) (n : ℕ) (k : ℝ) (hk : k≠0) (t : ℝ) :
     HasDerivAt (qarA19ErrorB M n k) ((k:ℂ)*(-(1+((k:ℂ)⁻¹)^2*(M.q t:ℂ))*qarA19ErrorA M n k t-Complex.I*qarA19ErrorB M n k t-
@@ -28743,7 +28742,7 @@ theorem qar_a19_shell_inner (x : avPairSpace) (p : avSpatial) :
     have ht : timeProjection (separation x)=qarA18LeftTime x-qarA18RightTime x := by
       unfold separation qarA18LeftTime qarA18RightTime
       simp only [ContinuousLinearMap.comp_apply,map_sub]
-    rw [ht,Real.inner_apply,av_massless_energy,real_inner_comm (qarA18SpaceDiff x) p]; ring
+    rw [ht,Real.inner_apply,av_massless_energy,real_inner_comm (qarA18SpaceDiff x) p]
   rw [he]
   field_simp [hp]
 
