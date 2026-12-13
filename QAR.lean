@@ -28343,7 +28343,6 @@ private theorem qar_a19_density_fderiv_aux {X : Type*} [NormedAddCommGroup X] [N
   apply ContinuousLinearMap.ext
   intro z
   simp [qar_a19_lift_apply,ContinuousLinearMap.comp_apply,ContinuousLinearMap.smulRight_apply,smul_eq_mul]
-  push_cast
   ring
 
 theorem qar_a19_F_derivative (M : QARModelA18) (i : QARIndexA19) (x : avPairSpace) (p : avSpatial) :
@@ -28380,7 +28379,7 @@ theorem qar_a19_F_derivative (M : QARModelA18) (i : QARIndexA19) (x : avPairSpac
   apply h.congr_fderiv
   apply ContinuousLinearMap.ext
   intro z
-  simp only [ContinuousLinearMap.add_apply,ContinuousLinearMap.sum_apply,qar_a19_lift_apply,hphase,Fin.sum_univ_succ,qarA19Direction,qarA19Next,Fin.cases_zero,Fin.cases_succ]
+  simp only [add_apply,sum_apply,qar_a19_lift_apply,hphase,Fin.sum_univ_succ,qarA19Direction,qarA19Next,Fin.cases_zero,Fin.cases_succ]
   simp only [qarA19F,qarA18Density,ite_eq_right hp,qarA18DifferenceJet,qarA19SpatialSymbol]
   have he := qar_a19_phase_inner p z
   change D z= _ at he
@@ -28388,6 +28387,7 @@ theorem qar_a19_F_derivative (M : QARModelA18) (i : QARIndexA19) (x : avPairSpac
   simp only [Fin.sum_univ_succ,Fin.sum_univ_zero] 
   push_cast
   dsimp only [L,R,k,u,v,U,V]
+  simp only [Function.comp_apply]
   ring
 
 theorem qar_a19_actual_kernel_smooth (M : QARModelA18) (i : QARIndexA19) :
@@ -28553,6 +28553,7 @@ theorem qar_a19_errorA_derivative (M : QARModelA18) (n : ℕ) (k : ℝ) (hk : k�
   apply ((qar_a14_linear_phase_derivative (-k) t).mul ((h.1 t).sub (qar_a14_scalar_mode_derivative M.q M.hq k n t))).congr_deriv
   unfold qarA19ErrorA qarA19ErrorB
   have hkC : (k:ℂ)≠0 := by exact_mod_cast hk
+  simp only [Pi.sub_apply]
   push_cast
   field_simp [hkC]
   ring
@@ -28574,7 +28575,7 @@ theorem qar_a19_errorB_derivative (M : QARModelA18) (n : ℕ) (k : ℝ) (hk : k�
   calc
     _ = (-(Complex.I*(k:ℂ)))*(osc id (-k) t*((k:ℂ)⁻¹*(qarA17P M.q M.L M.hL M.hq M.hp k t-qarA14ScalarMomentum M.q k n t))) -
         (k:ℂ)⁻¹*((k:ℂ)^2+(M.q t:ℂ))*(osc id (-k) t*(qarA17Y M.q M.L M.hL M.hq M.hp k t-qarA14ScalarMode M.q k n t)) -
-        (k:ℂ)⁻¹*(osc id (-k) t*qarA14ScalarResidual M.q k n t) := by push_cast; ring
+        (k:ℂ)⁻¹*(osc id (-k) t*qarA14ScalarResidual M.q k n t) := by simp only [Pi.sub_apply]; push_cast; ring
     _ = _ := by rw [hs]; field_simp [hkC]; ring
 
 theorem qar_a19_error_initial_bounds (M : QARModelA18) (n : ℕ) (T : ℝ) (hT : 0≤T) :
@@ -28738,11 +28739,13 @@ theorem qar_a19_shell_inner (x : avPairSpace) (p : avSpatial) :
   have he : inner ℝ (separation x) (avShellPoint 0 p)=
       (qarA18LeftTime x-qarA18RightTime x)*‖p‖+inner ℝ p (qarA18SpaceDiff x) := by
     rw [WithLp.prod_inner_apply]
-    change (qarA18LeftTime x-qarA18RightTime x)*avEnergy 0 p+inner ℝ (qarA18SpaceDiff x) p=_
-    rw [av_massless_energy,real_inner_comm (qarA18SpaceDiff x) p]
+    change inner ℝ (timeProjection (separation x)) (avEnergy 0 p)+inner ℝ (qarA18SpaceDiff x) p=_
+    have ht : timeProjection (separation x)=qarA18LeftTime x-qarA18RightTime x := by
+      unfold separation qarA18LeftTime qarA18RightTime
+      simp only [ContinuousLinearMap.comp_apply,map_sub]
+    rw [ht,Real.inner_apply,av_massless_energy,real_inner_comm (qarA18SpaceDiff x) p]; ring
   rw [he]
   field_simp [hp]
-  ring
 
 theorem qar_a19_shell_phase (x : avPairSpace) (p : avSpatial) :
     osc id (-‖p‖) (qarA18LeftTime x)*osc id ‖p‖ (qarA18RightTime x)*qarA18Phase x p=
@@ -28750,6 +28753,7 @@ theorem qar_a19_shell_phase (x : avPairSpace) (p : avSpatial) :
   unfold osc qarA18Phase qarA18Fourier_oscillation
   rw [← Complex.exp_add,← Complex.exp_add,qar_a19_shell_inner]
   congr 1
+  simp only [id_eq]
   push_cast
   ring
 
@@ -28819,6 +28823,8 @@ theorem qar_a19_localized_shell_transform (M : QARModelA18) (n : ℕ) (f : avPai
   apply integral_congr_ae
   apply Eventually.of_forall
   intro x
+  change qarA19FinitePair M n f (‖p‖⁻¹,x)*qarA18Fourier_oscillation (qarA19ShellFrequency p) x*qarA18Fourier_oscillation ξ x=
+    qarA19FinitePair M n f (‖p‖⁻¹,x)*qarA18Fourier_oscillation (ξ+qarA19ShellFrequency p) x
   rw [mul_assoc,qar_a19_fourier_phase_add,add_comm (qarA19ShellFrequency p) ξ]
 
 theorem qar_a19_localized_shell_conic (M : QARModelA18) (n j : ℕ) (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f)
