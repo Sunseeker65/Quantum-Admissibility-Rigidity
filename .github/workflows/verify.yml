@@ -23,8 +23,8 @@ jobs:
           python3 verify.py --prepare-only
       - name: Python exact regression checks
         id: python_checks
+        shell: bash
         run: |
-          set -o pipefail
           python3 QAR_checks.py --json qar-report/python-report.json | tee qar-report/python.log
       - uses: leanprover/lean-action@v1
         with:
@@ -33,64 +33,56 @@ jobs:
           test: false
           lint: false
           use-mathlib-cache: true
-      - name: Check active research
+      - name: Lean build and full QAR axiom audit
         id: lean_checks
+        shell: bash
         run: |
           lean --version | tee qar-report/lean-version.txt
           grep -F 'version 4.36.0' qar-report/lean-version.txt
-          rc=0
-          python3 verify.py > qar-report/verification.log 2>&1 || rc=$?
-          echo "Verification exit code: $rc"
-          echo 'Full details in the next step and diagnostic archive.'
-          exit "$rc"
-      - name: Full dynamic axiom and diagnostics report
+          python3 verify.py 2>&1 | tee qar-report/verification.log
+      - name: Compact copy-ready diagnostics report
         if: always()
         env:
           LEAN_OUTCOME: ${{ steps.lean_checks.outcome }}
           PYTHON_OUTCOME: ${{ steps.python_checks.outcome }}
         shell: bash
         run: |
-          python3 - <<'QAR_PY'
-          import json, os, pathlib, re
-          p = pathlib.Path('qar-report')
-          p.mkdir(exist_ok=True)
-          def load(name):
-              f = p / name
-              return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
-          def lines(name):
-              f = p / name
-              return f.read_text(encoding='utf-8', errors='replace').splitlines() if f.exists() else []
-          lean, py = load('lean-report.json'), load('python-report.json')
-          source = load('source-manifest.json')
-          targets = set(source.get('expected_reports', []))
-          expected = len(targets)
-          accepted = lean.get('accepted')
-          green = (os.environ['LEAN_OUTCOME'] == 'success' and lean.get('green') is True
-                   and os.environ['PYTHON_OUTCOME'] == 'success' and py.get('green') is True
-                   and expected > 0 and accepted == expected)
-          out = ['# QAR — Full dynamic axiom and diagnostics report', '',
-                 'Overall: ' + ('GREEN' if green else 'NOT GREEN'),
-                 f'Total registered QAR theorems/lemmas: {expected if expected else "unavailable"}',
-                 f'Accepted QAR axiom reports: {accepted if accepted is not None else "not completed"}/{expected}',
-                 f'Lean outcome: {os.environ["LEAN_OUTCOME"]}',
-                 f'Python: {py.get("passed", "not completed")}/{py.get("total", "unknown")}',
-                 f'Python outcome: {os.environ["PYTHON_OUTCOME"]}',
-                 'SAP source integrity: ' + ('confirmed by prepare step' if source.get('sources', {}).get('SAP.lean') else 'not confirmed'),
-                 'Commit: ' + ' '.join(lines('commit.txt')), '']
-          if lean.get('error'): out.append('Lean error: ' + str(lean['error']))
-          out += ['## Audit exceptions']
-          for key in ('missing','duplicate','unexpected','forbidden_axioms','diagnostics'):
-              val = lean.get(key)
-              out.append(f'{key}: {json.dumps(val, ensure_ascii=False) if val is not None else "not audited"}')
-          out += ['', '## Build diagnostics (all modules; SAP informational axiom listings omitted)']
-          build = lines('build.log')
-          # Keep multiline messages, stopping at the next Lean info or Lake status line.
-          keep = False
-          diagnostics = []
-          for line in build:
-              if re.search(r'\b(?:error|warning):', line, re.I) or line.startswith('✖'):
-                  keep = True
-              elif re.match(r'^(?:info:|ℹ|✔|Build completed|Some required targets)', line):
-                  keep = False
-              if keep: diagnostics.append(line)
-          out += diagnostics or ['No error/warning lines found in build.log' if build else 'Build log unavailable']
+          mkdir -p qar-report
+          {
+            echo 'QAR compact diagnostics'
+            echo "Lean outcome: $LEAN_OUTCOME"
+            echo "Python outcome: $PYTHON_OUTCOME"
+            for f in commit.txt lean-version.txt; do
+              if [ -f "qar-report/$f" ]; then cat "qar-report/$f"; fi
+            done
+            if [ -f qar-report/targets.txt ]; then
+              echo "Registered: $(wc -l < qar-report/targets.txt)"
+            fi
+            if [ -f qar-report/lean-report.json ]; then
+              cat qar-report/lean-report.json
+            fi
+            if [ -f qar-report/python.log ]; then
+              tail -n 1 qar-report/python.log
+            fi
+            if [ "$LEAN_OUTCOME" != success ]; then
+              echo 'Lean failure details:'
+              if [ -f qar-report/verification.log ]; then
+                grep -vE 'depends on axioms:|does not depend on any axioms' qar-report/verification.log || true
+              else
+                echo 'Verification log unavailable; inspect the failed step.'
+              fi
+            fi
+            if [ "$PYTHON_OUTCOME" != success ] && [ -f qar-report/python.log ]; then
+              cat qar-report/python.log
+            fi
+          } | tee qar-report/compact-diagnostics-report.txt
+      - name: Upload diagnostic logs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qar-verification-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qar-report/
+            verification-manifest.json
+            lake-manifest.json
+          if-no-files-found: warn
