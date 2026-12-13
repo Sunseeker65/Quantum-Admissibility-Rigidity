@@ -12629,6 +12629,7 @@ theorem qar_a8_flux_derivative (q b : ℝ → ℝ) (u v : ℝ → ℂ) (E : ℝ)
   have h := ((hr.mul hvr).add (hi.mul hvi)).sub ((hb t).mul ((hr.pow 2).add (hi.pow 2)))
   apply h.congr_deriv
   unfold qarA8FluxDensity
+  simp only [Pi.add_apply, Pi.pow_apply]
   dsimp only
   ring
 
@@ -12687,7 +12688,8 @@ theorem qar_a8_riccati_spectrum_nonnegative (q b : ℝ → ℝ) (L : ℝ) (hL : 
   intro E hE
   by_contra! hn
   have h := (SAP.hill_real_spectrum_iff_band (SAP.hillEnergyFrame q L hL hq hpq E) hq hpq hL).mp hE
-  exact qar_a8_riccati_no_negative_bloch q b L E hL hn hb hpb h
+  have hneg : E < 0 := lt_of_not_ge (fun he => hn (Set.mem_Ici.mpr he))
+  exact qar_a8_riccati_no_negative_bloch q b L E hL hneg hb hpb h
 
 theorem qar_a8_no_negative_minimal_spectrum (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
     (ha : ∀ t, 0<a t) (hp : Function.Periodic a L)
@@ -12912,10 +12914,13 @@ theorem qar_a8_integrated_growth_on_subset {X : Type*} [MeasurableSpace X]
     ∃ B : ℝ, 0<B ∧ ∀ n, B*R^n≤∫ x in S, T n x ∂μ := by
   have hpos : 0<(μ U).toReal := ENNReal.toReal_pos hμ hfin
   refine ⟨A*(μ U).toReal,mul_pos hA hpos,fun n => ?_⟩
-  have hc : IntegrableOn (fun _ : X => A*R^n) U μ := integrableOn_const hfin (by simp)
+  have hc : IntegrableOn (fun _ : X => A*R^n) U μ :=
+    integrableOn_const hfin (by first | exact enorm_ne_top | exact ENNReal.coe_ne_top | simp only [enorm_mul, enorm_pow, ENNReal.mul_ne_top, ENNReal.pow_ne_top, enorm_ne_top])
   have hci : IntegrableOn (U.indicator (fun _ : X => A*R^n)) S μ := by
     unfold IntegrableOn
-    rw [integrable_indicator_iff hU,Measure.restrict_restrict hU,Set.inter_eq_left.mpr hsub]
+    rw [integrable_indicator_iff hU]
+    change Integrable (fun _ : X => A*R^n) ((μ.restrict S).restrict U)
+    rw [Measure.restrict_restrict hU, Set.inter_eq_left.mpr hsub]
     exact hc
   have hb := setIntegral_mono_on hci (hi n) hS (fun x hx => by
     by_cases hxu : x∈U
@@ -12975,7 +12980,7 @@ def qarA8LocalStationary (V : ℝ → ℂ) (U : Set ℝ) : Prop :=
 
 noncomputable def qarA8PoleProfile (H : ℝ → ℂ) (m : ℕ) : ℝ → ℂ := fun t => H t/(t:ℂ)^m
 
-theorem qar_a8_local_pole_quantization (H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H)
+theorem qar_a8_local_pole_quantization (H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
     (h0 : H 0≠0) (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
     (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) (hs : qarA8LocalStationary (qarA8PoleProfile H m) U) :
     m=2 ∧ ∃ k : ℕ, 0<k ∧ H 0=(k:ℂ)*((k:ℂ)+1) := by
@@ -13050,7 +13055,7 @@ theorem qar_a8_local_affine_three (F G : ℝ → ℂ) (hF : atSmooth F) (hG : at
 
 /-- At a shared nonzero pole of two positively scaled stationary profiles,
 the ratio of the scaling constants is a ratio of triangular integers. -/
-theorem qar_a8_two_scale_pole_ratio (H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H) (h0 : H 0≠0)
+theorem qar_a8_two_scale_pole_ratio (H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H) (h0 : H 0≠0)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
     (p q : ℝ) (hp : 0<p) (hq : 0<q)
     (hs : qarA8LocalStationary (qarA8PoleProfile (fun t => (p:ℂ)*H t) m) U)
@@ -13087,7 +13092,7 @@ theorem qar_a8_triangular_ratio_not_irrational (j k : ℕ) (hj : 0<j) :
   have hne : (j:ℝ)*((j:ℝ)+1)≠0 := by positivity
   exact div_mul_cancel₀ _ hne
 
-theorem qar_a8_two_scale_irrational_no_shared_pole (H : ℝ → ℂ) (m : ℕ) (hm : 0<m) (hH : atSmooth H) (h0 : H 0≠0)
+theorem qar_a8_two_scale_irrational_no_shared_pole (H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H) (h0 : H 0≠0)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0) (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U)
     (p q : ℝ) (hp : 0<p) (hq : 0<q) (hr : NoIntRatio (q/p))
     (hs : qarA8LocalStationary (qarA8PoleProfile (fun t => (p:ℂ)*H t) m) U)
@@ -13179,7 +13184,7 @@ theorem qar_a8_hyperbolic_mode_energy_growth (A B C D a b E : ℝ) (S : ℝ × �
   have hh := (h n).trans (qar_a8_mode_energy_trace_control a b E _ ha
     (qar_a8_orbit_positive A B C D S hd hS n) hE)
   have he : (K*R^n)/Z≤qarA8ModeEnergy a b E (qarA8Orbit A B C D S n) :=
-    (div_le_iff₀ hZ).mpr (by simpa only [mul_comm] using hh)
+    (div_le_iff₀ hZ).mpr (by simpa only [Z, mul_comm] using hh)
   convert he using 1 <;> ring
 
 theorem qar_a8_weighted_mode_growth (A B C D a b E w : ℝ) (S : ℝ × ℝ × ℝ)
