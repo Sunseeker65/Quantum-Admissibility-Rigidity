@@ -891,7 +891,7 @@ theorem qar_entire_zero_free_circles (f : ℂ → ℂ) (hf : ∀ z, AnalyticAt �
   have hfin : (Norm.norm '' Z : Set ℝ).Finite := hZ.image _
   have hlt : B < B+1 := by linarith
   have hinf : (Set.Ioo B (B+1)).Infinite := by
-    first | exact Set.Ioo_infinite hlt | exact Set.infinite_Ioo hlt | exact?
+    exact Set.Ioo_infinite hlt
   have hnot : ¬ Set.Ioo B (B+1) ⊆ Norm.norm '' Z := fun hs => hinf (hfin.subset hs)
   obtain ⟨R,hR,hnotR⟩ := Set.not_subset.mp hnot
   refine ⟨R,hR.1.le,?_⟩
@@ -951,7 +951,7 @@ theorem qar_monomial_first_jet (p z : ℂ) (n : ℕ) (hz : z ≠ p) :
   | zero => simp
   | succ n =>
     simp only [Nat.succ_sub_one, id_eq, mul_one, pow_succ]
-    field_simp [sub_ne_zero.mpr hz] <;> ring
+    field_simp [sub_ne_zero.mpr hz]
 
 /-- Actual logarithmic derivative of a monomial, including order zero. -/
 theorem qar_monomial_log_deriv (p z : ℂ) (n : ℕ) (hz : z ≠ p) :
@@ -998,7 +998,7 @@ theorem qar_theta_actual_local_form (f : ℂ → ℂ) (C p : ℂ)
   · have he' : f =ᶠ[𝓝 p] (fun z => m z*u z) := he
     have hjet := qar_actual_logJet_congr he'
     have hua : ∀ᶠ z in 𝓝 p, AnalyticAt ℂ u z := by
-      first | exact hu.eventually_analyticAt | exact?
+      exact hu.eventually_analyticAt
     filter_upwards [hjet.filter_mono nhdsWithin_le_nhds,
       hua.filter_mono nhdsWithin_le_nhds,
       (hu.continuousAt.eventually_ne hn).filter_mono nhdsWithin_le_nhds,
@@ -1483,13 +1483,13 @@ theorem qar_exp_actual_logJet (H : ℂ → ℂ) (hH : ∀ w, AnalyticAt ℂ H w)
   rw [h2,h1]
   unfold logJet
   have hn : E z ≠ 0 := Complex.exp_ne_zero _
-  field_simp [hn] <;> ring
+  field_simp [hn]; ring
 
 theorem qar_quadratic_first_deriv (a b c z : ℂ) :
     deriv (fun w : ℂ => a*w^2+b*w+c) z=2*a*z+b := by
   have h := ((((hasDerivAt_id z).pow 2).const_mul a).add
       ((hasDerivAt_id z).const_mul b)).add_const c
-  convert h.deriv using 1 <;> simp <;> ring
+  convert h.deriv using 1; simp <;> ring
 
 theorem qar_quadratic_second_deriv (a b c z : ℂ) :
     deriv (deriv (fun w : ℂ => a*w^2+b*w+c)) z=2*a := by
@@ -1645,7 +1645,7 @@ theorem qar_theta_equal_orders_direction_constant (f g : ℝ → ℝ) (x0 x1 : �
   rw [he1,he0] at hz
   have hrt := congrArg Complex.re ht
   have hrz := congrArg Complex.re hz
-  simp [Complex.sub_re,Complex.neg_re,Complex.mul_re] at hrt hrz
+  simp [Complex.neg_re,Complex.mul_re] at hrt hrz
   have hp : (x1-x0)*(g t-g 0)=0 := by nlinarith [hrt,hrz]
   exact sub_eq_zero.mp ((mul_eq_zero.mp hp).resolve_left (sub_ne_zero.mpr hne))
 
@@ -1867,7 +1867,7 @@ theorem qar_ebp_t_analytic_factor_order (f h : ℂ → ℂ) (n : ℕ)
 theorem qar_ebp_t_analytic_to_meromorphic_order (f : ℂ → ℂ) (n : ℕ)
     (hf : AnalyticAt ℂ f 0) (ho : analyticOrderAt f 0 = (n:ENat)) :
     meromorphicOrderAt f 0 = ((n:ℤ):WithTop ℤ) := by
-  rw [hf.meromorphicOrderAt_eq,ho,ENat.map_coe]
+  rw [hf.meromorphicOrderAt_eq,ho,ENat.map_natCast]
 
 theorem qar_ebp_t_analytic_unit_order (f : ℂ → ℂ)
     (hf : AnalyticAt ℂ f 0) (hn : f 0 ≠ 0) :
@@ -2003,7 +2003,7 @@ theorem qar_ebp_t_ramified_meromorphic_obstruction (V tau : ℂ → ℂ) (k : �
     intro hc
     have hh := eventuallyConst_iff_analyticOrderAt_sub_eq_top.mp hc
     rw [hto] at hh
-    exact ENat.coe_ne_top k hh
+    exact ENat.natCast_ne_top k hh
   have hh := hF.meromorphicOrderAt_comp ht hnc
   rw [meromorphicOrderAt_congr he,hVo,hto] at hh
   have hmap : ENat.map (Nat.cast : ℕ → ℤ) (k:ENat)=((k:ℤ):WithTop ℤ) := rfl
@@ -2567,7 +2567,7 @@ theorem aj_gd_normal (n : ℕ) (hn : 0<n) :
       simp only [List.cons_append,he]
     · apply aj_grade_append
       · have h := aj_grade_diff _ _ _ (aj_grade_diff _ _ _ hg)
-        convert h using 1 <;> omega
+        convert h using 1
       · exact aj_rest_grade k f hf
 
 theorem aj_gd_flow_normal (n : ℕ) (hn : 0<n) :
@@ -4123,7 +4123,7 @@ theorem qar_a4_scaled_three_jets (f g j k : ℝ → ℝ) (c : ℂ)
   have e3 : deriv (fun t => c*(j t:ℂ)) = (fun t => c*(k t:ℂ)) :=
     funext (fun t => (qar_a4_cast_scaled_derivative j (k t) t c (h3 t)).deriv)
   simp only [agActual]
-  rw [e1,e2,e3] <;> exact ⟨rfl,rfl,rfl⟩
+  rw [e1,e2,e3]; exact ⟨rfl,rfl,rfl⟩
 
 noncomputable def qarA4Chain (m : ℕ) (P : ℝ → Polynomial ℝ) (k : ℕ) : ℝ → ℂ :=
   if k ≤ m then fun t => (-4:ℂ)^k*((P t).coeff (m-k):ℂ) else fun _ => 0
@@ -4381,7 +4381,7 @@ theorem qar_a4_param_linear_degree (f g : ℝ → ℂ) (j : ℕ) (t : ℝ) :
 
 theorem qar_a4_param_linear_coeff (f g : ℝ → ℂ) (j : ℕ) (t : ℝ) :
     (qarA4AffineJet f g j t).coeff 1=agActual g j t := by
-  simp [qarA4AffineJet,Polynomial.coeff_add,Polynomial.coeff_C_mul]
+  simp [qarA4AffineJet]
 
 theorem qar_a4_param_mon_degree (f g : ℝ → ℂ) (t : ℝ) (js : List ℕ) :
     (qarA4ParamMon f g t js).natDegree≤js.length := by
@@ -4853,7 +4853,7 @@ theorem qar_a5_primitive_coeff (c : ℕ → ℂ) (n i : ℕ) (hi : i<n) :
   · intro j hj hji
     have hne : i+1≠j+1 := by omega
     rw [Polynomial.coeff_C_mul]
-    simp [Polynomial.coeff_X_pow, hne, Ne.symm hne, hji, Ne.symm hji]
+    simp [Polynomial.coeff_X_pow, Ne.symm hji]
   · intro h
     exact (h (Finset.mem_range.mpr hi)).elim
 
@@ -4873,7 +4873,7 @@ theorem qar_a5_primitive_derivative (g : ℝ → ℂ) (hg : atSmooth g) (c : ℕ
       rw [qar_a5_primitive_eval,Finset.sum_range_succ,qar_a5_primitive_eval]
     rw [he,Finset.sum_range_succ]
     apply (ih.add hm).congr_deriv
-    simp [qarA5Leading] <;> ring
+    simp [qarA5Leading]; ring
 
 /-- The primitive removes the possible zeros of g'. An infinite range of g
 forces every coefficient in a relation of the leading functions to vanish. -/
@@ -5027,7 +5027,7 @@ theorem qar_a5_real_range_infinite (g : ℝ → ℝ) (hg : Continuous g)
   have h0 : F 0=g a := by simp [F]
   have h1 : F 1=g b := by
     dsimp [F]
-    congr 1 <;> ring
+    congr 1; ring
   have hsub : Set.Ioo (g a) (g b) ⊆ Set.range g := by
     intro y hy
     have hy' : y∈Set.Icc (F 0) (F 1) := by rw [h0,h1]; exact ⟨hy.1.le,hy.2.le⟩
@@ -5087,7 +5087,7 @@ theorem qar_a5_sap_two_parameters_smooth (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ
       contDiff_const.mul (hsx.sub hsy)
     have he : (fun t => (x-y)⁻¹*((f t+x*g t)-(f t+y*g t)))=g := by
       funext t
-      field_simp [sub_ne_zero.mpr hne] <;> ring
+      field_simp [sub_ne_zero.mpr hne]; ring
     rw [he] at h
     exact h
   have hf : SAP.HillSmooth f := by
@@ -5116,7 +5116,7 @@ theorem qar_a5_sap_parameters_countable (L : ℝ) (hL : 0<L) (f g : ℝ → ℝ)
       exact h ⟨y,x,hxy,hy,hx⟩
     · have he : {x : ℝ | qarA5SAPAt L hL f g x}=∅ := by
         ext x
-        simp only [Set.mem_setOf_eq,Set.mem_empty_iff_false,iff_false]
+        simp only [Set.mem_ofPred_eq,Set.mem_empty_iff_false,iff_false]
         exact fun hx => hne ⟨x,hx⟩
       rw [he]
       exact Set.countable_empty
@@ -5381,7 +5381,7 @@ theorem qar_a6_any_two_smooth (f g : ℝ → ℝ) (x y : ℝ) (hne : x≠y)
       contDiff_const.mul (hsx.sub hsy)
     have he : (fun t => (x-y)⁻¹*((f t+x*g t)-(f t+y*g t)))=g := by
       funext t
-      field_simp [sub_ne_zero.mpr hne] <;> ring
+      field_simp [sub_ne_zero.mpr hne]; ring
     rwa [he] at h
   have hf : SAP.HillSmooth f := by
     have h : SAP.HillSmooth (fun t => f t+x*g t-x*g t) := hsx.sub (contDiff_const.mul hg)
@@ -5415,7 +5415,7 @@ theorem qar_a6_any_countable (f g : ℝ → ℝ) (hn : ∃ s t, g s≠g t) :
       exact h ⟨y,x,hxy,hy,hx⟩
     · have he : {x : ℝ | qarA6AnyAt f g x}=∅ := by
         ext x
-        simp only [Set.mem_setOf_eq,Set.mem_empty_iff_false,iff_false]
+        simp only [Set.mem_ofPred_eq,Set.mem_empty_iff_false,iff_false]
         exact fun hx => hne ⟨x,hx⟩
       rw [he]
       exact Set.countable_empty
@@ -5910,7 +5910,7 @@ theorem qar_a6_real_poly_coeff (a : ℕ → ℝ → ℝ) (d k : ℕ) (hk : k≤d
       simp
     · have hkd : k≤d := by omega
       rw [ih hkd]
-      simp [Polynomial.coeff_X_pow,he,Ne.symm he]
+      simp [Polynomial.coeff_X_pow,he]
 
 theorem qar_a6_real_profile_negcast (a : ℕ → ℝ → ℝ) (d : ℕ) (x : ℝ) :
     qarA6PolyProfile (fun i t => -(a i t:ℂ)) d (x:ℂ)=fun t => -(qarA6RealProfile a d x t:ℂ) := by
@@ -5943,7 +5943,7 @@ theorem qar_a6_real_profile_base_shift (a : ℕ → ℝ → ℝ) (b : ℝ) (d : 
     change qarA6RealProfile (fun i t => if i=0 then a i t+b else a i t) d x t+
       x^(d+1)*(if d+1=0 then a (d+1) t+b else a (d+1) t)=_
     rw [ih]
-    simp [qarA6RealProfile] <;> ring
+    simp [qarA6RealProfile]; ring
 
 theorem qar_a6_tail_smooth (q : ℝ → ℝ) (h : qarA6Tail q) : SAP.HillSmooth q := by
   obtain ⟨c,hc⟩ := h
@@ -6446,7 +6446,7 @@ theorem qar_a6_periodic_positive_eigenprofile (a da : ℝ → ℝ) (T c : ℝ) (
     (fun x => (hdd x).differentiableAt) (fun x => (hdd x).deriv.trans (hz x)) t 0
   have hd0 (t : ℝ) : HasDerivAt (fun x => a x-da 0*x) 0 t := by
     apply ((hd t).sub ((hasDerivAt_id t).const_mul (da 0))).congr_deriv
-    rw [hconst t] <;> ring
+    rw [hconst t]; ring
   have he (t : ℝ) : a t-da 0*t=a 0-da 0*0 := is_const_of_deriv_eq_zero
     (fun x => (hd0 x).differentiableAt) (fun x => (hd0 x).deriv) t 0
   have hper : a T=a 0 := by simpa using hp 0
@@ -6583,7 +6583,7 @@ theorem qar_a7_regjet_smooth (m : ℕ) (H : ℝ → ℂ) (hH : atSmooth H) (j : 
 
 theorem qar_a7_regjet_zero_succ (m : ℕ) (H : ℝ → ℂ) (j : ℕ) :
     qarA7RegJet m H (j+1) 0 = -((m+j:ℕ):ℂ)*qarA7RegJet m H j 0 := by
-  simp [qarA7RegJet] <;> ring
+  simp [qarA7RegJet]; ring
 
 theorem qar_a7_regjet_zero_nonzero (m : ℕ) (hm : 0 < m) (H : ℝ → ℂ) (h0 : H 0≠0) (j : ℕ) :
     qarA7RegJet m H j 0≠0 := by
@@ -6603,7 +6603,7 @@ theorem qar_a7_quotient_derivative (F : ℝ → ℂ) (t : ℝ) (d : ℂ) (k : �
   apply hh.congr_deriv
   simp only [Pi.pow_apply, Nat.add_sub_cancel, mul_one]
   rw [show k+2=(k+1)+1 by omega, pow_succ (t:ℂ) (k+1), pow_succ (t:ℂ) k]
-  field_simp [hz, pow_ne_zero k hz] <;> ring
+  field_simp [hz, pow_ne_zero k hz]
 
 theorem qar_a7_actual_regjet (V H : ℝ → ℂ) (m : ℕ) (hm : 0 < m) (hH : atSmooth H)
     (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U, t≠0)
@@ -6756,7 +6756,7 @@ theorem qar_a7_regmon_diff_zero (m : ℕ) (H : ℝ → ℂ) (js : List ℕ) :
   induction js with
   | nil => simp [ajDMon,qarA7Weight,qarA7RegMon]
   | cons j js ih =>
-    simp only [ajDMon,List.map_cons,List.sum_cons,List.map_map,Function.comp_apply,qarA7RegMon]
+    simp only [ajDMon,List.map_cons,List.sum_cons,List.map_map,qarA7RegMon]
     change qarA7RegJet m H (j+1) 0 * qarA7RegMon m H js 0 +
       ((ajDMon js).map (fun ks => qarA7RegJet m H j 0 * qarA7RegMon m H ks 0)).sum = _
     rw [aj_list_sum_mul,ih,qar_a7_regjet_zero_succ,qar_a7_weight_cons]
@@ -6799,8 +6799,8 @@ theorem qar_a7_lenard_regularized (V H : ℝ → ℂ) (hH : atSmooth H)
   have hF := qar_a7_flow_scaled V H t hj
   have h0 : H t=(t:ℂ)^2*V t := by simpa [qarA7RegJet,agActual] using hj 0
   have h1 : qarA7RegJet 2 H 1 t=(t:ℂ)^3*agActual V 1 t := by simpa using hj 1
-  have hp1 : (t:ℂ)^2*(t:ℂ)^(2*n+1)=(t:ℂ)^(2*n+3) := by rw [← pow_add] <;> congr 1 <;> omega
-  have hp2 : (t:ℂ)^3*(t:ℂ)^(2*n+0)=(t:ℂ)^(2*n+3) := by rw [← pow_add] <;> congr 1 <;> omega
+  have hp1 : (t:ℂ)^2*(t:ℂ)^(2*n+1)=(t:ℂ)^(2*n+3) := by rw [← pow_add]
+  have hp2 : (t:ℂ)^3*(t:ℂ)^(2*n+0)=(t:ℂ)^(2*n+3) := by rw [← pow_add]
   have hm1 : 4*((t:ℂ)^2*V t)*((t:ℂ)^(2*n+1)*aoF V 1 n t)=
       (t:ℂ)^(2*n+3)*(4*V t*aoF V 1 n t) := by rw [← hp1]; ring
   have hm2 : 2*((t:ℂ)^3*agActual V 1 t)*((t:ℂ)^(2*n+0)*aoF V 0 n t)=
@@ -6835,7 +6835,7 @@ theorem qar_a7_pole_coefficient_recurrence (V H : ℝ → ℂ) (hH : atSmooth H)
   have h2 : qarA7Flow H 2 n 0 = -((2*n+1:ℕ):ℂ)*qarA7Flow H 1 n 0 := qar_a7_flow_zero_step H 1 n
   rw [h3,h2,qar_a7_flow_zero_step H 0 (n+1),qar_a7_flow_zero_step H 0 n,
     qar_a7_regjet_zero_succ 2 H 0] at h
-  simp only [qarA7RegJet, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one, Nat.cast_zero, add_zero] at h
+  simp only [qarA7RegJet, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one, add_zero] at h
   linear_combination -(1/2:ℂ)*h
 
 -- A general dominance lemma. The highest order contribution is isolated
@@ -6943,7 +6943,7 @@ theorem qar_a7_flow_nonempty (i : ℕ) (a : ℂ × List ℕ) (ha : a∈aoIter 1 
   have hg := qar_a4_iter_grade 1 i a ha
   rcases a with ⟨c,js⟩
   cases js with
-  | nil => simp at hg <;> omega
+  | nil => simp at hg
   | cons j js => simp
 
 theorem qar_a7_simple_weight_bound (i : ℕ) (a : ℂ × List ℕ) (ha : a∈aoIter 1 (ajGD i)) :
@@ -6998,7 +6998,7 @@ theorem qar_a7_simple_pole_impossible (V H : ℝ → ℂ) (hH : atSmooth H) (h0 
     obtain ⟨h1,h2⟩ := hg a ha
     unfold qarA7Weight
     omega
-  have hw : qarA7Weight 1 [2*n-1]=2*n := by simp [qarA7Weight] <;> omega
+  have hw : qarA7Weight 1 [2*n-1]=2*n := by simp [qarA7Weight]; omega
   rw [qar_a7_clear_zero_strict 1 H p (2*n) hl,hw,Nat.sub_self,pow_zero,mul_one,add_zero] at hz
   change (-2:ℂ)*(qarA7RegJet 1 H (2*n-1) 0*1)=0 at hz
   exact (mul_ne_zero (by norm_num) (mul_ne_zero (qar_a7_regjet_zero_nonzero 1 (by omega) H h0 _) one_ne_zero)) hz
@@ -7228,7 +7228,6 @@ noncomputable def avDecay {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
 theorem av_decay_eq_rpow {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     avDecay n x=(1+‖x‖)^(-(n:ℝ)) := by
   rw [Real.rpow_neg (by positivity : 0≤1+‖x‖),Real.rpow_natCast]
-  all_goals rfl
 
 theorem av_decay_positive {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     0<avDecay n x := by unfold avDecay; positivity
@@ -7269,7 +7268,6 @@ theorem av_shell_weight_measurable (m : ℝ) : Measurable (avShellWeight m) := b
 theorem av_massless_weight_eq (p : avSpatial) :
     avShellWeight 0 p=(4*Real.pi)⁻¹*‖p‖⁻¹ := by
   rw [avShellWeight,av_massless_energy,one_div,mul_inv_rev]
-  all_goals ring
 
 theorem av_massive_weight_bound (m : ℝ) (hm : m≠0) (p : avSpatial) :
     avShellWeight m p≤(4*Real.pi*|m|)⁻¹ := by
@@ -7396,7 +7394,7 @@ theorem av_mass_symbol_temperate (m : ℝ) : Function.HasTemperateGrowth (fun q 
   have hg : Function.HasTemperateGrowth (fun q : avSpaceTime => ‖g q‖^2) :=
     (Function.hasTemperateGrowth_norm_sq avSpatial).comp g.hasTemperateGrowth
   have h := (hf.fun_sub hg).fun_sub (Function.HasTemperateGrowth.const (m^2))
-  exact Function.Complex.hasTemperateGrowth_ofReal.comp h
+  exact Complex.hasTemperateGrowth_ofReal.comp h
 
 abbrev avPairSpace := WithLp 2 (avSpaceTime × avSpaceTime)
 
@@ -7705,8 +7703,8 @@ theorem av_local_phase_temperate {E : Type*} [NormedAddCommGroup E] [InnerProduc
       rw [he]
       exact (innerSL ℝ q).hasTemperateGrowth
     exact (Function.HasTemperateGrowth.const (2*Real.pi)).fun_mul hinner
-  have hc := Function.Complex.hasTemperateGrowth_ofReal.comp (av25_cos_growth.comp h)
-  have hs := Function.Complex.hasTemperateGrowth_ofReal.comp (av25_sin_growth.comp h)
+  have hc := Complex.hasTemperateGrowth_ofReal.comp (av25_cos_growth.comp h)
+  have hs := Complex.hasTemperateGrowth_ofReal.comp (av25_sin_growth.comp h)
   have he : avLocalPhase q = (fun x => (Real.cos (2*Real.pi*inner ℝ x q):ℂ)+
       (Real.sin (2*Real.pi*inner ℝ x q):ℂ)*Complex.I) := by
     funext x
@@ -7832,7 +7830,7 @@ theorem ax29_pair_first_null : ∀ᵐ p ∂(avPairShell 0),
     apply isClosed_eq <;> fun_prop
   apply (ae_map_iff av_pair_embed_continuous.measurable.aemeasurable hs).2
   filter_upwards [ax29_massless_ae_null] with p hp
-  simpa only [Set.mem_setOf_eq,av_pair_first] using hp
+  simpa only [Set.mem_ofPred_eq,av_pair_first] using hp
 
 theorem ax29_pair_null_full_separation (q p : avPairSpace) (d : ℝ) (hd : 0<d) (hd1 : d≤1)
     (hq : d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖|)
@@ -8723,7 +8721,6 @@ theorem ax83_unit_ball_real : (volume : Measure avSpatial).real (Metric.ball 0 1
 theorem ax83_sphere_area : (volume : Measure avSpatial).toSphere.real Set.univ = 4*Real.pi := by
   rw [Measure.toSphere_real_apply_univ, ax83_dim, ax83_unit_ball_real]
   norm_num [nsmul_eq_mul]
-  all_goals ring
 
 theorem ax83_radial_integrable (f : ℝ → ℂ) :
     Integrable (fun p : avSpatial => f ‖p‖) ↔
@@ -9319,7 +9316,6 @@ theorem ax85b_angular_scalar_zero_space (r : ℝ) :
       (1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency r ‖(0:avSpatial)‖*(u:ℂ)) := by
   rw [ax85b_angular_zero_space]
   simp [angularFrequency]
-  all_goals norm_num
 
 theorem ax85b_radius_density (F : ℝ → ℂ) :
     (∫ r : PositiveRadius, F (r:ℝ) ∂radiusMeasure) =
@@ -9743,7 +9739,7 @@ theorem ax86_axial_slice_ball (c z : ℝ) (hc : 0 < c) (hz : 0 < z) :
   have hzdiv : 0 < z/c := div_pos hz hc
   have he : c*Real.sqrt (z^2+‖v‖^2) < z ↔ z^2+‖v‖^2<(z/c)^2 := by
     rw [mul_comm c,← lt_div_iff₀ hc,← sq_lt_sq₀ (Real.sqrt_nonneg _) hzdiv.le,Real.sq_sqrt hs]
-  simp only [mem_setOf_eq,he,Real.lt_sqrt (norm_nonneg v),axialSection,lt_min_iff]
+  simp only [mem_ofPred_eq,he,Real.lt_sqrt (norm_nonneg v),axialSection,lt_min_iff]
   constructor
   · rintro ⟨h1,h2⟩
     exact ⟨by linarith,by linarith⟩
@@ -9839,7 +9835,6 @@ theorem ax86_axial_section_integral (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
         norm_num
   rw [← intervalIntegral.integral_add_adjacent_intervals (H.intervalIntegrable 0 c) (H.intervalIntegrable c 1),ha,hb]
   field_simp [hc.ne']
-  all_goals ring
 
 -- The cap area is computed rather than introduced as a hypothesis.
 
@@ -10002,7 +9997,6 @@ theorem ax86_scalar_angular_marginal : ScalarAngularMarginal := by
   have hpi : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_pos.ne'
   have hcoef : (4*(Real.pi:ℂ))⁻¹ * (2*(Real.pi:ℂ)) = (1:ℂ)/2 := by
     field_simp [hpi]
-    all_goals ring
   rw [← mul_assoc,hcoef]
 
 -- All of the previously conditional physical endpoints now use the
@@ -10128,7 +10122,7 @@ theorem ax87_denominator_growth : Function.HasTemperateGrowth pairDenominator :=
   have ht := (timeProjection.comp s).hasTemperateGrowth.fun_pow 2
   have hs := (Function.hasTemperateGrowth_norm_sq avSpatial).comp (spaceProjection.comp s).hasTemperateGrowth
   have h := (Function.HasTemperateGrowth.const (4*Real.pi^2)).fun_mul (hs.fun_sub ht)
-  exact Function.Complex.hasTemperateGrowth_ofReal.comp h
+  exact Complex.hasTemperateGrowth_ofReal.comp h
 
 noncomputable def denominatorTest (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpace ℂ :=
   SchwartzMap.smulLeftCLM ℂ pairDenominator f
@@ -12205,7 +12199,6 @@ theorem ax94_denominator_smooth_multiplier (K : avPairSpace → ℂ) (hK : Funct
     rw [SchwartzMap.smulLeftCLM_apply_apply hDK,ax87_denominator_test_eval]
     change _=pairDenominator x*(SchwartzMap.smulLeftCLM ℂ K f) x
     rw [SchwartzMap.smulLeftCLM_apply_apply hK]
-    all_goals ring
   rw [hEq,ax87_denominator_distribution]
   apply integral_congr_ae
   exact Filter.Eventually.of_forall (fun x => by
@@ -12232,7 +12225,6 @@ theorem ax94_distributional_subtraction (g : avSpaceTime → ℂ) (hg : Function
       SchwartzMap.smulLeftCLM ℂ M f x - SchwartzMap.smulLeftCLM ℂ DK f x
     rw [SchwartzMap.smulLeftCLM_apply_apply hSub,SchwartzMap.smulLeftCLM_apply_apply hM,
       SchwartzMap.smulLeftCLM_apply_apply hDK]
-    all_goals ring
   rw [he,map_sub,sub_sub_cancel]
   exact ax94_denominator_smooth_multiplier K hK f
 
@@ -12273,7 +12265,7 @@ noncomputable def qarA7ScaleInverse (a : ℝ → ℝ) (x : avSpaceTime) : ℂ :=
 theorem qar_a7_scale_inverse_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
     (ha : SAP.HillSmooth a) (hp : Function.Periodic a L) :
     Function.HasTemperateGrowth (qarA7ScaleInverse a) :=
-  Function.Complex.hasTemperateGrowth_ofReal.comp
+  Complex.hasTemperateGrowth_ofReal.comp
     ((qar_a7_periodic_temperate a L hL ha hp).comp timeProjection.hasTemperateGrowth)
 
 theorem qar_a7_scale_weight_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
@@ -12281,7 +12273,7 @@ theorem qar_a7_scale_weight_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
     Function.HasTemperateGrowth (qarA7ScaleWeight a) := by
   have hs : SAP.HillSmooth (fun t => (a t)⁻¹) := ha.inv (fun t => (hpos t).ne')
   have hper : Function.Periodic (fun t => (a t)⁻¹) L := fun t => by simp only [hp t]
-  exact Function.Complex.hasTemperateGrowth_ofReal.comp
+  exact Complex.hasTemperateGrowth_ofReal.comp
     ((qar_a7_periodic_temperate _ L hL hs hper).comp timeProjection.hasTemperateGrowth)
 
 theorem qar_a7_scale_weight_inverse (a : ℝ → ℝ) (hpos : ∀ t, 0<a t) (x : avSpaceTime) :
@@ -12391,7 +12383,7 @@ theorem qar_a8_step_positive (a b c d : ℝ) (C : ℝ × ℝ × ℝ) (hd : a*d-b
   · have hp := SAP.quad_positive hC hn
     change 0<a^2*C.1+2*a*b*C.2.1+b^2*C.2.2
     unfold SAP.quad at hp
-    convert hp using 1 <;> ring
+    convert hp using 1; ring
   · change 0<qarA8Det (qarA8Step a b c d C)
     rw [qar_a8_step_det,hd,one_pow,one_mul]
     exact hC.2
@@ -12452,7 +12444,7 @@ theorem qar_a8_eigen_trace_lower (a b c d r x y : ℝ) (C : ℝ × ℝ × ℝ)
   rw [qar_a8_eigen_observable a b c d r x y C hx hy n] at h
   have hh : (r^2)^n*qarA8Quad C x y/(x^2+y^2)≤qarA8Trace (qarA8Orbit a b c d C n) :=
     (div_le_iff₀ hs).2 h
-  convert hh using 1 <;> ring
+  convert hh using 1; ring
 
 theorem qar_a8_hyperbolic_trace_growth (a b c d : ℝ) (C : ℝ × ℝ × ℝ)
     (hd : a*d-b*c=1) (hg : 4<(a+d)^2) (hC : qarA8Positive C) :
@@ -12473,12 +12465,12 @@ theorem qar_a8_exponential_lower_unbounded (A R : ℝ) (hA : 0<A) (hR : 1<R)
     (f : ℕ → ℝ) (h : ∀ n, A*R^n≤f n) : ∀ B : ℝ, ∃ n, B<f n := by
   intro B
   have ht : Tendsto (fun n : ℕ => R^n) atTop atTop := by
-    first | exact tendsto_pow_atTop_atTop_of_one_lt hR | exact?
+    exact tendsto_pow_atTop_atTop_of_one_lt hR
   have he : ∀ᶠ n : ℕ in atTop, B/A+1≤R^n := ht (eventually_ge_atTop _)
   obtain ⟨n,hn⟩ := he.exists
   refine ⟨n,lt_of_lt_of_le ?_ (h n)⟩
   have hh := mul_le_mul_of_nonneg_left hn hA.le
-  have heq : A*(B/A+1)=B+A := by field_simp <;> ring
+  have heq : A*(B/A+1)=B+A := by field_simp
   rw [heq] at hh
   linarith
 
@@ -12588,7 +12580,7 @@ theorem qar_a8_riccati_derivative (a da dda : ℝ → ℝ) (ha : ∀ t, 0<a t)
     HasDerivAt (qarA8Riccati a da) (-(qarA8Minimal a dda t)-(qarA8Riccati a da t)^2) t := by
   apply ((hdd t).div (hd t) (ne_of_gt (ha t))).congr_deriv
   unfold qarA8Minimal qarA8Riccati
-  field_simp [ne_of_gt (ha t)] <;> ring
+  field_simp [ne_of_gt (ha t)]
 
 theorem qar_a8_riccati_periodic (a da : ℝ → ℝ) (L : ℝ) (hp : Function.Periodic a L)
     (hd : ∀ t, HasDerivAt a (da t) t) : Function.Periodic (qarA8Riccati a da) L := by
@@ -12914,7 +12906,7 @@ theorem qar_a8_integrated_growth_on_subset {X : Type*} [MeasurableSpace X]
   have hpos : 0<(μ U).toReal := ENNReal.toReal_pos hμ hfin
   refine ⟨A*(μ U).toReal,mul_pos hA hpos,fun n => ?_⟩
   have hc : IntegrableOn (fun _ : X => A*R^n) U μ :=
-    integrableOn_const hfin (by first | exact enorm_ne_top | exact ENNReal.coe_ne_top | simp only [enorm_mul, enorm_pow, ENNReal.mul_ne_top, ENNReal.pow_ne_top, enorm_ne_top])
+    integrableOn_const hfin (by exact eNorm_ne_top)
   have hci : IntegrableOn (U.indicator (fun _ : X => A*R^n)) S μ := by
     unfold IntegrableOn
     rw [integrable_indicator_iff hU]
@@ -12927,9 +12919,9 @@ theorem qar_a8_integrated_growth_on_subset {X : Type*} [MeasurableSpace X]
     · simpa [Set.indicator_of_notMem hxu] using hn n x hx)
   have he : (∫ x in S, U.indicator (fun _ : X => A*R^n) x ∂μ)=(A*R^n)*(μ U).toReal := by
     rw [setIntegral_indicator hU,Set.inter_eq_right.mpr hsub]
-    simp [setIntegral_const,smul_eq_mul,Measure.real,mul_comm]
+    simp [smul_eq_mul,Measure.real,mul_comm]
   rw [he] at hb
-  convert hb using 1 <;> ring
+  convert hb using 1; ring
 
 theorem qar_a8_integrated_exponential_growth {X : Type*} [MeasurableSpace X]
     (μ : Measure X) (T : ℕ → X → ℝ) (hT : ∀ n, Measurable (T n))
@@ -13047,7 +13039,7 @@ theorem qar_a8_local_affine_three (F G : ℝ → ℂ) (hF : atSmooth F) (hG : at
   have hD : Integral ((x1-x0)*(G 0).re) := affine_integral_difference hi1 hi0
   have hD2 : Integral ((x2-x0)*(G 0).re) := affine_integral_difference hi2 hi0
   have he : ((x2-x0)/(x1-x0))*((x1-x0)*(G 0).re)=(x2-x0)*(G 0).re := by
-    field_simp [sub_ne_zero.mpr hne] <;> ring
+    field_simp [sub_ne_zero.mpr hne]
   have hD3 : Integral (((x2-x0)/(x1-x0))*((x1-x0)*(G 0).re)) := by rw [he]; exact hD2
   have hz := integral_irrational_product_zero hr hD hD3
   exact (mul_eq_zero.mp hz).resolve_left (sub_ne_zero.mpr hne)
@@ -13169,7 +13161,7 @@ theorem qar_a8_mode_energy_trace_control (a b E : ℝ) (C : ℝ × ℝ × ℝ)
   have he : (2*a^4*qarA8EnergyFactor b E)*qarA8ModeEnergy a b E C=
       qarA8EnergyFactor b E*qarA8EnergyNumerator b E C := by
     unfold qarA8ModeEnergy
-    field_simp [ha.ne'] <;> ring
+    field_simp [ha.ne']
   rw [he]
   exact qar_a8_energy_trace_control b E C hC hE
 
@@ -13184,7 +13176,7 @@ theorem qar_a8_hyperbolic_mode_energy_growth (A B C D a b E : ℝ) (S : ℝ × �
     (qar_a8_orbit_positive A B C D S hd hS n) hE)
   have he : (K*R^n)/Z≤qarA8ModeEnergy a b E (qarA8Orbit A B C D S n) :=
     (div_le_iff₀ hZ).mpr (by simpa only [Z, mul_comm] using hh)
-  convert he using 1 <;> ring
+  convert he using 1; ring
 
 theorem qar_a8_weighted_mode_growth (A B C D a b E w : ℝ) (S : ℝ × ℝ × ℝ)
     (hd : A*D-B*C=1) (hg : 4<(A+D)^2) (ha : 0<a) (hE : 0<E) (hw : 0<w)
@@ -13310,5 +13302,655 @@ theorem qar_a8_ae_cyclic_minimal_rigidity (a da dda : ℝ → ℝ) (L : ℝ) (hL
   exact qar_a8_bounded_trace_band _ _ _ _ (SAP.hill_frame_det F L) (hE hpos)
 
 end AECyclicA8
+
+
+/-! A9. Rational coupling: clearing a parameter-only denominator inside
+all differential monomials preserves the leading rank when numerator degree
+strictly exceeds denominator degree. No complex-time continuation is used. -/
+section RationalCouplingA9
+open Set Polynomial
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA9HomValue (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ)
+    (p : ajPoly) (n : ℕ) (t : ℝ) : Polynomial ℂ :=
+  (p.map (fun a => Polynomial.C a.1 * qarA6JetMon J t a.2 * Q^(n-a.2.length))).sum
+
+theorem qar_a9_hom_degree (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (d : ℕ)
+    (hd : ∀ j t, (J j t).natDegree≤d) (hQ : Q.natDegree≤d)
+    (p : ajPoly) (n : ℕ) (t : ℝ) (h : ∀ a∈p, a.2.length≤n) :
+    (qarA9HomValue J Q p n t).natDegree≤d*n := by
+  induction p with
+  | nil => simp [qarA9HomValue]
+  | cons a p ih =>
+    change (Polynomial.C a.1 * qarA6JetMon J t a.2 * Q^(n-a.2.length)+qarA9HomValue J Q p n t).natDegree≤d*n
+    apply (Polynomial.natDegree_add_le _ _).trans
+    apply max_le
+    · have h1 := (Polynomial.natDegree_C_mul_le a.1 (qarA6JetMon J t a.2)).trans
+          (qar_a6_jet_mon_degree J d hd t a.2)
+      have h2 : (Q^(n-a.2.length)).natDegree≤d*(n-a.2.length) := by
+        rw [Polynomial.natDegree_pow]
+        exact Nat.mul_le_mul_right _ hQ
+      have h3 := Polynomial.natDegree_mul_le_of_le h1 h2
+      have hl := h a List.mem_cons_self
+      rw [← Nat.mul_add, Nat.add_sub_of_le hl] at h3
+      exact h3
+    · exact ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+
+theorem qar_a9_hom_top (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ)
+    (hQ : Q.natDegree<d) (hd : ∀ j t, (J j t).natDegree≤d)
+    (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (p : ajPoly) (n : ℕ) (t : ℝ) (M : ℂ) (h : ∀ a∈p, a.2.length≤n)
+    (hm : ∀ a∈p, a.2.length=n → agActualMon g a.2 t=M) :
+    (qarA9HomValue J Q p n t).coeff (d*n)=qarA4TopSum p n*M := by
+  induction p with
+  | nil => simp [qarA9HomValue,qarA4TopSum]
+  | cons a p ih =>
+    have hp := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+      (fun b hb he => hm b (List.mem_cons_of_mem _ hb) he)
+    change (Polynomial.C a.1 * qarA6JetMon J t a.2 * Q^(n-a.2.length)+qarA9HomValue J Q p n t).coeff (d*n)=
+      ((if a.2.length=n then a.1 else 0)+qarA4TopSum p n)*M
+    rw [Polynomial.coeff_add,hp]
+    by_cases he : a.2.length=n
+    · rw [he,Nat.sub_self,pow_zero,mul_one,Polynomial.coeff_C_mul]
+      have hh := qar_a6_jet_mon_top J g d hd ht t a.2
+      rw [he] at hh
+      rw [hh,hm a List.mem_cons_self he]
+      simp [he] <;> ring
+    · have hl : a.2.length<n := lt_of_le_of_ne (h a List.mem_cons_self) he
+      have h1 := (Polynomial.natDegree_C_mul_le a.1 (qarA6JetMon J t a.2)).trans
+          (qar_a6_jet_mon_degree J d hd t a.2)
+      have h2 : (Q^(n-a.2.length)).natDegree<d*(n-a.2.length) := by
+        rw [Polynomial.natDegree_pow]
+        exact Nat.mul_lt_mul_of_pos_right hQ (by omega)
+      have hb' : (Polynomial.C a.1 * qarA6JetMon J t a.2 * Q^(n-a.2.length)).natDegree<d*n := by
+        have hh := Polynomial.natDegree_mul_le (Polynomial.C a.1 * qarA6JetMon J t a.2) (Q^(n-a.2.length))
+        have hsum : d*a.2.length+d*(n-a.2.length)=d*n := by rw [← Nat.mul_add,Nat.add_sub_of_le hl.le]
+        omega
+      rw [Polynomial.coeff_eq_zero_of_natDegree_lt hb']
+      simp [he]
+
+theorem qar_a9_scaled_mon_eval (J : ℕ → ℝ → Polynomial ℂ) (V : ℝ → ℂ) (x s : ℂ)
+    (he : ∀ j t, (J j t).eval x=s*agActual V j t) (t : ℝ) (js : List ℕ) :
+    (qarA6JetMon J t js).eval x=s^js.length*agActualMon V js t := by
+  induction js with
+  | nil => simp [qarA6JetMon,agActualMon]
+  | cons j js ih =>
+    simp only [qarA6JetMon,Polynomial.eval_mul,he,ih,agActualMon,List.length_cons,pow_succ]
+    ring
+
+theorem qar_a9_hom_eval (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (V : ℝ → ℂ) (x : ℂ)
+    (he : ∀ j t, (J j t).eval x=Q.eval x*agActual V j t)
+    (p : ajPoly) (n : ℕ) (t : ℝ) (h : ∀ a∈p, a.2.length≤n) :
+    (qarA9HomValue J Q p n t).eval x=(Q.eval x)^n*ajValue V p t := by
+  induction p with
+  | nil => simp [qarA9HomValue,ajValue]
+  | cons a p ih =>
+    change (Polynomial.C a.1 * qarA6JetMon J t a.2 * Q^(n-a.2.length)+qarA9HomValue J Q p n t).eval x=_
+    rw [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_mul,Polynomial.eval_C,
+      qar_a9_scaled_mon_eval J V x _ he,Polynomial.eval_pow,ih (fun b hb => h b (List.mem_cons_of_mem _ hb)),aj_value_cons]
+    have hh : (Q.eval x)^a.2.length*(Q.eval x)^(n-a.2.length)=(Q.eval x)^n := by
+      rw [← pow_add,Nat.add_sub_of_le (h a List.mem_cons_self)]
+    linear_combination (a.1*agActualMon V a.2 t)*hh
+
+noncomputable def qarA9HomFlow (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (j n : ℕ) (t : ℝ) :=
+  qarA9HomValue J Q (aoIter j (ajGD n)) n t
+
+theorem qar_a9_hom_flow_degree (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (d : ℕ)
+    (hd : ∀ j t, (J j t).natDegree≤d) (hQ : Q.natDegree≤d) (j n : ℕ) (t : ℝ) :
+    (qarA9HomFlow J Q j n t).natDegree≤d*n :=
+  qar_a9_hom_degree J Q d hd hQ _ n t (qar_a4_iter_length_bound j n)
+
+theorem qar_a9_hom_flow_top (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ)
+    (hQ : Q.natDegree<d) (hd : ∀ j t, (J j t).natDegree≤d)
+    (ht : ∀ j t, (J j t).coeff d=agActual g j t) (n : ℕ) (t : ℝ) :
+    (qarA9HomFlow J Q 1 n t).coeff (d*n)=(n:ℂ)*qarA4PureCoefficient n*(g t)^(n-1)*agActual g 1 t := by
+  change (qarA9HomValue J Q (ajDiff (ajGD n)) n t).coeff (d*n)=_
+  have hh := qar_a9_hom_top J Q g d hQ hd ht (ajDiff (ajGD n)) n t ((g t)^(n-1)*agActual g 1 t)
+    (qar_a4_iter_length_bound 1 n) (by
+      intro a ha he
+      have hs := (qar_a4_iter_grade 1 n a ha).2
+      have hz : a.2.sum=1 := by omega
+      rw [qar_a4_one_sum_mon g t a.2 hz,he])
+  rw [hh,qar_a4_top_sum_diff]
+  unfold qarA4PureCoefficient
+  ring
+
+theorem qar_a9_hom_flow_eval (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (V : ℝ → ℂ) (x : ℂ)
+    (he : ∀ j t, (J j t).eval x=Q.eval x*agActual V j t) (j n : ℕ) (t : ℝ) :
+    (qarA9HomFlow J Q j n t).eval x=(Q.eval x)^n*aoF V j n t :=
+  qar_a9_hom_eval J Q V x he _ n t (qar_a4_iter_length_bound j n)
+
+noncomputable def qarA9HomColumn (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (d n i : ℕ) (t : ℝ) :=
+  Polynomial.X^(d*n-d*(i+1))*qarA9HomFlow J Q 1 (i+1) t
+
+theorem qar_a9_hom_column_degree (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (d : ℕ)
+    (hd : ∀ j t, (J j t).natDegree≤d) (hQ : Q.natDegree≤d) (n i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA9HomColumn J Q d n i t).natDegree≤d*n := by
+  unfold qarA9HomColumn
+  have hh : d*(i+1)≤d*n := Nat.mul_le_mul_left d (by omega)
+  have h := Polynomial.natDegree_mul_le_of_le
+    (show (Polynomial.X^(d*n-d*(i+1)) : Polynomial ℂ).natDegree≤d*n-d*(i+1) by simp)
+    (qar_a9_hom_flow_degree J Q d hd hQ 1 (i+1) t)
+  exact h.trans (by omega)
+
+theorem qar_a9_hom_column_top (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (g : ℝ → ℂ) (d : ℕ)
+    (hQ : Q.natDegree<d) (hd : ∀ j t, (J j t).natDegree≤d)
+    (ht : ∀ j t, (J j t).coeff d=agActual g j t) (n i : ℕ) (hi : i<n) (t : ℝ) :
+    (qarA9HomColumn J Q d n i t).coeff (d*n)=qarA5Leading g i t := by
+  have hh : d*(i+1)≤d*n := Nat.mul_le_mul_left d (by omega)
+  have h := Polynomial.coeff_mul_add_eq_of_natDegree_le
+    (show (Polynomial.X^(d*n-d*(i+1)) : Polynomial ℂ).natDegree≤d*n-d*(i+1) by simp)
+    (qar_a9_hom_flow_degree J Q d hd hQ.le 1 (i+1) t)
+  rw [show d*n-d*(i+1)+d*(i+1)=d*n by omega] at h
+  unfold qarA9HomColumn
+  rw [h,qar_a9_hom_flow_top J Q g d hQ hd ht]
+  simp [qarA5Leading]
+
+theorem qar_a9_hom_column_eval (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ) (V : ℝ → ℂ)
+    (x : ℂ) (he : ∀ j t, (J j t).eval x=Q.eval x*agActual V j t) (d n i : ℕ) (t : ℝ) :
+    (qarA9HomColumn J Q d n i t).eval x=(x^(d*n-d*(i+1))*(Q.eval x)^(i+1))*aoF V 1 (i+1) t := by
+  simp [qarA9HomColumn,qar_a9_hom_flow_eval J Q V x he,mul_assoc]
+
+theorem qar_a9_rational_rank_certificate (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ)
+    (g : ℝ → ℂ) (d : ℕ) (hQ : Q.natDegree<d) (hd : ∀ j t, (J j t).natDegree≤d)
+    (ht : ∀ j t, (J j t).coeff d=agActual g j t) (hg : atSmooth g) (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ R.natDegree≤qarA6RankBound n (d*n) ∧ ∀ x, R.eval x≠0 →
+      qarA5Independent (fun i t => (qarA9HomColumn J Q d n i t).eval x) n := by
+  apply qar_a6_rank_certificate_degree _ n (d*n) (fun i h t => qar_a9_hom_column_degree J Q d hd hQ.le n i h t)
+  intro c hc i hi'
+  apply qar_a5_leading_independent g hg hi n c _ i hi'
+  intro t
+  rw [← hc t]
+  apply Finset.sum_congr rfl
+  intro j hj
+  change c j*qarA5Leading g j t=c j*(qarA9HomColumn J Q d n j t).coeff (d*n)
+  rw [qar_a9_hom_column_top J Q g d hQ hd ht n j (Finset.mem_range.mp hj) t]
+
+theorem qar_a9_rational_flow_independent (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ)
+    (V : ℝ → ℂ) (d n : ℕ) (x : ℂ) (hx : x≠0) (hq : Q.eval x≠0)
+    (he : ∀ j t, (J j t).eval x=Q.eval x*agActual V j t)
+    (h : qarA5Independent (fun i t => (qarA9HomColumn J Q d n i t).eval x) n) :
+    qarA5Independent (fun i t => aoF V 1 (i+1) t) n := by
+  intro c hc i hi
+  let b : ℕ → ℂ := fun j => c j/(x^(d*n-d*(j+1))*(Q.eval x)^(j+1))
+  have hh (t : ℝ) : ∑ j ∈ Finset.range n, b j*(qarA9HomColumn J Q d n j t).eval x=0 := by
+    rw [← hc t]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [qar_a9_hom_column_eval J Q V x he]
+    unfold b
+    rw [← mul_assoc,div_mul_cancel₀ _ (mul_ne_zero (pow_ne_zero _ hx) (pow_ne_zero _ hq))]
+  exact (div_eq_zero_iff.mp (h b hh i hi)).resolve_right (mul_ne_zero (pow_ne_zero _ hx) (pow_ne_zero _ hq))
+
+def qarA9Stationary (V : ℝ → ℂ) (n : ℕ) : Prop :=
+  0<n ∧ ∃ c : ℕ → ℂ, ∀ t, ajValue V (ajStationary n c) t=0
+
+theorem qar_a9_rational_stationary_certificate (J : ℕ → ℝ → Polynomial ℂ) (Q : Polynomial ℂ)
+    (V : ℂ → ℝ → ℂ) (g : ℝ → ℂ) (d : ℕ) (hQ : Q.natDegree<d) (hd : ∀ j t, (J j t).natDegree≤d)
+    (ht : ∀ j t, (J j t).coeff d=agActual g j t) (hg : atSmooth g) (hi : (Set.range g).Infinite)
+    (he : ∀ x j t, Q.eval x≠0 → (J j t).eval x=Q.eval x*agActual (V x) j t) (n : ℕ) :
+    ∃ R : Polynomial ℂ, R≠0 ∧ ∀ x, Q.eval x≠0 → qarA9Stationary (V x) n → R.eval x=0 := by
+  obtain ⟨P,hP,_,hcert⟩ := qar_a9_rational_rank_certificate J Q g d hQ hd ht hg hi n
+  refine ⟨Polynomial.X*P,mul_ne_zero Polynomial.X_ne_zero hP,?_⟩
+  intro x hx hstat
+  by_contra hne
+  have hp : x*P.eval x≠0 := by simpa using hne
+  have hx0 : x≠0 := fun hz => hp (by rw [hz,zero_mul])
+  have hp0 : P.eval x≠0 := fun hz => hp (by rw [hz,mul_zero])
+  obtain ⟨hn,c,hc⟩ := hstat
+  exact qar_a5_stationary_relation _ n hn c hc
+    (qar_a9_rational_flow_independent J Q (V x) d n x hx0 hx (fun j t => he x j t hx) (hcert x hp0))
+
+noncomputable def qarA9RationalProfile (a : ℕ → ℝ → ℂ) (d : ℕ) (Q : Polynomial ℂ) (x : ℂ) : ℝ → ℂ :=
+  fun t => (Q.eval x)⁻¹*qarA6PolyProfile a d x t
+
+theorem qar_a9_rational_jet (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i)) (d : ℕ) (Q : Polynomial ℂ)
+    (x : ℂ) (hx : Q.eval x≠0) (j : ℕ) (t : ℝ) :
+    (qarA6PolyJet a d j t).eval x=Q.eval x*agActual (qarA9RationalProfile a d Q x) j t := by
+  rw [qar_a6_poly_jet_eval a h d j t x]
+  have hh := congrFun (qar_a4_affine_jets (fun _ : ℝ => (0:ℂ)) (qarA6PolyProfile a d x)
+    contDiff_const (qar_a6_poly_smooth a h d x) (Q.eval x)⁻¹ j) t
+  have hz : ∀ k : ℕ, agActual (fun _ : ℝ => (0:ℂ)) k=fun _ => 0 := by
+    intro k
+    induction k with
+    | zero => rfl
+    | succ k ih =>
+      change deriv (agActual (fun _ : ℝ => (0:ℂ)) k)=fun _ => 0
+      rw [ih]
+      funext r
+      simp
+  have he : (fun r => (0:ℂ)+(Q.eval x)⁻¹*qarA6PolyProfile a d x r)=qarA9RationalProfile a d Q x := by
+    funext r; simp [qarA9RationalProfile]
+  rw [he,hz j,zero_add] at hh
+  rw [hh,← mul_assoc,mul_inv_cancel₀ hx,one_mul]
+
+theorem qar_a9_rational_stationary_finite (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i)) (d : ℕ)
+    (Q : Polynomial ℂ) (hQ : Q.natDegree<d) (hi : (Set.range (a d)).Infinite) (n : ℕ) :
+    {x : ℂ | Q.eval x≠0 ∧ qarA9Stationary (qarA9RationalProfile a d Q x) n}.Finite := by
+  obtain ⟨R,hR,hcert⟩ := qar_a9_rational_stationary_certificate (qarA6PolyJet a d) Q
+    (qarA9RationalProfile a d Q) (a d) d hQ (qar_a6_poly_jet_degree a d) (qar_a6_poly_jet_top a d)
+    (h d) hi (fun x j t hx => qar_a9_rational_jet a h d Q x hx j t) n
+  exact (qar_a5_polynomial_root_finite R hR).subset (fun x hx => hcert x hx.1 hx.2)
+
+theorem qar_a9_rational_stationary_countable (a : ℕ → ℝ → ℂ) (h : ∀ i, atSmooth (a i)) (d : ℕ)
+    (Q : Polynomial ℂ) (hQ : Q.natDegree<d) (hi : (Set.range (a d)).Infinite) :
+    {x : ℂ | Q.eval x≠0 ∧ ∃ n, qarA9Stationary (qarA9RationalProfile a d Q x) n}.Countable := by
+  have he : {x : ℂ | Q.eval x≠0 ∧ ∃ n, qarA9Stationary (qarA9RationalProfile a d Q x) n}=
+      ⋃ n : ℕ, {x : ℂ | Q.eval x≠0 ∧ qarA9Stationary (qarA9RationalProfile a d Q x) n} := by
+    ext x; simp only [Set.mem_setOf_eq,Set.mem_iUnion]; aesop
+  rw [he]
+  exact Set.countable_iUnion (fun n => (qar_a9_rational_stationary_finite a h d Q hQ hi n).countable)
+
+end RationalCouplingA9
+
+/-! The real SAP application uses actual admissible samples to reconstruct
+smooth numerator coefficients; denominator roots are excluded. -/
+section RationalSAPA9
+open Set Polynomial
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA9RealRational (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ) (x : ℝ) : ℝ → ℝ :=
+  fun t => (Q.eval x)⁻¹ * qarA6RealProfile a d x t
+
+theorem qar_a9_real_rational_clear (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ) (x : ℝ) (hx : Q.eval x≠0) :
+    (fun t => Q.eval x * qarA9RealRational a d Q x t)=qarA6RealProfile a d x := by
+  funext t
+  simp only [qarA9RealRational,← mul_assoc,mul_inv_cancel₀ hx,one_mul]
+
+theorem qar_a9_real_rational_samples (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ) (S : Set ℝ)
+    (hS : S.Infinite) (h : ∀ x∈S, Q.eval x≠0 ∧ qarA6AnyPeriod (qarA9RealRational a d Q x)) :
+    ∀ k≤d, SAP.HillSmooth (a k) := by
+  obtain ⟨v,hv,hmem⟩ := qar_a6_sample_nodes S hS d
+  intro k hk
+  apply qar_a6_real_poly_sample_smooth a d v hv _ k hk
+  intro i
+  have hi := h (v i) (hmem i)
+  have hs := qar_a6_any_smooth _ hi.2
+  have hh := (contDiff_const : SAP.HillSmooth (fun _ : ℝ => Q.eval (v i))).mul hs
+  change SAP.HillSmooth (fun t => Q.eval (v i)*qarA9RealRational a d Q (v i) t) at hh
+  rw [qar_a9_real_rational_clear a d Q (v i) hi.1] at hh
+  exact hh
+
+theorem qar_a9_real_rational_negcast (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ) (x : ℝ) :
+    qarA9RationalProfile (fun i t => -(a i t:ℂ)) d (Q.map Complex.ofRealHom) (x:ℂ)=
+      fun t => -(qarA9RealRational a d Q x t:ℂ) := by
+  funext t
+  unfold qarA9RationalProfile qarA9RealRational
+  rw [SAP.hill_s294_polynomial_complex_eval,qar_a6_real_profile_negcast]
+  push_cast
+  ring
+
+theorem qar_a9_real_rational_countable_smooth (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : (Q.map Complex.ofRealHom).natDegree<d) (h : ∀ i≤d, SAP.HillSmooth (a i))
+    (hn : ∃ s t, a d s≠a d t) :
+    {x : ℝ | Q.eval x≠0 ∧ qarA6AnyPeriod (qarA9RealRational a d Q x)}.Countable := by
+  let b : ℕ → ℝ → ℂ := fun i => if i≤d then (fun t => -(a i t:ℂ)) else fun _ => 0
+  have hb : ∀ i, atSmooth (b i) := by
+    intro i
+    by_cases hi : i≤d
+    · simpa [b,hi] using (Complex.ofRealCLM.contDiff.comp (h i hi)).neg
+    · simp only [b,if_neg hi]
+      exact contDiff_const
+  have hbd : b d=(fun t => -(a d t:ℂ)) := by simp [b]
+  have hi : (Set.range (b d)).Infinite := by
+    rw [hbd]
+    exact qar_a5_negcast_range_infinite _ (qar_a5_real_range_infinite _ (h d (by omega)).continuous hn)
+  have hc := qar_a9_rational_stationary_countable b hb d (Q.map Complex.ofRealHom) hQ hi
+  apply (hc.image Complex.re).mono
+  intro x hx
+  obtain ⟨n,hn',c,hs⟩ := qar_a6_any_stationary _ hx.2
+  refine ⟨(x:ℂ),⟨?_,n,hn',c,?_⟩,by simp⟩
+  · rw [SAP.hill_s294_polynomial_complex_eval]
+    exact_mod_cast hx.1
+  · have he : qarA6PolyProfile b d (x:ℂ)=qarA6PolyProfile (fun i t => -(a i t:ℂ)) d (x:ℂ) :=
+      qar_a6_poly_profile_truncate b d _ _ (fun i hi => by simp [b,hi])
+    have hf : qarA9RationalProfile b d (Q.map Complex.ofRealHom) (x:ℂ)=
+        qarA9RationalProfile (fun i t => -(a i t:ℂ)) d (Q.map Complex.ofRealHom) (x:ℂ) := by
+      unfold qarA9RationalProfile
+      rw [he]
+    rw [hf,qar_a9_real_rational_negcast]
+    exact hs
+
+theorem qar_a9_real_rational_top_rigidity (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : (Q.map Complex.ofRealHom).natDegree<d) (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, Q.eval x≠0 ∧ qarA6AnyPeriod (qarA9RealRational a d Q x)) : ∀ t, a d t=a d 0 := by
+  have hi : S.Infinite := fun hf => hS hf.countable
+  have hs := qar_a9_real_rational_samples a d Q S hi h
+  intro t
+  by_contra hn
+  exact hS ((qar_a9_real_rational_countable_smooth a d Q hQ hs ⟨t,0,hn⟩).mono (fun x hx => h x hx))
+
+theorem qar_a9_real_rational_countable (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : (Q.map Complex.ofRealHom).natDegree<d) (hn : ∃ t, a d t≠a d 0) :
+    {x : ℝ | Q.eval x≠0 ∧ qarA6AnyPeriod (qarA9RealRational a d Q x)}.Countable := by
+  by_contra h
+  obtain ⟨t,ht⟩ := hn
+  exact ht (qar_a9_real_rational_top_rigidity a d Q hQ _ h (fun _ hx => hx) t)
+
+theorem qar_a9_real_rational_interval (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : (Q.map Complex.ofRealHom).natDegree<d) (l r : ℝ) (hlr : l<r)
+    (h : ∀ x∈Set.Ioo l r, Q.eval x≠0 ∧ qarA6AnyPeriod (qarA9RealRational a d Q x)) : ∀ t, a d t=a d 0 :=
+  qar_a9_real_rational_top_rigidity a d Q hQ _ (qar_a5_interval_uncountable l r hlr) h
+
+theorem qar_a9_real_rational_cyclic (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : (Q.map Complex.ofRealHom).natDegree<d) (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, Q.eval x≠0 ∧ qarA8AECyclicStable (qarA9RealRational a d Q x)) : ∀ t, a d t=a d 0 :=
+  qar_a9_real_rational_top_rigidity a d Q hQ S hS
+    (fun x hx => ⟨(h x hx).1,(qar_a8_ae_cyclic_stable_iff _).mp (h x hx).2⟩)
+
+end RationalSAPA9
+
+/-! A9. Sharp pointwise energy floor from the covariance uncertainty
+inequality. This is not a Hadamard subtraction prescription: the reference
+surplus must separately be shown integrable for a continuum relative bound. -/
+section QuantumEnergyA9
+open Set Filter MeasureTheory
+open scoped Topology MeasureTheory ENNReal
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA9Ground (a E : ℝ) : ℝ := Real.sqrt E/(2*a^4)
+
+noncomputable def qarA9ShearedVariance (b : ℝ) (C : ℝ × ℝ × ℝ) := qarA8Quad C (-b) 1
+
+theorem qar_a9_shear_det (b : ℝ) (C : ℝ × ℝ × ℝ) :
+    C.1*qarA9ShearedVariance b C-(C.2.1-b*C.1)^2=qarA8Det C := by
+  unfold qarA9ShearedVariance qarA8Quad SAP.quad qarA8Det
+  ring
+
+theorem qar_a9_energy_square_identity (b E : ℝ) (C : ℝ × ℝ × ℝ) :
+    (qarA8EnergyNumerator b E C)^2-4*E*qarA8Det C=
+      (qarA9ShearedVariance b C-E*C.1)^2+4*E*(C.2.1-b*C.1)^2 := by
+  unfold qarA8EnergyNumerator qarA9ShearedVariance qarA8Quad SAP.quad qarA8Det
+  ring
+
+theorem qar_a9_energy_square_lower (b E : ℝ) (C : ℝ × ℝ × ℝ) (hE : 0≤E) :
+    4*E*qarA8Det C≤(qarA8EnergyNumerator b E C)^2 := by
+  have h := qar_a9_energy_square_identity b E C
+  have hh : 0≤4*E*(C.2.1-b*C.1)^2 := by positivity
+  linarith [sq_nonneg (qarA9ShearedVariance b C-E*C.1)]
+
+theorem qar_a9_uncertainty_energy_floor (b E : ℝ) (C : ℝ × ℝ × ℝ)
+    (hE : 0≤E) (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) :
+    Real.sqrt E≤qarA8EnergyNumerator b E C := by
+  have h1 := qar_a9_energy_square_lower b E C hE
+  have h2 := mul_le_mul_of_nonneg_left hu (show 0≤4*E by positivity)
+  have h3 : E≤(qarA8EnergyNumerator b E C)^2 := by linarith
+  have hn := qar_a8_energy_numerator_nonnegative b E C hC hE
+  have hs := Real.sqrt_nonneg E
+  have hs2 := Real.sq_sqrt hE
+  by_contra! hh
+  have hp := mul_pos (sub_pos.mpr hh) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt hn hh) hn)
+  nlinarith
+
+theorem qar_a9_mode_ground_lower (a b E : ℝ) (C : ℝ × ℝ × ℝ)
+    (ha : 0<a) (hE : 0≤E) (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) :
+    qarA9Ground a E≤qarA8ModeEnergy a b E C := by
+  unfold qarA9Ground qarA8ModeEnergy
+  exact div_le_div_of_nonneg_right (qar_a9_uncertainty_energy_floor b E C hE hC hu) (by positivity)
+
+theorem qar_a9_weighted_ground_lower (a b E w : ℝ) (C : ℝ × ℝ × ℝ)
+    (ha : 0<a) (hE : 0≤E) (hw : 0≤w) (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) :
+    w*qarA9Ground a E≤w*qarA8ModeEnergy a b E C :=
+  mul_le_mul_of_nonneg_left (qar_a9_mode_ground_lower a b E C ha hE hC hu) hw
+
+noncomputable def qarA9GroundCovariance (b E : ℝ) : ℝ × ℝ × ℝ :=
+  let u := 1/(2*Real.sqrt E)
+  (u,b*u,b^2*u+Real.sqrt E/2)
+
+theorem qar_a9_ground_det (b E : ℝ) (hE : 0<E) : qarA8Det (qarA9GroundCovariance b E)=1/4 := by
+  have hs := (Real.sqrt_pos.2 hE).ne'
+  unfold qarA8Det qarA9GroundCovariance
+  dsimp only
+  field_simp [hs] <;> ring
+
+theorem qar_a9_ground_positive (b E : ℝ) (hE : 0<E) : qarA8Positive (qarA9GroundCovariance b E) := by
+  constructor
+  · change 0<1/(2*Real.sqrt E)
+    positivity
+  · change 0<qarA8Det (qarA9GroundCovariance b E)
+    rw [qar_a9_ground_det b E hE]
+    norm_num
+
+theorem qar_a9_ground_numerator (b E : ℝ) (hE : 0<E) :
+    qarA8EnergyNumerator b E (qarA9GroundCovariance b E)=Real.sqrt E := by
+  have hs := (Real.sqrt_pos.2 hE).ne'
+  have he := Real.sq_sqrt hE.le
+  rw [qar_a8_energy_numerator_formula]
+  unfold qarA9GroundCovariance
+  dsimp only
+  field_simp [hs] <;> nlinarith
+
+theorem qar_a9_ground_attained (a b E : ℝ) (hE : 0<E) :
+    qarA8ModeEnergy a b E (qarA9GroundCovariance b E)=qarA9Ground a E := by
+  unfold qarA8ModeEnergy qarA9Ground
+  rw [qar_a9_ground_numerator b E hE]
+
+theorem qar_a9_ground_independent_shear (a b c E : ℝ) (hE : 0<E) :
+    qarA8ModeEnergy a b E (qarA9GroundCovariance b E)=
+      qarA8ModeEnergy a c E (qarA9GroundCovariance c E) := by
+  rw [qar_a9_ground_attained a b E hE,qar_a9_ground_attained a c E hE]
+
+theorem qar_a9_orbit_ground_lower (A B C D a b E : ℝ) (S : ℝ × ℝ × ℝ)
+    (hd : A*D-B*C=1) (ha : 0<a) (hE : 0≤E) (hS : qarA8Positive S) (hu : 1/4≤qarA8Det S) (n : ℕ) :
+    qarA9Ground a E≤qarA8ModeEnergy a b E (qarA8Orbit A B C D S n) :=
+  qar_a9_mode_ground_lower a b E _ ha hE (qar_a8_orbit_positive A B C D S hd hS n)
+    (qar_a8_orbit_uncertainty A B C D S hd hu n)
+
+theorem qar_a9_relative_mode_floor (a b E w ref : ℝ) (C : ℝ × ℝ × ℝ)
+    (ha : 0<a) (hE : 0≤E) (hw : 0≤w) (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) :
+    -(w*(ref-qarA9Ground a E))≤w*(qarA8ModeEnergy a b E C-ref) := by
+  have h := qar_a9_weighted_ground_lower a b E w C ha hE hw hC hu
+  linarith
+
+theorem qar_a9_relative_orbit_floor (A B C D a b E w ref : ℝ) (S : ℝ × ℝ × ℝ)
+    (hd : A*D-B*C=1) (ha : 0<a) (hE : 0≤E) (hw : 0≤w)
+    (hS : qarA8Positive S) (hu : 1/4≤qarA8Det S) (n : ℕ) :
+    -(w*(ref-qarA9Ground a E))≤w*(qarA8ModeEnergy a b E (qarA8Orbit A B C D S n)-ref) :=
+  qar_a9_relative_mode_floor a b E w ref _ ha hE hw (qar_a8_orbit_positive A B C D S hd hS n)
+    (qar_a8_orbit_uncertainty A B C D S hd hu n)
+
+/-- A genuine integral comparison for relative energy, provided the reference
+surplus above the instantaneous ground floor is integrable. -/
+theorem qar_a9_relative_integral_floor {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : Set X) (hS : MeasurableSet S) (F G : X → ℝ)
+    (hF : IntegrableOn F S μ) (hG : IntegrableOn G S μ) (h : ∀ x∈S, -G x≤F x) :
+    -(∫ x in S,G x ∂μ)≤∫ x in S,F x ∂μ := by
+  have hh := setIntegral_mono_on hG.neg hF hS h
+  simpa only [integral_neg] using hh
+
+theorem qar_a9_reference_surplus_bound {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : Set X) (hS : MeasurableSet S) (T : ℕ → X → ℝ) (G : X → ℝ)
+    (hT : ∀ n, IntegrableOn (T n) S μ) (hG : IntegrableOn G S μ)
+    (h : ∀ n x, x∈S → -G x≤T n x) :
+    ∀ n, -(∫ x in S,G x ∂μ)≤∫ x in S,T n x ∂μ :=
+  fun n => qar_a9_relative_integral_floor μ S hS (T n) G (hT n) hG (h n)
+
+theorem qar_a9_cutoff_limit_floor (f : ℕ → ℝ) (L B : ℝ) (hf : Tendsto f atTop (𝓝 L))
+    (h : ∀ n, B≤f n) : B≤L := by
+  exact le_of_tendsto hf (Filter.Eventually.of_forall h)
+
+theorem qar_a9_relative_cutoff_uniform {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    (S : ℕ → Set X) (T : ℕ → X → ℝ) (G : X → ℝ) (L : ℕ → ℝ) (B : ℝ)
+    (hS : ∀ k, MeasurableSet (S k)) (hT : ∀ n k, IntegrableOn (T n) (S k) μ)
+    (hG : ∀ k, IntegrableOn G (S k) μ) (hB : ∀ k, (∫ x in S k,G x ∂μ)≤B)
+    (h : ∀ n k x, x∈S k → -G x≤T n x)
+    (hlim : ∀ n, Tendsto (fun k => ∫ x in S k,T n x ∂μ) atTop (𝓝 (L n))) : ∀ n, -B≤L n := by
+  intro n
+  apply qar_a9_cutoff_limit_floor _ _ _ (hlim n)
+  intro k
+  exact (neg_le_neg (hB k)).trans (qar_a9_relative_integral_floor μ (S k) (hS k) _ _ (hT n k) (hG k) (h n k))
+
+theorem qar_a9_relative_backreaction_obstruction (F G P : ℕ → ℝ) (A R B : ℝ)
+    (hA : 0<A) (hR : 1<R) (hF : ∀ n,A*R^n≤F n) (hG : ∀ n,-B≤G n)
+    (hP : ∀ n,P n=P 0) : ¬ ∀ n,F n+G n=P n :=
+  qar_a8_no_periodic_sample_balance F G P A R B hA hR hF hG hP
+
+/-- Uniformly subdominant negative remainder suffices; a constant lower
+bound is not needed. -/
+theorem qar_a9_subdominant_remainder (F G : ℕ → ℝ) (A R θ : ℝ)
+    (hA : 0<A) (hR : 1<R) (hθ : θ<1) (hF : ∀ n,A*R^n≤F n)
+    (hG : ∀ n,-θ*(A*R^n)≤G n) :
+    ∃ K : ℝ, 0<K ∧ ∀ n,K*R^n≤F n+G n := by
+  refine ⟨(1-θ)*A,mul_pos (sub_pos.mpr hθ) hA,fun n => ?_⟩
+  have hh := add_le_add (hF n) (hG n)
+  convert hh using 1 <;> ring
+
+theorem qar_a9_subdominant_no_bounded_total (F G : ℕ → ℝ) (A R θ : ℝ)
+    (hA : 0<A) (hR : 1<R) (hθ : θ<1) (hF : ∀ n,A*R^n≤F n)
+    (hG : ∀ n,-θ*(A*R^n)≤G n) : ¬ ∃ B, ∀ n,F n+G n≤B := by
+  obtain ⟨K,hK,h⟩ := qar_a9_subdominant_remainder F G A R θ hA hR hθ hF hG
+  rintro ⟨B,hB⟩
+  obtain ⟨n,hn⟩ := qar_a8_exponential_lower_unbounded K R hK hR _ h B
+  exact (not_lt_of_ge (hB n)) hn
+
+end QuantumEnergyA9
+
+/-! Arbitrary energy thresholds and arbitrary time-independent shifts of
+rational families. The denominator degree is strictly below the leading
+numerator degree. -/
+section RationalTailA9
+open Set Polynomial
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+theorem qar_a9_shift_numerator (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : Q.natDegree≤d) (c t : ℝ) :
+    qarA6RealPolynomial (fun i r => a i r+c*Q.coeff i) d t=
+      qarA6RealPolynomial a d t+Polynomial.C c*Q := by
+  ext i
+  by_cases hi : i≤d
+  · rw [qar_a6_real_poly_coeff _ d i hi t,Polynomial.coeff_add,qar_a6_real_poly_coeff _ d i hi t,
+      Polynomial.coeff_C_mul]
+  · have hh : d<i := by omega
+    rw [Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (qar_a6_real_poly_degree _ d t) hh),
+      Polynomial.coeff_add,Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt (qar_a6_real_poly_degree a d t) hh),
+      Polynomial.coeff_C_mul,Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt hQ hh)]
+    simp
+
+theorem qar_a9_rational_shift (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : Q.natDegree≤d) (x c : ℝ) (hx : Q.eval x≠0) :
+    qarA9RealRational (fun i t => a i t+c*Q.coeff i) d Q x=
+      fun t => qarA9RealRational a d Q x t+c := by
+  funext t
+  have he := congrArg (fun P : Polynomial ℝ => P.eval x) (qar_a9_shift_numerator a d Q hQ c t)
+  simp only [Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_C,qar_a6_real_poly_eval] at he
+  unfold qarA9RealRational
+  rw [he]
+  field_simp [hx] <;> ring
+
+theorem qar_a9_rational_tail_countable (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : Q.natDegree<d) (hQc : (Q.map Complex.ofRealHom).natDegree<d)
+    (hn : ∃ t, a d t≠a d 0) :
+    {x : ℝ | Q.eval x≠0 ∧ qarA6Tail (qarA9RealRational a d Q x)}.Countable := by
+  have hc (k : ℕ) : {x : ℝ | Q.eval x≠0 ∧ qarA6AnyPeriod
+      (qarA9RealRational (fun i t => a i t+(k:ℝ)*Q.coeff i) d Q x)}.Countable := by
+    apply qar_a9_real_rational_countable _ d Q hQc
+    obtain ⟨t,ht⟩ := hn
+    exact ⟨t,fun he => ht (add_right_cancel he)⟩
+  apply (Set.countable_iUnion hc).mono
+  intro x hx
+  obtain ⟨k,hk⟩ := qar_a6_tail_integer _ hx.2
+  apply Set.mem_iUnion.mpr
+  refine ⟨k,hx.1,?_⟩
+  rw [qar_a9_rational_shift a d Q hQ.le x (k:ℝ) hx.1]
+  exact hk
+
+theorem qar_a9_rational_tail_rigidity (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : Q.natDegree<d) (hQc : (Q.map Complex.ofRealHom).natDegree<d) (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, Q.eval x≠0 ∧ qarA6Tail (qarA9RealRational a d Q x)) : ∀ t, a d t=a d 0 := by
+  intro t
+  by_contra hn
+  exact hS ((qar_a9_rational_tail_countable a d Q hQ hQc ⟨t,hn⟩).mono (fun x hx => h x hx))
+
+theorem qar_a9_rational_offset_rigidity (a : ℕ → ℝ → ℝ) (d : ℕ) (Q : Polynomial ℝ)
+    (hQ : Q.natDegree<d) (hQc : (Q.map Complex.ofRealHom).natDegree<d) (b : ℝ → ℝ) (S : Set ℝ) (hS : ¬ S.Countable)
+    (h : ∀ x∈S, Q.eval x≠0 ∧ qarA6AnyPeriod (fun t => qarA9RealRational a d Q x t+b x)) : ∀ t, a d t=a d 0 :=
+  qar_a9_rational_tail_rigidity a d Q hQ hQc S hS
+    (fun x hx => ⟨(h x hx).1,⟨b x,(h x hx).2⟩⟩)
+
+end RationalTailA9
+
+/-! A9. A quadratic sampling inequality, valid for arbitrary positive
+quadratic observables and uncertainty-satisfying covariances. This is a
+finite-dimensional result, not the continuum curved-spacetime QEI. -/
+section SamplingA9
+open scoped BigOperators
+set_option maxHeartbeats 4000000
+
+noncomputable def qarA9Pair (K C : ℝ × ℝ × ℝ) : ℝ :=
+  K.1*C.1+2*K.2.1*C.2.1+K.2.2*C.2.2
+
+theorem qar_a9_pair_symm (K C : ℝ × ℝ × ℝ) : qarA9Pair K C=qarA9Pair C K := by
+  unfold qarA9Pair; ring
+
+theorem qar_a9_pair_shear (K C : ℝ × ℝ × ℝ) (hK : K.2.2≠0) :
+    qarA9Pair K C=K.2.2*qarA8EnergyNumerator (-K.2.1/K.2.2) (qarA8Det K/K.2.2^2) C := by
+  rw [qar_a8_energy_numerator_formula]
+  unfold qarA9Pair qarA8Det
+  field_simp [hK] <;> ring
+
+theorem qar_a9_pair_positive (K C : ℝ × ℝ × ℝ) (hK : qarA8Positive K) (hC : qarA8Positive C) :
+    0<qarA9Pair K C := by
+  have hW : 0<K.2.2 := SAP.positive_second hK
+  rw [qar_a9_pair_shear K C hW.ne']
+  exact mul_pos hW (qar_a8_energy_numerator_positive _ _ _ hC (div_pos hK.2 (by positivity)))
+
+theorem qar_a9_pair_square_lower (K C : ℝ × ℝ × ℝ) (hK : qarA8Positive K) :
+    4*qarA8Det K*qarA8Det C≤(qarA9Pair K C)^2 := by
+  have hW : 0<K.2.2 := SAP.positive_second hK
+  have hE : 0≤qarA8Det K/K.2.2^2 := div_nonneg hK.2.le (by positivity)
+  have hh := mul_le_mul_of_nonneg_left (qar_a9_energy_square_lower (-K.2.1/K.2.2) _ C hE) (sq_nonneg K.2.2)
+  have he : K.2.2^2*(4*(qarA8Det K/K.2.2^2)*qarA8Det C)=4*qarA8Det K*qarA8Det C := by
+    field_simp [hW.ne'] <;> ring
+  rw [he] at hh
+  rw [qar_a9_pair_shear K C hW.ne',mul_pow]
+  exact hh
+
+theorem qar_a9_pair_uncertainty_floor (K C : ℝ × ℝ × ℝ) (hK : qarA8Positive K) (hC : qarA8Positive C)
+    (hu : 1/4≤qarA8Det C) : Real.sqrt (qarA8Det K)≤qarA9Pair K C := by
+  have hd : 0<qarA8Det K := hK.2
+  have h1 := qar_a9_pair_square_lower K C hK
+  have h2 := mul_le_mul_of_nonneg_left hu (show 0≤4*qarA8Det K by positivity)
+  have h3 : qarA8Det K≤(qarA9Pair K C)^2 := by linarith
+  have hp := qar_a9_pair_positive K C hK hC
+  have hs := Real.sq_sqrt hd.le
+  have hsn := Real.sqrt_nonneg (qarA8Det K)
+  by_contra! hh
+  have hp' := mul_pos (sub_pos.mpr hh) (add_pos_of_nonneg_of_pos hsn hp)
+  nlinarith
+
+theorem qar_a9_pair_step_adjoint (a b c d : ℝ) (K C : ℝ × ℝ × ℝ) :
+    qarA9Pair K (qarA8Step a b c d C)=qarA9Pair (qarA8Step a c b d K) C := by
+  unfold qarA9Pair qarA8Step
+  dsimp only
+  ring
+
+theorem qar_a9_pair_transported_floor (a b c d : ℝ) (K C : ℝ × ℝ × ℝ) (hd : a*d-b*c=1)
+    (hK : qarA8Positive K) (hC : qarA8Positive C) (hu : 1/4≤qarA8Det C) :
+    Real.sqrt (qarA8Det K)≤qarA9Pair K (qarA8Step a b c d C) :=
+  qar_a9_pair_uncertainty_floor K _ hK (qar_a8_step_positive a b c d C hd hC) (by
+    rw [qar_a8_step_det,hd,one_pow,one_mul]; exact hu)
+
+theorem qar_a9_sampled_pair_floor {ι : Type*} (I : Finset ι) (w : ι → ℝ) (K C : ι → ℝ × ℝ × ℝ)
+    (hw : ∀ i∈I, 0≤w i) (hK : ∀ i∈I, qarA8Positive (K i)) (hC : ∀ i∈I, qarA8Positive (C i))
+    (hu : ∀ i∈I, 1/4≤qarA8Det (C i)) :
+    ∑ i ∈ I, w i*Real.sqrt (qarA8Det (K i)) ≤ ∑ i ∈ I, w i*qarA9Pair (K i) (C i) := by
+  apply Finset.sum_le_sum
+  intro i hi
+  exact mul_le_mul_of_nonneg_left (qar_a9_pair_uncertainty_floor _ _ (hK i hi) (hC i hi) (hu i hi)) (hw i hi)
+
+theorem qar_a9_sampled_relative_floor {ι : Type*} (I : Finset ι) (w r : ι → ℝ) (K C : ι → ℝ × ℝ × ℝ)
+    (hw : ∀ i∈I, 0≤w i) (hK : ∀ i∈I, qarA8Positive (K i)) (hC : ∀ i∈I, qarA8Positive (C i))
+    (hu : ∀ i∈I, 1/4≤qarA8Det (C i)) :
+    -(∑ i ∈ I, w i*(r i-Real.sqrt (qarA8Det (K i))))≤∑ i ∈ I, w i*(qarA9Pair (K i) (C i)-r i) := by
+  rw [← Finset.sum_neg_distrib]
+  apply Finset.sum_le_sum
+  intro i hi
+  have h := mul_le_mul_of_nonneg_left (qar_a9_pair_uncertainty_floor _ _ (hK i hi) (hC i hi) (hu i hi)) (hw i hi)
+  linarith
+
+end SamplingA9
 
 end QAR
