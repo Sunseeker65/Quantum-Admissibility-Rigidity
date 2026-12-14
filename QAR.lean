@@ -34077,4 +34077,1155 @@ end
 end A24TransportBridge
 
 
+/-! A25. Quantitative localization of the all-order UV remainder.
+The exact low momentum region is retained, and only the high momentum
+symbol is replaced. No differentiability in momentum is assumed for the
+actual reference. The resulting finite-order Fourier estimates are on the
+integrated distribution, not just on individual modes. -/
+section A25UVLocalization
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators InnerProductSpace ENNReal
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 600000
+
+-- Phase-stripped, weighted error with the two independent time jets.
+def qarA25ErrorJet (M : QARModelA18) (m : ℕ) (p : avSpatial) (f : avPairSpace→ℂ)
+    (i j : ℕ) (x : avPairSpace) : ℂ :=
+  f x*(qarA24WeightedActual M i j p (qarA18LeftTime x) (qarA18RightTime x)-
+    qarA24WeightedApprox M m i j p (qarA18LeftTime x) (qarA18RightTime x))
+
+theorem qar_a25_approx_pair_smooth (M : QARModelA18) (m : ℕ) (p : avSpatial)
+    (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f) (i j : ℕ) :
+    qarA16IBP_SmoothFn (fun x=>f x*qarA24WeightedApprox M m i j p (qarA18LeftTime x) (qarA18RightTime x)) := by
+  have ha := Complex.conjCLE.toContinuousLinearMap.contDiff.comp ((qar_a24_jet_approx_smooth M m i ‖p‖).comp qarA18LeftTime.contDiff)
+  have hb := (qar_a24_jet_approx_smooth M m j ‖p‖).comp qarA18RightTime.contDiff
+  exact hf.mul (contDiff_const.mul (ha.mul hb))
+
+theorem qar_a25_error_smooth (M : QARModelA18) (m : ℕ) (p : avSpatial)
+    (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f) (i j : ℕ) :
+    qarA16IBP_SmoothFn (qarA25ErrorJet M m p f i j) := by
+  have ha := Complex.conjCLE.toContinuousLinearMap.contDiff.comp ((qar_a20_amp_jet_smooth M ‖p‖ i).comp qarA18LeftTime.contDiff)
+  have hb := (qar_a20_amp_jet_smooth M ‖p‖ j).comp qarA18RightTime.contDiff
+  exact hf.mul ((contDiff_const.mul (ha.mul hb)).sub (contDiff_const.mul
+    ((Complex.conjCLE.toContinuousLinearMap.contDiff.comp ((qar_a24_jet_approx_smooth M m i ‖p‖).comp qarA18LeftTime.contDiff)).mul
+      ((qar_a24_jet_approx_smooth M m j ‖p‖).comp qarA18RightTime.contDiff))))
+
+theorem qar_a25_error_support (M : QARModelA18) (m : ℕ) (p : avSpatial)
+    (f : avPairSpace→ℂ) (i j : ℕ) : tsupport (qarA25ErrorJet M m p f i j)⊆tsupport f := by
+  apply closure_mono
+  intro x hx
+  by_contra he
+  have hz : f x=0 := by simpa only [Function.mem_support,not_not] using he
+  exact hx (by simp [qarA25ErrorJet,hz])
+
+theorem qar_a25_error_compact (M : QARModelA18) (m : ℕ) (p : avSpatial)
+    (f : avPairSpace→ℂ) (hf : HasCompactSupport f) (i j : ℕ) :
+    HasCompactSupport (qarA25ErrorJet M m p f i j) :=
+  HasCompactSupport.of_support_subset_isCompact hf (subset_closure.trans (qar_a25_error_support M m p f i j))
+
+theorem qar_a25_approx_jet_deriv (M : QARModelA18) (m i : ℕ) (k t : ℝ) :
+    HasDerivAt (qarA24JetApprox M m i k) (qarA24JetApprox M m (i+1) k t) t :=
+  qar_a14_scalar_jet_derivative M.q M.hq k m i t
+
+-- The weighted approximate and exact jets have identical differentiation
+-- rules. In particular differentiation does not lose a momentum order.
+theorem qar_a25_weighted_approx_D (M : QARModelA18) (m : ℕ) (p : avSpatial)
+    (i j : ℕ) (v : avPairSpace) :
+    qarA16IBP_D v (fun x=>qarA24WeightedApprox M m i j p (qarA18LeftTime x) (qarA18RightTime x)) =
+    fun x=>(qarA18LeftTime v:ℂ)*qarA24WeightedApprox M m (i+1) j p (qarA18LeftTime x) (qarA18RightTime x)+
+      (qarA18RightTime v:ℂ)*qarA24WeightedApprox M m i (j+1) p (qarA18LeftTime x) (qarA18RightTime x) := by
+  let a := fun x : avPairSpace => star (qarA24JetApprox M m i ‖p‖ (qarA18LeftTime x))
+  let b := fun x : avPairSpace => qarA24JetApprox M m j ‖p‖ (qarA18RightTime x)
+  have ha : qarA16IBP_SmoothFn a := Complex.conjCLE.toContinuousLinearMap.contDiff.comp ((qar_a24_jet_approx_smooth M m i ‖p‖).comp qarA18LeftTime.contDiff)
+  have hb : qarA16IBP_SmoothFn b := (qar_a24_jet_approx_smooth M m j ‖p‖).comp qarA18RightTime.contDiff
+  funext x
+  have h1 := qar_a20_composed_deriv v qarA18LeftTime (fun t=>star (qarA24JetApprox M m i ‖p‖ t)) _ x
+    (qar_a20_conj_deriv _ _ _ (qar_a25_approx_jet_deriv M m i ‖p‖ (qarA18LeftTime x)))
+  have h2 := qar_a20_composed_deriv v qarA18RightTime (qarA24JetApprox M m j ‖p‖) _ x
+    (qar_a25_approx_jet_deriv M m j ‖p‖ (qarA18RightTime x))
+  change qarA16IBP_D v (fun y=>(qarA24WeightApprox M.q m ‖p‖:ℂ)*(a y*b y)) x=_
+  rw [qar_a20_D_const_mul v _ _ (ha.mul hb),qar_a16_ibp_D_mul v a b ha hb]
+  change qarA16IBP_D v a x=_ at h1
+  change qarA16IBP_D v b x=_ at h2
+  rw [h1,h2]
+  unfold qarA24WeightedApprox qarA24PairApprox
+  dsimp only [a,b]
+  ring
+
+theorem qar_a25_weighted_actual_D (M : QARModelA18) (p : avSpatial) (i j : ℕ) (v : avPairSpace) :
+    qarA16IBP_D v (fun x=>qarA24WeightedActual M i j p (qarA18LeftTime x) (qarA18RightTime x)) =
+    fun x=>(qarA18LeftTime v:ℂ)*qarA24WeightedActual M (i+1) j p (qarA18LeftTime x) (qarA18RightTime x)+
+      (qarA18RightTime v:ℂ)*qarA24WeightedActual M i (j+1) p (qarA18LeftTime x) (qarA18RightTime x) := by
+  have hs := qar_a20_pair_jet_smooth M ‖p‖ (fun _=>1) contDiff_const i j
+  have he : (fun x=>qarA24WeightedActual M i j p (qarA18LeftTime x) (qarA18RightTime x)) =
+      (fun x=>(qarA20Weight M p:ℂ)*qarA20PairJet M ‖p‖ (fun _=>1) i j x) := by
+    funext x; simp [qarA24WeightedActual,qarA24PairActual,qarA20PairJet]
+  rw [he]
+  rw [qar_a20_D_const_mul v _ _ hs,qar_a20_pair_jet_D M ‖p‖ _ contDiff_const i j v]
+  funext x
+  simp only [qarA20PairJet,qarA24WeightedActual,qarA24PairActual,one_mul]
+  have hz : qarA16IBP_D v (fun _ : avPairSpace => (1:ℂ)) x=0 := by simp [qarA16IBP_D]
+  rw [hz]
+  ring
+
+theorem qar_a25_error_D (M : QARModelA18) (m : ℕ) (p : avSpatial) (f : avPairSpace→ℂ)
+    (hf : qarA16IBP_SmoothFn f) (i j : ℕ) (v : avPairSpace) :
+    qarA16IBP_D v (qarA25ErrorJet M m p f i j)=fun x=>qarA25ErrorJet M m p (qarA16IBP_D v f) i j x+
+      (qarA18LeftTime v:ℂ)*qarA25ErrorJet M m p f (i+1) j x+
+      (qarA18RightTime v:ℂ)*qarA25ErrorJet M m p f i (j+1) x := by
+  let a := fun x : avPairSpace=>qarA24WeightedActual M i j p (qarA18LeftTime x) (qarA18RightTime x)
+  let b := fun x : avPairSpace=>qarA24WeightedApprox M m i j p (qarA18LeftTime x) (qarA18RightTime x)
+  have ha : qarA16IBP_SmoothFn a := contDiff_const.mul
+    ((Complex.conjCLE.toContinuousLinearMap.contDiff.comp ((qar_a20_amp_jet_smooth M ‖p‖ i).comp qarA18LeftTime.contDiff)).mul
+      ((qar_a20_amp_jet_smooth M ‖p‖ j).comp qarA18RightTime.contDiff))
+  have hb : qarA16IBP_SmoothFn b := contDiff_const.mul
+    ((Complex.conjCLE.toContinuousLinearMap.contDiff.comp ((qar_a24_jet_approx_smooth M m i ‖p‖).comp qarA18LeftTime.contDiff)).mul
+      ((qar_a24_jet_approx_smooth M m j ‖p‖).comp qarA18RightTime.contDiff))
+  funext x
+  change qarA16IBP_D v (fun y=>f y*(a y-b y)) x=_
+  rw [qar_a16_ibp_D_mul v f _ hf (ha.sub hb)]
+  have hd : qarA16IBP_D v (fun y=>a y-b y)=fun y=>qarA16IBP_D v a y-qarA16IBP_D v b y := by
+    funext y
+    change qarA16IBP_D v (a-b) y=_
+    simpa only [ContinuousLinearMap.sub_apply, qarA16IBP_D] using
+      qar_a18_fderiv_apply_aux (((ha.differentiable (by simp) y).hasFDerivAt).sub ((hb.differentiable (by simp) y).hasFDerivAt)) v
+  rw [hd]
+  have h1 := congrFun (qar_a25_weighted_actual_D M p i j v) x
+  have h2 := congrFun (qar_a25_weighted_approx_D M m p i j v) x
+  change qarA16IBP_D v a x=_ at h1
+  change qarA16IBP_D v b x=_ at h2
+  rw [h1,h2]
+  unfold qarA25ErrorJet
+  dsimp only [a,b]
+  ring
+
+theorem qar_a25_error_bound (M : QARModelA18) (m : ℕ) (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f)
+    (K : Set avPairSpace) (hK : IsCompact K) (T : ℝ) (hT : 0≤T) (hS : K⊆qarA18Slab T) (i j : ℕ) :
+    ∃ B R : ℝ,0≤B ∧ 4≤R ∧ ∀ p : avSpatial,R≤‖p‖→∀ x∈K,‖qarA25ErrorJet M m p f i j x‖≤B*(‖p‖⁻¹)^(m+2) := by
+  obtain ⟨A,hA⟩ := hK.exists_bound_of_continuousOn hf.continuous.continuousOn
+  obtain ⟨B,R,hB,hR,h⟩ := qar_a24_weighted_approx_all_orders M m i j T hT
+  refine ⟨|A|*B,R,by positivity,hR,?_⟩
+  intro p hp x hx
+  unfold qarA25ErrorJet
+  rw [norm_mul]
+  calc
+    _ ≤ |A|*(B*(‖p‖⁻¹)^(m+2)) := mul_le_mul ((hA x hx).trans (le_abs_self A)) (h p hp _ (hS hx).1 _ (hS hx).2) (norm_nonneg _) (abs_nonneg _)
+    _ = _ := by ring
+
+theorem qar_a25_error_iter_bound (M : QARModelA18) (m : ℕ) (v : avPairSpace) (n : ℕ)
+    (f : avPairSpace→ℂ) (hf : qarA16IBP_SmoothFn f) (K : Set avPairSpace) (hK : IsCompact K)
+    (T : ℝ) (hT : 0≤T) (hS : K⊆qarA18Slab T) (i j : ℕ) :
+    ∃ B R : ℝ,0≤B ∧ 4≤R ∧ ∀ p : avSpatial,R≤‖p‖→∀ x∈K,
+      ‖qarA20DIter v n (qarA25ErrorJet M m p f i j) x‖≤B*(‖p‖⁻¹)^(m+2) := by
+  induction n generalizing f i j with
+  | zero => exact qar_a25_error_bound M m f hf K hK T hT hS i j
+  | succ n ih =>
+    obtain ⟨A,R,hA,hR,ha⟩ := ih (qarA16IBP_D v f) (qar_a16_ibp_D_smooth v f hf) i j
+    obtain ⟨B,S,hB,hS',hb⟩ := ih f hf (i+1) j
+    obtain ⟨C,U,hC,hU,hc⟩ := ih f hf i (j+1)
+    refine ⟨A+‖(qarA18LeftTime v:ℂ)‖*B+‖(qarA18RightTime v:ℂ)‖*C,max R (max S U),by positivity,hR.trans (le_max_left _ _),?_⟩
+    intro p hp x hx
+    let F := qarA25ErrorJet M m p (qarA16IBP_D v f) i j
+    let G := qarA25ErrorJet M m p f (i+1) j
+    let H := qarA25ErrorJet M m p f i (j+1)
+    have hF := qar_a25_error_smooth M m p _ (qar_a16_ibp_D_smooth v f hf) i j
+    have hG := qar_a25_error_smooth M m p f hf (i+1) j
+    have hH := qar_a25_error_smooth M m p f hf i (j+1)
+    have h1 := ha p ((le_max_left R (max S U)).trans hp) x hx
+    have h2 := hb p (((le_max_left S U).trans (le_max_right R (max S U))).trans hp) x hx
+    have h3 := hc p (((le_max_right S U).trans (le_max_right R (max S U))).trans hp) x hx
+    change ‖qarA20DIter v n (qarA16IBP_D v (qarA25ErrorJet M m p f i j)) x‖≤_
+    rw [qar_a25_error_D M m p f hf i j v]
+    change ‖qarA20DIter v n (fun y=>F y+(qarA18LeftTime v:ℂ)*G y+(qarA18RightTime v:ℂ)*H y) x‖≤_
+    rw [qar_a20_DIter_add v n _ _ (hF.add (contDiff_const.mul hG)) (contDiff_const.mul hH),
+      qar_a20_DIter_add v n F _ hF (contDiff_const.mul hG),
+      qar_a20_DIter_const_mul v n (qarA18LeftTime v:ℂ) G hG,
+      qar_a20_DIter_const_mul v n (qarA18RightTime v:ℂ) H hH]
+    change ‖qarA20DIter v n F x+(qarA18LeftTime v:ℂ)*qarA20DIter v n G x+(qarA18RightTime v:ℂ)*qarA20DIter v n H x‖≤_
+    calc
+      _ ≤ ‖qarA20DIter v n F x+(qarA18LeftTime v:ℂ)*qarA20DIter v n G x‖+‖(qarA18RightTime v:ℂ)*qarA20DIter v n H x‖ := norm_add_le _ _
+      _ ≤ A*(‖p‖⁻¹)^(m+2)+‖(qarA18LeftTime v:ℂ)‖*(B*(‖p‖⁻¹)^(m+2))+‖(qarA18RightTime v:ℂ)‖*(C*(‖p‖⁻¹)^(m+2)) := by
+        rw [norm_mul]
+        apply add_le_add _ (mul_le_mul_of_nonneg_left h3 (norm_nonneg _))
+        exact (norm_add_le _ _).trans (by rw [norm_mul]; exact add_le_add h1 (mul_le_mul_of_nonneg_left h2 (norm_nonneg _)))
+      _ = _ := by ring
+
+theorem qar_a25_error_directional_fourier (M : QARModelA18) (m : ℕ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (v : avPairSpace) (n i j : ℕ) :
+    ∃ B R : ℝ,0≤B ∧ 4≤R ∧ ∀ p : avSpatial,R≤‖p‖→∀ ξ : avPairSpace,
+      ‖qarA18Fourier_coeff v ξ‖^n*‖qarA20Fourier (qarA25ErrorJet M m p f i j) ξ‖≤B*(‖p‖⁻¹)^(m+2) := by
+  obtain ⟨T,hT,hS⟩ := qar_a18_slab_compact_support f hf
+  obtain ⟨B,R,hB,hR,hb⟩ := qar_a25_error_iter_bound M m v n f f.smooth' (tsupport (f : avPairSpace→ℂ)) hf T hT hS i j
+  refine ⟨B*(volume : Measure avPairSpace).real (tsupport (f : avPairSpace→ℂ)),R,by positivity,hR,?_⟩
+  intro p hp ξ
+  let A := qarA25ErrorJet M m p f i j
+  have ha := qar_a25_error_smooth M m p f f.smooth' i j
+  have hs := qar_a25_error_support M m p f i j
+  have hc := qar_a25_error_compact M m p f hf i j
+  have he := congrArg norm (qar_a20_fourier_iterate v ξ n A ha hc)
+  rw [norm_mul,norm_pow,norm_neg] at he
+  rw [he]
+  calc
+    _ ≤ (B*(‖p‖⁻¹)^(m+2))*(volume : Measure avPairSpace).real (tsupport (f : avPairSpace→ℂ)) :=
+      qar_a20_fourier_compact_bound _ (qar_a20_DIter_smooth v n A ha) _ hf ((qar_a20_DIter_support v n A).trans hs) _ (by positivity) (hb p hp) ξ
+    _ = _ := by ring
+
+-- A finite common momentum threshold is needed for the finite direction
+-- cover. It is constructed by the sum of the nonnegative thresholds.
+theorem qar_a25_error_fourier_rapid (M : QARModelA18) (m : ℕ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (n i j : ℕ) :
+    ∃ B R : ℝ,0≤B ∧ 4≤R ∧ ∀ p : avSpatial,R≤‖p‖→∀ ξ : avPairSpace,
+      ‖qarA20Fourier (qarA25ErrorJet M m p f i j) ξ‖≤B*(‖p‖⁻¹)^(m+2)*avDecay n ξ := by
+  classical
+  obtain ⟨A,R,hA,hR,ha⟩ := qar_a25_error_directional_fourier M m f hf 0 0 i j
+  obtain ⟨s,hs⟩ := qar_a20_finite_directions
+  choose C U hC hU hc using (fun v : avPairSpace=>qar_a25_error_directional_fourier M m f hf v n i j)
+  let D := A+∑ v∈s,C v
+  let V := R+∑ v∈s,U v
+  have hsum : 0≤∑ v∈s,C v := Finset.sum_nonneg (fun v _=>hC v)
+  have hsum' : 0≤∑ v∈s,U v := Finset.sum_nonneg (fun v _=>by linarith [hU v])
+  have hD : 0≤D := add_nonneg hA hsum
+  refine ⟨2^n*(A+D/Real.pi^n),V,by positivity,by dsimp [V]; linarith,?_⟩
+  intro p hp ξ
+  let w := (‖p‖⁻¹)^(m+2)
+  have hw : 0≤w := by dsimp [w]; positivity
+  have hpR : R≤‖p‖ := (le_add_of_nonneg_right hsum').trans hp
+  have hz : ‖qarA20Fourier (qarA25ErrorJet M m p f i j) ξ‖≤A*w := by simpa only [pow_zero,one_mul,w] using ha p hpR ξ
+  have hn : (Real.pi*‖ξ‖)^n*‖qarA20Fourier (qarA25ErrorJet M m p f i j) ξ‖≤D*w := by
+    by_cases hξ : ξ=0
+    · subst ξ
+      cases n with
+      | zero => simpa only [pow_zero,one_mul] using hz.trans (mul_le_mul_of_nonneg_right (le_add_of_nonneg_right hsum) hw)
+      | succ n => simp [hD,hw,mul_nonneg]
+    · obtain ⟨v,hv,hv'⟩ := hs ξ hξ
+      have hle : Real.pi*‖ξ‖≤‖qarA18Fourier_coeff v ξ‖ := by rw [qar_a20_fourier_coeff_norm]; nlinarith [mul_le_mul_of_nonneg_left hv' Real.pi_pos.le]
+      have hU' : U v≤V := (Finset.single_le_sum (fun u _=>show 0≤U u by linarith [hU u]) hv).trans (le_add_of_nonneg_left (by linarith : 0≤R))
+      have hC' : C v≤D := (Finset.single_le_sum (fun u _=>hC u) hv).trans (le_add_of_nonneg_left hA)
+      exact ((mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (by positivity) hle n) (norm_nonneg _)).trans (hc v p (hU'.trans hp) ξ)).trans (mul_le_mul_of_nonneg_right hC' hw)
+  have he := ax93_two_order_decay (A*w) (D*w) Real.pi ‖ξ‖ _ n (mul_nonneg hA hw) (mul_nonneg hD hw) Real.pi_pos (norm_nonneg _) (norm_nonneg _) hz hn
+  unfold avDecay
+  calc
+    _ ≤ _ := he
+    _ = _ := by dsimp [w]; ring
+
+end
+end A25UVLocalization
+
+section A25IntegratedUV
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators InnerProductSpace ENNReal
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 600000
+
+-- Replacing low momentum by the exact integrand avoids all artificial
+-- singularities of the rational approximant at finite momentum.
+def qarA25UVError (M : QARModelA18) (m : ℕ) (R : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (ξ : avPairSpace) (p : avSpatial) : ℂ :=
+  if R≤‖p‖ then qarA20Fourier (qarA25ErrorJet M m p f 0 0) (qarA19ShellFrequency p-ξ) else 0
+
+def qarA25UVApproxIntegrand (M : QARModelA18) (m : ℕ) (R : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (ξ : avPairSpace) (p : avSpatial) : ℂ :=
+  if R≤‖p‖ then qarA20Fourier (fun x=>f x*qarA24WeightedApprox M m 0 0 p (qarA18LeftTime x) (qarA18RightTime x)) (qarA19ShellFrequency p-ξ)
+  else qarA20ReferenceIntegrand M f ξ p
+
+theorem qar_a25_fourier_sub (F G : avPairSpace→ℂ) (hF : qarA16IBP_SmoothFn F) (hG : qarA16IBP_SmoothFn G)
+    (hcF : HasCompactSupport F) (hcG : HasCompactSupport G) (ξ : avPairSpace) :
+    qarA20Fourier (fun x=>F x-G x) ξ=qarA20Fourier F ξ-qarA20Fourier G ξ := by
+  unfold qarA20Fourier
+  have h : (fun x=>(F x-G x)*qarA18Fourier_oscillation ξ x) =
+      (fun x=>F x*qarA18Fourier_oscillation ξ x-G x*qarA18Fourier_oscillation ξ x) := by funext x; ring
+  rw [h,integral_sub (qar_a20_fourier_integrable F hF hcF ξ) (qar_a20_fourier_integrable G hG hcG ξ)]
+
+theorem qar_a25_exact_weighted_fourier (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ) (ξ : avPairSpace) (p : avSpatial) :
+    qarA20ReferenceIntegrand M f ξ p = qarA20Fourier
+      (fun x=>f x*qarA24WeightedActual M 0 0 p (qarA18LeftTime x) (qarA18RightTime x)) (qarA19ShellFrequency p-ξ) := by
+  unfold qarA20ReferenceIntegrand qarA20Fourier
+  rw [← integral_const_mul]
+  apply integral_congr_ae
+  apply Eventually.of_forall
+  intro x
+  unfold qarA24WeightedActual qarA24PairActual qarA20PairJet
+  ring
+
+theorem qar_a25_error_integrand_eq (M : QARModelA18) (m : ℕ) (R : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (ξ : avPairSpace) (p : avSpatial) :
+    qarA25UVError M m R f ξ p = qarA20ReferenceIntegrand M f ξ p-qarA25UVApproxIntegrand M m R f ξ p := by
+  by_cases hp : R≤‖p‖
+  · rw [qarA25UVError,if_pos hp,qarA25UVApproxIntegrand,if_pos hp,qar_a25_exact_weighted_fourier]
+    let F := fun x : avPairSpace=>f x*qarA24WeightedActual M 0 0 p (qarA18LeftTime x) (qarA18RightTime x)
+    let G := fun x : avPairSpace=>f x*qarA24WeightedApprox M m 0 0 p (qarA18LeftTime x) (qarA18RightTime x)
+    have hF : qarA16IBP_SmoothFn F := f.smooth'.mul (contDiff_const.mul
+      ((Complex.conjCLE.toContinuousLinearMap.contDiff.comp ((qar_a20_amp_jet_smooth M ‖p‖ 0).comp qarA18LeftTime.contDiff)).mul
+        ((qar_a20_amp_jet_smooth M ‖p‖ 0).comp qarA18RightTime.contDiff)))
+    have hG : qarA16IBP_SmoothFn G := qar_a25_approx_pair_smooth M m p f f.smooth' 0 0
+    have hcF : HasCompactSupport F := hf.mul_right
+    have hcG : HasCompactSupport G := hf.mul_right
+    have he : qarA25ErrorJet M m p f 0 0=(fun x=>F x-G x) := by funext x; unfold qarA25ErrorJet; dsimp [F,G]; ring
+    rw [he,qar_a25_fourier_sub F G hF hG hcF hcG]
+  · simp [qarA25UVError,qarA25UVApproxIntegrand,hp]
+
+-- Measurability of the finite symbol does not require momentum smoothness
+-- of the actual reference. The inverse is a Borel function on all of R.
+theorem qar_a25_scalar_jet_measurable (q : ℝ→ℝ) (hq : SmoothR q) (m j : ℕ) :
+    Measurable (fun z : ℝ×ℝ=>qarA14ScalarJet q z.1 m j z.2) := by
+  induction m with
+  | zero => exact (qar_a14_scalar_coeff_jet_smooth q hq 0 j).continuous.measurable.comp measurable_snd
+  | succ m ih =>
+    exact ih.add (((Complex.continuous_ofReal.measurable.comp measurable_fst).inv.pow_const (m+1)).mul
+      ((qar_a14_scalar_coeff_jet_smooth q hq (m+1) j).continuous.measurable.comp measurable_snd))
+
+theorem qar_a25_weight_approx_measurable (q : ℝ→ℝ) (hq : SmoothR q) (m : ℕ) :
+    Measurable (qarA24WeightApprox q m) := by
+  have h0 := (qar_a25_scalar_jet_measurable q hq m 0).comp (measurable_id.prodMk (measurable_const : Measurable (fun _ : ℝ=>(0:ℝ))))
+  have h1 := (qar_a25_scalar_jet_measurable q hq m 1).comp (measurable_id.prodMk (measurable_const : Measurable (fun _ : ℝ=>(0:ℝ))))
+  have he : Measurable (fun k : ℝ=>qarA14ScalarMomentum q k m 0) := by
+    have hs : ∀ k : ℝ,osc id k 0=1 := by intro k; simp [osc]
+    simp only [qarA14ScalarMomentum,hs,mul_one]
+    exact h1.add ((measurable_const.mul Complex.continuous_ofReal.measurable).mul h0)
+  exact (measurable_const.mul (Complex.continuous_im.measurable.comp he)).inv
+
+theorem qar_a25_approx_symbol_measurable (M : QARModelA18) (m : ℕ) (f : SchwartzMap avPairSpace ℂ) :
+    Measurable (fun z : avSpatial×avPairSpace=>f z.2*qarA24WeightedApprox M m 0 0 z.1 (qarA18LeftTime z.2) (qarA18RightTime z.2)) := by
+  have hk : Measurable (fun z : avSpatial×avPairSpace=>‖z.1‖) := continuous_fst.norm.measurable
+  have hL := (qar_a25_scalar_jet_measurable M.q M.hq m 0).comp (hk.prodMk (qarA18LeftTime.continuous.measurable.comp measurable_snd))
+  have hR := (qar_a25_scalar_jet_measurable M.q M.hq m 0).comp (hk.prodMk (qarA18RightTime.continuous.measurable.comp measurable_snd))
+  have hW := Complex.continuous_ofReal.measurable.comp ((qar_a25_weight_approx_measurable M.q M.hq m).comp hk)
+  exact (f.continuous.measurable.comp measurable_snd).mul (hW.mul ((Complex.conjCLE.continuous.measurable.comp hL).mul hR))
+
+theorem qar_a25_approx_integrand_measurable (M : QARModelA18) (m : ℕ) (R : ℝ) (f : SchwartzMap avPairSpace ℂ) (ξ : avPairSpace) :
+    Measurable (qarA25UVApproxIntegrand M m R f ξ) := by
+  have hP := qar_a25_approx_symbol_measurable M m f
+  have hO : Continuous (fun z : avSpatial×avPairSpace=>qarA18Fourier_oscillation (qarA19ShellFrequency z.1-ξ) z.2) := by
+    unfold qarA18Fourier_oscillation
+    have hI : Continuous (fun z : avSpatial×avPairSpace=>inner ℝ z.2 (qarA19ShellFrequency z.1-ξ)) :=
+      continuous_snd.inner ((qar_a20_shell_frequency_continuous.comp continuous_fst).sub continuous_const)
+    exact Complex.continuous_exp.comp (continuous_const.mul (Complex.continuous_ofReal.comp ((continuous_const.mul hI).neg)))
+  have hm : Measurable (fun p : avSpatial=>qarA20Fourier (fun x=>f x*qarA24WeightedApprox M m 0 0 p (qarA18LeftTime x) (qarA18RightTime x)) (qarA19ShellFrequency p-ξ)) :=
+    ((hP.mul hO.measurable).stronglyMeasurable.integral_prod_right (ν := (volume : Measure avPairSpace))).measurable
+  exact Measurable.ite (measurableSet_le measurable_const continuous_norm.measurable) hm (qar_a20_reference_integrand_measurable M f ξ)
+
+theorem qar_a25_error_integrand_measurable (M : QARModelA18) (m : ℕ) (R : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (ξ : avPairSpace) : Measurable (qarA25UVError M m R f ξ) := by
+  rw [show qarA25UVError M m R f ξ=(fun p=>qarA20ReferenceIntegrand M f ξ p-qarA25UVApproxIntegrand M m R f ξ p) from funext (qar_a25_error_integrand_eq M m R f hf ξ)]
+  exact (qar_a20_reference_integrand_measurable M f ξ).sub (qar_a25_approx_integrand_measurable M m R f ξ)
+
+theorem qar_a25_decay_neg {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) : avDecay n (-x)=avDecay n x := by
+  simp [avDecay]
+
+theorem qar_a25_shift_decay (n : ℕ) (ξ η : avPairSpace) :
+    avDecay n (η-ξ)≤(1+‖η‖)^n*avDecay n ξ := by
+  have h := av_translation_decay_bound η ξ n
+  rw [show ξ-η= -(η-ξ) by abel,qar_a25_decay_neg] at h
+  exact h
+
+theorem qar_a25_shell_growth (p : avSpatial) : 1+‖qarA19ShellFrequency p‖≤(1+Real.pi⁻¹)*(1+‖p‖) := by
+  rw [qar_a20_shell_frequency_norm]
+  have he : (2*Real.pi)⁻¹*(2*‖p‖)=Real.pi⁻¹*‖p‖ := by field_simp [Real.pi_ne_zero] <;> ring
+  rw [he]
+  nlinarith only [norm_nonneg p,inv_nonneg.mpr Real.pi_pos.le]
+
+theorem qar_a25_inverse_decay (p : avSpatial) (j : ℕ) (hp : 1≤‖p‖) :
+    (‖p‖⁻¹)^j≤2^j*avDecay j p := by
+  have hp' : 0<‖p‖ := by linarith
+  unfold avDecay
+  have h : ‖p‖⁻¹ ≤ 2*(1+‖p‖)⁻¹ := by
+    have he : (1:ℝ)/‖p‖≤2/(1+‖p‖) := (div_le_div_iff₀ hp' (by positivity)).2 (by linarith)
+    simpa only [one_div,div_eq_mul_inv] using he
+  simpa only [mul_pow,inv_pow] using pow_le_pow_left₀ (inv_nonneg.mpr hp'.le) h j
+
+theorem qar_a25_decay_order {E : Type*} [NormedAddCommGroup E] (i j : ℕ) (h : i≤j) (p : E) :
+    avDecay j p≤avDecay i p := by
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le h
+  unfold avDecay
+  rw [pow_add, mul_inv]
+  exact mul_le_of_le_one_right (by positivity) (inv_le_one_of_one_le₀ (one_le_pow₀ (by linarith [norm_nonneg p]) _))
+
+theorem qar_a25_momentum_majorant (p : avSpatial) (N L m : ℕ) (hm : N+L≤m+2) (hp : 1≤‖p‖) :
+    (‖p‖⁻¹)^(m+2)*(1+‖qarA19ShellFrequency p‖)^N≤
+      2^(m+2)*(1+Real.pi⁻¹)^N*avDecay L p := by
+  have h1 := qar_a25_inverse_decay p (m+2) hp
+  have h2 := qar_a25_decay_order (N+L) (m+2) hm p
+  have h3 := pow_le_pow_left₀ (by positivity : 0≤1+‖qarA19ShellFrequency p‖) (qar_a25_shell_growth p) N
+  calc
+    _ ≤ (2^(m+2)*avDecay (N+L) p)*(((1+Real.pi⁻¹)*(1+‖p‖))^N) := by
+      exact mul_le_mul (h1.trans (mul_le_mul_of_nonneg_left h2 (by positivity))) h3 (by positivity) (by positivity)
+    _ = 2^(m+2)*(1+Real.pi⁻¹)^N*((1+‖p‖)^N*avDecay (N+L) p) := by rw [mul_pow]; ring
+    _ = _ := by rw [qar_a16_weighted_decay]
+
+-- Main Fourier estimate on the actual high-momentum error. The order m
+-- must be chosen for the desired N; this is not a claim that a fixed
+-- finite truncation differs from the reference by a smooth kernel.
+theorem qar_a25_integrated_error (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (N L m : ℕ)
+    (hL : Integrable (avDecay (E:=avSpatial) L) volume) (hm : N+L≤m+2) :
+    ∃ C R : ℝ,0≤C ∧ 4≤R ∧ ∀ ξ : avPairSpace,
+      Integrable (qarA25UVError M m R f ξ) volume ∧
+      ‖∫ p,qarA25UVError M m R f ξ p‖≤C*avDecay N ξ := by
+  obtain ⟨B,R,hB,hR,h⟩ := qar_a25_error_fourier_rapid M m f hf N 0 0
+  let D : ℝ := B*2^(m+2)*(1+Real.pi⁻¹)^N
+  have hD : 0≤D := by dsimp [D]; positivity
+  refine ⟨D*(∫ p : avSpatial,avDecay L p),R,mul_nonneg hD (integral_nonneg (fun p=> (av_decay_positive L p).le)),hR,?_⟩
+  intro ξ
+  have hb (p : avSpatial) : ‖qarA25UVError M m R f ξ p‖≤(D*avDecay N ξ)*avDecay L p := by
+    by_cases hp : R≤‖p‖
+    · rw [qarA25UVError,if_pos hp]
+      have hp1 : 1≤‖p‖ := by linarith [hR.trans hp]
+      calc
+        _ ≤ B*(‖p‖⁻¹)^(m+2)*avDecay N (qarA19ShellFrequency p-ξ) := h p hp _
+        _ ≤ B*(‖p‖⁻¹)^(m+2)*((1+‖qarA19ShellFrequency p‖)^N*avDecay N ξ) := mul_le_mul_of_nonneg_left (qar_a25_shift_decay N ξ _) (by positivity)
+        _ = (B*avDecay N ξ)*((‖p‖⁻¹)^(m+2)*(1+‖qarA19ShellFrequency p‖)^N) := by ring
+        _ ≤ (B*avDecay N ξ)*(2^(m+2)*(1+Real.pi⁻¹)^N*avDecay L p) := mul_le_mul_of_nonneg_left (qar_a25_momentum_majorant p N L m hm hp1) (by positivity)
+        _ = _ := by dsimp [D]; ring
+    · rw [qarA25UVError,ite_eq_right hp,norm_zero]
+      positivity
+  have hi : Integrable (qarA25UVError M m R f ξ) volume := (hL.const_mul (D*avDecay N ξ)).mono'
+    (qar_a25_error_integrand_measurable M m R f hf ξ).aestronglyMeasurable (Eventually.of_forall hb)
+  refine ⟨hi,?_⟩
+  calc
+    _ ≤ ∫ p,‖qarA25UVError M m R f ξ p‖ := norm_integral_le_integral_norm _
+    _ ≤ ∫ p : avSpatial,(D*avDecay N ξ)*avDecay L p := integral_mono hi.norm (hL.const_mul _) hb
+    _ = _ := by rw [integral_const_mul]; ring
+
+theorem qar_a25_approx_integrable (M : QARModelA18) (m : ℕ) (R : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (ξ : avPairSpace)
+    (h : Integrable (qarA25UVError M m R f ξ) volume) : Integrable (qarA25UVApproxIntegrand M m R f ξ) volume := by
+  have he : qarA25UVApproxIntegrand M m R f ξ=(fun p=>qarA20ReferenceIntegrand M f ξ p-qarA25UVError M m R f ξ p) := by
+    funext p; rw [qar_a25_error_integrand_eq M m R f hf ξ p,sub_sub_cancel]
+  rw [he]
+  exact (qar_a20_reference_integrable M f hf ξ).sub h
+
+def qarA25UVApproxAmp (M : QARModelA18) (m : ℕ) (R : ℝ) (f : SchwartzMap avPairSpace ℂ) (ξ : avPairSpace) : ℂ :=
+  ∫ p,qarA25UVApproxIntegrand M m R f ξ p
+
+theorem qar_a25_amp_error_eq (M : QARModelA18) (m : ℕ) (R : ℝ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (ξ : avPairSpace)
+    (h : Integrable (qarA25UVError M m R f ξ) volume) :
+    qarA20ReferenceAmp M f ξ-qarA25UVApproxAmp M m R f ξ=∫ p,qarA25UVError M m R f ξ p := by
+  unfold qarA20ReferenceAmp qarA25UVApproxAmp
+  rw [← integral_sub (qar_a20_reference_integrable M f hf ξ) (qar_a25_approx_integrable M m R f hf ξ h)]
+  exact integral_congr_ae (Eventually.of_forall (fun p=>(qar_a25_error_integrand_eq M m R f hf ξ p).symm))
+
+theorem qar_a25_localized_approximation (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (N : ℕ) :
+    ∃ m : ℕ,∃ R C : ℝ,4≤R ∧ 0≤C ∧ ∀ ξ : avPairSpace,
+      Integrable (qarA25UVApproxIntegrand M m R f ξ) volume ∧
+      ‖qarA20ReferencePair M (avLocalizedTest ξ f)-qarA25UVApproxAmp M m R f ξ‖≤C*avDecay N ξ := by
+  obtain ⟨L,hL⟩ := av_volume_decay_integrable
+  obtain ⟨C,R,hC,hR,h⟩ := qar_a25_integrated_error M f hf N L (N+L) hL (by omega)
+  refine ⟨N+L,R,C,hR,hC,?_⟩
+  intro ξ
+  obtain ⟨hi,hb⟩ := h ξ
+  refine ⟨qar_a25_approx_integrable M _ R f hf ξ hi,?_⟩
+  rw [qar_a20_reference_modulated,qar_a25_amp_error_eq M _ R f hf ξ hi]
+  exact hb
+
+-- Finite approximations provide a sufficient and necessary certificate at
+-- each decay order, provided the *same* approximation has its proved error
+-- estimate. This formulation does not assume a nonzero exact ray limit.
+theorem qar_a25_transfer_finite_decay (W A : avPairSpace→ℂ) (S : Set avPairSpace) (N : ℕ) (C : ℝ) (hC : 0≤C)
+    (he : ∀ ξ∈S,‖W ξ-A ξ‖≤C*avDecay N ξ) :
+    (∃ B : ℝ,0≤B ∧ ∀ ξ∈S,‖W ξ‖≤B*avDecay N ξ) ↔
+    (∃ B : ℝ,0≤B ∧ ∀ ξ∈S,‖A ξ‖≤B*avDecay N ξ) := by
+  constructor
+  · rintro ⟨B,hB,h⟩
+    refine ⟨B+C,add_nonneg hB hC,?_⟩
+    intro ξ hξ
+    have hh := norm_sub_le (W ξ) (W ξ-A ξ)
+    rw [sub_sub_cancel] at hh
+    calc
+      _ ≤ ‖W ξ‖+‖W ξ-A ξ‖ := hh
+      _ ≤ B*avDecay N ξ+C*avDecay N ξ := add_le_add (h ξ hξ) (he ξ hξ)
+      _ = _ := by ring
+  · rintro ⟨B,hB,h⟩
+    refine ⟨B+C,add_nonneg hB hC,?_⟩
+    intro ξ hξ
+    calc
+      _ = ‖A ξ+(W ξ-A ξ)‖ := by congr 1; ring
+      _ ≤ ‖A ξ‖+‖W ξ-A ξ‖ := norm_add_le _ _
+      _ ≤ B*avDecay N ξ+C*avDecay N ξ := add_le_add (h ξ hξ) (he ξ hξ)
+      _ = _ := by ring
+
+end
+end A25IntegratedUV
+
+/-! A25. Actual off-cone coordinate parametrix. The flat reduced world
+function uses the sign convention of the reduced operator d_t^2-Delta+q.
+All differentiations here are actual derivatives, not independent formal
+jets. The distributional boundary value at the cone is not asserted. -/
+section A25OffCone
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+-- t is the time difference, r the spatial radius; the base time s is fixed.
+def qarA25Sigma (t r : ℝ) : ℝ := (t^2-r^2)/2
+
+theorem qar_a25_sigma_time (t r : ℝ) : HasDerivAt (fun u=>qarA25Sigma u r) t t := by
+  apply ((((hasDerivAt_id t).pow 2).sub_const (r^2)).div_const 2).congr_deriv
+  norm_num <;> ring
+
+theorem qar_a25_sigma_space (t r : ℝ) : HasDerivAt (qarA25Sigma t) (-r) r := by
+  apply (((hasDerivAt_const r (t^2)).sub ((hasDerivAt_id r).pow 2)).div_const 2).congr_deriv
+  norm_num <;> ring
+
+theorem qar_a25_sigma_time_deriv (r : ℝ) : deriv (fun u=>qarA25Sigma u r)=id :=
+  funext (fun t=>(qar_a25_sigma_time t r).deriv)
+
+theorem qar_a25_sigma_space_deriv (t : ℝ) : deriv (qarA25Sigma t)=fun r=> -r :=
+  funext (fun r=>(qar_a25_sigma_space t r).deriv)
+
+theorem qar_a25_sigma_time_second (t r : ℝ) : jet2 (fun u=>qarA25Sigma u r) t=1 := by
+  unfold jet2
+  rw [qar_a25_sigma_time_deriv]
+  exact (hasDerivAt_id t).deriv
+
+theorem qar_a25_sigma_space_second (t r : ℝ) : jet2 (qarA25Sigma t) r= -1 := by
+  unfold jet2
+  rw [qar_a25_sigma_space_deriv]
+  exact (hasDerivAt_id r).neg.deriv
+
+theorem qar_a25_sigma_eikonal (t r : ℝ) : t^2-(-r)^2=2*qarA25Sigma t r := by unfold qarA25Sigma; ring
+
+def qarA25RadialKG (q : ℝ→ℝ) (s : ℝ) (F : ℝ→ℝ→ℝ) (t r : ℝ) : ℝ :=
+  jet2 (fun u=>F u r) t-jet2 (F t) r-2*deriv (F t) r/r+q (s+t)*F t r
+
+theorem qar_a25_sigma_box (t r : ℝ) (hr : r≠0) : qarA25RadialKG (fun _=>0) 0 qarA25Sigma t r=4 := by
+  unfold qarA25RadialKG
+  rw [qar_a25_sigma_time_second,qar_a25_sigma_space_second,(qar_a25_sigma_space t r).deriv]
+  field_simp [hr] <;> ring
+
+theorem qar_a25_sigma_swap (t r : ℝ) : qarA25Sigma (-t) r=qarA25Sigma t r := by simp [qarA25Sigma]
+
+theorem qar_a25_sigma_cone (t r : ℝ) : qarA25Sigma t r=0↔t^2=r^2 := by unfold qarA25Sigma; constructor <;> intro h <;> linarith
+
+-- A local calculus certificate for G and G' on the punctured real line.
+def qarA25PuncturedJet (G G1 G2 : ℝ→ℝ) : Prop :=
+  ∀ z : ℝ,z≠0→HasDerivAt G (G1 z) z ∧ HasDerivAt G1 (G2 z) z
+
+theorem qar_a25_local_jet_product (G G1 G2 H H1 H2 : ℝ→ℝ)
+    (hG : qarA25PuncturedJet G G1 G2) (hH : qarA25PuncturedJet H H1 H2) :
+    qarA25PuncturedJet (fun z=>G z*H z) (fun z=>G1 z*H z+G z*H1 z)
+      (fun z=>G2 z*H z+2*G1 z*H1 z+G z*H2 z) := by
+  intro z hz
+  obtain ⟨g,g'⟩ := hG z hz
+  obtain ⟨h,h'⟩ := hH z hz
+  refine ⟨g.mul h,?_⟩
+  apply ((g'.mul h).add (g.mul h')).congr_deriv
+  ring
+
+theorem qar_a25_local_jet_add (G G1 G2 H H1 H2 : ℝ→ℝ)
+    (hG : qarA25PuncturedJet G G1 G2) (hH : qarA25PuncturedJet H H1 H2) :
+    qarA25PuncturedJet (fun z=>G z+H z) (fun z=>G1 z+H1 z) (fun z=>G2 z+H2 z) := by
+  intro z hz
+  exact ⟨(hG z hz).1.add (hH z hz).1,(hG z hz).2.add (hH z hz).2⟩
+
+theorem qar_a25_local_jet_const (c : ℝ) : qarA25PuncturedJet (fun _=>c) (fun _=>0) (fun _=>0) := by
+  intro z _; exact ⟨hasDerivAt_const z c,hasDerivAt_const z 0⟩
+
+theorem qar_a25_local_jet_id : qarA25PuncturedJet id (fun _=>1) (fun _=>0) := by
+  intro z _; exact ⟨hasDerivAt_id z,hasDerivAt_const z 1⟩
+
+theorem qar_a25_local_jet_inv : qarA25PuncturedJet (fun z=>z⁻¹) (fun z=> -(z^2)⁻¹) (fun z=>2/(z^3)) := by
+  intro z hz
+  have hi := (hasDerivAt_id z).inv hz
+  constructor
+  · apply hi.congr_deriv
+    simp [one_div]
+  · have h := (((hasDerivAt_id z).pow 2).inv (pow_ne_zero 2 hz)).neg
+    apply h.congr_deriv
+    simp only [id_eq]
+    field_simp [hz] <;> ring
+
+theorem qar_a25_local_jet_log : qarA25PuncturedJet Real.log (fun z=>z⁻¹) (fun z=> -(z^2)⁻¹) := by
+  intro z hz
+  exact ⟨Real.hasDerivAt_log hz,(qar_a25_local_jet_inv z hz).1⟩
+
+theorem qar_a25_local_jet_power (n : ℕ) : qarA25PuncturedJet (fun z=>z^(n+2))
+    (fun z=>((n:ℝ)+2)*z^(n+1)) (fun z=>((n:ℝ)+2)*((n:ℝ)+1)*z^n) := by
+  intro z _
+  constructor
+  · have h := (hasDerivAt_id z).pow (n+2)
+    have he : n+2-1=n+1 := by omega
+    simpa only [Nat.cast_add,Nat.cast_ofNat,he,mul_one,id_eq] using h
+  · have h := ((hasDerivAt_id z).pow (n+1)).const_mul ((n:ℝ)+2)
+    simpa only [Nat.cast_add,Nat.cast_one,Nat.add_sub_cancel,mul_one,id_eq,mul_assoc] using h
+
+-- Local composition: the derivative identity is used on an open
+-- neighbourhood of a point off the cone, not at its singular boundary.
+theorem qar_a25_comp_second (G G1 G2 f : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (hf : SmoothR f) (x : ℝ) (hx : f x≠0) :
+    jet2 (fun t=>G (f t)) x=G2 (f x)*(deriv f x)^2+G1 (f x)*deriv (deriv f) x := by
+  have hne : ∀ᶠ t in 𝓝 x,f t≠0 := (isOpen_ne hf.continuous continuous_const).mem_nhds hx
+  have h' : deriv (fun t=>G (f t)) =ᶠ[𝓝 x] (fun t=>G1 (f t)*deriv f t) := by
+    filter_upwards [hne] with t ht
+    exact ((hG (f t) ht).1.comp t (hf.differentiable (by simp) t).hasDerivAt).deriv
+  have h1 := (hG (f x) hx).2.comp x (hf.differentiable (by simp) x).hasDerivAt
+  have h2 := ((qar_a14_LSeries_smooth_deriv hf).differentiable (by simp) x).hasDerivAt
+  have h := (h1.mul h2).congr_of_eventuallyEq h'
+  unfold jet2
+  rw [h.deriv]
+  ring
+
+theorem qar_a25_sigma_time_smooth (r : ℝ) : SmoothR (fun t=>qarA25Sigma t r) := by
+  unfold qarA25Sigma; fun_prop
+
+theorem qar_a25_sigma_space_smooth (t : ℝ) : SmoothR (qarA25Sigma t) := by
+  unfold qarA25Sigma; fun_prop
+
+theorem qar_a25_composite_time (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    HasDerivAt (fun u=>G (qarA25Sigma u r)) (G1 (qarA25Sigma t r)*t) t :=
+  (hG _ hs).1.comp t (qar_a25_sigma_time t r)
+
+theorem qar_a25_composite_space (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    HasDerivAt (fun u=>G (qarA25Sigma t u)) (G1 (qarA25Sigma t r)*(-r)) r :=
+  (hG _ hs).1.comp r (qar_a25_sigma_space t r)
+
+theorem qar_a25_composite_time_second (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>G (qarA25Sigma u r)) t=G2 (qarA25Sigma t r)*t^2+G1 (qarA25Sigma t r) := by
+  rw [qar_a25_comp_second G G1 G2 _ hG (qar_a25_sigma_time_smooth r) t hs,
+    (qar_a25_sigma_time t r).deriv,qar_a25_sigma_time_deriv,(hasDerivAt_id t).deriv,mul_one]
+
+theorem qar_a25_composite_space_second (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>G (qarA25Sigma t u)) r=G2 (qarA25Sigma t r)*r^2-G1 (qarA25Sigma t r) := by
+  rw [qar_a25_comp_second G G1 G2 _ hG (qar_a25_sigma_space_smooth t) r hs,
+    (qar_a25_sigma_space t r).deriv,qar_a25_sigma_space_deriv,(hasDerivAt_id r).neg.deriv]
+  ring
+
+theorem qar_a25_composite_box (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG (fun _=>0) 0 (fun t r=>G (qarA25Sigma t r)) t r=
+      2*qarA25Sigma t r*G2 (qarA25Sigma t r)+4*G1 (qarA25Sigma t r) := by
+  unfold qarA25RadialKG
+  rw [qar_a25_composite_time_second G G1 G2 hG t r hs,qar_a25_composite_space_second G G1 G2 hG t r hs,
+    (qar_a25_composite_space G G1 G2 hG t r hs).deriv]
+  unfold qarA25Sigma
+  field_simp [hr] <;> ring
+
+theorem qar_a25_pole_box (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG (fun _=>0) 0 (fun t r=>(qarA25Sigma t r)⁻¹) t r=0 := by
+  rw [qar_a25_composite_box _ _ _ qar_a25_local_jet_inv t r hs hr]
+  field_simp [hs] <;> ring
+
+theorem qar_a25_log_box (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG (fun _=>0) 0 (fun t r=>Real.log (qarA25Sigma t r)) t r=2/(qarA25Sigma t r) := by
+  rw [qar_a25_composite_box _ _ _ qar_a25_local_jet_log t r hs hr]
+  field_simp [hs] <;> ring
+
+-- Actual product of a smooth time coefficient with the off-cone profile.
+theorem qar_a25_time_product_second (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>V u*G (qarA25Sigma u r)) t=
+      deriv (deriv V) t*G (qarA25Sigma t r)+2*deriv V t*G1 (qarA25Sigma t r)*t+
+        V t*(G2 (qarA25Sigma t r)*t^2+G1 (qarA25Sigma t r)) := by
+  have hsmooth := qar_a25_sigma_time_smooth r
+  have hne : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := by
+    exact (isOpen_ne hsmooth.continuous continuous_const).mem_nhds hs
+  have h' : deriv (fun u=>V u*G (qarA25Sigma u r)) =ᶠ[𝓝 t]
+      (fun u=>deriv V u*G (qarA25Sigma u r)+V u*(G1 (qarA25Sigma u r)*u)) := by
+    filter_upwards [hne] with u hu
+    exact (((hV.differentiable (by simp) u).hasDerivAt).mul (qar_a25_composite_time G G1 G2 hG u r hu)).deriv
+  have h1 := ((qar_a14_LSeries_smooth_deriv hV).differentiable (by simp) t).hasDerivAt.mul (qar_a25_composite_time G G1 G2 hG t r hs)
+  have h2 := (hV.differentiable (by simp) t).hasDerivAt.mul
+    (((hG _ hs).2.comp t (qar_a25_sigma_time t r)).mul (hasDerivAt_id t))
+  have h := (h1.add h2).congr_of_eventuallyEq h'
+  unfold jet2
+  rw [h.deriv]
+  ring
+
+theorem qar_a25_space_product_first (V G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    deriv (fun u=>V t*G (qarA25Sigma t u)) r=V t*(G1 (qarA25Sigma t r)*(-r)) :=
+  ((qar_a25_composite_space G G1 G2 hG t r hs).const_mul (V t)).deriv
+
+theorem qar_a25_space_product_second (V G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>V t*G (qarA25Sigma t u)) r=V t*(G2 (qarA25Sigma t r)*r^2-G1 (qarA25Sigma t r)) := by
+  have hne : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  have h' : deriv (fun u=>V t*G (qarA25Sigma t u)) =ᶠ[𝓝 r]
+      (fun u=>V t*(G1 (qarA25Sigma t u)*(-u))) := by
+    filter_upwards [hne] with u hu
+    exact qar_a25_space_product_first V G G1 G2 hG t u hu
+  have h := ((((hG _ hs).2.comp r (qar_a25_sigma_space t r)).mul (hasDerivAt_id r).neg).const_mul (V t)).congr_of_eventuallyEq h'
+  unfold jet2
+  rw [h.deriv]
+  ring
+
+theorem qar_a25_actual_profile_field (q : ℝ→ℝ) (s : ℝ) (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V)
+    (hG : qarA25PuncturedJet G G1 G2) (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>V t*G (qarA25Sigma t r)) t r=
+      (deriv (deriv V) t+q (s+t)*V t)*G (qarA25Sigma t r)+2*t*deriv V t*G1 (qarA25Sigma t r)+
+      V t*(2*qarA25Sigma t r*G2 (qarA25Sigma t r)+4*G1 (qarA25Sigma t r)) := by
+  unfold qarA25RadialKG
+  rw [qar_a25_time_product_second V G G1 G2 hV hG t r hs,qar_a25_space_product_second V G G1 G2 hG t r hs,
+    qar_a25_space_product_first V G G1 G2 hG t r hs]
+  unfold qarA25Sigma
+  field_simp [hr] <;> ring
+
+theorem qar_a25_actual_V_profile_field (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s t r : ℝ)
+    (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>qarA24V q n (s,t)*G (qarA25Sigma t r)) t r=
+      qarA24P q (qarA24V q n) (s,t)*G (qarA25Sigma t r)+
+      2*t*lastDerivative (qarA24V q n) (s,t)*G1 (qarA25Sigma t r)+
+      qarA24V q n (s,t)*(2*qarA25Sigma t r*G2 (qarA25Sigma t r)+4*G1 (qarA25Sigma t r)) := by
+  rw [qar_a25_actual_profile_field q s _ G G1 G2 ((qar_a24_V_smooth q hq n).comp (contDiff_const.prodMk contDiff_id)) hG t r hs hr,
+    qar_a24_P_slice q _ (qar_a24_V_smooth q hq n) s t,(ax106_last_derivative _ (qar_a24_V_smooth q hq n) s t).deriv]
+
+theorem qar_a25_actual_pole_field (q : ℝ→ℝ) (s t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>(qarA25Sigma t r)⁻¹) t r=q (s+t)/(qarA25Sigma t r) := by
+  have h := qar_a25_pole_box t r hs hr
+  unfold qarA25RadialKG at h ⊢
+  simp only [zero_mul,add_zero] at h
+  rw [h,zero_add,div_eq_mul_inv]
+
+theorem qar_a25_actual_V0_log_field (q : ℝ→ℝ) (hq : SmoothR q) (s t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>qarA24V q 0 (s,t)*Real.log (qarA25Sigma t r)) t r=
+      qarA24P q (qarA24V q 0) (s,t)*Real.log (qarA25Sigma t r)-q (s+t)/(qarA25Sigma t r) := by
+  rw [qar_a25_actual_V_profile_field q hq 0 s t r _ _ _ qar_a25_local_jet_log hs hr]
+  have h := qar_a24_V0_equation q hq s t
+  calc
+    _ = qarA24P q (qarA24V q 0) (s,t)*Real.log (qarA25Sigma t r)+
+        (2*t*lastDerivative (qarA24V q 0) (s,t)+2*qarA24V q 0 (s,t))/qarA25Sigma t r := by
+          field_simp [hs] <;> ring
+    _ = _ := by rw [h]; ring
+
+theorem qar_a25_actual_first_pole_cancellation (q : ℝ→ℝ) (hq : SmoothR q) (s t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>(qarA25Sigma t r)⁻¹) t r+
+      qarA25RadialKG q s (fun t r=>qarA24V q 0 (s,t)*Real.log (qarA25Sigma t r)) t r=
+      qarA24P q (qarA24V q 0) (s,t)*Real.log (qarA25Sigma t r) := by
+  rw [qar_a25_actual_pole_field q s t r hs hr,qar_a25_actual_V0_log_field q hq s t r hs hr]
+  ring
+
+end
+end A25OffCone
+
+section A25FiniteActualResidual
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+-- Rational expression for a power-log profile is used only away from zero.
+def qarA25LogProfile (m : ℕ) (z : ℝ) : ℝ := z^m*Real.log z
+
+def qarA25LogD (m : ℕ) (z : ℝ) : ℝ := z^m*((m:ℝ)*Real.log z+1)/z
+
+def qarA25LogDD (m : ℕ) (z : ℝ) : ℝ := z^m*((m:ℝ)*((m:ℝ)-1)*Real.log z+2*(m:ℝ)-1)/z^2
+
+theorem qar_a25_pow_div_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
+    HasDerivAt (fun u=>u^m) ((m:ℝ)*z^m/z) z := by
+  apply ((hasDerivAt_id z).pow m).congr_deriv
+  cases m with
+  | zero => simp
+  | succ m =>
+    simp only [Nat.cast_succ,Nat.add_sub_cancel,mul_one,pow_succ]
+    field_simp [hz]
+
+theorem qar_a25_log_profile_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
+    HasDerivAt (qarA25LogProfile m) (qarA25LogD m z) z := by
+  apply ((qar_a25_pow_div_derivative m z hz).mul (Real.hasDerivAt_log hz)).congr_deriv
+  unfold qarA25LogD
+  field_simp [hz] <;> ring
+
+theorem qar_a25_log_D_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
+    HasDerivAt (qarA25LogD m) (qarA25LogDD m z) z := by
+  have h1 := ((Real.hasDerivAt_log hz).const_mul (m:ℝ)).add_const 1
+  apply (((qar_a25_pow_div_derivative m z hz).mul h1).div (hasDerivAt_id z) hz).congr_deriv
+  unfold qarA25LogDD
+  field_simp [hz] <;> ring
+
+theorem qar_a25_log_profile_jet (m : ℕ) : qarA25PuncturedJet (qarA25LogProfile m) (qarA25LogD m) (qarA25LogDD m) :=
+  fun z hz=>⟨qar_a25_log_profile_derivative m z hz,qar_a25_log_D_derivative m z hz⟩
+
+theorem qar_a25_log_profile_zero (z : ℝ) : qarA25LogProfile 0 z=Real.log z := by simp [qarA25LogProfile]
+
+theorem qar_a25_log_D_zero (z : ℝ) : qarA25LogD 0 z=z⁻¹ := by simp [qarA25LogD,one_div]
+
+theorem qar_a25_log_DD_zero (z : ℝ) : qarA25LogDD 0 z= -(z^2)⁻¹ := by simp [qarA25LogDD,one_div,neg_div]
+
+theorem qar_a25_log_D_succ (n : ℕ) (z : ℝ) (hz : z≠0) :
+    qarA25LogD (n+1) z=z^n*(((n:ℝ)+1)*Real.log z+1) := by
+  unfold qarA25LogD
+  rw [Nat.cast_add,Nat.cast_one,pow_succ]
+  field_simp [hz] <;> ring
+
+theorem qar_a25_log_box_succ (n : ℕ) (z : ℝ) (hz : z≠0) :
+    2*z*qarA25LogDD (n+1) z+4*qarA25LogD (n+1) z=
+      2*((n:ℝ)+1)*((n:ℝ)+2)*z^n*Real.log z+2*(2*((n:ℝ)+1)+1)*z^n := by
+  rw [qar_a25_log_D_succ n z hz]
+  unfold qarA25LogDD
+  rw [pow_succ,Nat.cast_add,Nat.cast_one]
+  field_simp [hz] <;> ring
+
+-- Actual Klein-Gordon action on one logarithmic summand. This is the
+-- analytic interpretation of the A24 logarithmic and nonlog coefficients.
+theorem qar_a25_actual_log_succ_field (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>qarA24V q (n+1) (s,t)*qarA25LogProfile (n+1) (qarA25Sigma t r)) t r=
+      Real.log (qarA25Sigma t r)*((qarA25Sigma t r)^(n+1)*qarA24P q (qarA24V q (n+1)) (s,t)+
+        (qarA25Sigma t r)^n*qarA24LogTransport q n s t)+
+      2*(qarA25Sigma t r)^n*(t*lastDerivative (qarA24V q (n+1)) (s,t)+(2*((n:ℝ)+1)+1)*qarA24V q (n+1) (s,t)) := by
+  rw [qar_a25_actual_V_profile_field q hq (n+1) s t r _ _ _ (qar_a25_log_profile_jet (n+1)) hs hr,
+    qar_a25_log_box_succ n _ hs,qar_a25_log_D_succ n _ hs]
+  unfold qarA25LogProfile qarA24LogTransport
+  ring
+
+theorem qar_a25_actual_log_succ_cancel (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (fun t r=>qarA24V q (n+1) (s,t)*qarA25LogProfile (n+1) (qarA25Sigma t r)) t r=
+      Real.log (qarA25Sigma t r)*((qarA25Sigma t r)^(n+1)*qarA24P q (qarA24V q (n+1)) (s,t)-
+        (qarA25Sigma t r)^n*qarA24P q (qarA24V q n) (s,t))+
+      2*(qarA25Sigma t r)^n*(t*lastDerivative (qarA24V q (n+1)) (s,t)+(2*((n:ℝ)+1)+1)*qarA24V q (n+1) (s,t)) := by
+  rw [qar_a25_actual_log_succ_field q hq n s t r hs hr]
+  have h := qar_a24_log_transport_cancel q hq n s t
+  have he : qarA24LogTransport q n s t = -qarA24P q (qarA24V q n) (s,t) := by linarith
+  rw [he]
+  ring
+
+-- A class of functions whose two slice derivatives are defined in every
+-- neighborhood off the cone. This is enough for addition of actual KG
+-- expressions, even though the summands need not be globally C2.
+def qarA25OffConeC2 (F : ℝ→ℝ→ℝ) : Prop :=
+  ∀ t r : ℝ,qarA25Sigma t r≠0→
+    DifferentiableAt ℝ (fun u=>F u r) t ∧ DifferentiableAt ℝ (deriv (fun u=>F u r)) t ∧
+    DifferentiableAt ℝ (F t) r ∧ DifferentiableAt ℝ (deriv (F t)) r
+
+theorem qar_a25_profile_offcone_C2 (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V) (hG : qarA25PuncturedJet G G1 G2) :
+    qarA25OffConeC2 (fun t r=>V t*G (qarA25Sigma t r)) := by
+  intro t r hs
+  have ht : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := (isOpen_ne (qar_a25_sigma_time_smooth r).continuous continuous_const).mem_nhds hs
+  have hr : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  have h1 := ((hV.differentiable (by simp) t).hasDerivAt).mul (qar_a25_composite_time G G1 G2 hG t r hs)
+  have h2 := (qar_a25_composite_space G G1 G2 hG t r hs).const_mul (V t)
+  refine ⟨h1.differentiableAt,?_,h2.differentiableAt,?_⟩
+  · have he : deriv (fun u=>V u*G (qarA25Sigma u r)) =ᶠ[𝓝 t]
+        (fun u=>deriv V u*G (qarA25Sigma u r)+V u*(G1 (qarA25Sigma u r)*u)) := by
+      filter_upwards [ht] with u hu
+      exact (((hV.differentiable (by simp) u).hasDerivAt).mul (qar_a25_composite_time G G1 G2 hG u r hu)).deriv
+    have ha := ((qar_a14_LSeries_smooth_deriv hV).differentiable (by simp) t).hasDerivAt.mul (qar_a25_composite_time G G1 G2 hG t r hs)
+    have hb := (hV.differentiable (by simp) t).hasDerivAt.mul (((hG _ hs).2.comp t (qar_a25_sigma_time t r)).mul (hasDerivAt_id t))
+    exact ((ha.add hb).congr_of_eventuallyEq he).differentiableAt
+  · have he : deriv (fun u=>V t*G (qarA25Sigma t u)) =ᶠ[𝓝 r]
+        (fun u=>V t*(G1 (qarA25Sigma t u)*(-u))) := by
+      filter_upwards [hr] with u hu
+      exact qar_a25_space_product_first V G G1 G2 hG t u hu
+    exact (((((hG _ hs).2.comp r (qar_a25_sigma_space t r)).mul (hasDerivAt_id r).neg).const_mul (V t)).congr_of_eventuallyEq he).differentiableAt
+
+theorem qar_a25_offcone_add_C2 (F G : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (hG : qarA25OffConeC2 G) :
+    qarA25OffConeC2 (fun t r=>F t r+G t r) := by
+  intro t r hs
+  obtain ⟨hFt,hFtt,hFr,hFrr⟩ := hF t r hs
+  obtain ⟨hGt,hGtt,hGr,hGrr⟩ := hG t r hs
+  have ht : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := (isOpen_ne (qar_a25_sigma_time_smooth r).continuous continuous_const).mem_nhds hs
+  have hr : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  refine ⟨hFt.add hGt,?_,hFr.add hGr,?_⟩
+  · have he : deriv (fun u=>F u r+G u r) =ᶠ[𝓝 t] (fun u=>deriv (fun v=>F v r) u+deriv (fun v=>G v r) u) := by
+      filter_upwards [ht] with u hu
+      exact deriv_add (hF u r hu).1 (hG u r hu).1
+    exact ((hFtt.hasDerivAt.add hGtt.hasDerivAt).congr_of_eventuallyEq he).differentiableAt
+  · have he : deriv (fun u=>F t u+G t u) =ᶠ[𝓝 r] (fun u=>deriv (F t) u+deriv (G t) u) := by
+      filter_upwards [hr] with u hu
+      exact deriv_add (hF t u hu).2.2.1 (hG t u hu).2.2.1
+    exact ((hFrr.hasDerivAt.add hGrr.hasDerivAt).congr_of_eventuallyEq he).differentiableAt
+
+theorem qar_a25_actual_field_add (q : ℝ→ℝ) (s : ℝ) (F G : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (hG : qarA25OffConeC2 G)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    qarA25RadialKG q s (fun t r=>F t r+G t r) t r=qarA25RadialKG q s F t r+qarA25RadialKG q s G t r := by
+  obtain ⟨hFt,hFtt,hFr,hFrr⟩ := hF t r hs
+  obtain ⟨hGt,hGtt,hGr,hGrr⟩ := hG t r hs
+  have ht : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := (isOpen_ne (qar_a25_sigma_time_smooth r).continuous continuous_const).mem_nhds hs
+  have hr : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  have he : deriv (fun u=>F u r+G u r) =ᶠ[𝓝 t] (fun u=>deriv (fun v=>F v r) u+deriv (fun v=>G v r) u) := by
+    filter_upwards [ht] with u hu
+    exact deriv_add (hF u r hu).1 (hG u r hu).1
+  have hf : deriv (fun u=>F t u+G t u) =ᶠ[𝓝 r] (fun u=>deriv (F t) u+deriv (G t) u) := by
+    filter_upwards [hr] with u hu
+    exact deriv_add (hF t u hu).2.2.1 (hG t u hu).2.2.1
+  have h1 := ((hFtt.hasDerivAt.add hGtt.hasDerivAt).congr_of_eventuallyEq he).deriv
+  have h2 := ((hFrr.hasDerivAt.add hGrr.hasDerivAt).congr_of_eventuallyEq hf).deriv
+  unfold qarA25RadialKG jet2
+  rw [h1,h2,deriv_add hFr hGr]
+  ring
+
+theorem qar_a25_pole_offcone_C2 : qarA25OffConeC2 (fun t r=>(qarA25Sigma t r)⁻¹) := by
+  simpa only [one_mul] using qar_a25_profile_offcone_C2 (fun _=>1) _ _ _ contDiff_const qar_a25_local_jet_inv
+
+theorem qar_a25_log_term_offcone_C2 (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) (m : ℕ) :
+    qarA25OffConeC2 (fun t r=>qarA24V q m (s,t)*qarA25LogProfile m (qarA25Sigma t r)) :=
+  qar_a25_profile_offcone_C2 _ _ _ _ ((qar_a24_V_smooth q hq m).comp (contDiff_const.prodMk contDiff_id)) (qar_a25_log_profile_jet m)
+
+-- The actual finite pole plus logarithmic parametrix.
+def qarA25Parametrix (q : ℝ→ℝ) (s : ℝ) : ℕ→ℝ→ℝ→ℝ
+  | 0 => fun t r=>(qarA25Sigma t r)⁻¹+qarA24V q 0 (s,t)*qarA25LogProfile 0 (qarA25Sigma t r)
+  | n+1 => fun t r=>qarA25Parametrix q s n t r+qarA24V q (n+1) (s,t)*qarA25LogProfile (n+1) (qarA25Sigma t r)
+
+theorem qar_a25_parametrix_C2 (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) (N : ℕ) : qarA25OffConeC2 (qarA25Parametrix q s N) := by
+  induction N with
+  | zero => exact qar_a25_offcone_add_C2 _ _ qar_a25_pole_offcone_C2 (qar_a25_log_term_offcone_C2 q hq s 0)
+  | succ N ih => exact qar_a25_offcone_add_C2 _ _ ih (qar_a25_log_term_offcone_C2 q hq s (N+1))
+
+theorem qar_a25_parametrix_closed (q : ℝ→ℝ) (s : ℝ) (N : ℕ) (t r : ℝ) :
+    qarA25Parametrix q s N t r=(qarA25Sigma t r)⁻¹+qarA24FiniteV q N ((s,t),qarA25Sigma t r)*Real.log (qarA25Sigma t r) := by
+  induction N with
+  | zero => simp [qarA25Parametrix,qarA24FiniteV,qarA25LogProfile]
+  | succ N ih =>
+    simp only [qarA25Parametrix,ih,qarA24FiniteV,Finset.sum_range_succ,qarA25LogProfile]
+    ring
+
+theorem qar_a25_actual_parametrix_residual (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) (N : ℕ) (t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (qarA25Parametrix q s N) t r=
+      Real.log (qarA25Sigma t r)*(qarA25Sigma t r)^N*qarA24P q (qarA24V q N) (s,t)+qarA24NonLog q N s t (qarA25Sigma t r) := by
+  induction N with
+  | zero =>
+    change qarA25RadialKG q s (fun t r=>(qarA25Sigma t r)⁻¹+qarA24V q 0 (s,t)*qarA25LogProfile 0 (qarA25Sigma t r)) t r=_
+    rw [qar_a25_actual_field_add q s _ _ qar_a25_pole_offcone_C2 (qar_a25_log_term_offcone_C2 q hq s 0) t r hs]
+    simp only [qar_a25_log_profile_zero,qar_a25_actual_first_pole_cancellation q hq s t r hs hr,pow_zero,mul_one,qarA24NonLog,Finset.range_zero,Finset.sum_empty,add_zero,mul_comm]
+  | succ N ih =>
+    change qarA25RadialKG q s (fun t r=>qarA25Parametrix q s N t r+qarA24V q (N+1) (s,t)*qarA25LogProfile (N+1) (qarA25Sigma t r)) t r=_
+    rw [qar_a25_actual_field_add q s _ _ (qar_a25_parametrix_C2 q hq s N) (qar_a25_log_term_offcone_C2 q hq s (N+1)) t r hs,ih,
+      qar_a25_actual_log_succ_cancel q hq N s t r hs hr]
+    unfold qarA24NonLog
+    rw [Finset.sum_range_succ]
+    ring
+
+theorem qar_a25_actual_residual_matches_A24 (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) (N : ℕ) (t r : ℝ)
+    (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    qarA25RadialKG q s (qarA25Parametrix q s N) t r=qarA24FiniteResidual q N s t (qarA25Sigma t r) := by
+  rw [qar_a25_actual_parametrix_residual q hq s N t r hs hr,qar_a24_finite_residual_normal_form q hq]
+  rw [Real.log_abs]
+
+end
+end A25FiniteActualResidual
+
+/-! The conformal field equation of the finite parametrix follows from the
+actual FLRW radial coordinate operator. This is a conformal representative
+of the subtraction, not yet its expression in the curved world function. -/
+section A25ConformalResidual
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+def qarA25ConformalPotential (a q : ℝ→ℝ) (s t : ℝ) : ℝ :=
+  -deriv (deriv a) t/(a t)^3-q (s+t)/(a t)^2
+
+theorem qar_a25_conformal_potential_smooth (a q : ℝ→ℝ) (ha : SmoothR a) (hq : SmoothR q)
+    (hn : ∀ t,a t≠0) (s : ℝ) : SmoothR (qarA25ConformalPotential a q s) := by
+  exact ((qar_a14_LSeries_smooth_deriv (qar_a14_LSeries_smooth_deriv ha)).neg.div (ha.pow 3) (fun t=>pow_ne_zero _ (hn t))).sub
+    ((hq.comp (contDiff_const.add contDiff_id)).div (ha.pow 2) (fun t=>pow_ne_zero _ (hn t)))
+
+theorem qar_a25_inv_scale_smooth (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0) : SmoothR (fun t=>(a t)⁻¹) :=
+  ha.inv hn
+
+theorem qar_a25_inv_scale_deriv (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0) (t : ℝ) :
+    HasDerivAt (fun u=>(a u)⁻¹) (-deriv a t/(a t)^2) t := by
+  have h := ((ha.differentiable (by simp) t).hasDerivAt).inv (hn t)
+  apply h.congr_deriv
+  ring
+
+theorem qar_a25_inv_scale_deriv_eq (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0) :
+    deriv (fun u=>(a u)⁻¹)=fun t=>-deriv a t/(a t)^2 :=
+  funext (fun t=>(qar_a25_inv_scale_deriv a ha hn t).deriv)
+
+theorem qar_a25_inv_scale_second (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0) (t : ℝ) :
+    deriv (deriv (fun u=>(a u)⁻¹)) t= -deriv (deriv a) t/(a t)^2+2*(deriv a t)^2/(a t)^3 := by
+  rw [qar_a25_inv_scale_deriv_eq a ha hn]
+  have h1 := ((qar_a14_LSeries_smooth_deriv ha).differentiable (by simp) t).hasDerivAt.neg
+  have h2 := ((ha.differentiable (by simp) t).hasDerivAt).pow 2
+  have h := (h1.div h2 (pow_ne_zero 2 (hn t))).deriv
+  rw [h]
+  field_simp [hn t] <;> ring
+
+-- Quotient jets for genuinely locally C2 slices (including the singular
+-- parametrix at points of its regular domain).
+theorem qar_a25_conformal_time_first (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
+    (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    deriv (fun u=>F u r/a u) t=deriv (fun u=>F u r) t/a t-F t r*deriv a t/(a t)^2 := by
+  have h := ((hF t r hs).1.hasDerivAt.div ((ha.differentiable (by simp) t).hasDerivAt) (hn t)).deriv
+  rw [h]
+  field_simp [hn t] <;> ring
+
+theorem qar_a25_conformal_time_second (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
+    (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    jet2 (fun u=>F u r/a u) t=jet2 (fun u=>F u r) t/a t-2*deriv (fun u=>F u r) t*deriv a t/(a t)^2-
+      F t r*deriv (deriv a) t/(a t)^2+2*F t r*(deriv a t)^2/(a t)^3 := by
+  let b := fun u=>(a u)⁻¹
+  have hb := qar_a25_inv_scale_smooth a ha hn
+  have hne : ∀ᶠ u in 𝓝 t,qarA25Sigma u r≠0 := (isOpen_ne (qar_a25_sigma_time_smooth r).continuous continuous_const).mem_nhds hs
+  have he : deriv (fun u=>F u r/a u) =ᶠ[𝓝 t] (fun u=>deriv (fun v=>F v r) u*b u+F u r*deriv b u) := by
+    filter_upwards [hne] with u hu
+    have hh := (((hF u r hu).1.hasDerivAt).mul ((hb.differentiable (by simp) u).hasDerivAt)).deriv
+    simpa only [div_eq_mul_inv,b] using hh
+  have h1 := ((hF t r hs).2.1.hasDerivAt).mul ((hb.differentiable (by simp) t).hasDerivAt)
+  have h2 := ((hF t r hs).1.hasDerivAt).mul (((qar_a14_LSeries_smooth_deriv hb).differentiable (by simp) t).hasDerivAt)
+  have h := ((h1.add h2).congr_of_eventuallyEq he).deriv
+  unfold jet2
+  rw [h]
+  change _ = _
+  have hd : deriv b t= -deriv a t/(a t)^2 := (qar_a25_inv_scale_deriv a ha hn t).deriv
+  have hd2 : deriv (deriv b) t= -deriv (deriv a) t/(a t)^2+2*(deriv a t)^2/(a t)^3 := qar_a25_inv_scale_second a ha hn t
+  rw [hd,hd2]
+  dsimp only [b]
+  ring
+
+theorem qar_a25_conformal_space_first (a : ℝ→ℝ) (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) : deriv (fun u=>F t u/a t) r=deriv (F t) r/a t :=
+  ((hF t r hs).2.2.1.hasDerivAt.div_const (a t)).deriv
+
+theorem qar_a25_conformal_space_second (a : ℝ→ℝ) (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F)
+    (t r : ℝ) (hs : qarA25Sigma t r≠0) : jet2 (fun u=>F t u/a t) r=jet2 (F t) r/a t := by
+  have hne : ∀ᶠ u in 𝓝 r,qarA25Sigma t u≠0 := (isOpen_ne (qar_a25_sigma_space_smooth t).continuous continuous_const).mem_nhds hs
+  have he : deriv (fun u=>F t u/a t) =ᶠ[𝓝 r] (fun u=>deriv (F t) u/a t) := by
+    filter_upwards [hne] with u hu
+    exact qar_a25_conformal_space_first a F hF t u hu
+  exact ((((hF t r hs).2.2.2.hasDerivAt).div_const (a t)).congr_of_eventuallyEq he).deriv
+
+theorem qar_a25_actual_conformal_field (a q : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
+    (s : ℝ) (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (t r : ℝ) (hs : qarA25Sigma t r≠0) :
+    radialField a (qarA25ConformalPotential a q s) (fun t r=>F t r/a t) t r=
+      -qarA25RadialKG q s F t r/(a t)^3 := by
+  unfold radialField qarA25ConformalPotential qarA25RadialKG
+  rw [qar_a25_conformal_time_first a ha hn F hF t r hs,qar_a25_conformal_time_second a ha hn F hF t r hs,
+    qar_a25_conformal_space_first a F hF t r hs,qar_a25_conformal_space_second a F hF t r hs]
+  have h := ax103_conformal_jet_algebra (a t) (deriv a t) (deriv (deriv a) t) (F t r)
+    (deriv (fun u=>F u r) t) (jet2 (fun u=>F u r) t) (deriv (F t) r) (jet2 (F t) r) r (hn t)
+  -- Keep the potential multiplication separate; the coordinate box identity
+  -- is valid even at the totalized radial coordinate r=0.
+  calc
+    _ = (radialBox (a t) (deriv a t) r (deriv (fun u=>F u r) t/a t-F t r*deriv a t/(a t)^2)
+      (jet2 (fun u=>F u r) t/a t-2*deriv (fun u=>F u r) t*deriv a t/(a t)^2-F t r*deriv (deriv a) t/(a t)^2+2*F t r*(deriv a t)^2/(a t)^3)
+      (deriv (F t) r/a t) (jet2 (F t) r/a t)-deriv (deriv a) t/(a t)^3*(F t r/a t))-
+      q (s+t)/(a t)^2*(F t r/a t) := by ring
+    _ = _ := by rw [h]; field_simp [hn t] <;> ring
+
+theorem qar_a25_actual_conformal_parametrix (a q : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
+    (hq : SmoothR q) (s : ℝ) (N : ℕ) (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
+    radialField a (qarA25ConformalPotential a q s) (fun t r=>qarA25Parametrix q s N t r/a t) t r=
+      -qarA24FiniteResidual q N s t (qarA25Sigma t r)/(a t)^3 := by
+  rw [qar_a25_actual_conformal_field a q ha hn s _ (qar_a25_parametrix_C2 q hq s N) t r hs,
+    qar_a25_actual_residual_matches_A24 q hq s N t r hs hr]
+
+end
+end A25ConformalResidual
+
+/-! A25. Order-dependent approximants are a characterization of the
+localized rapid-decay test, not a replacement for the missing conic estimates. -/
+section A25OrderTransfer
+open Set Filter MeasureTheory Topology
+open scoped Topology BigOperators InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+
+def qarA25GoodApprox (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (N m : ℕ) (R : ℝ) : Prop :=
+  4≤R ∧ ∃ C : ℝ,0≤C ∧ ∀ ξ : avPairSpace,
+    Integrable (qarA25UVApproxIntegrand M m R f ξ) volume ∧
+    ‖W (avLocalizedTest ξ f)-qarA25UVApproxAmp M m R f ξ‖≤C*avDecay N ξ
+
+def qarA25ApproxDecay (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (S : Set avPairSpace) (N m : ℕ) (R : ℝ) : Prop :=
+  ∃ B : ℝ,0≤B ∧ ∀ ξ∈S,‖qarA25UVApproxAmp M m R f ξ‖≤B*avDecay N ξ
+
+theorem qar_a25_good_reference (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (N : ℕ) :
+    ∃ m : ℕ,∃ R : ℝ,qarA25GoodApprox (qarA20ReferencePair M) M f N m R := by
+  obtain ⟨m,R,C,hR,hC,h⟩ := qar_a25_localized_approximation M f hf N
+  exact ⟨m,R,hR,C,hC,h⟩
+
+theorem qar_a25_good_sle_iff (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (N m : ℕ) (R : ℝ) :
+    qarA25GoodApprox (qarA20SLEPair M) M f N m R ↔ qarA25GoodApprox (qarA20ReferencePair M) M f N m R := by
+  obtain ⟨D,hD,hd⟩ := qar_a20_difference_rapid M f hf N
+  constructor
+  · rintro ⟨hR,C,hC,h⟩
+    refine ⟨hR,C+D,add_nonneg hC hD,fun ξ=>⟨(h ξ).1,?_⟩⟩
+    let a := qarA20SLEPair M (avLocalizedTest ξ f)
+    let b := qarA20ReferencePair M (avLocalizedTest ξ f)
+    let c := qarA25UVApproxAmp M m R f ξ
+    change ‖b-c‖≤_
+    calc
+      _ = ‖(a-c)-(a-b)‖ := by congr 1; ring
+      _ ≤ ‖a-c‖+‖a-b‖ := norm_sub_le _ _
+      _ ≤ C*avDecay N ξ+D*avDecay N ξ := add_le_add (h ξ).2 (hd ξ)
+      _ = _ := by ring
+  · rintro ⟨hR,C,hC,h⟩
+    refine ⟨hR,C+D,add_nonneg hC hD,fun ξ=>⟨(h ξ).1,?_⟩⟩
+    let a := qarA20SLEPair M (avLocalizedTest ξ f)
+    let b := qarA20ReferencePair M (avLocalizedTest ξ f)
+    let c := qarA25UVApproxAmp M m R f ξ
+    change ‖a-c‖≤_
+    calc
+      _ = ‖(b-c)+(a-b)‖ := by congr 1; ring
+      _ ≤ ‖b-c‖+‖a-b‖ := norm_add_le _ _
+      _ ≤ C*avDecay N ξ+D*avDecay N ξ := add_le_add (h ξ).2 (hd ξ)
+      _ = _ := by ring
+
+theorem qar_a25_good_sle (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (N : ℕ) :
+    ∃ m : ℕ,∃ R : ℝ,qarA25GoodApprox (qarA20SLEPair M) M f N m R := by
+  obtain ⟨m,R,h⟩ := qar_a25_good_reference M f hf N
+  exact ⟨m,R,(qar_a25_good_sle_iff M f hf N m R).mpr h⟩
+
+theorem qar_a25_good_order_decay (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) (N m : ℕ) (R : ℝ)
+    (h : qarA25GoodApprox W M f N m R) :
+    (∃ B : ℝ,0≤B ∧ ∀ ξ∈S,‖W (avLocalizedTest ξ f)‖≤B*avDecay N ξ) ↔
+    qarA25ApproxDecay M f S N m R := by
+  obtain ⟨_,C,hC,h⟩ := h
+  exact qar_a25_transfer_finite_decay (fun ξ=>W (avLocalizedTest ξ f)) _ S N C hC (fun ξ _=>(h ξ).2)
+
+theorem qar_a25_approx_choice_independent (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) (N m n : ℕ) (R T : ℝ)
+    (hm : qarA25GoodApprox W M f N m R) (hn : qarA25GoodApprox W M f N n T) :
+    qarA25ApproxDecay M f S N m R↔qarA25ApproxDecay M f S N n T :=
+  (qar_a25_good_order_decay W M f S N m R hm).symm.trans (qar_a25_good_order_decay W M f S N n T hn)
+
+def qarA25ApproxRapid (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace) : Prop :=
+  ∀ N : ℕ,∃ m : ℕ,∃ R : ℝ,qarA25GoodApprox W M f N m R ∧ qarA25ApproxDecay M f S N m R
+
+theorem qar_a25_rapid_iff (W : SchwartzMap avPairSpace ℂ→ℂ) (M : QARModelA18)
+    (f : SchwartzMap avPairSpace ℂ) (S : Set avPairSpace)
+    (hex : ∀ N : ℕ,∃ m : ℕ,∃ R : ℝ,qarA25GoodApprox W M f N m R) :
+    qarA20LocalRapid W f S↔qarA25ApproxRapid W M f S := by
+  constructor
+  · intro h N
+    obtain ⟨m,R,ha⟩ := hex N
+    exact ⟨m,R,ha,(qar_a25_good_order_decay W M f S N m R ha).mp (h N)⟩
+  · intro h N
+    obtain ⟨m,R,ha,hb⟩ := h N
+    exact (qar_a25_good_order_decay W M f S N m R ha).mpr hb
+
+theorem qar_a25_reference_rapid_iff (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (S : Set avPairSpace) :
+    qarA20LocalRapid (qarA20ReferencePair M) f S↔qarA25ApproxRapid (qarA20ReferencePair M) M f S :=
+  qar_a25_rapid_iff _ M f S (qar_a25_good_reference M f hf)
+
+theorem qar_a25_sle_rapid_iff (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (S : Set avPairSpace) :
+    qarA20LocalRapid (qarA20SLEPair M) f S↔qarA25ApproxRapid (qarA20ReferencePair M) M f S :=
+  (qar_a20_local_rapid_transfer _ _ f S (qar_a20_difference_rapid M f hf)).trans (qar_a25_reference_rapid_iff M f hf S)
+
+theorem qar_a25_reference_escape_iff (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (S : Set avPairSpace) :
+    qarA23Escape (qarA20ReferencePair M) f S↔¬qarA25ApproxRapid (qarA20ReferencePair M) M f S := by
+  rw [qar_a23_escape_iff,qar_a25_reference_rapid_iff M f hf S]
+
+theorem qar_a25_sle_escape_iff (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (S : Set avPairSpace) :
+    qarA23Escape (qarA20SLEPair M) f S↔¬qarA25ApproxRapid (qarA20ReferencePair M) M f S := by
+  rw [qar_a23_escape_iff,qar_a25_sle_rapid_iff M f hf S]
+
+end
+end A25OrderTransfer
+
 end QAR
