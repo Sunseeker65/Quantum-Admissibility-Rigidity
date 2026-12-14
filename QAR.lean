@@ -33142,7 +33142,7 @@ theorem qar_a24_integrated_SL (M : QARModelA18) (i : QARIndexA19) (r : Fin 3) :
   rw [qar_a24_integrated_D]
   obtain ⟨hL,hR,hD⟩ := qar_a22_SL_coordinates r
   simp [Fin.sum_univ_succ,Fin.cases_zero,Fin.cases_succ,qarA19Direction,qarA19Next,hL,hR,hD,ContinuousLinearMap.comp_apply,qar_a19_momentum_eval]
-  fin_cases r <;> simp [EuclideanSpace.single]
+  fin_cases r <;> simp
 
 theorem qar_a24_integrated_SR (M : QARModelA18) (i : QARIndexA19) (r : Fin 3) :
     qarA16IBP_D (qarA22SR r) (qarA19Integrated M i) = -qarA19Integrated M (i.1,i.2.1,qarA19SpatialSymbol i.2.2 r) := by
@@ -33150,7 +33150,7 @@ theorem qar_a24_integrated_SR (M : QARModelA18) (i : QARIndexA19) (r : Fin 3) :
   rw [qar_a24_integrated_D]
   obtain ⟨hL,hR,hD⟩ := qar_a22_SR_coordinates r
   simp [Fin.sum_univ_succ,Fin.cases_zero,Fin.cases_succ,qarA19Direction,qarA19Next,hL,hR,hD,ContinuousLinearMap.comp_apply,qar_a19_momentum_eval]
-  fin_cases r <;> simp [EuclideanSpace.single]
+  fin_cases r <;> simp
 
 theorem qar_a24_D_neg (w : avPairSpace) (F : avPairSpace→ℂ) (hF : qarA16IBP_SmoothFn F) :
     qarA16IBP_D w (fun x=>-F x)=fun x=>-qarA16IBP_D w F x := by
@@ -33983,7 +33983,8 @@ theorem qar_a24_first_wkb_transport (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ)
     have hshift : HasDerivAt (fun v : ℝ => s+v) 1 u := by
       simpa only [id_eq] using (hasDerivAt_id u).const_add s
     have h1 : HasDerivAt (fun v : ℝ => qarA14ScalarCoeff q 1 (s+v)) (Complex.I*(q (s+u):ℂ)/2) u := by
-      simpa [Function.comp_def] using (qar_a23_first_coefficient_derivative q hq (s+u)).comp u hshift
+      have hh := (qar_a23_first_coefficient_derivative q hq (s+u)).scomp u hshift
+      simpa only [Function.comp_def, one_smul] using hh
     have h2 : HasDerivAt (fun v : ℝ => Complex.I*((v*qarA24V q 0 (s,v):ℝ):ℂ)) (Complex.I*((-q (s+u)/2:ℝ):ℂ)) u :=
       (Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt u (qar_a24_V0_primitive_derivative q hq s u)).const_mul Complex.I
     have h := ((hasDerivAt_const u (qarA14ScalarCoeff q 1 s)).sub h1).sub h2
