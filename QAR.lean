@@ -34213,7 +34213,7 @@ theorem qar_a25_error_bound (M : QARModelA18) (m : ℕ) (f : avPairSpace→ℂ) 
   unfold qarA25ErrorJet
   rw [norm_mul]
   calc
-    _ ≤ |A|*(B*(‖p‖⁻¹)^(m+2)) := mul_le_mul ((hA x hx).trans (le_abs_self A)) (h p hp _ (hS hx).1 _ (hS hx).2) (norm_nonneg _) (abs_nonneg _)
+    _ ≤ (|A|) * (B*(‖p‖⁻¹)^(m+2)) := mul_le_mul ((hA x hx).trans (le_abs_self A)) (h p hp _ (hS hx).1 _ (hS hx).2) (norm_nonneg _) (abs_nonneg _)
     _ = _ := by ring
 
 theorem qar_a25_error_iter_bound (M : QARModelA18) (m : ℕ) (v : avPairSpace) (n : ℕ)
@@ -34426,7 +34426,7 @@ theorem qar_a25_shift_decay (n : ℕ) (ξ η : avPairSpace) :
 
 theorem qar_a25_shell_growth (p : avSpatial) : 1+‖qarA19ShellFrequency p‖≤(1+Real.pi⁻¹)*(1+‖p‖) := by
   rw [qar_a20_shell_frequency_norm]
-  have he : (2*Real.pi)⁻¹*(2*‖p‖)=Real.pi⁻¹*‖p‖ := by field_simp [Real.pi_ne_zero] <;> ring
+  have he : (2*Real.pi)⁻¹*(2*‖p‖)=Real.pi⁻¹*‖p‖ := by field_simp [Real.pi_ne_zero]
   rw [he]
   nlinarith only [norm_nonneg p,inv_nonneg.mpr Real.pi_pos.le]
 
@@ -34454,7 +34454,8 @@ theorem qar_a25_momentum_majorant (p : avSpatial) (N L m : ℕ) (hm : (N + L) �
   have h3 := pow_le_pow_left₀ (by positivity : 0≤1+‖qarA19ShellFrequency p‖) (qar_a25_shell_growth p) N
   calc
     _ ≤ (2^(m+2)*avDecay (N + L) p)*(((1+Real.pi⁻¹)*(1+‖p‖))^N) := by
-      exact mul_le_mul (h1.trans (mul_le_mul_of_nonneg_left h2 (by positivity))) h3 (by positivity) (by positivity)
+      exact mul_le_mul (h1.trans (mul_le_mul_of_nonneg_left h2 (by positivity))) h3 (by positivity)
+        (mul_nonneg (by positivity) (av_decay_positive (N + L) p).le)
     _ = 2^(m+2)*(1+Real.pi⁻¹)^N*((1+‖p‖)^N*avDecay (N + L) p) := by rw [mul_pow]; ring
     _ = _ := by rw [qar_a16_weighted_decay]
 
@@ -34480,10 +34481,10 @@ theorem qar_a25_integrated_error (M : QARModelA18) (f : SchwartzMap avPairSpace 
         _ ≤ B*(‖p‖⁻¹)^(m+2)*avDecay N (qarA19ShellFrequency p-ξ) := h p hp _
         _ ≤ B*(‖p‖⁻¹)^(m+2)*((1+‖qarA19ShellFrequency p‖)^N*avDecay N ξ) := mul_le_mul_of_nonneg_left (qar_a25_shift_decay N ξ _) (by positivity)
         _ = (B*avDecay N ξ)*((‖p‖⁻¹)^(m+2)*(1+‖qarA19ShellFrequency p‖)^N) := by ring
-        _ ≤ (B*avDecay N ξ)*(2^(m+2)*(1+Real.pi⁻¹)^N*avDecay L p) := mul_le_mul_of_nonneg_left (qar_a25_momentum_majorant p N L m hm hp1) (by positivity)
+        _ ≤ (B*avDecay N ξ)*(2^(m+2)*(1+Real.pi⁻¹)^N*avDecay L p) := mul_le_mul_of_nonneg_left (qar_a25_momentum_majorant p N L m hm hp1) (mul_nonneg hB (av_decay_positive N ξ).le)
         _ = _ := by dsimp [D]; ring
     · rw [qarA25UVError,ite_eq_right hp,norm_zero]
-      positivity
+      exact mul_nonneg (mul_nonneg hD (av_decay_positive N ξ).le) (av_decay_positive L p).le
   have hi : Integrable (qarA25UVError M m R f ξ) volume := (hL.const_mul (D*avDecay N ξ)).mono'
     (qar_a25_error_integrand_measurable M m R f hf ξ).aestronglyMeasurable (Eventually.of_forall hb)
   refine ⟨hi,?_⟩
@@ -34569,11 +34570,11 @@ def qarA25Sigma (t r : ℝ) : ℝ := (t^2-r^2)/2
 
 theorem qar_a25_sigma_time (t r : ℝ) : HasDerivAt (fun u=>qarA25Sigma u r) t t := by
   apply ((((hasDerivAt_id t).pow 2).sub_const (r^2)).div_const 2).congr_deriv
-  norm_num <;> ring
+  norm_num
 
 theorem qar_a25_sigma_space (t r : ℝ) : HasDerivAt (qarA25Sigma t) (-r) r := by
   apply (((hasDerivAt_const r (t^2)).sub ((hasDerivAt_id r).pow 2)).div_const 2).congr_deriv
-  norm_num <;> ring
+  norm_num; ring
 
 theorem qar_a25_sigma_time_deriv (r : ℝ) : deriv (fun u=>qarA25Sigma u r)=id :=
   funext (fun t=>(qar_a25_sigma_time t r).deriv)
@@ -34599,7 +34600,7 @@ def qarA25RadialKG (q : ℝ→ℝ) (s : ℝ) (F : ℝ→ℝ→ℝ) (t r : ℝ) :
 theorem qar_a25_sigma_box (t r : ℝ) (hr : r≠0) : qarA25RadialKG (fun _=>0) 0 qarA25Sigma t r=4 := by
   unfold qarA25RadialKG
   rw [qar_a25_sigma_time_second,qar_a25_sigma_space_second,(qar_a25_sigma_space t r).deriv]
-  field_simp [hr] <;> ring
+  field_simp [hr]; ring
 
 theorem qar_a25_sigma_swap (t r : ℝ) : qarA25Sigma (-t) r=qarA25Sigma t r := by simp [qarA25Sigma]
 
@@ -34641,7 +34642,7 @@ theorem qar_a25_local_jet_inv : qarA25PuncturedJet (fun z=>z⁻¹) (fun z=> -(z^
   · have h := (((hasDerivAt_id z).pow 2).inv (pow_ne_zero 2 hz)).neg
     apply h.congr_deriv
     simp only [id_eq, Pi.pow_apply]
-    field_simp [hz] <;> ring
+    field_simp [hz]; ring
 
 theorem qar_a25_local_jet_log : qarA25PuncturedJet Real.log (fun z=>z⁻¹) (fun z=> -(z^2)⁻¹) := by
   intro z hz
@@ -34675,7 +34676,7 @@ theorem qar_a25_comp_second (G G1 G2 f : ℝ→ℝ) (hG : qarA25PuncturedJet G G
   have h := (h1.mul h2).congr_of_eventuallyEq h'
   unfold jet2
   rw [h.deriv]
-  simp only [Function.comp_apply, id_eq, Pi.mul_apply, Pi.neg_apply]
+  simp only [Function.comp_apply]
   ring
 
 theorem qar_a25_sigma_time_smooth (r : ℝ) : SmoothR (fun t=>qarA25Sigma t r) := by
@@ -34717,17 +34718,17 @@ theorem qar_a25_composite_box (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G
   rw [qar_a25_composite_time_second G G1 G2 hG t r hs,qar_a25_composite_space_second G G1 G2 hG t r hs,
     (qar_a25_composite_space G G1 G2 hG t r hs).deriv]
   unfold qarA25Sigma
-  field_simp [hr] <;> ring
+  field_simp [hr]; ring
 
 theorem qar_a25_pole_box (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
     qarA25RadialKG (fun _=>0) 0 (fun t r=>(qarA25Sigma t r)⁻¹) t r=0 := by
   rw [qar_a25_composite_box _ _ _ qar_a25_local_jet_inv t r hs hr]
-  field_simp [hs] <;> ring
+  field_simp [hs]; ring
 
 theorem qar_a25_log_box (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
     qarA25RadialKG (fun _=>0) 0 (fun t r=>Real.log (qarA25Sigma t r)) t r=2/(qarA25Sigma t r) := by
   rw [qar_a25_composite_box _ _ _ qar_a25_local_jet_log t r hs hr]
-  field_simp [hs] <;> ring
+  field_simp [hs]; ring
 
 -- Actual product of a smooth time coefficient with the off-cone profile.
 theorem qar_a25_time_product_second (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V) (hG : qarA25PuncturedJet G G1 G2)
@@ -34748,7 +34749,7 @@ theorem qar_a25_time_product_second (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V) (hG
   have h := (h1.add h2).congr_of_eventuallyEq h'
   unfold jet2
   rw [h.deriv]
-  simp only [Function.comp_apply, id_eq, Pi.mul_apply, Pi.neg_apply]
+  simp only [Function.comp_apply, id_eq, Pi.mul_apply]
   ring
 
 theorem qar_a25_space_product_first (V G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2)
@@ -34767,7 +34768,7 @@ theorem qar_a25_space_product_second (V G G1 G2 : ℝ→ℝ) (hG : qarA25Punctur
   have h := ((((hG _ hs).2.comp r (qar_a25_sigma_space t r)).mul (hasDerivAt_id r).neg).const_mul (V t)).congr_of_eventuallyEq h'
   unfold jet2
   rw [h.deriv]
-  simp only [Function.comp_apply, id_eq, Pi.mul_apply, Pi.neg_apply]
+  simp only [Function.comp_apply, id_eq, Pi.neg_apply]
   ring
 
 theorem qar_a25_actual_profile_field (q : ℝ→ℝ) (s : ℝ) (V G G1 G2 : ℝ→ℝ) (hV : SmoothR V)
@@ -34779,7 +34780,7 @@ theorem qar_a25_actual_profile_field (q : ℝ→ℝ) (s : ℝ) (V G G1 G2 : ℝ�
   rw [qar_a25_time_product_second V G G1 G2 hV hG t r hs,qar_a25_space_product_second V G G1 G2 hG t r hs,
     qar_a25_space_product_first V G G1 G2 hG t r hs]
   unfold qarA25Sigma
-  field_simp [hr] <;> ring
+  field_simp [hr]; ring
 
 theorem qar_a25_actual_V_profile_field (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s t r : ℝ)
     (G G1 G2 : ℝ→ℝ) (hG : qarA25PuncturedJet G G1 G2) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
@@ -34807,7 +34808,7 @@ theorem qar_a25_actual_V0_log_field (q : ℝ→ℝ) (hq : SmoothR q) (s t r : �
   calc
     _ = qarA24P q (qarA24V q 0) (s,t)*Real.log (qarA25Sigma t r)+
         (2*t*lastDerivative (qarA24V q 0) (s,t)+2*qarA24V q 0 (s,t))/qarA25Sigma t r := by
-          field_simp [hs] <;> ring
+          field_simp [hs]; ring
     _ = _ := by rw [h]; ring
 
 theorem qar_a25_actual_first_pole_cancellation (q : ℝ→ℝ) (hq : SmoothR q) (s t r : ℝ)
@@ -34847,7 +34848,7 @@ theorem qar_a25_log_profile_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
     HasDerivAt (qarA25LogProfile m) (qarA25LogD m z) z := by
   apply ((qar_a25_pow_div_derivative m z hz).mul (Real.hasDerivAt_log hz)).congr_deriv
   unfold qarA25LogD
-  field_simp [hz] <;> ring
+  field_simp [hz]
 
 theorem qar_a25_log_D_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
     HasDerivAt (qarA25LogD m) (qarA25LogDD m z) z := by
@@ -34855,7 +34856,7 @@ theorem qar_a25_log_D_derivative (m : ℕ) (z : ℝ) (hz : z≠0) :
   apply (((qar_a25_pow_div_derivative m z hz).mul h1).div (hasDerivAt_id z) hz).congr_deriv
   unfold qarA25LogDD
   simp only [Pi.mul_apply,id_eq]
-  field_simp [hz] <;> ring
+  field_simp [hz]; ring
 
 theorem qar_a25_log_profile_jet (m : ℕ) : qarA25PuncturedJet (qarA25LogProfile m) (qarA25LogD m) (qarA25LogDD m) :=
   fun z hz=>⟨qar_a25_log_profile_derivative m z hz,qar_a25_log_D_derivative m z hz⟩
@@ -34870,7 +34871,7 @@ theorem qar_a25_log_D_succ (n : ℕ) (z : ℝ) (hz : z≠0) :
     qarA25LogD (n+1) z=z^n*(((n:ℝ)+1)*Real.log z+1) := by
   unfold qarA25LogD
   rw [Nat.cast_add,Nat.cast_one,pow_succ]
-  field_simp [hz] <;> ring
+  field_simp [hz]
 
 theorem qar_a25_log_box_succ (n : ℕ) (z : ℝ) (hz : z≠0) :
     2*z*qarA25LogDD (n+1) z+4*qarA25LogD (n+1) z=
@@ -34878,7 +34879,7 @@ theorem qar_a25_log_box_succ (n : ℕ) (z : ℝ) (hz : z≠0) :
   rw [qar_a25_log_D_succ n z hz]
   unfold qarA25LogDD
   rw [pow_succ,Nat.cast_add,Nat.cast_one]
-  field_simp [hz] <;> ring
+  field_simp [hz]; ring
 
 -- Actual Klein-Gordon action on one logarithmic summand. This is the
 -- analytic interpretation of the A24 logarithmic and nonlog coefficients.
@@ -35007,7 +35008,7 @@ theorem qar_a25_actual_parametrix_residual (q : ℝ→ℝ) (hq : SmoothR q) (s :
   | zero =>
     change qarA25RadialKG q s (fun t r=>(qarA25Sigma t r)⁻¹+qarA24V q 0 (s,t)*qarA25LogProfile 0 (qarA25Sigma t r)) t r=_
     rw [qar_a25_actual_field_add q s _ _ qar_a25_pole_offcone_C2 (qar_a25_log_term_offcone_C2 q hq s 0) t r hs]
-    simp only [qar_a25_log_profile_zero,qar_a25_actual_first_pole_cancellation q hq s t r hs hr,pow_zero,mul_one,qarA24NonLog,Finset.range_zero,Finset.sum_empty,add_zero,mul_comm]
+    simp only [qar_a25_log_profile_zero,qar_a25_actual_first_pole_cancellation q hq s t r hs hr,pow_zero,qarA24NonLog,Finset.range_zero,Finset.sum_empty,add_zero,mul_comm]
     ring
   | succ N ih =>
     change qarA25RadialKG q s (fun t r=>qarA25Parametrix q s N t r+qarA24V q (N+1) (s,t)*qarA25LogProfile (N+1) (qarA25Sigma t r)) t r=_
@@ -35066,7 +35067,7 @@ theorem qar_a25_inv_scale_second (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a 
   change deriv (fun u=> -deriv a u/(a u)^2) t = _ at h
   rw [h]
   simp only [Pi.pow_apply, Pi.neg_apply]
-  field_simp [hn t] <;> ring
+  field_simp [hn t]; ring
 
 -- Quotient jets for genuinely locally C2 slices (including the singular
 -- parametrix at points of its regular domain).
@@ -35076,7 +35077,7 @@ theorem qar_a25_conformal_time_first (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ 
   have h := ((hF t r hs).1.hasDerivAt.div ((ha.differentiable (by simp) t).hasDerivAt) (hn t)).deriv
   change deriv (fun u=>F u r/a u) t = _ at h
   rw [h]
-  field_simp [hn t] <;> ring
+  field_simp [hn t]
 
 theorem qar_a25_conformal_time_second (a : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
     (F : ℝ→ℝ→ℝ) (hF : qarA25OffConeC2 F) (t r : ℝ) (hs : qarA25Sigma t r≠0) :
@@ -35129,7 +35130,7 @@ theorem qar_a25_actual_conformal_field (a q : ℝ→ℝ) (ha : SmoothR a) (hn : 
       (jet2 (fun u=>F u r) t/a t-2*deriv (fun u=>F u r) t*deriv a t/(a t)^2-F t r*deriv (deriv a) t/(a t)^2+2*F t r*(deriv a t)^2/(a t)^3)
       (deriv (F t) r/a t) (jet2 (F t) r/a t)-deriv (deriv a) t/(a t)^3*(F t r/a t))-
       q (s+t)/(a t)^2*(F t r/a t) := by ring
-    _ = _ := by rw [h]; field_simp [hn t] <;> ring
+    _ = _ := by rw [h]; field_simp [hn t]; ring
 
 theorem qar_a25_actual_conformal_parametrix (a q : ℝ→ℝ) (ha : SmoothR a) (hn : ∀ t,a t≠0)
     (hq : SmoothR q) (s : ℝ) (N : ℕ) (t r : ℝ) (hs : qarA25Sigma t r≠0) (hr : r≠0) :
