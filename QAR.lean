@@ -30108,7 +30108,9 @@ theorem qar_a21_fourier_eq (f : SchwartzMap avPairSpace ℂ) (ξ : avPairSpace) 
   apply integral_congr_ae
   apply Eventually.of_forall
   intro x
-  rw [qar_a20_local_phase,neg_neg] <;> exact mul_comm _ _
+  change f x * qarA18Fourier_oscillation ξ x = avLocalPhase (-ξ) x * f x
+  rw [qar_a20_local_phase,neg_neg]
+  exact mul_comm _ _
 
 theorem qar_a21_zero_reference_integrand (M : QARModelA18) (hq : ∀ t, M.q t=0)
     (f : SchwartzMap avPairSpace ℂ) (ξ : avPairSpace) (p : avSpatial) :
@@ -30328,13 +30330,13 @@ theorem qar_a21_initial_im_error (q : ℝ→ℝ) :
 theorem qar_a21_inverse_weight_error (k I C : ℝ) (hk : 0<k) (hI : k/2≤I)
     (hC : 0≤C) (he : |I-k|≤C*k⁻¹) : |(2*I)⁻¹-(2*k)⁻¹|≤C*(k⁻¹)^3 := by
   have hi : 0<I := by linarith
-  have hd : (2*I)⁻¹-(2*k)⁻¹=(k-I)/(2*I*k) := by field_simp [hk.ne',hi.ne'] <;> ring
+  have hd : (2*I)⁻¹-(2*k)⁻¹=(k-I)/(2*I*k) := by field_simp [hk.ne',hi.ne']
   rw [hd,abs_div,abs_of_pos (by positivity : 0<2*I*k),abs_sub_comm]
   have hden : k^2≤2*I*k := by nlinarith [mul_le_mul_of_nonneg_right hI hk.le]
   calc
     _ ≤ (C*k⁻¹)/(2*I*k) := div_le_div_of_nonneg_right he (by positivity)
     _ ≤ (C*k⁻¹)/k^2 := div_le_div_of_nonneg_left (by positivity) (by positivity) hden
-    _ = _ := by field_simp [hk.ne'] <;> ring
+    _ = _ := by field_simp [hk.ne']
 
 theorem qar_a21_actual_weight_order (q : ℝ→ℝ) :
     ∃ C R : ℝ, 0≤C ∧ 2≤R ∧ ∀ k≥R, |qarA17Scale q k^2-(2*k)⁻¹|≤C*(k⁻¹)^3 := by
@@ -30355,7 +30357,7 @@ theorem qar_a21_amplitude_principal (M : QARModelA18) (T : ℝ) (hT : 0≤T) :
   intro k hk t ht
   have hp : 0<k := by linarith
   have he : qarA14ScalarJet M.q k 1 0 t=1+(k:ℂ)⁻¹*qarA14ScalarCoeff M.q 1 t := by
-    simp only [qarA14ScalarJet,agActual,qarA14ScalarCoeff,pow_one]
+    simp only [qarA14ScalarJet,agActual,qarA14ScalarCoeff,Nat.zero_add,pow_one]
   have hb := h k hk t ht
   change ‖qarA19Amplitude M k t-qarA14ScalarJet M.q k 1 0 t‖≤B*(k⁻¹)^1 at hb
   rw [he,pow_one] at hb
@@ -30363,10 +30365,12 @@ theorem qar_a21_amplitude_principal (M : QARModelA18) (T : ℝ) (hT : 0≤T) :
     _ = ‖(qarA19Amplitude M k t-(1+(k:ℂ)⁻¹*qarA14ScalarCoeff M.q 1 t))+(k:ℂ)⁻¹*qarA14ScalarCoeff M.q 1 t‖ := by congr 1; ring
     _ ≤ _ := norm_add_le _ _
     _ ≤ B*k⁻¹+‖(k:ℂ)⁻¹*qarA14ScalarCoeff M.q 1 t‖ := add_le_add hb le_rfl
-    _ ≤ B*k⁻¹+k⁻¹*|A| := by rw [norm_mul,norm_inv,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hp]; exact add_le_add_left (mul_le_mul_of_nonneg_left ((hA t ht).trans (le_abs_self A)) (by positivity)) _
+    _ ≤ B*k⁻¹+k⁻¹*|A| := by
+      rw [norm_mul,norm_inv,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hp]
+      exact add_le_add le_rfl (mul_le_mul_of_nonneg_left ((hA t ht).trans (le_abs_self A)) (inv_nonneg.mpr hp.le))
     _ = _ := by ring
 
-theorem qar_a21_pair_principal_bound (u v : ℂ) (e B : ℝ) (he : 0≤e) (hB : 0≤B)
+theorem qar_a21_pair_principal_bound (u v : ℂ) (e B : ℝ) (he : 0≤e) (_hB : 0≤B)
     (hu : ‖u-1‖≤e) (hv : ‖v-1‖≤e) (hb : ‖v‖≤B) :
     ‖star u*v-1‖≤(B+1)*e := by
   have hs : ‖star u-1‖=‖u-1‖ := by
@@ -30489,7 +30493,7 @@ theorem qar_a21_equal_time (x k : avPairSpace) (hq : FutureNull (avPairFirst k))
   unfold qarA21EqualTime
   rw [qar_a21_flow_separation]
   change (separation x).ofLp.1+(-(separation x).ofLp.1/(avPairFirst k).ofLp.1)*(avPairFirst k).ofLp.1=0
-  field_simp [(ax87_future_time_pos _ hq).ne']
+  rw [div_mul_cancel₀ _ (ax87_future_time_pos _ hq).ne',add_neg_cancel]
 
 theorem qar_a21_equal_time_diagonal_iff (x k : avPairSpace) (hq : FutureNull (avPairFirst k)) :
     separation (qarA21EqualTime x k)=0 ↔ Aligned (separation x) (avPairFirst k) := by
@@ -30568,7 +30572,7 @@ theorem qar_a21_multiply_pair_inverse (g h : avSpaceTime→ℂ)
   apply congrArg W
   ext x
   rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate g hg),
-    SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate h hh),← mul_assoc,av_pair_weight_inverse g h hi,one_mul]
+    SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate h hh),smul_eq_mul,← mul_assoc,av_pair_weight_inverse g h hi,one_mul]
 
 theorem qar_a21_multiply_regular_forward (g : avSpaceTime→ℂ) (hg : Function.HasTemperateGrowth g)
     (W : SchwartzMap avPairSpace ℂ→ℂ) (x k : avPairSpace) (hx : avPairWeight g x≠0)
@@ -30643,7 +30647,9 @@ theorem qar_a21_physical_pair_difference (a : ℝ→ℝ) (M : QARModelA18) (L : 
   apply integral_congr_ae
   apply Eventually.of_forall
   intro x
-  rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate (qarA7ScaleWeight a) hg)]
+  change qarA21Norm⁻¹ * ((SchwartzMap.smulLeftCLM ℂ (avPairWeight (qarA7ScaleWeight a)) f) x * qarA19Difference M x) =
+    f x * qarA21PhysicalDifference a M x
+  rw [SchwartzMap.smulLeftCLM_apply_apply (av_pair_weight_temperate (qarA7ScaleWeight a) hg),smul_eq_mul]
   unfold qarA21PhysicalDifference
   ring
 
@@ -30693,7 +30699,8 @@ theorem qar_a21_smooth_pair_symm (W V : SchwartzMap avPairSpace ℂ→ℂ) (K : 
   calc
     _ = -(W f-V f) := by ring
     _ = -(∫ x,f x*K x) := by rw [h f hf]
-    _ = ∫ x,-(f x*K x) := integral_neg.symm
+    _ = ∫ x,-(f x*K x) := by
+      simpa only [Pi.neg_apply] using (MeasureTheory.integral_neg (fun x : avPairSpace => f x*K x)).symm
     _ = _ := by apply integral_congr_ae; exact Eventually.of_forall (fun x=>by ring)
 
 theorem qar_a21_smooth_pair_unique (W V : SchwartzMap avPairSpace ℂ→ℂ) (K J : avPairSpace→ℂ)
@@ -30738,7 +30745,7 @@ theorem qar_a21_jet_add (vs : List avPairSpace) (K J : avPairSpace→ℂ)
   | nil => rfl
   | cons v vs ih =>
     change qarA16IBP_D v (ax79SmoothJet vs (fun x=>K x+J x))=_
-    rw [ih,qar_a20_D_add v _ _ (ax79_smooth_jet vs K hK) (ax79_smooth_jet vs J hJ)] <;> rfl
+    rw [ih,qar_a20_D_add v _ _ (ax79_smooth_jet vs K hK) (ax79_smooth_jet vs J hJ)]
 
 theorem qar_a21_jet_const_mul (vs : List avPairSpace) (c : ℂ) (K : avPairSpace→ℂ)
     (hK : qarA16IBP_SmoothFn K) : ax79SmoothJet vs (fun x=>c*K x)=fun x=>c*ax79SmoothJet vs K x := by
@@ -30746,7 +30753,7 @@ theorem qar_a21_jet_const_mul (vs : List avPairSpace) (c : ℂ) (K : avPairSpace
   | nil => rfl
   | cons v vs ih =>
     change qarA16IBP_D v (ax79SmoothJet vs (fun x=>c*K x))=_
-    rw [ih,qar_a20_D_const_mul v c _ (ax79_smooth_jet vs K hK)] <;> rfl
+    rw [ih,qar_a20_D_const_mul v c _ (ax79_smooth_jet vs K hK)]
 
 theorem qar_a21_split_add (N : ℕ) (c : ℕ→avSpaceTime→ℂ) (vs : ℕ→List avPairSpace)
     (K J : avPairSpace→ℂ) (hK : qarA16IBP_SmoothFn K) (hJ : qarA16IBP_SmoothFn J) (x : avSpaceTime) :
@@ -30792,7 +30799,7 @@ theorem qar_a21_zero_geometric_subtraction (a : ℝ→ℝ) (M : QARModelA18) (hq
   have hg := qar_a7_scale_weight_growth a L hL ha hp hpos
   have hi := qar_a7_scale_inverse_growth a L hL ha hp
   obtain ⟨H,K,r,hr,hK,hS,hW,hlocal,hlim⟩ := ax106_chart_distributional_renormalization a σ U ha hpos hσ hU
-    (qarA7ScaleWeight a) (qarA7ScaleInverse a) hg hi (qar_a7_scale_weight_inverse a hpos) (fun _=>rfl) hn x hF
+    (qarA7ScaleWeight a) (qarA7ScaleInverse a) hg hi (qar_a7_scale_weight_inverse a hpos) (fun x=>by simp only [qarA7ScaleWeight,Complex.ofReal_inv]) hn x hF
   have hR : qarA21SmoothPairDifference (qarA21PhysicalPair a (qarA20ReferencePair M)) (fun f=>H f) K := by
     intro f hf
     rw [qar_a21_physical_reference_zero a M hq]
@@ -30811,7 +30818,8 @@ theorem qar_a21_zero_geometric_subtraction (a : ℝ→ℝ) (M : QARModelA18) (hq
 theorem qar_a21_zero_vacuum_subtraction (M : QARModelA18) (hq : ∀ t,M.q t=0) :
     qarA21SmoothPairDifference (qarA20SLEPair M) (fun f=>qarA21Norm*avPairVacuum 0 f) (qarA19Difference M) := by
   intro f hf
-  rw [← qar_a21_zero_reference_pair M hq]
+  change qarA20SLEPair M f-qarA21Norm*avPairVacuum 0 f=∫ x,f x*qarA19Difference M x
+  rw [← qar_a21_zero_reference_pair M hq f]
   exact qar_a20_sle_pair_difference M f
 
 theorem qar_a21_zero_vacuum_split (M : QARModelA18) (hq : ∀ t,M.q t=0)
@@ -30840,6 +30848,8 @@ theorem qar_a21_reference_add (M : QARModelA18) (f g : SchwartzMap avPairSpace �
   apply integral_congr_ae
   apply Eventually.of_forall
   intro p
+  change (∫ x : avPairSpace,(f+g) x*qarA20ReferenceMode M x p)=
+    (∫ x : avPairSpace,f x*qarA20ReferenceMode M x p)+(∫ x : avPairSpace,g x*qarA20ReferenceMode M x p)
   rw [← MeasureTheory.integral_add (qar_a20_reference_inner_integrable M f hf p) (qar_a20_reference_inner_integrable M g hg p)]
   apply integral_congr_ae
   apply Eventually.of_forall
@@ -30853,6 +30863,8 @@ theorem qar_a21_reference_smul (M : QARModelA18) (c : ℂ) (f : SchwartzMap avPa
   apply integral_congr_ae
   apply Eventually.of_forall
   intro p
+  change (∫ x : avPairSpace,(c • f) x*qarA20ReferenceMode M x p)=
+    c*(∫ x : avPairSpace,f x*qarA20ReferenceMode M x p)
   rw [← integral_const_mul]
   apply integral_congr_ae
   apply Eventually.of_forall
@@ -30901,7 +30913,7 @@ theorem qar_a21_zero_tempered_reference (M : QARModelA18) (hq : ∀ t,M.q t=0) :
       (∀ f : SchwartzMap avPairSpace ℂ, qarA20ReferencePair M f=W f) ∧ ax47Wavefront W=HadamardRelation := by
   let W : TemperedDistribution avPairSpace ℂ := qarA21Norm • avPairVacuum 0
   have hW (f : SchwartzMap avPairSpace ℂ) : qarA20ReferencePair M f=W f := by
-    rw [qar_a21_zero_reference_pair M hq] <;> rfl
+    rw [qar_a21_zero_reference_pair M hq]
   refine ⟨W,hW,?_⟩
   rw [← qar_a20_tempered_wavefront W,← qar_a21_local_pair_congr (qarA20ReferencePair M) (fun f=>W f) (fun f _=>hW f)]
   exact qar_a21_zero_reference_hadamard M hq
