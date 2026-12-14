@@ -33092,4 +33092,975 @@ theorem qar_a23_sle_propagation_of_smooth_bisolution (P : qarA22PropagationPrinc
 end
 end A23SLEDistribution
 
+
+/-! A24. Actual reduced bisolution and transport. The transport coefficients
+below belong to the conformal-coordinate operator ∂t²−Δ+q(t), not to a
+postulated physical world function. No identification with the curved
+world function or Borel-summed parametrix is asserted. -/
+section A24ActualBisolution
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators InnerProductSpace ENNReal
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 600000
+
+theorem qar_a24_integrated_D (M : QARModelA18) (i : QARIndexA19) (w x : avPairSpace) :
+    qarA16IBP_D w (qarA19Integrated M i) x =
+      ∑ r : Fin 5, (qarA19Direction r w:ℂ)*qarA19Integrated M (qarA19Next i r) x := by
+  rw [qar_a18_fderiv_apply_aux (qar_a19_actual_kernel_derivative M i x) w]
+  simp only [ContinuousLinearMap.sum_apply,qar_a19_lift_apply]
+
+theorem qar_a24_integrated_D_density (M : QARModelA18) (i : QARIndexA19) (w x : avPairSpace) :
+    qarA16IBP_D w (qarA19Integrated M i) x = ∫ p : avSpatial, qarA16IBP_D w (fun y=>qarA19F M i y p) x := by
+  rw [qar_a24_integrated_D]
+  have he (p : avSpatial) : qarA16IBP_D w (fun y=>qarA19F M i y p) x =
+      ∑ r : Fin 5, (qarA19Direction r w:ℂ)*qarA19F M (qarA19Next i r) x p := by
+    rw [qar_a18_fderiv_apply_aux (qar_a19_F_derivative M i x p) w]
+    simp only [ContinuousLinearMap.sum_apply,qar_a19_lift_apply]
+  simp only [he]
+  rw [MeasureTheory.integral_finset_sum]
+  · apply Finset.sum_congr rfl
+    intro r _
+    rw [MeasureTheory.integral_const_mul] <;> rfl
+  · intro r _
+    exact (qar_a19_F_integrable M (qarA19Next i r) x).const_mul _
+
+theorem qar_a24_integrated_TL (M : QARModelA18) (i : QARIndexA19) :
+    qarA16IBP_D qarA22TL (qarA19Integrated M i) = qarA19Integrated M (i.1+1,i.2.1,i.2.2) := by
+  funext x
+  rw [qar_a24_integrated_D]
+  simp [Fin.sum_univ_succ,Fin.sum_univ_zero,Fin.cases_zero,Fin.cases_succ,qarA19Direction,qarA19Next,qar_a22_TL_coordinates.1,qar_a22_TL_coordinates.2.1,qar_a22_TL_coordinates.2.2,ContinuousLinearMap.comp_apply,qar_a19_momentum_eval,EuclideanSpace.single]
+
+theorem qar_a24_integrated_TR (M : QARModelA18) (i : QARIndexA19) :
+    qarA16IBP_D qarA22TR (qarA19Integrated M i) = qarA19Integrated M (i.1,i.2.1+1,i.2.2) := by
+  funext x
+  rw [qar_a24_integrated_D]
+  simp [Fin.sum_univ_succ,Fin.sum_univ_zero,Fin.cases_zero,Fin.cases_succ,qarA19Direction,qarA19Next,qar_a22_TR_coordinates.1,qar_a22_TR_coordinates.2.1,qar_a22_TR_coordinates.2.2,ContinuousLinearMap.comp_apply,qar_a19_momentum_eval,EuclideanSpace.single]
+
+theorem qar_a24_integrated_SL (M : QARModelA18) (i : QARIndexA19) (r : Fin 3) :
+    qarA16IBP_D (qarA22SL r) (qarA19Integrated M i) = qarA19Integrated M (i.1,i.2.1,qarA19SpatialSymbol i.2.2 r) := by
+  funext x
+  rw [qar_a24_integrated_D]
+  obtain ⟨hL,hR,hD⟩ := qar_a22_SL_coordinates r
+  fin_cases r <;> simp [Fin.sum_univ_succ,Fin.sum_univ_zero,Fin.cases_zero,Fin.cases_succ,qarA19Direction,qarA19Next,hL,hR,hD,ContinuousLinearMap.comp_apply,qar_a19_momentum_eval,EuclideanSpace.single]
+
+theorem qar_a24_integrated_SR (M : QARModelA18) (i : QARIndexA19) (r : Fin 3) :
+    qarA16IBP_D (qarA22SR r) (qarA19Integrated M i) = -qarA19Integrated M (i.1,i.2.1,qarA19SpatialSymbol i.2.2 r) := by
+  funext x
+  rw [qar_a24_integrated_D]
+  obtain ⟨hL,hR,hD⟩ := qar_a22_SR_coordinates r
+  fin_cases r <;> simp [Fin.sum_univ_succ,Fin.sum_univ_zero,Fin.cases_zero,Fin.cases_succ,qarA19Direction,qarA19Next,hL,hR,hD,ContinuousLinearMap.comp_apply,qar_a19_momentum_eval,EuclideanSpace.single]
+
+theorem qar_a24_D_neg (w : avPairSpace) (F : avPairSpace→ℂ) (hF : qarA16IBP_SmoothFn F) :
+    qarA16IBP_D w (fun x=>-F x)=fun x=>-qarA16IBP_D w F x := by
+  simpa only [neg_one_mul] using qar_a20_D_const_mul w (-1 : ℂ) F hF
+
+theorem qar_a24_integrated_TL2 (M : QARModelA18) (i : QARIndexA19) :
+    qarA16IBP_D qarA22TL (qarA16IBP_D qarA22TL (qarA19Integrated M i)) =
+      qarA19Integrated M (i.1+2,i.2.1,i.2.2) := by
+  rw [qar_a24_integrated_TL,qar_a24_integrated_TL] <;> rfl
+
+theorem qar_a24_integrated_TR2 (M : QARModelA18) (i : QARIndexA19) :
+    qarA16IBP_D qarA22TR (qarA16IBP_D qarA22TR (qarA19Integrated M i)) =
+      qarA19Integrated M (i.1,i.2.1+2,i.2.2) := by
+  rw [qar_a24_integrated_TR,qar_a24_integrated_TR] <;> rfl
+
+theorem qar_a24_integrated_SL2 (M : QARModelA18) (i : QARIndexA19) (r : Fin 3) :
+    qarA16IBP_D (qarA22SL r) (qarA16IBP_D (qarA22SL r) (qarA19Integrated M i)) =
+      qarA19Integrated M (i.1,i.2.1,qarA19SpatialSymbol (qarA19SpatialSymbol i.2.2 r) r) := by
+  rw [qar_a24_integrated_SL,qar_a24_integrated_SL]
+
+theorem qar_a24_integrated_SR2 (M : QARModelA18) (i : QARIndexA19) (r : Fin 3) :
+    qarA16IBP_D (qarA22SR r) (qarA16IBP_D (qarA22SR r) (qarA19Integrated M i)) =
+      qarA19Integrated M (i.1,i.2.1,qarA19SpatialSymbol (qarA19SpatialSymbol i.2.2 r) r) := by
+  rw [qar_a24_integrated_SR]
+  change qarA16IBP_D (qarA22SR r) (fun x=>-qarA19Integrated M (i.1,i.2.1,qarA19SpatialSymbol i.2.2 r) x)=_
+  rw [qar_a24_D_neg _ _ (qar_a19_actual_kernel_smooth M _),qar_a24_integrated_SR] <;> simp
+
+theorem qar_a24_integrated_eval (M : QARModelA18) (i : QARIndexA19) (x : avPairSpace) :
+    qarA19Integrated M i x=∫ p,qarA19F M i x p := rfl
+
+theorem qar_a24_density_TL2 (M : QARModelA18) (j : ℕ) (P : QARSymbolA19) (x : avPairSpace) (p : avSpatial) :
+    qarA19F M (2,j,P) x p= -((‖p‖:ℂ)^2+(M.q (qarA18LeftTime x):ℂ))*qarA19F M (0,j,P) x p := by
+  by_cases hp : p=0
+  · simp [qarA19F,qarA18Density,hp]
+  · simp only [qarA19F,qarA18Density,if_neg hp,qar_a18_difference_ode_left]
+    push_cast
+    ring
+
+theorem qar_a24_density_TR2 (M : QARModelA18) (j : ℕ) (P : QARSymbolA19) (x : avPairSpace) (p : avSpatial) :
+    qarA19F M (j,2,P) x p= -((‖p‖:ℂ)^2+(M.q (qarA18RightTime x):ℂ))*qarA19F M (j,0,P) x p := by
+  by_cases hp : p=0
+  · simp [qarA19F,qarA18Density,hp]
+  · simp only [qarA19F,qarA18Density,if_neg hp,qar_a18_difference_ode_right]
+    push_cast
+    ring
+
+theorem qar_a24_density_SL2 (M : QARModelA18) (i j : ℕ) (P : QARSymbolA19) (r : Fin 3) (x : avPairSpace) (p : avSpatial) :
+    qarA19F M (i,j,qarA19SpatialSymbol (qarA19SpatialSymbol P r) r) x p= -((p r:ℂ)^2)*qarA19F M (i,j,P) x p := by
+  by_cases hp : p=0
+  · simp [qarA19F,qarA18Density,hp]
+  · simp only [qarA19F,qarA18Density,if_neg hp,qarA19SpatialSymbol,qar_a19_momentum_eval]
+    linear_combination ((p r:ℂ)^2*P.val p*(qarA18DifferenceJet M ‖p‖ i j (qarA18LeftTime x) (qarA18RightTime x):ℂ)*qarA18Phase x p)*Complex.I_sq
+
+theorem qar_a24_difference_left_pointwise (M : QARModelA18) (x : avPairSpace) (p : avSpatial) :
+    qarA19F M (2,0,qarA19One) x p -
+      qarA19F M (0,0,qarA19SpatialSymbol (qarA19SpatialSymbol qarA19One 0) 0) x p -
+      qarA19F M (0,0,qarA19SpatialSymbol (qarA19SpatialSymbol qarA19One 1) 1) x p -
+      qarA19F M (0,0,qarA19SpatialSymbol (qarA19SpatialSymbol qarA19One 2) 2) x p +
+      (M.q (qarA18LeftTime x):ℂ)*qarA19F M (0,0,qarA19One) x p=0 := by
+  rw [qar_a24_density_TL2,qar_a24_density_SL2,qar_a24_density_SL2,qar_a24_density_SL2,qar_a22_spatial_norm_sq]
+  ring
+
+theorem qar_a24_difference_KG_left (M : QARModelA18) :
+    qarA22KGL M.q (qarA19Difference M)=fun _=>0 := by
+  have hD : qarA19Difference M=qarA19Integrated M (0,0,qarA19One) := rfl
+  rw [hD]
+  funext x
+  unfold qarA22KGL qarA22KG
+  rw [qar_a24_integrated_TL2,qar_a24_integrated_SL2,qar_a24_integrated_SL2,qar_a24_integrated_SL2]
+  simp only [qar_a24_integrated_eval]
+  let F := qarA19F M (2,0,qarA19One) x
+  let G := fun r : Fin 3=>qarA19F M (0,0,qarA19SpatialSymbol (qarA19SpatialSymbol qarA19One r) r) x
+  let V := fun p=> (M.q (qarA18LeftTime x):ℂ)*qarA19F M (0,0,qarA19One) x p
+  have hF : Integrable F volume := qar_a19_F_integrable M _ x
+  have hG (r : Fin 3) : Integrable (G r) volume := qar_a19_F_integrable M _ x
+  have hV : Integrable V volume := (qar_a19_F_integrable M (0,0,qarA19One) x).const_mul _
+  have he : (fun p=> F p-G 0 p-G 1 p-G 2 p+V p)=fun _=>0 := funext (qar_a24_difference_left_pointwise M x)
+  have hi := congrArg (fun f : avSpatial→ℂ=>∫ p,f p) he
+  have h01 := hF.sub (hG 0)
+  have h012 := h01.sub (hG 1)
+  have h0123 := h012.sub (hG 2)
+  change (∫ p,((F-G 0-G 1-G 2)+V) p)=_ at hi
+  rw [MeasureTheory.integral_add h0123 hV,MeasureTheory.integral_sub h012 (hG 2),MeasureTheory.integral_sub h01 (hG 1),MeasureTheory.integral_sub hF (hG 0)] at hi
+  simp only [MeasureTheory.integral_zero] at hi
+  unfold V at hi
+  rw [MeasureTheory.integral_const_mul] at hi
+  exact hi
+
+theorem qar_a24_difference_right_pointwise (M : QARModelA18) (x : avPairSpace) (p : avSpatial) :
+    qarA19F M (0,2,qarA19One) x p -
+      qarA19F M (0,0,qarA19SpatialSymbol (qarA19SpatialSymbol qarA19One 0) 0) x p -
+      qarA19F M (0,0,qarA19SpatialSymbol (qarA19SpatialSymbol qarA19One 1) 1) x p -
+      qarA19F M (0,0,qarA19SpatialSymbol (qarA19SpatialSymbol qarA19One 2) 2) x p +
+      (M.q (qarA18RightTime x):ℂ)*qarA19F M (0,0,qarA19One) x p=0 := by
+  rw [qar_a24_density_TR2,qar_a24_density_SL2,qar_a24_density_SL2,qar_a24_density_SL2,qar_a22_spatial_norm_sq]
+  ring
+
+theorem qar_a24_difference_KG_right (M : QARModelA18) :
+    qarA22KGR M.q (qarA19Difference M)=fun _=>0 := by
+  have hD : qarA19Difference M=qarA19Integrated M (0,0,qarA19One) := rfl
+  rw [hD]
+  funext x
+  unfold qarA22KGR qarA22KG
+  rw [qar_a24_integrated_TR2,qar_a24_integrated_SR2,qar_a24_integrated_SR2,qar_a24_integrated_SR2]
+  simp only [qar_a24_integrated_eval]
+  let F := qarA19F M (0,2,qarA19One) x
+  let G := fun r : Fin 3=>qarA19F M (0,0,qarA19SpatialSymbol (qarA19SpatialSymbol qarA19One r) r) x
+  let V := fun p=> (M.q (qarA18RightTime x):ℂ)*qarA19F M (0,0,qarA19One) x p
+  have hF : Integrable F volume := qar_a19_F_integrable M _ x
+  have hG (r : Fin 3) : Integrable (G r) volume := qar_a19_F_integrable M _ x
+  have hV : Integrable V volume := (qar_a19_F_integrable M (0,0,qarA19One) x).const_mul _
+  have he : (fun p=> F p-G 0 p-G 1 p-G 2 p+V p)=fun _=>0 := funext (qar_a24_difference_right_pointwise M x)
+  have hi := congrArg (fun f : avSpatial→ℂ=>∫ p,f p) he
+  have h01 := hF.sub (hG 0)
+  have h012 := h01.sub (hG 1)
+  have h0123 := h012.sub (hG 2)
+  change (∫ p,((F-G 0-G 1-G 2)+V) p)=_ at hi
+  rw [MeasureTheory.integral_add h0123 hV,MeasureTheory.integral_sub h012 (hG 2),MeasureTheory.integral_sub h01 (hG 1),MeasureTheory.integral_sub hF (hG 0)] at hi
+  simp only [MeasureTheory.integral_zero] at hi
+  unfold V at hi
+  rw [MeasureTheory.integral_const_mul] at hi
+  exact hi
+
+theorem qar_a24_difference_bisolution (M : QARModelA18) :
+    qarA22KGL M.q (qarA19Difference M)=0 ∧ qarA22KGR M.q (qarA19Difference M)=0 :=
+  ⟨qar_a24_difference_KG_left M,qar_a24_difference_KG_right M⟩
+
+theorem qar_a24_sle_weak_bisolution (M : QARModelA18) : qarA22WeakBi M.q M.hq (qarA20SLEPair M) :=
+  qar_a23_sle_weak_of_smooth_bisolution M (qar_a24_difference_KG_left M) (qar_a24_difference_KG_right M)
+
+theorem qar_a24_sle_weak_left (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) :
+    qarA20SLEPair M (qarA22KGTest M.q M.hq qarA18LeftTime qarA22TL qarA22SL f hf)=0 :=
+  (qar_a24_sle_weak_bisolution M f hf).1
+
+theorem qar_a24_sle_weak_right (M : QARModelA18) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) :
+    qarA20SLEPair M (qarA22KGTest M.q M.hq qarA18RightTime qarA22TR qarA22SR f hf)=0 :=
+  (qar_a24_sle_weak_bisolution M f hf).2
+
+theorem qar_a24_sle_propagation (P : qarA22PropagationPrinciple) (M : QARModelA18) : qarA21Propagation (qarA20SLEPair M) :=
+  P M.q M.hq _ (qar_a22_sle_compact_linear M) (qar_a23_sle_distribution_order M) (qar_a24_sle_weak_bisolution M)
+
+end
+end A24ActualBisolution
+
+section A24ReducedTransport
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+-- (s,r) denotes initial time and signed time displacement, t=s+r.
+-- U=1 for the reduced flat principal symbol. V_n is the coefficient of
+-- sigma^n log sigma, sigma=((t-s)^2-|x-y|^2)/2.
+def qarA24Time (z : ℝ×ℝ) : ℝ := z.1+z.2
+
+def qarA24Q (q : ℝ→ℝ) (z : ℝ×ℝ) : ℝ := q (qarA24Time z)
+
+def qarA24P (q : ℝ→ℝ) (F : ℝ×ℝ→ℝ) (z : ℝ×ℝ) : ℝ :=
+  lastDerivative (lastDerivative F) z+qarA24Q q z*F z
+
+theorem qar_a24_time_smooth : ContDiff ℝ smOrder qarA24Time := contDiff_fst.add contDiff_snd
+
+theorem qar_a24_q_smooth (q : ℝ→ℝ) (hq : SmoothR q) : ContDiff ℝ smOrder (qarA24Q q) := hq.comp qar_a24_time_smooth
+
+theorem qar_a24_P_smooth (q : ℝ→ℝ) (hq : SmoothR q) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    ContDiff ℝ smOrder (qarA24P q F) :=
+  (ax106_last_smooth _ (ax106_last_smooth F hF)).add ((qar_a24_q_smooth q hq).mul hF)
+
+theorem qar_a24_last_const (c : ℝ) (z : ℝ×ℝ) : lastDerivative (fun _ : ℝ×ℝ=>c) z=0 := by
+  unfold lastDerivative
+  simp
+
+theorem qar_a24_P_const (q : ℝ→ℝ) (c : ℝ) (z : ℝ×ℝ) : qarA24P q (fun _=>c) z=qarA24Q q z*c := by
+  unfold qarA24P
+  rw [show lastDerivative (fun _ : ℝ×ℝ=>c)=fun _=>0 from funext (qar_a24_last_const c),qar_a24_last_const,zero_add]
+
+theorem qar_a24_P_slice (q : ℝ→ℝ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (s r : ℝ) :
+    qarA24P q F (s,r)=deriv (deriv (fun u=>F (s,u))) r+q (s+r)*F (s,r) := by
+  have he : deriv (fun u=>F (s,u))=fun u=>lastDerivative F (s,u) := funext (fun u=>(ax106_last_derivative F hF s u).deriv)
+  rw [he,(ax106_last_derivative (lastDerivative F) (ax106_last_smooth F hF) s r).deriv] <;> rfl
+
+def qarA24V (q : ℝ→ℝ) : ℕ→ℝ×ℝ→ℝ
+  | 0 => qarA23TransportJoint 0 (fun z=>-qarA24Q q z/2)
+  | n+1 => qarA23TransportJoint (n+1) (fun z=>-qarA24P q (qarA24V q n) z/(2*((n:ℝ)+1)))
+
+theorem qar_a24_V_smooth (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) : ContDiff ℝ smOrder (qarA24V q n) := by
+  induction n with
+  | zero => exact qar_a23_transport_joint_smooth 0 _ ((qar_a24_q_smooth q hq).neg.div_const 2)
+  | succ n ih => exact qar_a23_transport_joint_smooth (n+1) _ ((qar_a24_P_smooth q hq _ ih).neg.div_const _)
+
+theorem qar_a24_transport_last (n : ℕ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (s r : ℝ) :
+    r*lastDerivative (qarA23TransportJoint n F) (s,r)+((n:ℝ)+1)*qarA23TransportJoint n F (s,r)=F (s,r) := by
+  have h := qar_a23_transport_joint_equation n F hF s r
+  rw [(ax106_last_derivative _ (qar_a23_transport_joint_smooth n F hF) s r).deriv] at h
+  exact h
+
+theorem qar_a24_V0_equation (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ) :
+    2*r*lastDerivative (qarA24V q 0) (s,r)+2*qarA24V q 0 (s,r)= -q (s+r) := by
+  have h := qar_a24_transport_last 0 (fun z=>-qarA24Q q z/2) ((qar_a24_q_smooth q hq).neg.div_const 2) s r
+  simp only [Nat.cast_zero,zero_add,one_mul,qarA24Q,qarA24Time] at h
+  change r*lastDerivative (qarA24V q 0) (s,r)+qarA24V q 0 (s,r)= -q (s+r)/2 at h
+  linarith
+
+theorem qar_a24_V_succ_equation (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s r : ℝ) :
+    2*((n:ℝ)+1)*(r*lastDerivative (qarA24V q (n+1)) (s,r)+((n:ℝ)+2)*qarA24V q (n+1) (s,r))=
+      -qarA24P q (qarA24V q n) (s,r) := by
+  have h := qar_a24_transport_last (n+1) (fun z=>-qarA24P q (qarA24V q n) z/(2*((n:ℝ)+1)))
+    ((qar_a24_P_smooth q hq _ (qar_a24_V_smooth q hq n)).neg.div_const _) s r
+  change r*lastDerivative (qarA24V q (n+1)) (s,r)+(((n+1:ℕ):ℝ)+1)*qarA24V q (n+1) (s,r)=_ at h
+  push_cast at h
+  have h' : r*lastDerivative (qarA24V q (n+1)) (s,r)+((n:ℝ)+2)*qarA24V q (n+1) (s,r)=
+      -qarA24P q (qarA24V q n) (s,r)/(2*((n:ℝ)+1)) := by linarith only [h]
+  rw [h']
+  field_simp [show (n:ℝ)+1≠0 by positivity]
+
+theorem qar_a24_V0_diagonal (q : ℝ→ℝ) (s : ℝ) : qarA24V q 0 (s,0)= -q s/2 := by
+  change qarA23TransportJoint 0 (fun z=>-qarA24Q q z/2) (s,0)=_
+  rw [qar_a23_transport_joint_diagonal]
+  simp [qarA24Q,qarA24Time]
+
+theorem qar_a24_V_succ_diagonal (q : ℝ→ℝ) (n : ℕ) (s : ℝ) :
+    qarA24V q (n+1) (s,0)= -qarA24P q (qarA24V q n) (s,0)/(2*((n:ℝ)+1)*((n:ℝ)+2)) := by
+  change qarA23TransportJoint (n+1) (fun z=>-qarA24P q (qarA24V q n) z/(2*((n:ℝ)+1))) (s,0)=_
+  rw [qar_a23_transport_joint_diagonal]
+  push_cast
+  rw [div_div]
+  congr 1 <;> ring
+
+theorem qar_a24_joint_transport_unique (n : ℕ) (F V : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (hV : ContDiff ℝ smOrder V)
+    (h : ∀ s r,r*lastDerivative V (s,r)+((n:ℝ)+1)*V (s,r)=F (s,r)) : V=qarA23TransportJoint n F := by
+  funext z
+  obtain ⟨s,r⟩ := z
+  have he := qar_a23_transport_solution_unique n (fun u=>F (s,u)) (fun u=>V (s,u))
+    (hF.comp (contDiff_const.prodMk contDiff_id)) (hV.comp (contDiff_const.prodMk contDiff_id)) (fun u=>by
+      rw [(ax106_last_derivative V hV s u).deriv]
+      exact h s u)
+  rw [qar_a23_transport_joint_slice]
+  exact congrFun he r
+
+theorem qar_a24_V0_unique (q : ℝ→ℝ) (hq : SmoothR q) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F)
+    (h : ∀ s r,2*r*lastDerivative F (s,r)+2*F (s,r)= -q (s+r)) : F=qarA24V q 0 := by
+  apply qar_a24_joint_transport_unique 0 (fun z=>-qarA24Q q z/2) F ((qar_a24_q_smooth q hq).neg.div_const 2) hF
+  intro s r
+  simp only [Nat.cast_zero,zero_add,one_mul,qarA24Q,qarA24Time]
+  linarith [h s r]
+
+theorem qar_a24_V_unique (q : ℝ→ℝ) (hq : SmoothR q) (V : ℕ→ℝ×ℝ→ℝ) (hV : ∀ n,ContDiff ℝ smOrder (V n))
+    (h0 : ∀ s r,2*r*lastDerivative (V 0) (s,r)+2*V 0 (s,r)= -q (s+r))
+    (hs : ∀ n s r,2*((n:ℝ)+1)*(r*lastDerivative (V (n+1)) (s,r)+((n:ℝ)+2)*V (n+1) (s,r))= -qarA24P q (V n) (s,r)) : V=qarA24V q := by
+  funext n
+  induction n with
+  | zero => exact qar_a24_V0_unique q hq _ (hV 0) h0
+  | succ n ih =>
+    change V (n+1)=qarA23TransportJoint (n+1) (fun z=>-qarA24P q (qarA24V q n) z/(2*((n:ℝ)+1)))
+    rw [← ih]
+    apply qar_a24_joint_transport_unique (n+1) _ _ ((qar_a24_P_smooth q hq _ (hV n)).neg.div_const _) (hV (n+1))
+    intro s r
+    push_cast
+    apply (eq_div_iff (show 2*((n:ℝ)+1)≠0 by positivity)).2
+    linear_combination hs n s r
+
+end
+end A24ReducedTransport
+
+
+/-! A24: radial transport jets and actual coordinate pullback. -/
+section A24TransportJets
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a24_transport_deriv (n : ℕ) (F : ℝ→ℝ) (hF : SmoothR F) :
+    deriv (qarA23Transport n F)=qarA23Transport (n+1) (deriv F) := by
+  let G := qarA23Transport n F
+  have hG : SmoothR G := qar_a23_transport_smooth n F hF
+  have hG' : SmoothR (deriv G) := qar_a14_LSeries_smooth_deriv hG
+  have he : (fun r=>r*deriv G r+((n:ℝ)+1)*G r)=F := funext (qar_a23_transport_equation n F hF)
+  apply qar_a23_transport_solution_unique (n+1) (deriv F) (deriv G) (qar_a14_LSeries_smooth_deriv hF) hG'
+  intro r
+  have h1 := (hG.differentiable (by simp) r).hasDerivAt
+  have h2 := (hG'.differentiable (by simp) r).hasDerivAt
+  have h := ((hasDerivAt_id r).mul h2).add (h1.const_mul ((n:ℝ)+1))
+  have hd : deriv F r=1*deriv G r+r*deriv (deriv G) r+((n:ℝ)+1)*deriv G r := by
+    rw [← he]
+    exact h.deriv
+  push_cast
+  linarith
+
+def qarA24RJet (F : ℝ→ℝ) : ℕ→ℝ→ℝ
+  | 0 => F
+  | n+1 => deriv (qarA24RJet F n)
+
+theorem qar_a24_RJet_smooth (F : ℝ→ℝ) (hF : SmoothR F) (n : ℕ) : SmoothR (qarA24RJet F n) := by
+  induction n with
+  | zero => exact hF
+  | succ n ih => exact qar_a14_LSeries_smooth_deriv ih
+
+theorem qar_a24_RJet_transport (n j : ℕ) (F : ℝ→ℝ) (hF : SmoothR F) :
+    qarA24RJet (qarA23Transport n F) j=qarA23Transport (n+j) (qarA24RJet F j) := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (qarA24RJet (qarA23Transport n F) j)=qarA23Transport (n+(j+1)) (deriv (qarA24RJet F j))
+    rw [ih,qar_a24_transport_deriv _ _ (qar_a24_RJet_smooth F hF j)] <;> rfl
+
+theorem qar_a24_RJet_transport_diagonal (n j : ℕ) (F : ℝ→ℝ) (hF : SmoothR F) :
+    qarA24RJet (qarA23Transport n F) j 0=qarA24RJet F j 0/((n:ℝ)+(j:ℝ)+1) := by
+  rw [qar_a24_RJet_transport n j F hF,qar_a23_transport_diagonal]
+  push_cast <;> rfl
+
+def qarA24LastJet (F : ℝ×ℝ→ℝ) : ℕ→ℝ×ℝ→ℝ
+  | 0 => F
+  | n+1 => lastDerivative (qarA24LastJet F n)
+
+theorem qar_a24_LastJet_smooth (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (n : ℕ) :
+    ContDiff ℝ smOrder (qarA24LastJet F n) := by
+  induction n with
+  | zero => exact hF
+  | succ n ih => exact ax106_last_smooth _ ih
+
+theorem qar_a24_LastJet_slice (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (n : ℕ) (s : ℝ) :
+    (fun r=>qarA24LastJet F n (s,r))=qarA24RJet (fun r=>F (s,r)) n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change (fun r=>lastDerivative (qarA24LastJet F n) (s,r))=deriv (qarA24RJet (fun r=>F (s,r)) n)
+    rw [← ih]
+    funext r
+    exact (ax106_last_derivative _ (qar_a24_LastJet_smooth F hF n) s r).deriv.symm
+
+theorem qar_a24_LastJet_transport (n j : ℕ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    qarA24LastJet (qarA23TransportJoint n F) j=qarA23TransportJoint (n+j) (qarA24LastJet F j) := by
+  funext z
+  obtain ⟨s,r⟩ := z
+  have he := congrFun (qar_a24_LastJet_slice _ (qar_a23_transport_joint_smooth n F hF) j s) r
+  have hs : (fun r=>qarA23TransportJoint n F (s,r))=qarA23Transport n (fun u=>F (s,u)) :=
+    funext (qar_a23_transport_joint_slice n F s)
+  rw [hs,qar_a24_RJet_transport n j _ (hF.comp (contDiff_const.prodMk contDiff_id)),← qar_a24_LastJet_slice F hF j s] at he
+  exact he
+
+theorem qar_a24_LastJet_transport_diagonal (n j : ℕ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (s : ℝ) :
+    qarA24LastJet (qarA23TransportJoint n F) j (s,0)=qarA24LastJet F j (s,0)/((n:ℝ)+(j:ℝ)+1) := by
+  rw [qar_a24_LastJet_transport n j F hF,qar_a23_transport_joint_diagonal]
+  push_cast <;> rfl
+
+theorem qar_a24_last_q (q : ℝ→ℝ) (hq : SmoothR q) : lastDerivative (qarA24Q q)=qarA24Q (deriv q) := by
+  funext z
+  obtain ⟨s,r⟩ := z
+  have hd := ((hq.differentiable (by simp) (s+r)).hasDerivAt.comp r ((hasDerivAt_id r).const_add s))
+  have he : HasDerivAt (fun u=>qarA24Q q (s,u)) (deriv q (s+r)) r := by
+    simpa [qarA24Q,qarA24Time,Function.comp_def] using hd
+  exact (ax106_last_derivative _ (qar_a24_q_smooth q hq) s r).unique he
+
+theorem qar_a24_LastJet_q (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) :
+    qarA24LastJet (qarA24Q q) n=qarA24Q (qarA24RJet q n) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change lastDerivative (qarA24LastJet (qarA24Q q) n)=qarA24Q (deriv (qarA24RJet q n))
+    rw [ih,qar_a24_last_q _ (qar_a24_RJet_smooth q hq n)]
+
+theorem qar_a24_last_scale (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (c : ℝ) :
+    lastDerivative (fun z=>c*F z)=fun z=>c*lastDerivative F z := by
+  funext z
+  obtain ⟨s,r⟩ := z
+  exact (ax106_last_derivative _ (contDiff_const.mul hF) s r).unique
+    ((ax106_last_derivative F hF s r).const_mul c)
+
+theorem qar_a24_LastJet_scale (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (c : ℝ) (j : ℕ) :
+    qarA24LastJet (fun z=>c*F z) j=fun z=>c*qarA24LastJet F j z := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change lastDerivative (qarA24LastJet (fun z=>c*F z) j)=_
+    rw [ih,qar_a24_last_scale _ (qar_a24_LastJet_smooth F hF j)] <;> rfl
+
+theorem qar_a24_V0_all_diagonal_jets (q : ℝ→ℝ) (hq : SmoothR q) (j : ℕ) (s : ℝ) :
+    qarA24LastJet (qarA24V q 0) j (s,0)= -qarA24RJet q j s/(2*((j:ℝ)+1)) := by
+  have he : qarA24V q 0=qarA23TransportJoint 0 (fun z=>(-1/2:ℝ)*qarA24Q q z) := by
+    change qarA23TransportJoint 0 (fun z=>-qarA24Q q z/2)=_
+    congr 1
+    funext z
+    ring
+  rw [he,qar_a24_LastJet_transport_diagonal 0 j _ (contDiff_const.mul (qar_a24_q_smooth q hq)),qar_a24_LastJet_scale _ (qar_a24_q_smooth q hq),qar_a24_LastJet_q q hq]
+  simp only [qarA24Q,qarA24Time,add_zero,Nat.cast_zero,zero_add]
+  field_simp [show (j:ℝ)+1≠0 by positivity] <;> ring
+
+theorem qar_a24_V0_first_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) :
+    lastDerivative (qarA24V q 0) (s,0)= -deriv q s/4 := by
+  have h := qar_a24_V0_all_diagonal_jets q hq 1 s
+  norm_num [qarA24LastJet,qarA24RJet] at h
+  exact h
+
+theorem qar_a24_V0_second_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) :
+    lastDerivative (lastDerivative (qarA24V q 0)) (s,0)= -deriv (deriv q) s/6 := by
+  have h := qar_a24_V0_all_diagonal_jets q hq 2 s
+  norm_num [qarA24LastJet,qarA24RJet] at h
+  exact h
+
+theorem qar_a24_PV0_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) :
+    qarA24P q (qarA24V q 0) (s,0)= -deriv (deriv q) s/6-q s^2/2 := by
+  unfold qarA24P
+  rw [qar_a24_V0_second_diagonal q hq,qar_a24_V0_diagonal]
+  simp only [qarA24Q,qarA24Time,add_zero]
+  ring
+
+theorem qar_a24_V1_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (s : ℝ) :
+    qarA24V q 1 (s,0)=deriv (deriv q) s/24+q s^2/8 := by
+  rw [qar_a24_V_succ_diagonal q 0,qar_a24_PV0_diagonal q hq]
+  norm_num
+  ring
+
+theorem qar_a24_V_succ_all_diagonal_jets (q : ℝ→ℝ) (hq : SmoothR q) (n j : ℕ) (s : ℝ) :
+    qarA24LastJet (qarA24V q (n+1)) j (s,0)=
+      -qarA24LastJet (qarA24P q (qarA24V q n)) j (s,0)/(2*((n:ℝ)+1)*((n:ℝ)+(j:ℝ)+2)) := by
+  let F := qarA24P q (qarA24V q n)
+  have hF := qar_a24_P_smooth q hq _ (qar_a24_V_smooth q hq n)
+  have he : qarA24V q (n+1)=qarA23TransportJoint (n+1) (fun z=>(-1/(2*((n:ℝ)+1)))*F z) := by
+    change qarA23TransportJoint (n+1) (fun z=>-F z/(2*((n:ℝ)+1)))= _
+    congr 1
+    funext z
+    field_simp [show (n:ℝ)+1≠0 by positivity]
+  rw [he,qar_a24_LastJet_transport_diagonal (n+1) j _ (contDiff_const.mul hF),qar_a24_LastJet_scale F hF]
+  push_cast
+  dsimp only [F]
+  field_simp [show (n:ℝ)+1≠0 by positivity,show (n:ℝ)+(j:ℝ)+2≠0 by positivity,show (n:ℝ)+1+(j:ℝ)+1≠0 by positivity] <;> ring
+
+-- Constant potential benchmarks at every order (not just n=0 or n=1).
+def qarA24ConstantV (c : ℝ) : ℕ→ℝ
+  | 0 => -c/2
+  | n+1 => -c*qarA24ConstantV c n/(2*((n:ℝ)+1)*((n:ℝ)+2))
+
+theorem qar_a24_V_constant (c : ℝ) (n : ℕ) : qarA24V (fun _=>c) n=fun _=>qarA24ConstantV c n := by
+  induction n with
+  | zero =>
+    funext z
+    obtain ⟨s,r⟩ := z
+    change qarA23TransportJoint 0 (fun _ : ℝ×ℝ=>-c/2) (s,r)= -c/2
+    rw [qar_a23_transport_joint_slice,qar_a23_transport_const]
+    norm_num
+  | succ n ih =>
+    funext z
+    obtain ⟨s,r⟩ := z
+    change qarA23TransportJoint (n+1) (fun z=>-qarA24P (fun _=>c) (qarA24V (fun _=>c) n) z/(2*((n:ℝ)+1))) (s,r)=_
+    rw [ih]
+    simp only [qar_a24_P_const,qarA24Q,qar_a23_transport_joint_slice,qar_a23_transport_const,qarA24ConstantV,Nat.cast_add,Nat.cast_one]
+    rw [div_div]
+    congr 1 <;> ring
+
+theorem qar_a24_constantV_zero (n : ℕ) : qarA24ConstantV 0 n=0 := by
+  cases n <;> simp [qarA24ConstantV]
+
+theorem qar_a24_V_zero (n : ℕ) : qarA24V (fun _=>0) n=0 := by
+  rw [qar_a24_V_constant,qar_a24_constantV_zero] <;> rfl
+
+theorem qar_a24_constantV_closed (c : ℝ) (n : ℕ) :
+    qarA24ConstantV c n=(-c)^(n+1)/(2^(n+1)*(n.factorial:ℝ)*((n+1).factorial:ℝ)) := by
+  induction n with
+  | zero => norm_num [qarA24ConstantV]
+  | succ n ih =>
+    rw [qarA24ConstantV,ih,Nat.factorial_succ (n+1),Nat.factorial_succ n,pow_succ (-c) (n+1),pow_succ (2:ℝ) (n+1)]
+    push_cast
+    have h1 : (n.factorial:ℝ)≠0 := by exact_mod_cast Nat.factorial_ne_zero n
+    have h2 : ((n+1).factorial:ℝ)≠0 := by exact_mod_cast Nat.factorial_ne_zero (n+1)
+    field_simp [h1,h2,show (n:ℝ)+1≠0 by positivity,show (n:ℝ)+1+1≠0 by positivity] <;> ring
+
+theorem qar_a24_V_constant_closed (c : ℝ) (n : ℕ) (z : ℝ×ℝ) :
+    qarA24V (fun _=>c) n z=(-c)^(n+1)/(2^(n+1)*(n.factorial:ℝ)*((n+1).factorial:ℝ)) := by
+  rw [qar_a24_V_constant,qar_a24_constantV_closed]
+
+end
+end A24TransportJets
+
+section A24ActualReducedOperator
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators InnerProductSpace ENNReal
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 600000
+
+def qarA24TimeCoord : avPairSpace→L[ℝ] (ℝ×ℝ) := qarA18RightTime.prod (qarA18LeftTime-qarA18RightTime)
+
+theorem qar_a24_timeCoord_eval (x : avPairSpace) :
+    qarA24TimeCoord x=(qarA18RightTime x,qarA18LeftTime x-qarA18RightTime x) := rfl
+
+theorem qar_a24_timeCoord_TL : qarA24TimeCoord qarA22TL=(0,1) := by
+  rw [qar_a24_timeCoord_eval,qar_a22_TL_coordinates.1,qar_a22_TL_coordinates.2.1,sub_zero]
+
+theorem qar_a24_timeCoord_TR : qarA24TimeCoord qarA22TR=(1,-1) := by
+  rw [qar_a24_timeCoord_eval,qar_a22_TR_coordinates.1,qar_a22_TR_coordinates.2.1,zero_sub]
+
+theorem qar_a24_timeCoord_SL (r : Fin 3) : qarA24TimeCoord (qarA22SL r)=0 := by
+  rw [qar_a24_timeCoord_eval,(qar_a22_SL_coordinates r).1,(qar_a22_SL_coordinates r).2.1,sub_self] <;> rfl
+
+theorem qar_a24_timeCoord_SR (r : Fin 3) : qarA24TimeCoord (qarA22SR r)=0 := by
+  rw [qar_a24_timeCoord_eval,(qar_a22_SR_coordinates r).1,(qar_a22_SR_coordinates r).2.1,sub_self] <;> rfl
+
+def qarA24Embed (F : ℝ×ℝ→ℝ) (x : avPairSpace) : ℂ := (F (qarA24TimeCoord x):ℂ)
+
+theorem qar_a24_embed_smooth (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) : qarA16IBP_SmoothFn (qarA24Embed F) :=
+  Complex.ofRealCLM.contDiff.comp (hF.comp qarA24TimeCoord.contDiff)
+
+theorem qar_a24_embed_D (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (w x : avPairSpace) :
+    qarA16IBP_D w (qarA24Embed F) x=(fderiv ℝ F (qarA24TimeCoord x) (qarA24TimeCoord w):ℂ) := by
+  have h := Complex.ofRealCLM.hasFDerivAt.comp x (((hF.differentiable (by simp [smOrder]) (qarA24TimeCoord x)).hasFDerivAt).comp x qarA24TimeCoord.hasFDerivAt)
+  exact qar_a18_fderiv_apply_aux h w
+
+theorem qar_a24_embed_TL (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    qarA16IBP_D qarA22TL (qarA24Embed F)=qarA24Embed (lastDerivative F) := by
+  funext x
+  rw [qar_a24_embed_D F hF,qar_a24_timeCoord_TL] <;> rfl
+
+theorem qar_a24_embed_SL (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (r : Fin 3) :
+    qarA16IBP_D (qarA22SL r) (qarA24Embed F)=fun _=>0 := by
+  funext x
+  rw [qar_a24_embed_D F hF,qar_a24_timeCoord_SL]
+  simp
+
+theorem qar_a24_embed_SR (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (r : Fin 3) :
+    qarA16IBP_D (qarA22SR r) (qarA24Embed F)=fun _=>0 := by
+  funext x
+  rw [qar_a24_embed_D F hF,qar_a24_timeCoord_SR]
+  simp
+
+theorem qar_a24_embed_TL2 (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    qarA16IBP_D qarA22TL (qarA16IBP_D qarA22TL (qarA24Embed F))=qarA24Embed (lastDerivative (lastDerivative F)) := by
+  rw [qar_a24_embed_TL F hF,qar_a24_embed_TL _ (ax106_last_smooth F hF)]
+
+theorem qar_a24_embed_SL2 (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (r : Fin 3) :
+    qarA16IBP_D (qarA22SL r) (qarA16IBP_D (qarA22SL r) (qarA24Embed F))=fun _=>0 := by
+  rw [qar_a24_embed_SL F hF]
+  funext x
+  unfold qarA16IBP_D
+  simp
+
+theorem qar_a24_embed_SR2 (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) (r : Fin 3) :
+    qarA16IBP_D (qarA22SR r) (qarA16IBP_D (qarA22SR r) (qarA24Embed F))=fun _=>0 := by
+  rw [qar_a24_embed_SR F hF]
+  funext x
+  unfold qarA16IBP_D
+  simp
+
+theorem qar_a24_Q_eval (q : ℝ→ℝ) (x : avPairSpace) : qarA24Q q (qarA24TimeCoord x)=q (qarA18LeftTime x) := by
+  rw [qar_a24_timeCoord_eval]
+  unfold qarA24Q qarA24Time
+  congr 1
+  ring
+
+theorem qar_a24_embed_KGL (q : ℝ→ℝ) (F : ℝ×ℝ→ℝ) (hF : ContDiff ℝ smOrder F) :
+    qarA22KGL q (qarA24Embed F)=qarA24Embed (qarA24P q F) := by
+  funext x
+  unfold qarA22KGL qarA22KG
+  rw [qar_a24_embed_TL2 F hF,qar_a24_embed_SL2 F hF,qar_a24_embed_SL2 F hF,qar_a24_embed_SL2 F hF]
+  simp only [sub_zero,qarA24Embed,qarA24P,Complex.ofReal_add,Complex.ofReal_mul,qar_a24_Q_eval]
+
+theorem qar_a24_actual_V0_transport (q : ℝ→ℝ) (hq : SmoothR q) (x : avPairSpace) :
+    2*((qarA18LeftTime x-qarA18RightTime x:ℝ):ℂ)*qarA16IBP_D qarA22TL (qarA24Embed (qarA24V q 0)) x+
+      2*qarA24Embed (qarA24V q 0) x= -(q (qarA18LeftTime x):ℂ) := by
+  rw [qar_a24_embed_TL _ (qar_a24_V_smooth q hq 0)]
+  simp only [qarA24Embed,qar_a24_timeCoord_eval]
+  have h := qar_a24_V0_equation q hq (qarA18RightTime x) (qarA18LeftTime x-qarA18RightTime x)
+  rw [show qarA18RightTime x+(qarA18LeftTime x-qarA18RightTime x)=qarA18LeftTime x by ring] at h
+  exact_mod_cast h
+
+theorem qar_a24_actual_V_succ_transport (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (x : avPairSpace) :
+    2*((n:ℂ)+1)*(((qarA18LeftTime x-qarA18RightTime x:ℝ):ℂ)*qarA16IBP_D qarA22TL (qarA24Embed (qarA24V q (n+1))) x+
+      ((n:ℂ)+2)*qarA24Embed (qarA24V q (n+1)) x)= -qarA22KGL q (qarA24Embed (qarA24V q n)) x := by
+  rw [qar_a24_embed_TL _ (qar_a24_V_smooth q hq (n+1)),qar_a24_embed_KGL q _ (qar_a24_V_smooth q hq n)]
+  simp only [qarA24Embed,qar_a24_timeCoord_eval]
+  exact_mod_cast qar_a24_V_succ_equation q hq n (qarA18RightTime x) (qarA18LeftTime x-qarA18RightTime x)
+
+end
+end A24ActualReducedOperator
+
+
+/-! A24: all-order rational/polyhomogeneous approximation of the actual
+reference symbol, with explicit inverse-momentum error. This does not
+postulate differentiability in momentum of the actual A17 cutoff series. -/
+section A24SymbolApproximation
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators InnerProductSpace ENNReal
+noncomputable section
+set_option maxHeartbeats 12000000
+
+def qarA24WeightApprox (q : ℝ→ℝ) (n : ℕ) (k : ℝ) : ℝ :=
+  (2*(qarA14ScalarMomentum q k n 0).im)⁻¹
+
+theorem qar_a24_initial_im_approx (q : ℝ→ℝ) (n : ℕ) :
+    ∃ R : ℝ,4≤R ∧ ∀ k≥R, |(qarA17Initial q k).im-(qarA14ScalarMomentum q k n 0).im|≤(k⁻¹)^n := by
+  obtain ⟨R,hR,h⟩ := qar_a17_initial_asymptotic q n
+  refine ⟨max 4 R,le_max_left _ _,?_⟩
+  intro k hk
+  have hh := Complex.abs_im_le_norm (qarA17Initial q k-qarA14ScalarMomentum q k n 0)
+  rw [Complex.sub_im] at hh
+  exact hh.trans (h k ((le_max_right _ _).trans hk))
+
+theorem qar_a24_approx_im_lower (q : ℝ→ℝ) (n : ℕ) :
+    ∃ R : ℝ,4≤R ∧ ∀ k≥R, k/4≤(qarA14ScalarMomentum q k n 0).im ∧
+      |(qarA17Initial q k).im-(qarA14ScalarMomentum q k n 0).im|≤(k⁻¹)^n := by
+  obtain ⟨R,hR,h⟩ := qar_a24_initial_im_approx q n
+  refine ⟨R,hR,?_⟩
+  intro k hk
+  have hk4 : 4≤k := hR.trans hk
+  have hp : 0<k := by linarith
+  have h1 := qar_a17_initial_im_lower q k hp
+  have h2 := (abs_le.mp (h k hk)).2
+  have h3 : (k⁻¹)^n≤1 := pow_le_one₀ (inv_nonneg.mpr hp.le) ((inv_le_one₀ hp).2 (by linarith))
+  exact ⟨by linarith,h k hk⟩
+
+theorem qar_a24_reciprocal_difference (I J : ℝ) (hI : I≠0) (hJ : J≠0) :
+    (2*I)⁻¹-(2*J)⁻¹=(J-I)/(2*I*J) := by
+  field_simp [hI,hJ] <;> ring
+
+theorem qar_a24_reciprocal_error (k I J E : ℝ) (hk : 0<k) (hI : k/2≤I) (hJ : k/4≤J)
+    (hE : 0≤E) (he : |I-J|≤E) : |(2*I)⁻¹-(2*J)⁻¹|≤4*E*(k⁻¹)^2 := by
+  have hi : 0<I := by linarith
+  have hj : 0<J := by linarith
+  have hden : k^2/4≤2*I*J := by
+    have hh := mul_le_mul hI hJ (by positivity : 0≤k/4) hi.le
+    nlinarith only [hh]
+  rw [qar_a24_reciprocal_difference I J hi.ne' hj.ne',abs_div,abs_of_pos (by positivity : 0<2*I*J),abs_sub_comm]
+  calc
+    _ ≤ E/(2*I*J) := div_le_div_of_nonneg_right he (by positivity)
+    _ ≤ E/(k^2/4) := div_le_div_of_nonneg_left hE (by positivity) hden
+    _ = _ := by field_simp [hk.ne']; ring
+
+theorem qar_a24_weight_approx_error (q : ℝ→ℝ) (n : ℕ) :
+    ∃ R : ℝ,4≤R ∧ ∀ k≥R, |qarA17Scale q k^2-qarA24WeightApprox q n k|≤4*(k⁻¹)^(n+2) := by
+  obtain ⟨R,hR,h⟩ := qar_a24_approx_im_lower q n
+  refine ⟨R,hR,?_⟩
+  intro k hk
+  have hp : 0<k := by linarith [hR.trans hk]
+  rw [qar_a17_scale_square q k hp,qarA24WeightApprox]
+  have hh := qar_a24_reciprocal_error k _ _ ((k⁻¹)^n) hp (qar_a17_initial_im_lower q k hp) (h k hk).1 (by positivity) (h k hk).2
+  rw [pow_add]
+  nlinarith only [hh]
+
+theorem qar_a24_weight_approx_positive (q : ℝ→ℝ) (n : ℕ) :
+    ∃ R : ℝ,4≤R ∧ ∀ k≥R,0<qarA24WeightApprox q n k ∧ qarA24WeightApprox q n k≤2*k⁻¹ := by
+  obtain ⟨R,hR,h⟩ := qar_a24_approx_im_lower q n
+  refine ⟨R,hR,?_⟩
+  intro k hk
+  have hp : 0<k := by linarith [hR.trans hk]
+  have hj := (h k hk).1
+  have hj' : 0<(qarA14ScalarMomentum q k n 0).im := by linarith
+  unfold qarA24WeightApprox
+  refine ⟨by positivity,?_⟩
+  have hh : k/2≤2*(qarA14ScalarMomentum q k n 0).im := by linarith
+  calc
+    _ ≤ (k/2)⁻¹ := (inv_le_inv₀ (by positivity) (by positivity)).2 hh
+    _ = _ := by field_simp [hp.ne']
+
+theorem qar_a24_weight_approx_actual (M : QARModelA18) (n : ℕ) :
+    ∃ R : ℝ,4≤R ∧ ∀ p : avSpatial,R≤‖p‖→
+      |qarA20Weight M p-qarA24WeightApprox M.q n ‖p‖|≤4*(‖p‖⁻¹)^(n+2) := by
+  obtain ⟨R,hR,h⟩ := qar_a24_weight_approx_error M.q n
+  refine ⟨R,hR,?_⟩
+  intro p hp
+  have hn : p≠0 := by intro he; subst p; simp at hp; linarith
+  rw [qarA20Weight,if_neg hn]
+  exact h ‖p‖ hp
+
+-- The approximant is a finite Laurent polynomial with smooth time
+-- coefficients. The two endpoint derivatives may have arbitrary orders.
+def qarA24JetApprox (M : QARModelA18) (n j : ℕ) (k t : ℝ) : ℂ := qarA14ScalarJet M.q k n j t
+
+def qarA24PairApprox (M : QARModelA18) (n i j : ℕ) (k t s : ℝ) : ℂ :=
+  star (qarA24JetApprox M n i k t)*qarA24JetApprox M n j k s
+
+def qarA24PairActual (M : QARModelA18) (i j : ℕ) (k t s : ℝ) : ℂ :=
+  star (qarA20AmpJet M k i t)*qarA20AmpJet M k j s
+
+theorem qar_a24_jet_approx_smooth (M : QARModelA18) (n j : ℕ) (k : ℝ) : SmoothC (qarA24JetApprox M n j k) :=
+  qar_a14_scalar_jet_smooth M.q M.hq k n j
+
+theorem qar_a24_jet_approx_error (M : QARModelA18) (n j : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T,
+      ‖qarA20AmpJet M k j t-qarA24JetApprox M n j k t‖≤B*(k⁻¹)^(n+1) :=
+  qar_a23_actual_truncation M j n T hT
+
+theorem qar_a24_jet_approx_uniform (M : QARModelA18) (n j : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T,‖qarA24JetApprox M n j k t‖≤B := by
+  obtain ⟨A,R,hA,hR,ha⟩ := qar_a24_jet_approx_error M n j T hT
+  obtain ⟨B,hB,hb⟩ := qar_a20_amp_jet_uniform M j T hT
+  refine ⟨A+B,R,by positivity,hR,?_⟩
+  intro k hk t ht
+  have hp : 0<k := by linarith [hR.trans hk]
+  have h1 : (k⁻¹)^(n+1)≤1 := pow_le_one₀ (inv_nonneg.mpr hp.le) ((inv_le_one₀ hp).2 (by linarith [hR.trans hk]))
+  have hh := norm_sub_le (qarA20AmpJet M k j t) (qarA20AmpJet M k j t-qarA24JetApprox M n j k t)
+  rw [sub_sub_cancel] at hh
+  have he := (ha k hk t ht).trans (mul_le_of_le_one_right hA h1)
+  linarith [hb k hp.le t ht]
+
+theorem qar_a24_star_product_error (a b c d : ℂ) (B C E F : ℝ)
+    (hb : ‖b‖≤B) (hc : ‖c‖≤C) (he : ‖a-c‖≤E) (hf : ‖b-d‖≤F) :
+    ‖star a*b-star c*d‖≤E*B+C*F := by
+  have hs : ‖star a-star c‖=‖a-c‖ := by rw [← star_sub,norm_star]
+  calc
+    _ = ‖(star a-star c)*b+star c*(b-d)‖ := by congr 1; ring
+    _ ≤ _ := norm_add_le _ _
+    _ ≤ _ := by
+      rw [norm_mul,norm_mul,hs,norm_star]
+      exact add_le_add (mul_le_mul he hb (norm_nonneg _) ((norm_nonneg _).trans he))
+        (mul_le_mul hc hf (norm_nonneg _) ((norm_nonneg _).trans hc))
+
+theorem qar_a24_pair_approx_error (M : QARModelA18) (n i j : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T,∀ s∈Icc (-T) T,
+      ‖qarA24PairActual M i j k t s-qarA24PairApprox M n i j k t s‖≤B*(k⁻¹)^(n+1) := by
+  obtain ⟨A,R,hA,hR,ha⟩ := qar_a24_jet_approx_error M n i T hT
+  obtain ⟨D,S,hD,hS,hd⟩ := qar_a24_jet_approx_error M n j T hT
+  obtain ⟨C,U,hC,hU,hc⟩ := qar_a24_jet_approx_uniform M n i T hT
+  obtain ⟨B,hB,hb⟩ := qar_a20_amp_jet_uniform M j T hT
+  refine ⟨A*B+C*D,max R (max S U),by positivity,hR.trans (le_max_left _ _),?_⟩
+  intro k hk t ht s hs
+  have hkR := (le_max_left R (max S U)).trans hk
+  have hkS := ((le_max_left S U).trans (le_max_right R (max S U))).trans hk
+  have hkU := ((le_max_right S U).trans (le_max_right R (max S U))).trans hk
+  have hp : 0≤k := by linarith [hR.trans hkR]
+  unfold qarA24PairActual qarA24PairApprox
+  calc
+    _ ≤ (A*(k⁻¹)^(n+1))*B+C*(D*(k⁻¹)^(n+1)) :=
+      qar_a24_star_product_error _ _ _ _ _ _ _ _ (hb k hp s hs) (hc k hkU t ht) (ha k hkR t ht) (hd k hkS s hs)
+    _ = _ := by ring
+
+theorem qar_a24_pair_approx_uniform (M : QARModelA18) (n i j : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 2≤R ∧ ∀ k≥R,∀ t∈Icc (-T) T,∀ s∈Icc (-T) T,‖qarA24PairApprox M n i j k t s‖≤B := by
+  obtain ⟨A,R,hA,hR,ha⟩ := qar_a24_jet_approx_uniform M n i T hT
+  obtain ⟨B,S,hB,hS,hb⟩ := qar_a24_jet_approx_uniform M n j T hT
+  refine ⟨A*B,max R S,by positivity,hR.trans (le_max_left _ _),?_⟩
+  intro k hk t ht s hs
+  unfold qarA24PairApprox
+  rw [norm_mul,norm_star]
+  exact mul_le_mul (ha k ((le_max_left _ _).trans hk) t ht) (hb k ((le_max_right _ _).trans hk) s hs) (norm_nonneg _) hA
+
+def qarA24WeightedActual (M : QARModelA18) (i j : ℕ) (p : avSpatial) (t s : ℝ) : ℂ :=
+  (qarA20Weight M p:ℂ)*qarA24PairActual M i j ‖p‖ t s
+
+def qarA24WeightedApprox (M : QARModelA18) (n i j : ℕ) (p : avSpatial) (t s : ℝ) : ℂ :=
+  (qarA24WeightApprox M.q n ‖p‖:ℂ)*qarA24PairApprox M n i j ‖p‖ t s
+
+theorem qar_a24_weighted_product_error (w v k : ℝ) (a b : ℂ) (B C : ℝ) (n : ℕ)
+    (hk : 0<k) (hw : 0≤w) (hw' : w≤k⁻¹) (hB : 0≤B) (hC : 0≤C)
+    (hb : ‖b‖≤B) (ha : ‖a-b‖≤C*(k⁻¹)^(n+1)) (hv : |w-v|≤4*(k⁻¹)^(n+2)) :
+    ‖(w:ℂ)*a-(v:ℂ)*b‖≤(C+4*B)*(k⁻¹)^(n+2) := by
+  have he : ‖(w:ℂ)-(v:ℂ)‖=|w-v| := by rw [← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs]
+  calc
+    _ = ‖(w:ℂ)*(a-b)+((w:ℂ)-(v:ℂ))*b‖ := by congr 1; ring
+    _ ≤ _ := norm_add_le _ _
+    _ ≤ k⁻¹*(C*(k⁻¹)^(n+1))+(4*(k⁻¹)^(n+2))*B := by
+      rw [norm_mul,norm_mul,he,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hw]
+      exact add_le_add (mul_le_mul hw' ha (norm_nonneg _) (by positivity)) (mul_le_mul hv hb (norm_nonneg _) (by positivity))
+    _ = _ := by rw [show n+2=n+1+1 by omega,pow_succ]; ring
+
+theorem qar_a24_weighted_approx_all_orders (M : QARModelA18) (n i j : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 4≤R ∧ ∀ p : avSpatial,R≤‖p‖→∀ t∈Icc (-T) T,∀ s∈Icc (-T) T,
+      ‖qarA24WeightedActual M i j p t s-qarA24WeightedApprox M n i j p t s‖≤B*(‖p‖⁻¹)^(n+2) := by
+  obtain ⟨R,hR,hw⟩ := qar_a24_weight_approx_actual M n
+  obtain ⟨C,S,hC,hS,ha⟩ := qar_a24_pair_approx_error M n i j T hT
+  obtain ⟨B,U,hB,hU,hb⟩ := qar_a24_pair_approx_uniform M n i j T hT
+  refine ⟨C+4*B,max R (max S U),by positivity,hR.trans (le_max_left _ _),?_⟩
+  intro p hp t ht s hs
+  have hpR := (le_max_left R (max S U)).trans hp
+  have hpS := ((le_max_left S U).trans (le_max_right R (max S U))).trans hp
+  have hpU := ((le_max_right S U).trans (le_max_right R (max S U))).trans hp
+  have hk : 0<‖p‖ := by linarith [hR.trans hpR]
+  exact qar_a24_weighted_product_error _ _ _ _ _ _ _ n hk (qar_a20_weight_nonnegative M p) (qar_a20_weight_bound M p)
+    hB hC (hb ‖p‖ hpU t ht s hs) (ha ‖p‖ hpS t ht s hs) (hw p hpR)
+
+theorem qar_a24_weighted_actual_mode (M : QARModelA18) (x : avPairSpace) (p : avSpatial) :
+    qarA20ReferenceMode M x p=qarA24WeightedActual M 0 0 p (qarA18LeftTime x) (qarA18RightTime x)*qarA18Fourier_oscillation (qarA19ShellFrequency p) x := by
+  rw [qar_a20_mode_phase]
+  unfold qarA24WeightedActual qarA24PairActual qarA20PairJet
+  ring
+
+def qarA24ModeApprox (M : QARModelA18) (n : ℕ) (x : avPairSpace) (p : avSpatial) : ℂ :=
+  qarA24WeightedApprox M n 0 0 p (qarA18LeftTime x) (qarA18RightTime x)*qarA18Fourier_oscillation (qarA19ShellFrequency p) x
+
+theorem qar_a24_mode_approx_all_orders (M : QARModelA18) (n : ℕ) (T : ℝ) (hT : 0≤T) :
+    ∃ B R : ℝ,0≤B ∧ 4≤R ∧ ∀ p : avSpatial,R≤‖p‖→∀ x∈qarA18Slab T,
+      ‖qarA20ReferenceMode M x p-qarA24ModeApprox M n x p‖≤B*(‖p‖⁻¹)^(n+2) := by
+  obtain ⟨B,R,hB,hR,h⟩ := qar_a24_weighted_approx_all_orders M n 0 0 T hT
+  refine ⟨B,R,hB,hR,?_⟩
+  intro p hp x hx
+  rw [qar_a24_weighted_actual_mode,qarA24ModeApprox,← sub_mul,norm_mul,qar_a18_fourier_phase_norm,mul_one]
+  exact h p hp (qarA18LeftTime x) hx.1 (qarA18RightTime x) hx.2
+
+end
+end A24SymbolApproximation
+
+
+/-! A24: first WKB transport bridge and exact finite logarithmic recursion.
+The residual below is the coefficient-level expression supplied by the
+flat product rule off the null cone. The distributional boundary value
+and curved-world-function identification are separate obligations. -/
+section A24TransportBridge
+open Set Filter Topology MeasureTheory
+open scoped Topology BigOperators InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a24_V0_primitive_derivative (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ) :
+    HasDerivAt (fun u=>u*qarA24V q 0 (s,u)) (-q (s+r)/2) r := by
+  have h := (hasDerivAt_id r).mul (ax106_last_derivative _ (qar_a24_V_smooth q hq 0) s r)
+  apply h.congr_deriv
+  change 1*qarA24V q 0 (s,r)+r*lastDerivative (qarA24V q 0) (s,r)=_
+  linarith [qar_a24_V0_equation q hq s r]
+
+theorem qar_a24_V0_primitive (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ) :
+    r*qarA24V q 0 (s,r)=primitive (fun u=>-q (s+u)/2) 0 r := by
+  have hc : Continuous (fun u=>-q (s+u)/2) := ((hq.continuous.comp (continuous_const.add continuous_id)).neg).div_const 2
+  have hd (u : ℝ) : HasDerivAt (fun v=>v*qarA24V q 0 (s,v)-primitive (fun w=>-q (s+w)/2) 0 v) 0 u := by
+    simpa only [sub_self] using (qar_a24_V0_primitive_derivative q hq s u).sub (ax97_primitive_derivative _ hc 0 u)
+  have h := is_const_of_deriv_eq_zero (fun u=>(hd u).differentiableAt) (fun u=>(hd u).deriv) r 0
+  change r*qarA24V q 0 (s,r)-primitive (fun u=>-q (s+u)/2) 0 r=0*qarA24V q 0 (s,0)-primitive (fun u=>-q (s+u)/2) 0 0 at h
+  simpa [primitive, sub_eq_zero] using h
+
+theorem qar_a24_first_wkb_transport (q : ℝ→ℝ) (hq : SmoothR q) (s r : ℝ) :
+    qarA14ScalarCoeff q 1 s-qarA14ScalarCoeff q 1 (s+r)=Complex.I*((r*qarA24V q 0 (s,r):ℝ):ℂ) := by
+  have hd (u : ℝ) : HasDerivAt (fun v=>qarA14ScalarCoeff q 1 s-qarA14ScalarCoeff q 1 (s+v)-Complex.I*((v*qarA24V q 0 (s,v):ℝ):ℂ)) 0 u := by
+    have h1 := (qar_a23_first_coefficient_derivative q hq (s+u)).comp u ((hasDerivAt_id u).const_add s)
+    have h2 := (Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt u (qar_a24_V0_primitive_derivative q hq s u)).const_mul Complex.I
+    have h := ((hasDerivAt_const u (qarA14ScalarCoeff q 1 s)).sub h1).sub h2
+    apply h.congr_deriv
+    change 0-(Complex.I*(q (s+u):ℂ)/2)*1-Complex.I*((-q (s+u)/2:ℝ):ℂ)=0
+    push_cast
+    ring
+  have h := is_const_of_deriv_eq_zero (fun u=>(hd u).differentiableAt) (fun u=>(hd u).deriv) r 0
+  change qarA14ScalarCoeff q 1 s-qarA14ScalarCoeff q 1 (s+r)-Complex.I*((r*qarA24V q 0 (s,r):ℝ):ℂ)=_ at h
+  simp only [add_zero,sub_self,zero_mul,Complex.ofReal_zero,mul_zero] at h
+  exact sub_eq_zero.mp h
+
+theorem qar_a24_first_pair_coefficient (q : ℝ→ℝ) (hq : SmoothR q) (t s : ℝ) :
+    star (qarA14ScalarCoeff q 1 t)+qarA14ScalarCoeff q 1 s=Complex.I*(((t-s)*qarA24V q 0 (s,t-s):ℝ):ℂ) := by
+  rw [qar_a23_first_coefficient_star q hq t]
+  have h := qar_a24_first_wkb_transport q hq s (t-s)
+  rw [show s+(t-s)=t by ring] at h
+  linear_combination h
+
+theorem qar_a24_first_pair_diagonal (q : ℝ→ℝ) (hq : SmoothR q) (t : ℝ) :
+    star (qarA14ScalarCoeff q 1 t)+qarA14ScalarCoeff q 1 t=0 := by
+  rw [qar_a24_first_pair_coefficient q hq t t,sub_self,zero_mul,Complex.ofReal_zero,mul_zero]
+
+-- Actual polynomial identity for the finite logarithmic hierarchy.
+def qarA24LogTransport (q : ℝ→ℝ) (n : ℕ) (s r : ℝ) : ℝ :=
+  2*((n:ℝ)+1)*(r*lastDerivative (qarA24V q (n+1)) (s,r)+((n:ℝ)+2)*qarA24V q (n+1) (s,r))
+
+theorem qar_a24_log_transport_cancel (q : ℝ→ℝ) (hq : SmoothR q) (n : ℕ) (s r : ℝ) :
+    qarA24P q (qarA24V q n) (s,r)+qarA24LogTransport q n s r=0 := by
+  unfold qarA24LogTransport
+  rw [qar_a24_V_succ_equation q hq n s r]
+  ring
+
+def qarA24LogResidual (q : ℝ→ℝ) (N : ℕ) (s r σ : ℝ) : ℝ :=
+  (∑ j ∈ Finset.range (N+1), σ^j*qarA24P q (qarA24V q j) (s,r))+
+  ∑ j ∈ Finset.range N, σ^j*qarA24LogTransport q j s r
+
+theorem qar_a24_log_residual_top (q : ℝ→ℝ) (hq : SmoothR q) (N : ℕ) (s r σ : ℝ) :
+    qarA24LogResidual q N s r σ=σ^N*qarA24P q (qarA24V q N) (s,r) := by
+  unfold qarA24LogResidual
+  rw [Finset.sum_range_succ,add_right_comm,← Finset.sum_add_distrib]
+  have h : (∑ j ∈ Finset.range N, (σ^j*qarA24P q (qarA24V q j) (s,r)+σ^j*qarA24LogTransport q j s r))=0 := by
+    apply Finset.sum_eq_zero
+    intro j _
+    rw [← mul_add,qar_a24_log_transport_cancel q hq j s r,mul_zero]
+  rw [h,zero_add]
+
+def qarA24NonLog (q : ℝ→ℝ) (N : ℕ) (s r σ : ℝ) : ℝ :=
+  ∑ j ∈ Finset.range N, 2*σ^j*(r*lastDerivative (qarA24V q (j+1)) (s,r)+(2*((j:ℝ)+1)+1)*qarA24V q (j+1) (s,r))
+
+def qarA24PoleResidual (q : ℝ→ℝ) (s r σ : ℝ) : ℝ :=
+  (q (s+r)+2*r*lastDerivative (qarA24V q 0) (s,r)+2*qarA24V q 0 (s,r))/σ
+
+theorem qar_a24_pole_residual_zero (q : ℝ→ℝ) (hq : SmoothR q) (s r σ : ℝ) : qarA24PoleResidual q s r σ=0 := by
+  unfold qarA24PoleResidual
+  have h : q (s+r)+2*r*lastDerivative (qarA24V q 0) (s,r)+2*qarA24V q 0 (s,r)=0 := by linarith [qar_a24_V0_equation q hq s r]
+  rw [h,zero_div]
+
+def qarA24FiniteResidual (q : ℝ→ℝ) (N : ℕ) (s r σ : ℝ) : ℝ :=
+  qarA24PoleResidual q s r σ+Real.log |σ|*qarA24LogResidual q N s r σ+qarA24NonLog q N s r σ
+
+theorem qar_a24_finite_residual_normal_form (q : ℝ→ℝ) (hq : SmoothR q) (N : ℕ) (s r σ : ℝ) :
+    qarA24FiniteResidual q N s r σ=Real.log |σ|*σ^N*qarA24P q (qarA24V q N) (s,r)+qarA24NonLog q N s r σ := by
+  rw [qarA24FiniteResidual,qar_a24_pole_residual_zero q hq,zero_add,qar_a24_log_residual_top q hq]
+  ring
+
+def qarA24FiniteV (q : ℝ→ℝ) (N : ℕ) (z : (ℝ×ℝ)×ℝ) : ℝ :=
+  ∑ j ∈ Finset.range (N+1), z.2^j*qarA24V q j z.1
+
+theorem qar_a24_finite_V_smooth (q : ℝ→ℝ) (hq : SmoothR q) (N : ℕ) :
+    ContDiff ℝ smOrder (qarA24FiniteV q N) := by
+  unfold qarA24FiniteV
+  apply ContDiff.sum
+  intro j _
+  exact (contDiff_snd.pow j).mul ((qar_a24_V_smooth q hq j).comp contDiff_fst)
+
+theorem qar_a24_finite_V_cone (q : ℝ→ℝ) (N : ℕ) (z : ℝ×ℝ) : qarA24FiniteV q N (z,0)=qarA24V q 0 z := by
+  induction N with
+  | zero => simp [qarA24FiniteV]
+  | succ N ih =>
+    unfold qarA24FiniteV at ih ⊢
+    rw [Finset.sum_range_succ,ih]
+    simp
+
+theorem qar_a24_finite_V_diagonal (q : ℝ→ℝ) (N : ℕ) (s : ℝ) : qarA24FiniteV q N ((s,0),0)= -q s/2 := by
+  rw [qar_a24_finite_V_cone,qar_a24_V0_diagonal]
+
+end
+end A24TransportBridge
+
+
 end QAR
