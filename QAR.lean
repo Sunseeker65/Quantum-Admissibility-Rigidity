@@ -35298,7 +35298,6 @@ theorem ax107_reciprocal_second (a : ℝ → ℝ) (ha : ∀ t, DifferentiableAt 
   unfold jet2
   simp only [Pi.pow_apply, Pi.neg_apply, Nat.cast_ofNat, Nat.reduceSub, pow_one]
   field_simp [hn t]
-  all_goals ring
 
 theorem ax107_reciprocal_slice (a : ℝ → ℝ) (ha : ∀ t, DifferentiableAt ℝ a t)
     (haa : ∀ t, DifferentiableAt ℝ (deriv a) t) (hn : ∀ t, a t ≠ 0) :
@@ -35725,7 +35724,6 @@ theorem ax108_aux_affine_time_acceleration (a ap θ v τ : ℝ → ℝ) (k A l :
   simp only [Function.comp_apply, Pi.pow_apply, Nat.cast_ofNat, Nat.reduceSub]
   rw [← hI]
   field_simp [ha]
-  all_goals ring
 
 theorem ax108_aux_affine_spatial_acceleration (a ap θ v τ : ℝ → ℝ) (A p l : ℝ)
     (ha : a (θ (τ l))≠0) (hA : HasDerivAt a (ap (θ (τ l))) (θ (τ l)))
@@ -36184,7 +36182,6 @@ theorem ax108_endpoint_exact (x : ℝ) (p : PathParam) (u : PathPair) :
     extendPath (pathTime x p u) 1=x+p.2.1+p.2.2*endpointCorrection u := by
   change constPath x (pathClamp 1)+endEval (pathIntegralCLM (constPath p.2.1+p.2.2 • pathIntegralCLM (u.1*u.2)))=_
   simp only [map_add,map_smul,ax108_constPath_apply,ax108_const_integral_end,smul_eq_mul,endpointCorrection]
-  all_goals ring
 
 def endpointMap (a : ℝ → ℝ) (T : AuxState → ℝ) (z : AuxState) : AuxState :=
   ((z.1.1,z.1.2+z.2*T z),z.1.2^2-z.2*(a z.1.1)^2)
@@ -36266,7 +36263,7 @@ theorem ax108_endpoint_inverse (a : ℝ → ℝ) (T : AuxState → ℝ) (x : ℝ
   let I := hs.localInverse hd hn
   have h0 := hs.localInverse_apply_image hd hn
   have hi := hs.to_localInverse hd hn
-  have hstrict := hs.hasStrictFDerivAt' hd hn
+  have hstrict := hs.hasStrictFDerivAt hd hn
   have hright := hstrict.eventually_right_inverse
   have hleft := hstrict.eventually_left_inverse
   rw [ax108_endpoint_rest] at h0 hi hright
@@ -37157,7 +37154,6 @@ theorem ax110_null_block_det (d f fx fy fs : ℝ) :
     (nullBlockMatrix d f fx fy fs).det=nullMixedDet d f fx fy fs*(-f)^2 := by
   unfold nullBlockMatrix nullMixedDet
   simp [Matrix.det_succ_row_zero, Fin.sum_univ_succ, Matrix.submatrix, Fin.succAbove]
-  all_goals ring
 
 theorem ax110_actual_null_determinant (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
     let z : RadialChart := ((x,y),(y-x)^2)
@@ -37393,7 +37389,9 @@ theorem ax111_actual_full_matrix (F : RadialChart → ℝ) (hF : ContDiff ℝ sm
     rw [ax110_cartesian_chart_exact]
   rw [he,ax111_poly_mixed _ (ax111_world_smooth F hF)]
   fin_cases i <;> fin_cases j <;>
-    (simp [fullBlock,timeDir,radialL,radialM,radialB,spaceDir] <;> ring)
+    first
+    | (simp [fullBlock,timeDir,radialL,radialM,radialB,spaceDir]; done)
+    | (simp [fullBlock,timeDir,radialL,radialM,radialB,spaceDir]; ring)
 
 def signedDet (S : RadialChart → ℝ) (z : RadialChart) : ℝ :=
   (secondPartial S ex ey z*(-2*chartPartial S es z-4*z.2*secondPartial S es es z)+
@@ -37402,9 +37400,18 @@ def signedDet (S : RadialChart → ℝ) (z : RadialChart) : ℝ :=
 set_option maxHeartbeats 8000000 in
 theorem ax111_full_block_det (S : RadialChart → ℝ) (x y r : ℝ) :
     (fullBlock S x y r).det=signedDet S ((x,y),r^2) := by
-  unfold fullBlock signedDet
+  have he : fullBlock S x y r =
+      !![secondPartial S ex ey ((x,y),r^2), 2*r*secondPartial S ex es ((x,y),r^2), 0, 0;
+         -2*r*secondPartial S es ey ((x,y),r^2), -2*chartPartial S es ((x,y),r^2)-4*r^2*secondPartial S es es ((x,y),r^2), 0, 0;
+         0, 0, -2*chartPartial S es ((x,y),r^2), 0;
+         0, 0, 0, -2*chartPartial S es ((x,y),r^2)] := by
+    apply Matrix.ext
+    intro i j
+    fin_cases i <;> fin_cases j <;> simp [fullBlock]
+  rw [he]
+  unfold signedDet
   simp [Matrix.det_succ_row_zero, Fin.sum_univ_succ, Matrix.submatrix, Fin.succAbove]
-  all_goals ring
+  ring
 
 theorem ax111_actual_full_det (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y r : ℝ) :
     (actualHessian F x y r).det=signedDet (world F) ((x,y),r^2) := by
@@ -37671,7 +37678,7 @@ theorem ax112_endpoint_inverse_analytic (a : ℝ → ℝ) (T : AuxState → ℝ)
   let I := hs.localInverse hd hn
   have h0 := hs.localInverse_apply_image hd hn
   have hi := hs.to_localInverse hd hn
-  have hstrict := hs.hasStrictFDerivAt' hd hn
+  have hstrict := hs.hasStrictFDerivAt hd hn
   have hright := hstrict.eventually_right_inverse
   have hleft := hstrict.eventually_left_inverse
   rw [ax108_endpoint_rest] at h0 hi hright
@@ -38121,7 +38128,6 @@ theorem ax113_remainder_normal_jet (a : ℝ → ℝ) (F : RadialChart → ℝ)
   have hN' : ContDiff ℝ smOrder (chartNumerator a (world F) (extendedU a F)) := hN
   unfold chartRemainder
   rw [ax106_surface_value _ _ hN' ax106_cone_smooth, ax111_sigmaFactor F hF]
-  all_goals rfl
 
 end
 end A26Transfer113_6
@@ -38372,7 +38378,7 @@ noncomputable def ax114ScaleInverse (a : ℝ → ℝ) (x : avSpaceTime) : ℂ :=
 theorem ax114_scale_inverse_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
     (ha : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) a) (hp : Function.Periodic a L) :
     Function.HasTemperateGrowth (ax114ScaleInverse a) :=
-  Function.Complex.hasTemperateGrowth_ofReal.comp
+  Complex.hasTemperateGrowth_ofReal.comp
     ((ax114_periodic_temperate a L hL ha hp).comp timeProjection.hasTemperateGrowth)
 
 theorem ax114_scale_weight_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
@@ -38380,7 +38386,7 @@ theorem ax114_scale_weight_growth (a : ℝ → ℝ) (L : ℝ) (hL : 0<L)
     Function.HasTemperateGrowth (ax114ScaleWeight a) := by
   have hs : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) (fun t => (a t)⁻¹) := ha.inv (fun t => (hpos t).ne')
   have hper : Function.Periodic (fun t => (a t)⁻¹) L := fun t => by simp only [hp t]
-  exact Function.Complex.hasTemperateGrowth_ofReal.comp
+  exact Complex.hasTemperateGrowth_ofReal.comp
     ((ax114_periodic_temperate _ L hL hs hper).comp timeProjection.hasTemperateGrowth)
 
 theorem ax114_scale_weight_inverse (a : ℝ → ℝ) (hpos : ∀ t, 0<a t) (x : avSpaceTime) :
@@ -38466,7 +38472,6 @@ theorem ax114_zero_log_hierarchy (V : ℕ → ℝ → E) (P : (ℝ → E) → (�
     apply ax114_zero_transport (n+1) _ (hd (n+1))
     intro r
     rw [hs,ih,hP]
-    all_goals rfl
 end ZeroTransport
 
 /-- Periodicity supplies the global multiplier hypotheses in the actual
@@ -39270,7 +39275,6 @@ theorem ax119_axis_det_deriv (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrde
   have h4 := ax119_world_axis_sy F hF x 0
   simp [axis] at h0 h1 h2 h3 h4
   simp [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply, h0,h1,h2,h3,h4]
-  all_goals ring
 
 -- Coincidence of the actual smooth pole remainder. No independent assumed
 -- Taylor coefficient enters except the already proved transverse/mixed jets.
@@ -39328,7 +39332,6 @@ theorem ax119_remainder_axis_value (a : ℝ → ℝ) (F : RadialChart → ℝ) (
   rw [hf]
   simp [axis]
   field_simp [hx]
-  all_goals ring
 
 theorem ax119_actual_wick_value (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t)
     (hv : ContDiff ℝ smOrder v) (hF : ContDiff ℝ smOrder F) (hA : ∀ t, HasDerivAt a (v t) t)
