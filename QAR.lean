@@ -31019,8 +31019,7 @@ theorem qar_a22_phase_D (p : avSpatial) (w x : avPairSpace) :
     ring
   have h := qar_a19_phase_fderiv_aux D x
   rw [show (fun y=>Complex.exp (-Complex.I*(D y:ℂ)))=(fun y=>qarA18Phase y p) from funext hphase] at h
-  unfold qarA16IBP_D
-  have hd : fderiv ℝ (fun y=>qarA18Phase y p) x=qarA19Lift D (-Complex.I*Complex.exp (-Complex.I*(D x:ℂ))) := h.fderiv
+  have hd := qar_a18_fderiv_apply_aux h w
   rw [hd,qar_a19_lift_apply,hphase]
   change (D w:ℂ)*(-Complex.I*qarA18Phase x p)=_
   change (inner ℝ p (qarA18SpaceDiff w):ℂ)*(-Complex.I*qarA18Phase x p)=_
@@ -31117,7 +31116,7 @@ theorem qar_a22_actual_left_time_second (M : QARModelA18) (p : avSpatial) :
     change qarA20ReferenceMode M x p=qarA22Mode p (qarA18U M ‖p‖) (qarA18U M ‖p‖) x at hx
     rw [hx]
     unfold qarA22Mode
-    simp <;> ring
+    simp; ring
 
 theorem qar_a22_actual_left_space_second (M : QARModelA18) (p : avSpatial) (r : Fin 3) :
     qarA16IBP_D (qarA22SL r) (qarA16IBP_D (qarA22SL r) (fun x=>qarA20ReferenceMode M x p))=fun x=>
@@ -31139,7 +31138,6 @@ theorem qar_a22_actual_left_space_second (M : QARModelA18) (p : avSpatial) (r : 
     change qarA16IBP_D (qarA22SL r) (qarA16IBP_D (qarA22SL r) A)=_
     rw [show qarA16IBP_D (qarA22SL r) A=fun x=>(-Complex.I*(p r:ℂ))*A x from hD,
       qar_a20_D_const_mul _ _ A hA]
-    change (fun x=>(-Complex.I*(p r:ℂ))*qarA16IBP_D (qarA22SL r) A x)=_
     rw [show qarA16IBP_D (qarA22SL r) A=fun x=>(-Complex.I*(p r:ℂ))*A x from hD]
     funext x
     have hx := congrFun (qar_a22_actual_mode_eq M p hp) x
@@ -31169,7 +31167,7 @@ theorem qar_a22_actual_right_time_second (M : QARModelA18) (p : avSpatial) :
     change qarA20ReferenceMode M x p=qarA22Mode p (qarA18U M ‖p‖) (qarA18U M ‖p‖) x at hx
     rw [hx]
     unfold qarA22Mode
-    simp <;> ring
+    simp; ring
 
 theorem qar_a22_actual_right_space_second (M : QARModelA18) (p : avSpatial) (r : Fin 3) :
     qarA16IBP_D (qarA22SR r) (qarA16IBP_D (qarA22SR r) (fun x=>qarA20ReferenceMode M x p))=fun x=>
@@ -31191,7 +31189,6 @@ theorem qar_a22_actual_right_space_second (M : QARModelA18) (p : avSpatial) (r :
     change qarA16IBP_D (qarA22SR r) (qarA16IBP_D (qarA22SR r) A)=_
     rw [show qarA16IBP_D (qarA22SR r) A=fun x=>(Complex.I*(p r:ℂ))*A x from hD,
       qar_a20_D_const_mul _ _ A hA]
-    change (fun x=>(Complex.I*(p r:ℂ))*qarA16IBP_D (qarA22SR r) A x)=_
     rw [show qarA16IBP_D (qarA22SR r) A=fun x=>(Complex.I*(p r:ℂ))*A x from hD]
     funext x
     have hx := congrFun (qar_a22_actual_mode_eq M p hp) x
@@ -31273,13 +31270,15 @@ theorem qar_a22_KG_adjoint (q : ℝ→ℝ) (hq : SmoothR q) (L : avPairSpace→L
     ring
   rw [h1,h2]
   change (∫ x,F T x-F (S 0) x-F (S 1) x-F (S 2) x+V x)=∫ x,G T x-G (S 0) x-G (S 1) x-G (S 2) x+V x
-  rw [MeasureTheory.integral_add ((((hF T).sub (hF (S 0))).sub (hF (S 1))).sub (hF (S 2))) hV,
-      MeasureTheory.integral_add ((((hG T).sub (hG (S 0))).sub (hG (S 1))).sub (hG (S 2))) hV]
-  rw [MeasureTheory.integral_sub (((hF T).sub (hF (S 0))).sub (hF (S 1))) (hF (S 2)),
-      MeasureTheory.integral_sub (((hG T).sub (hG (S 0))).sub (hG (S 1))) (hG (S 2)),
-      MeasureTheory.integral_sub ((hF T).sub (hF (S 0))) (hF (S 1)),
-      MeasureTheory.integral_sub ((hG T).sub (hG (S 0))) (hG (S 1)),
-      MeasureTheory.integral_sub (hF T) (hF (S 0)),MeasureTheory.integral_sub (hG T) (hG (S 0))]
+  have hsplit (J : avPairSpace → avPairSpace → ℂ) (hJ : ∀ v, Integrable (J v) volume) :
+      (∫ x, J T x - J (S 0) x - J (S 1) x - J (S 2) x + V x) =
+        (∫ x, J T x) - (∫ x, J (S 0) x) - (∫ x, J (S 1) x) - (∫ x, J (S 2) x) + ∫ x, V x := by
+    have h01 : Integrable (fun x => J T x - J (S 0) x) volume := (hJ T).sub (hJ (S 0))
+    have h012 : Integrable (fun x => J T x - J (S 0) x - J (S 1) x) volume := h01.sub (hJ (S 1))
+    have h0123 : Integrable (fun x => J T x - J (S 0) x - J (S 1) x - J (S 2) x) volume := h012.sub (hJ (S 2))
+    rw [MeasureTheory.integral_add h0123 hV, MeasureTheory.integral_sub h012 (hJ (S 2)),
+      MeasureTheory.integral_sub h01 (hJ (S 1)), MeasureTheory.integral_sub (hJ T) (hJ (S 0))]
+  rw [hsplit F hF, hsplit G hG]
   have he (v : avPairSpace) : (∫ x,F v x)=∫ x,G v x := qar_a22_ibp_twice v f g hf hg hc
   rw [he T,he (S 0),he (S 1),he (S 2)]
 
@@ -31638,8 +31637,7 @@ theorem qar_a22_commutator_right_second (M : QARModelA18) (k s t : ℝ) :
   change deriv (fun y=>star (qarA18U M k s)*qarA18V M k y-star (qarA18V M k y)*qarA18U M k s) t=_ at hd
   rw [hd]
   unfold qarA22TimeCommutator
-  simp [Complex.star_def, mul_assoc, mul_left_comm, mul_comm]
-  <;> ring
+  simp [mul_assoc, mul_comm]; ring
 
 end
 end A22CauchySymbol
