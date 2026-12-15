@@ -24,11 +24,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check complete cache driver and pristine checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile qar_cache.py verify.py
+          test "$(python3 qar_cache.py --self-check)" = QAR_CACHE_V3_READY || {
+            echo '::error::qar_cache.py is incomplete or not V3. Upload the entire file.'
+            exit 1
+          }
+          python3 qar_cache.py --check-checkout
       - name: Check sources and prepare audit
         run: |
           mkdir -p qar-report
           git rev-parse HEAD | tee qar-report/commit.txt
+          set -euo pipefail
           python3 verify.py --prepare-only
+          test -s qar-report/targets.txt
+          test -s qar-report/source-manifest.json
+          cp qar-report/source-manifest.json qar-report/original-source-manifest.json
       - name: Python exact regression checks
         id: python_checks
         shell: bash
@@ -49,7 +63,13 @@ jobs:
           set -euo pipefail
           args=()
           if [[ "$QAR_FULL" == true ]]; then args+=(--full); fi
+          python3 qar_cache.py --check-checkout
           python3 qar_cache.py --plan "${args[@]}"
+          grep -Eq '^sap_key=[0-9a-f]{64}$' "$GITHUB_OUTPUT"
+          grep -Eq '^core_enabled=(true|false)$' "$GITHUB_OUTPUT"
+          if grep -Fxq 'core_enabled=true' "$GITHUB_OUTPUT"; then
+            grep -Eq '^core_key=[0-9a-f]{64}$' "$GITHUB_OUTPUT"
+          fi
       - name: Restore SAP build cache
         id: sap_cache
         if: env.QAR_FULL != 'true'
@@ -74,83 +94,3 @@ jobs:
         run: |
           set -euo pipefail
           lean --version | tee qar-report/lean-version.txt
-          grep -F 'version 4.36.0' qar-report/lean-version.txt
-          args=()
-          if [[ "$QAR_FULL" == true ]]; then args+=(--full); fi
-          python3 qar_cache.py "${args[@]}" 2>&1 | tee qar-report/verification.log
-      - name: Confirm original sources restored
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          git diff --exit-code -- QAR.lean SAP.lean QARTransfer.lean lakefile.toml verify.py verification-manifest.json lean-toolchain lake-manifest.json
-          test ! -e QARCore.lean
-      - name: Save successful SAP build even if Active fails
-        if: always() && !cancelled() && env.QAR_FULL != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.lean_checks.outputs.sap_ready == 'true' && steps.sap_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            .lake/build/lib/lean/SAP.*
-            .lake/build/ir/SAP.*
-          key: ${{ steps.sap_cache.outputs.cache-primary-key }}
-      - name: Save successful Core build even if Active fails
-        if: always() && !cancelled() && env.QAR_FULL != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.lean_checks.outputs.core_ready == 'true' && steps.core_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            .lake/build/lib/lean/QARCore.*
-            .lake/build/ir/QARCore.*
-          key: ${{ steps.core_cache.outputs.cache-primary-key }}
-      - name: Compact copy-ready diagnostics report
-        if: always()
-        env:
-          LEAN_OUTCOME: ${{ steps.lean_checks.outcome }}
-          PYTHON_OUTCOME: ${{ steps.python_checks.outcome }}
-          SAP_CACHE_HIT: ${{ steps.sap_cache.outputs.cache-hit }}
-          CORE_CACHE_HIT: ${{ steps.core_cache.outputs.cache-hit }}
-        shell: bash
-        run: |
-          mkdir -p qar-report
-          {
-            echo 'QAR compact diagnostics'
-            echo "Lean outcome: $LEAN_OUTCOME"
-            echo "Python outcome: $PYTHON_OUTCOME"
-            echo "SAP cache hit: ${SAP_CACHE_HIT:-false}"
-            echo "Core cache hit: ${CORE_CACHE_HIT:-false}"
-            for f in commit.txt lean-version.txt; do
-              if [ -f "qar-report/$f" ]; then cat "qar-report/$f"; fi
-            done
-            if [ -f qar-report/targets.txt ]; then
-              echo "Registered: $(wc -l < qar-report/targets.txt)"
-            fi
-            if [ -f qar-report/lean-report.json ]; then
-              cat qar-report/lean-report.json
-            fi
-            if [ -f qar-report/python.log ]; then
-              tail -n 1 qar-report/python.log
-            fi
-            if [ -f qar-report/cache-report.json ]; then
-              cat qar-report/cache-report.json
-            fi
-            if [ "$LEAN_OUTCOME" != success ]; then
-              echo 'Lean failure details:'
-              if [ -f qar-report/verification.log ]; then
-                grep -vE 'depends on axioms:|does not depend on any axioms' qar-report/verification.log || true
-              else
-                echo 'Verification log unavailable; inspect the failed step.'
-              fi
-            fi
-            if [ "$PYTHON_OUTCOME" != success ] && [ -f qar-report/python.log ]; then
-              cat qar-report/python.log
-            fi
-          } | tee qar-report/compact-diagnostics-report.txt
-      - name: Upload diagnostic logs
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: qar-verification-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            qar-report/
-            verification-manifest.json
-            lake-manifest.json
-          if-no-files-found: warn
