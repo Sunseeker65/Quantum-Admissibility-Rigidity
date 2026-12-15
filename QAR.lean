@@ -39622,8 +39622,11 @@ theorem qar_a27_cvalue_analytic (V : ℂ → ℂ) (p : ℂ) (h : AnalyticAt ℂ 
 theorem qar_a27_slice_derivative (V : ℂ → ℂ) (p : ℂ) (t : ℝ)
     (h : AnalyticAt ℂ V ((t:ℂ)+p)) :
     HasDerivAt (qarA27Slice V p) (deriv V ((t:ℂ)+p)) t := by
-  have hd := (h.differentiableAt.hasDerivAt.comp (t:ℂ) ((hasDerivAt_id (t:ℂ)).add_const p)).comp_ofReal
-  simpa [qarA27Slice,Function.comp_def] using hd
+  have hline := (qar_a7_realcast_derivative t).add_const p
+  have hd := (h.differentiableAt.hasDerivAt.hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t hline
+  apply hd.congr_deriv
+  change (1:ℂ) * deriv V ((t:ℂ)+p) = deriv V ((t:ℂ)+p)
+  exact one_mul _
 
 theorem qar_a27_slice_smoothAt (V : ℂ → ℂ) (p : ℂ) (t : ℝ)
     (h : AnalyticAt ℂ V ((t:ℂ)+p)) : ContDiffAt ℝ smOrder (qarA27Slice V p) t := by
@@ -39652,7 +39655,7 @@ theorem qar_a27_slice_monomial (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : I
   | nil => rfl
   | cons j js ih =>
     change agActual (qarA27Slice V p) j t*agActualMon (qarA27Slice V p) js t=_
-    rw [qar_a27_slice_jets V p U hU h j t ht,ih] <;> rfl
+    rw [qar_a27_slice_jets V p U hU h j t ht,ih]; rfl
 
 theorem qar_a27_slice_value (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : IsOpen U)
     (h : ∀ t∈U, AnalyticAt ℂ V ((t:ℂ)+p)) (P : ajPoly) (t : ℝ) (ht : t∈U) :
@@ -39660,7 +39663,7 @@ theorem qar_a27_slice_value (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : IsOp
   induction P with
   | nil => rfl
   | cons a as ih =>
-    rw [aj_value_cons,qar_a27_slice_monomial V p U hU h a.2 t ht,ih] <;> rfl
+    rw [aj_value_cons,qar_a27_slice_monomial V p U hU h a.2 t ht,ih]; rfl
 
 theorem qar_a27_real_axis_value (V : ℂ → ℂ) (h : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
     (P : ajPoly) (t : ℝ) : ajValue (fun u : ℝ => V (u:ℂ)) P t=qarA27CValue V P (t:ℂ) := by
@@ -39698,7 +39701,8 @@ theorem qar_a27_punctured_open (P : ℝ → Prop) (h : ∀ᶠ t in 𝓝[≠] (0:
   obtain ⟨O,hsub,hO,h0⟩ := mem_nhds_iff.mp h
   refine ⟨O ∩ ({0}:Set ℝ)ᶜ,hO.inter isClosed_singleton.isOpen_compl,?_,?_,?_⟩
   · intro t ht; exact ht.2
-  · filter_upwards [(hO.mem_nhds h0).filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t ht hn
+  · have hOn : ∀ᶠ t in 𝓝 (0:ℝ), t ∈ O := hO.mem_nhds h0
+    filter_upwards [hOn.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t ht hn
     exact ⟨ht,hn⟩
   · intro t ht; exact hsub ht.1 ht.2
 
@@ -39776,7 +39780,7 @@ theorem qar_a27_continued_double_quantization (V R : ℂ → ℂ) (p A : ℂ)
     change A/(t:ℂ)^2+R ((t:ℂ)+p)=(A+(t:ℂ)^2*G t)/(t:ℂ)^2
     change G t=R ((t:ℂ)+p) at h4
     rw [h4]
-    field_simp [htn] <;> ring
+    field_simp [htn]
   obtain ⟨U,hU,hU0,hnear,hall⟩ := qar_a27_punctured_open _ hCombined
   have hstation : ∀ t∈U, ajValue (qarA27Slice V p) (ajStationary n c) t=0 := by
     intro t ht
@@ -40139,7 +40143,7 @@ theorem qar_a27_line_bounded_interval_cover (T0 T1 : qarA27Tau) (q0 q1 : ℝ →
   have hm : r*qarA27Slope T0 T1 p≤B*|qarA27Slope T0 T1 p| := by
     calc
       _ ≤ |r*qarA27Slope T0 T1 p| := le_abs_self _
-      _ = |r|*|qarA27Slope T0 T1 p| := abs_mul _ _
+      _ = |r| * |qarA27Slope T0 T1 p| := abs_mul _ _
       _ ≤ _ := mul_le_mul_of_nonneg_right hr (abs_nonneg _)
   have hlt : (k:ℝ)<(N:ℝ) := by linarith [qar_a27_tri_ge_nat k]
   have hkn : k<N := by exact_mod_cast hlt
@@ -40399,12 +40403,13 @@ theorem qar_a27_tri_le_iff (k l : ℕ) : qarA27Tri k≤qarA27Tri l ↔ k≤l := 
   · intro h
     by_contra! h'
     exact (not_lt_of_ge h) (qar_a27_tri_strictMono h')
-  · exact qar_a27_tri_strictMono.monotone
+  · intro h
+    exact qar_a27_tri_strictMono.monotone h
 
 theorem qar_a27_multiplicity_between (T0 T1 : qarA27Tau) (p : ℂ) (r : ℝ)
     (h0 : 0≤r) (h1 : r≤1) :
     min (T0.order p:ℝ) (T1.order p:ℝ)≤qarA27Multiplicity T0 T1 p r ∧
-    qarA27Multiplicity T0 T1 p r≤max (T0.order p:ℝ) (T1.order p:ℝ) := by
+    qarA27Multiplicity T0 T1 p r ≤ max (T0.order p:ℝ) (T1.order p:ℝ) := by
   unfold qarA27Multiplicity
   constructor
   · have hl := mul_le_mul_of_nonneg_left (min_le_left (T0.order p:ℝ) (T1.order p:ℝ)) (sub_nonneg.mpr h1)
@@ -40418,7 +40423,7 @@ theorem qar_a27_interval_pole_index (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
     (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (k0 k1 : ℕ)
     (hm0 : (T0.order p:ℝ)=qarA27Tri k0) (hm1 : (T1.order p:ℝ)=qarA27Tri k1)
     (r : ℝ) (hr0 : 0≤r) (hr1 : r≤1) (hr : qarA6Tail (qarA27Line q0 q1 r)) :
-    ∃ k : ℕ, min k0 k1≤k ∧ k≤max k0 k1 ∧ qarA27Multiplicity T0 T1 p r=qarA27Tri k := by
+    ∃ k : ℕ, min k0 k1≤k ∧ k ≤ max k0 k1 ∧ qarA27Multiplicity T0 T1 p r=qarA27Tri k := by
   obtain ⟨k,hk⟩ := qar_a27_line_tail_quantized T0 T1 q0 q1 h0 h1 r hr p
   have hb := qar_a27_multiplicity_between T0 T1 p r hr0 hr1
   rw [hm0,hm1,hk] at hb
@@ -40437,7 +40442,7 @@ theorem qar_a27_interval_pole_index (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
 theorem qar_a27_interval_index_cover (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
     (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0)
     (k0 k1 : ℕ) (hm0 : (T0.order p:ℝ)=qarA27Tri k0) (hm1 : (T1.order p:ℝ)=qarA27Tri k1) :
-    ∃ F : Finset ℝ, F.card≤max k0 k1-min k0 k1+1 ∧
+    ∃ F : Finset ℝ, F.card ≤ max k0 k1-min k0 k1+1 ∧
       ∀ r, 0≤r → r≤1 → qarA6Tail (qarA27Line q0 q1 r) → r∈F := by
   classical
   let e : ℕ → ℝ := fun k => (qarA27Tri k-(T0.order p:ℝ))/qarA27Slope T0 T1 p
