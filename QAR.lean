@@ -45949,13 +45949,16 @@ theorem qar_a30_gaussian_entire {I : Type*} (c u : I → ℂ) (A : I → ℝ)
   have hz : z ∈ U := by simp [U,R,Metric.mem_ball,dist_zero_right]
   have hU : IsOpen U := Metric.isOpen_ball
   have hD : DifferentiableOn ℂ (fun w => ∑' i, c i*Complex.exp (u i*w)) U := by
-    apply Complex.differentiableOn_tsum_of_summable_norm (u:=fun i => A i*Real.exp (R^2/(4*a)))
-      (hs.mul_right _) _ hU
-    · intro i
-      exact (differentiable_const.mul (Complex.differentiable_exp.comp (differentiable_const.mul differentiable_id))).differentiableOn
+    refine Complex.differentiableOn_tsum_of_summable_norm
+      (F := fun i w => c i*Complex.exp (u i*w)) (U := U)
+      (u := fun i => A i*Real.exp (R^2/(4*a))) (hs.mul_right _) ?_ hU ?_
     · intro i w hw
+      exact (((Complex.hasDerivAt_exp (u i*w)).comp w
+        ((hasDerivAt_id w).const_mul (u i))).const_mul (c i)).differentiableAt.differentiableWithinAt
+    · intro i w hw
+      have hh : dist w (0:ℂ) < R := hw
       exact qar_a30_gaussian_disk_bound c u A a ha hA R i w
-        (by simpa [U,Metric.mem_ball,dist_zero_right] using (show dist w (0:ℂ) < R from hw).le)
+        (by simpa only [dist_zero_right] using hh.le)
   exact (hD z hz).differentiableAt (hU.mem_nhds hz)
 
 /-- Exact termwise first derivative; no assumed derivative convergence. -/
@@ -45967,8 +45970,10 @@ theorem qar_a30_gaussian_derivative {I : Type*} (c u : I → ℂ) (A : I → ℝ
   let R := ‖z‖+1
   let U := Metric.ball (0:ℂ) R
   have hz : z ∈ U := by simp [U,R,Metric.mem_ball,dist_zero_right]
-  have hD (i : I) : DifferentiableOn ℂ (fun w => c i*Complex.exp (u i*w)) U :=
-    (differentiable_const.mul (Complex.differentiable_exp.comp (differentiable_const.mul differentiable_id))).differentiableOn
+  have hD (i : I) : DifferentiableOn ℂ (fun w => c i*Complex.exp (u i*w)) U := by
+    intro w hw
+    exact (((Complex.hasDerivAt_exp (u i*w)).comp w
+      ((hasDerivAt_id w).const_mul (u i))).const_mul (c i)).differentiableAt.differentiableWithinAt
   have hb (i : I) (w : ℂ) (hw : w ∈ U) : ‖c i*Complex.exp (u i*w)‖ ≤ A i*Real.exp (R^2/(4*a)) := by
     apply qar_a30_gaussian_disk_bound c u A a ha hA R i w
     have hh : dist w (0:ℂ) < R := hw
@@ -46061,7 +46066,7 @@ theorem qar_a30_gaussian_lattice_summable (n : ℕ) (a : ℝ) (ha : 0 < a) :
   induction n with
   | zero =>
     change Summable (fun _ : Unit => Real.exp (-a*0))
-    exact summable_of_finite _
+    exact Summable.of_finite
   | succ n ih =>
     change Summable (fun m : ℤ × qarA30Lattice n => Real.exp (-a*((m.1:ℝ)^2+qarA30RadiusSq n m.2)))
     have he : (fun m : ℤ × qarA30Lattice n => Real.exp (-a*((m.1:ℝ)^2+qarA30RadiusSq n m.2))) =
@@ -46197,7 +46202,7 @@ def qarA30ClearedReconstruction (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ) : 
 theorem qar_a30_logjet_cleared (F : ℂ → ℂ) (p : ℂ) (hn : F p ≠ 0) :
     actualLogJet F p * F p^2 = F p * deriv (deriv F) p - (deriv F p)^2 := by
   unfold actualLogJet logJet
-  field_simp [hn] <;> ring
+  field_simp [hn]
 
 theorem qar_a30_cleared_real_eq (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
     (h : qarA30ClearedReconstruction F C q) (t : ℝ) (hn : F (t:ℂ) ≠ 0) :
@@ -46225,7 +46230,7 @@ theorem qar_a30_theta_real_zero_exclusion (F : ℂ → ℂ) (C : ℂ) (q : ℝ �
     (Complex.ofRealCLM.continuous.add continuous_const).continuousAt
   have hR0 : ContinuousAt R ((fun t : ℝ => (t:ℂ)+(x:ℂ)) 0) := by
     simpa using hR.continuousAt
-  have hRc : ContinuousAt (fun t : ℝ => R ((t:ℂ)+(x:ℂ))) 0 := hR0.comp 0 hc
+  have hRc : ContinuousAt (fun t : ℝ => R ((t:ℂ)+(x:ℂ))) 0 := hR0.comp hc
   have hqc : Continuous (fun t : ℝ => -(q (t+x):ℂ)) :=
     (Complex.ofRealCLM.continuous.comp (hq.comp (continuous_id.add continuous_const))).neg
   have hH : ContinuousAt H 0 :=
@@ -46325,7 +46330,7 @@ theorem qar_a30_tau_cancel_growth (q0 q1 : ℝ → ℝ) (T0 T1 : qarA27Tau) (h0 
     qarA30CancelGrowth q0 q1 (qarA30TauRef q0 T0 h0) (qarA30TauRef q1 T1 h1) := by
   intro he
   obtain ⟨C,hC⟩ := qar_a30_tau_equal_obs_cofinal T0 T1 he
-  exact ⟨0,C,by simpa only [pow_zero,mul_one] using hC⟩
+  exact ⟨0,C,by simpa only [qarA30TauRef,pow_zero,mul_one] using hC⟩
 
 theorem qar_a30_meromorphic_bridge (bridge : qarA30ItsMatveevBridge) (q0 q1 : ℝ → ℝ)
     (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) :
