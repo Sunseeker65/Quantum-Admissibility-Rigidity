@@ -40491,30 +40491,13 @@ end
 end A27Interval
 
 
-/-! A28 FHT transfer staging (2026-12-15).
-Source: FHT supplied 2026-12-15 00:24:37, N22A/B/D/E, N23A-H, N24, N25G-J.
-A27 is still awaiting CI; do not treat this draft as a certified baseline.
-
-Transfer obligations retained for next integrated revision:
-* N22A/B/D/E: compact uniform free limit, shifted momentum variable,
-  dominated convergence and nonzero localized free slice. Scalar leading
-  factor is of order |p|^-1 rather than the Dirac projector's order zero.
-  Prove the scalar normalized difference limit and free nonzero slice.
-* N23A-H: projected separation, near/far split, rescaled nonstationary
-  phase on a compact momentum patch, order-dependent remainder and
-  geometric alignment. QAR A25 already proves the integrated UV remainder;
-  actual scalar near-ray rapid decay off the geometric relation is open.
-* N24: relative smooth subtraction and point splitting. Compare QAR A20
-  and A26, do not reimport duplicate Dirac-specific constructions.
-* N25G/H: general Banach-valued regular radial inverse, apply to actual
-  scalar/curved logarithmic recursion, not a fermionic mass matrix.
-* N25I/J: relative Ward identity and reference calibration. Derive the
-  scalar balance law for QAR's actual moments before making a physical
-  stress-tensor claim. Absolute local covariant calibration remains open.
-* The FHT torus spin structures are not scalar boundary conditions. G06
-  needs a separately checked field-specific transfer. G02/G03 remain
-  independent; no inverse finite-gap theorem is supplied by this block.
--/
+/-! FHT transfer boundary. The regular radial inverse and canonical local
+logarithmic transport recursion in the elliptic scalar model are implemented.
+The scalar moving-momentum asymptotic limit and its nonzero localized free
+slice, actual off-relation conical decay, distributional identification of the
+logarithmic parametrix, and absolute locally covariant stress-tensor calibration
+remain separate analytic obligations. Scalar and spinorial boundary conditions
+are not interchangeable. -/
 section A28FHTTransfer
 open MeasureTheory Filter Set Topology
 open scoped Topology BigOperators
@@ -44561,5 +44544,1174 @@ theorem qar_a28_geometry_from_finite_rays (M : QARModelA18)
 
 end
 end A28ActualRay
+
+
+
+/-! A29. Direct meromorphic spectral rigidity. No theta representation is
+required for the local Laurent classification. Global meromorphic continuation
+is a separate input, as is detection of nonconstant entire differences. -/
+section A29Meromorphic
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 16000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- The actual meromorphic extension, with the normalization V=-q. -/
+structure qarA29MeromorphicRef (q : ℝ → ℝ) where
+  V : ℂ → ℂ
+  meromorphic : ∀ p, MeromorphicAt V p
+  realAnalytic : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)
+  realValue : ∀ t : ℝ, V (t:ℂ)=-(q t:ℂ)
+
+/-- The cleared numerator, rather than a global entire tau function. -/
+def qarA29Cleared (V : ℂ → ℂ) (p : ℂ) (m : ℕ) (F : ℂ → ℂ) : Prop :=
+  AnalyticAt ℂ F p ∧ V =ᶠ[𝓝[≠] p] (fun z => F z/(z-p)^m)
+
+theorem qar_a29_theta_meromorphic_ref (q : ℝ → ℝ) (h : ThetaRealizable q) :
+    Nonempty (qarA29MeromorphicRef q) := by
+  obtain ⟨T,hT⟩ := qar_a27_tau_exists q h
+  exact ⟨⟨T.potential,qar_a27_tau_meromorphic T,qar_a27_tau_real_analytic T,hT⟩⟩
+
+theorem qar_a29_ref_shift (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) (b : ℝ) :
+    Nonempty (qarA29MeromorphicRef (fun t => q t+b)) := by
+  refine ⟨⟨fun z => T.V z-(b:ℂ),fun p => (T.meromorphic p).sub analyticAt_const.meromorphicAt,
+    fun t => (T.realAnalytic t).sub analyticAt_const,?_⟩⟩
+  intro t
+  rw [T.realValue]
+  push_cast
+  ring
+
+noncomputable def qarA29LineRef (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (r : ℝ) : qarA29MeromorphicRef (qarA27Line q0 q1 r) := by
+  refine ⟨fun z => (1-(r:ℂ))*T0.V z+(r:ℂ)*T1.V z,?_,?_,?_⟩
+  · intro p
+    exact (analyticAt_const.meromorphicAt.mul (T0.meromorphic p)).add
+      (analyticAt_const.meromorphicAt.mul (T1.meromorphic p))
+  · intro t
+    exact (analyticAt_const.mul (T0.realAnalytic t)).add (analyticAt_const.mul (T1.realAnalytic t))
+  · intro t
+    rw [T0.realValue,T1.realValue]
+    unfold qarA27Line
+    push_cast
+    ring
+
+theorem qar_a29_ref_line (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (r : ℝ) : Nonempty (qarA29MeromorphicRef (qarA27Line q0 q1 r)) :=
+  ⟨qarA29LineRef q0 q1 T0 T1 r⟩
+
+/-- A stationary equation on the real axis controls every meromorphic pole,
+including poles whose order was not prescribed in advance. -/
+theorem qar_a29_finite_pole (V F : ℂ → ℂ) (p : ℂ) (m : ℕ) (hm : 0<m)
+    (hV : ∀ z, MeromorphicAt V z) (hreal : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
+    (hF : qarA29Cleared V p m F) (hF0 : F p≠0)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    m=2 ∧ ∃ k, 0<k ∧ k<n ∧ F p=(k:ℂ)*((k:ℂ)+1) := by
+  obtain ⟨H,hH,hGerm⟩ := qar_a27_analytic_slice_cutoff F p hF.1
+  have hH0 : H 0=F p := by
+    have hh := hGerm.eq_of_nhds
+    simpa [qarA27Slice] using hh
+  have hE := qar_a27_slice_punctured p _ hF.2
+  have hA := qar_a27_slice_punctured p _ (hV p).eventually_analyticAt
+  have hZ := qar_a27_slice_punctured p _ (qar_a27_stationary_continue V hV hreal n c hs p)
+  have hCombined : ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ),
+      AnalyticAt ℂ V ((t:ℂ)+p) ∧ qarA27CValue V (ajStationary n c) ((t:ℂ)+p)=0 ∧
+      qarA27Slice V p t=H t/(t:ℂ)^m := by
+    filter_upwards [hA,hZ,hE,hGerm.filter_mono nhdsWithin_le_nhds] with t h1 h2 h3 h4
+    refine ⟨h1,h2,?_⟩
+    change V ((t:ℂ)+p)=_
+    rw [h3]
+    change H t=F ((t:ℂ)+p) at h4
+    rw [h4,add_sub_cancel_right]
+  obtain ⟨U,hU,hU0,hnear,hall⟩ := qar_a27_punctured_open _ hCombined
+  have hstation : ∀ t∈U, ajValue (qarA27Slice V p) (ajStationary n c) t=0 := by
+    intro t ht
+    rw [qar_a27_slice_value V p U hU (fun u hu => (hall u hu).1) _ t ht]
+    exact (hall t ht).2.1
+  obtain ⟨he,k,hk,hkn,hval⟩ := qar_a7_finite_pole_quantization (qarA27Slice V p) H m hm hH
+    (by rwa [hH0]) U hU hU0 hnear (fun t ht => (hall t ht).2.2) n hn c hstation
+  rw [hH0] at hval
+  exact ⟨he,k,hk,hkn,hval⟩
+
+/-- Negative meromorphic order supplies an analytic nonvanishing numerator.
+This is an actual use of Mathlib's meromorphic order, not a pole assumption. -/
+theorem qar_a29_negative_order_factor (V : ℂ → ℂ) (p : ℂ) (hm : MeromorphicAt V p)
+    (ho : meromorphicOrderAt V p < 0) :
+    ∃ (m : ℕ) (F : ℂ → ℂ), 0<m ∧ F p≠0 ∧ qarA29Cleared V p m F := by
+  have hfinite : meromorphicOrderAt V p≠⊤ := by
+    intro he
+    rw [he] at ho
+    exact (not_lt_of_ge le_top) ho
+  obtain ⟨i,hi⟩ := WithTop.ne_top_iff_exists.mp hfinite
+  have hi0 : i<0 := by
+    rw [← hi] at ho
+    exact_mod_cast ho
+  let m := (-i).toNat
+  have hmi : (m:ℤ)=-i := Int.toNat_of_nonneg (by omega)
+  have hm0 : 0<m := by omega
+  obtain ⟨F,hF,hF0,hform⟩ := (meromorphicOrderAt_eq_int_iff (n := i) hm).mp hi.symm
+  refine ⟨m,F,hm0,hF0,hF,?_⟩
+  filter_upwards [hform] with z hz
+  rw [hz,show i=-(m:ℤ) by omega,zpow_neg,zpow_natCast,smul_eq_mul,div_eq_mul_inv] <;> ring
+
+/-- At every point the stationary meromorphic potential has an analytic
+cleared double-pole numerator, and its coefficient is quantized. -/
+theorem qar_a29_all_cleared (V : ℂ → ℂ) (hV : ∀ z, MeromorphicAt V z)
+    (hreal : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) (p : ℂ) :
+    ∃ (F : ℂ → ℂ) (k : ℕ), k<n ∧ qarA29Cleared V p 2 F ∧ F p=(k:ℂ)*((k:ℂ)+1) := by
+  by_cases ho : meromorphicOrderAt V p<0
+  · obtain ⟨m,F,hm,hF0,hF⟩ := qar_a29_negative_order_factor V p (hV p) ho
+    obtain ⟨he,k,_,hk,hval⟩ := qar_a29_finite_pole V F p m hm hV hreal hF hF0 n hn c hs
+    subst m
+    exact ⟨F,k,hk,hF,hval⟩
+  · obtain ⟨G,hG,he⟩ := ((hV p).meromorphicOrderAt_nonneg_iff).mp (le_of_not_gt ho)
+    let F := fun z : ℂ => (z-p)^2*G z
+    refine ⟨F,0,hn,⟨((analyticAt_id.sub analyticAt_const).pow 2).mul hG,?_⟩,by simp [F]⟩
+    filter_upwards [he,self_mem_nhdsWithin] with z hz hnz
+    have hne : z≠p := by simpa using hnz
+    rw [hz]
+    dsimp [F]
+    field_simp [sub_ne_zero.mpr hne]
+
+theorem qar_a29_cleared_principal (V F : ℂ → ℂ) (p : ℂ) (h : qarA29Cleared V p 2 F) :
+    PrincipalPart V p (F p) := by
+  unfold PrincipalPart
+  apply (h.1.continuousAt.mono_left nhdsWithin_le_nhds).congr'
+  filter_upwards [h.2,self_mem_nhdsWithin] with z hz hnz
+  have hne : z≠p := by simpa using hnz
+  rw [hz]
+  field_simp [sub_ne_zero.mpr hne]
+
+theorem qar_a29_ref_stationary (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) (h : qarA6AnyPeriod q) :
+    ∃ n : ℕ, 0<n ∧ ∃ c : ℕ → ℂ, ∀ t : ℝ, ajValue (fun u : ℝ => T.V (u:ℂ)) (ajStationary n c) t=0 := by
+  obtain ⟨n,hn,c,hs⟩ := qar_a6_any_stationary q h
+  refine ⟨n,hn,c,?_⟩
+  have he : (fun t : ℝ => T.V (t:ℂ))=(fun t => -(q t:ℂ)) := funext T.realValue
+  rw [he]
+  exact hs
+
+/-- Coefficient uniqueness allows a single observation to be attached to
+any meromorphic continuation of a tail-admissible real potential. -/
+noncomputable def qarA29Obs (V : ℂ → ℂ) (p : ℂ) : ℝ := by
+  classical
+  exact if h : ∃ a : ℂ, PrincipalPart V p a then (Classical.choose h).re/2 else 0
+
+theorem qar_a29_obs_of_principal (V : ℂ → ℂ) (p a : ℂ) (h : PrincipalPart V p a) :
+    qarA29Obs V p=a.re/2 := by
+  classical
+  unfold qarA29Obs
+  have he : ∃ b : ℂ, PrincipalPart V p b := ⟨a,h⟩
+  rw [dif_pos he,principalPart_unique (Classical.choose_spec he) h]
+
+theorem qar_a29_constant_principal (b p : ℂ) : PrincipalPart (fun _ => b) p 0 :=
+  principalPart_regular continuousAt_const
+
+theorem qar_a29_tail_principal_uniform (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) (h : qarA6Tail q) :
+    ∃ n : ℕ, 0<n ∧ ∀ p : ℂ, ∃ k<n, PrincipalPart T.V p ((k:ℂ)*((k:ℂ)+1)) := by
+  obtain ⟨b,hb⟩ := h
+  -- Use the explicit shifted representative, not a choice of continuation.
+  let W : ℂ → ℂ := fun z => T.V z-(b:ℂ)
+  have hm : ∀ p, MeromorphicAt W p := fun p => (T.meromorphic p).sub analyticAt_const.meromorphicAt
+  have ha : ∀ t : ℝ, AnalyticAt ℂ W (t:ℂ) := fun t => (T.realAnalytic t).sub analyticAt_const
+  obtain ⟨n,hn,c,hs⟩ := qar_a6_any_stationary _ hb
+  have he : (fun t : ℝ => W (t:ℂ))=(fun t => -((q t+b:ℝ):ℂ)) := by
+    funext t
+    dsimp [W]
+    rw [T.realValue]
+    push_cast
+    ring
+  refine ⟨n,hn,?_⟩
+  intro p
+  obtain ⟨F,k,hk,hF,hval⟩ := qar_a29_all_cleared W hm ha n hn c (by rw [he]; exact hs) p
+  have hp := qar_a29_cleared_principal W F p hF
+  rw [hval] at hp
+  have hh := principalPart_add hp (qar_a29_constant_principal (b:ℂ) p)
+  have hEq : (fun z => W z+(b:ℂ))=T.V := by funext z; simp [W]
+  refine ⟨k,hk,?_⟩
+  simpa only [hEq,add_zero] using hh
+
+theorem qar_a29_principal_tri (V : ℂ → ℂ) (p : ℂ) (k : ℕ)
+    (h : PrincipalPart V p ((k:ℂ)*((k:ℂ)+1))) : qarA29Obs V p=qarA27Tri k := by
+  rw [qar_a29_obs_of_principal V p _ h]
+  unfold qarA27Tri
+  simp [Complex.mul_re,Complex.add_re,Complex.add_im]
+
+theorem qar_a29_tail_obs_uniform (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) (h : qarA6Tail q) :
+    ∃ n : ℕ, 0<n ∧ ∀ p, ∃ k<n, qarA29Obs T.V p=qarA27Tri k := by
+  obtain ⟨n,hn,hh⟩ := qar_a29_tail_principal_uniform q T h
+  refine ⟨n,hn,?_⟩
+  intro p
+  obtain ⟨k,hk,hp⟩ := hh p
+  exact ⟨k,hk,qar_a29_principal_tri T.V p k hp⟩
+
+theorem qar_a29_tail_obs_integral (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) (h : qarA6Tail q) (p : ℂ) :
+    Integral (qarA29Obs T.V p) := by
+  obtain ⟨n,hn,hh⟩ := qar_a29_tail_obs_uniform q T h
+  obtain ⟨k,hk,he⟩ := hh p
+  rw [he]
+  exact qar_a27_tri_integral k
+
+end
+end A29Meromorphic
+
+/-! The first subleading Laurent coefficient of a stationary KdV potential.
+Differentiate the *actual regularized Lenard identity* at the pole.
+This closes the local residue obstruction without a tau function. -/
+section A29Residue
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+theorem qar_a29_punctured_eq_nhds (f g : ℝ → ℂ) (hf : ContinuousAt f 0)
+    (hg : ContinuousAt g 0) (he : f =ᶠ[𝓝[≠] (0:ℝ)] g) : f =ᶠ[𝓝 (0:ℝ)] g := by
+  have h0 := qar_a7_punctured_eq_zero f g hf hg he
+  rw [eventually_nhdsWithin_iff] at he
+  filter_upwards [he] with t ht
+  by_cases hz : t=0
+  · simpa [hz] using h0
+  · exact ht hz
+
+theorem qar_a29_punctured_deriv_eq (f g : ℝ → ℂ) (hf : ContinuousAt f 0)
+    (hg : ContinuousAt g 0) (he : f =ᶠ[𝓝[≠] (0:ℝ)] g) : deriv f 0=deriv g 0 :=
+  (qar_a29_punctured_eq_nhds f g hf hg he).deriv_eq
+
+theorem qar_a29_smooth_hasDeriv (F : ℝ → ℂ) (hF : atSmooth F) (t : ℝ) :
+    HasDerivAt F (deriv F t) t := (at_smooth_all_jets F hF 0 t).hasDerivAt
+
+theorem qar_a29_regjet_first_derivative (H : ℝ → ℂ) (hH : atSmooth H) :
+    deriv (qarA7RegJet 2 H 1) 0= -deriv H 0 := by
+  have hd := qar_a29_smooth_hasDeriv H hH 0
+  have he := qar_a29_smooth_hasDeriv (deriv H) (at_smooth_deriv H hH) 0
+  have h := ((qar_a7_realcast_derivative 0).mul he).sub (hd.const_mul (2:ℂ))
+  have h' : HasDerivAt (qarA7RegJet 2 H 1) (-deriv H 0) 0 := by
+    convert h using 1 <;> simp [qarA7RegJet] <;> ring
+  exact h'.deriv
+
+/-- The actual weighted derivative of the regularized homogeneous flow. -/
+theorem qar_a29_flow_euler (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hV : ∀ t∈U,V t=H t/(t:ℂ)^2) (j n : ℕ) (t : ℝ) (ht : t∈U) :
+    qarA7Flow H (j+1) n t=(t:ℂ)*deriv (qarA7Flow H j n) t-((2*n+j:ℕ):ℂ)*qarA7Flow H j n t := by
+  let N : ℕ := 2*n+j
+  let F := qarA7Flow H j n
+  have hF : atSmooth F := qar_a7_flow_smooth H hH j n
+  by_cases hN : N=0
+  · have hn : n=0 := by dsimp [N] at hN; omega
+    have hj : j=0 := by dsimp [N] at hN; omega
+    subst n; subst j
+    have h0 : qarA7Flow H 0 0=(fun _ => (1:ℂ)) := by funext x; simp [qarA7Flow,qarA7RegValue,aoIter,ajGD,qarA7RegMon]
+    have h1 : qarA7Flow H 1 0 t=0 := by simp [qarA7Flow,qarA7RegValue,aoIter,ajGD,ajDiff,ajDMon]
+    rw [h0,h1]
+    simp
+  · have hN' : N-1+1=N := by omega
+    have hN'' : N-1+2=N+1 := by omega
+    have hz : (t:ℂ)≠0 := by exact_mod_cast hU0 t ht
+    have hq := qar_a7_quotient_derivative F t (deriv F t) (N-1) (hU0 t ht) (qar_a29_smooth_hasDeriv F hF t)
+    rw [hN',hN''] at hq
+    have he : aoF V j n =ᶠ[𝓝 t] (fun s => F s/(s:ℂ)^N) := by
+      filter_upwards [hU.mem_nhds ht] with s hs
+      have hzs : (s:ℂ)≠0 := by exact_mod_cast hU0 s hs
+      have hh := qar_a7_flow_scaled V H s (fun i => qar_a7_regjet_scaled V H 2 (by omega) hH U hU hU0 hV i s hs) j n
+      apply (eq_div_iff (pow_ne_zero N hzs)).2
+      exact (mul_comm _ _).trans hh.symm
+    have hd := (hq.congr_of_eventuallyEq he).deriv
+    rw [(ao_f_derivative V j n t (fun i => qar_a7_actual_differentiable V H 2 (by omega) hH U hU hU0 hV i t ht)).deriv] at hd
+    have hs := qar_a7_flow_scaled V H t (fun i => qar_a7_regjet_scaled V H 2 (by omega) hH U hU hU0 hV i t ht) (j+1) n
+    change qarA7Flow H (j+1) n t=(t:ℂ)^(N+1)*aoF V (j+1) n t at hs
+    rw [hs]
+    have hh := (eq_div_iff (pow_ne_zero (N+1) hz)).mp hd
+    change (t:ℂ)^(N+1)*aoF V (j+1) n t=(t:ℂ)*deriv F t-(N:ℂ)*F t
+    exact (mul_comm _ _).trans hh
+
+theorem qar_a29_flow_first_step (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ),t∈U) (hV : ∀ t∈U,V t=H t/(t:ℂ)^2)
+    (j n : ℕ) :
+    deriv (qarA7Flow H (j+1) n) 0=(1-((2*n+j:ℕ):ℂ))*deriv (qarA7Flow H j n) 0 := by
+  let F := qarA7Flow H j n
+  let G := fun t : ℝ => (t:ℂ)*deriv F t-((2*n+j:ℕ):ℂ)*F t
+  have hF := qar_a7_flow_smooth H hH j n
+  have hG : atSmooth G := (qar_a7_realcast_smooth.mul (at_smooth_deriv _ hF)).sub (contDiff_const.mul hF)
+  have he : qarA7Flow H (j+1) n =ᶠ[𝓝[≠] (0:ℝ)] G := by
+    filter_upwards [hnear] with t ht
+    exact qar_a29_flow_euler V H hH U hU hU0 hV j n t ht
+  rw [qar_a29_punctured_deriv_eq _ _ (qar_a7_flow_smooth H hH (j+1) n).continuous.continuousAt hG.continuous.continuousAt he]
+  have hd := ((qar_a7_realcast_derivative 0).mul (qar_a29_smooth_hasDeriv (deriv F) (at_smooth_deriv _ hF) 0)).sub
+    ((qar_a29_smooth_hasDeriv F hF 0).const_mul ((2*n+j:ℕ):ℂ))
+  have hd' : HasDerivAt G ((1-((2*n+j:ℕ):ℂ))*deriv F 0) 0 := by
+    convert hd using 1 <;> simp [G] <;> ring
+  exact hd'.deriv
+
+/-- The next Laurent coefficient satisfies a second triangular recurrence. -/
+theorem qar_a29_lenard_first_derivative (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ),t∈U) (hV : ∀ t∈U,V t=H t/(t:ℂ)^2) (n : ℕ) :
+    -(2*(n:ℂ)+1)*deriv (qarA7Flow H 0 (n+1)) 0=
+      2*(n:ℂ)*(4*H 0-4*(n:ℂ)^2+1)*deriv (qarA7Flow H 0 n) 0+
+        (8*(n:ℂ)+2)*deriv H 0*qarA7Flow H 0 n 0 := by
+  let F := fun j k => qarA7Flow H j k
+  let J := qarA7RegJet 2 H 1
+  let R := fun t : ℝ => F 3 n t-4*H t*F 1 n t-2*J t*F 0 n t
+  have hF (j k : ℕ) : atSmooth (F j k) := qar_a7_flow_smooth H hH j k
+  have hJ : atSmooth J := qar_a7_regjet_smooth 2 H hH 1
+  have hR : atSmooth R := ((hF 3 n).sub ((contDiff_const.mul hH).mul (hF 1 n))).sub
+    ((contDiff_const.mul hJ).mul (hF 0 n))
+  have he : F 1 (n+1) =ᶠ[𝓝[≠] (0:ℝ)] R := by
+    filter_upwards [hnear] with t ht
+    exact qar_a7_lenard_regularized V H hH U hU hU0 hV n t ht
+  have hd := qar_a29_punctured_deriv_eq _ _ (hF 1 (n+1)).continuous.continuousAt hR.continuous.continuousAt he
+  have hdR := ((qar_a29_smooth_hasDeriv _ (hF 3 n) 0).sub
+    (((qar_a29_smooth_hasDeriv H hH 0).const_mul (4:ℂ)).mul (qar_a29_smooth_hasDeriv _ (hF 1 n) 0))).sub
+      (((qar_a29_smooth_hasDeriv J hJ 0).const_mul (2:ℂ)).mul (qar_a29_smooth_hasDeriv _ (hF 0 n) 0))
+  change deriv (F 1 (n+1)) 0=deriv R 0 at hd
+  rw [show deriv R 0=_ from hdR.deriv] at hd
+  simp only [F,J] at hd
+  rw [qar_a29_regjet_first_derivative H hH,qar_a7_regjet_zero_succ 2 H 0,
+    qar_a7_flow_zero_step H 0 n,
+    qar_a29_flow_first_step V H hH U hU hU0 hnear hV 0 (n+1),
+    qar_a29_flow_first_step V H hH U hU hU0 hnear hV 2 n,
+    qar_a29_flow_first_step V H hH U hU hU0 hnear hV 1 n,
+    qar_a29_flow_first_step V H hH U hU hU0 hnear hV 0 n] at hd
+  simp only [qarA7RegJet,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat,Nat.cast_one,add_zero] at hd
+  linear_combination hd
+
+theorem qar_a29_pow_zero_derivative (m : ℕ) (hm : 2≤m) :
+    HasDerivAt (fun t : ℝ => (t:ℂ)^m) 0 0 := by
+  have hd := (qar_a7_realcast_derivative 0).pow m
+  convert hd using 1 <;> simp [show m-1≠0 by omega]
+
+/-- All the lower stationary orders vanish to order at least two after
+clearing the highest Laurent denominator. Their first derivatives vanish. -/
+theorem qar_a29_stationary_first_zero (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ),t∈U) (hV : ∀ t∈U,V t=H t/(t:ℂ)^2)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U,ajValue V (ajStationary n c) t=0) :
+    deriv (qarA7Flow H 0 n) 0=0 := by
+  let F := fun i => qarA7Flow H 1 i
+  let L := fun t : ℝ => F n t+∑ i ∈ Finset.range (n-1), c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)
+  have hF (i : ℕ) : atSmooth (F i) := qar_a7_flow_smooth H hH 1 i
+  have hdS : HasDerivAt (fun t : ℝ => ∑ i ∈ Finset.range (n-1), c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)) 0 0 := by
+    have hd (i : ℕ) (hi : i∈Finset.range (n-1)) : HasDerivAt (fun t : ℝ => c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)) 0 0 := by
+      have hlt := Finset.mem_range.mp hi
+      have hm : 2≤2*(n-(i+1)) := by omega
+      have he := ((qar_a29_pow_zero_derivative _ hm).mul (qar_a29_smooth_hasDeriv _ (hF (i+1)) 0)).const_mul (c (i+1))
+      convert he using 1 <;> simp [show 2*(n-(i+1))≠0 by omega]
+    have hsum : HasDerivAt (fun t : ℝ => ∑ i ∈ Finset.range (n-1), c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)) (∑ _i ∈ Finset.range (n-1), (0:ℂ)) 0 := by
+      apply HasDerivAt.fun_sum
+      exact hd
+    simpa using hsum
+  have hdL : HasDerivAt L (deriv (F n) 0) 0 := by
+    simpa [L] using (qar_a29_smooth_hasDeriv _ (hF n) 0).add hdS
+  have he : L =ᶠ[𝓝[≠] (0:ℝ)] (fun _ => (0:ℂ)) := by
+    filter_upwards [hnear] with t ht
+    have hscale (i : ℕ) : F i t=(t:ℂ)^(2*i+1)*aoF V 1 i t :=
+      qar_a7_flow_scaled V H t (fun j => qar_a7_regjet_scaled V H 2 (by omega) hH U hU hU0 hV j t ht) 1 i
+    have hsum : (∑ i ∈ Finset.range (n-1),c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t))=
+        (t:ℂ)^(2*n+1)*(∑ i ∈ Finset.range (n-1),c (i+1)*aoF V 1 (i+1) t) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro i hi
+      have hlt := Finset.mem_range.mp hi
+      rw [hscale]
+      have hpow : (t:ℂ)^(2*(n-(i+1)))*(t:ℂ)^(2*(i+1)+1)=(t:ℂ)^(2*n+1) := by
+        rw [← pow_add,show 2*(n-(i+1))+(2*(i+1)+1)=2*n+1 by omega]
+      calc
+        _ = c (i+1)*((t:ℂ)^(2*(n-(i+1)))*(t:ℂ)^(2*(i+1)+1))*aoF V 1 (i+1) t := by ring
+        _ = _ := by rw [hpow]; ring
+    change F n t+_ =0
+    rw [hscale,hsum,← mul_add,← ax30_stationary_sum,hs t ht,mul_zero]
+  have hz : deriv L 0=0 := by
+    rw [qar_a29_punctured_deriv_eq _ _ hdL.continuousAt continuous_const.continuousAt he,deriv_const]
+  rw [hdL.deriv] at hz
+  change deriv (qarA7Flow H 1 n) 0=0 at hz
+  rw [qar_a29_flow_first_step V H hH U hU hU0 hnear hV 0 n] at hz
+  have hcast : ((2*n+0:ℕ):ℂ)≠1 := by exact_mod_cast (show 2*n+0≠1 by omega)
+  exact (mul_eq_zero.mp hz).resolve_left (sub_ne_zero.mpr hcast.symm)
+
+/-- Alternating-sign real recurrences for the leading and subleading jets. -/
+noncomputable def qarA29Leading (A : ℝ) : ℕ → ℝ
+  | 0 => 1
+  | n+1 => 2*(2*(n:ℝ)+1)*(A-(n:ℝ)*((n:ℝ)+1))*qarA29Leading A n/((n:ℝ)+1)
+
+noncomputable def qarA29Subleading (A : ℝ) : ℕ → ℝ
+  | 0 => 0
+  | n+1 => (2*(n:ℝ)*(4*A-4*(n:ℝ)^2+1)*qarA29Subleading A n+
+      (8*(n:ℝ)+2)*qarA29Leading A n)/(2*(n:ℝ)+1)
+
+theorem qar_a29_leading_positive (k n : ℕ) (hn : n≤k) :
+    0<qarA29Leading ((k:ℝ)*((k:ℝ)+1)) n := by
+  induction n with
+  | zero => norm_num [qarA29Leading]
+  | succ n ih =>
+    have hnk : (n:ℝ)<(k:ℝ) := by exact_mod_cast (show n<k by omega)
+    have hnon : 0≤(n:ℝ) := by positivity
+    have hgap : 0<(k:ℝ)*((k:ℝ)+1)-(n:ℝ)*((n:ℝ)+1) := by
+      nlinarith [mul_pos (sub_pos.mpr hnk) (show 0<(k:ℝ)+(n:ℝ)+1 by positivity)]
+    have hprev := ih (by omega)
+    rw [qarA29Leading]
+    positivity
+
+theorem qar_a29_leading_terminated (k n : ℕ) (hn : k<n) :
+    qarA29Leading ((k:ℝ)*((k:ℝ)+1)) n=0 := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    rw [qarA29Leading]
+    by_cases h : k=n
+    · subst n; ring
+    · rw [ih (by omega),mul_zero,zero_div]
+
+theorem qar_a29_subleading_positive (k n : ℕ) (hn : 0<n) (hk : n≤k+1) :
+    0<qarA29Subleading ((k:ℝ)*((k:ℝ)+1)) n := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    have hnk : (n:ℝ)≤(k:ℝ) := by exact_mod_cast (show n≤k by omega)
+    have hn0 : 0≤(n:ℝ) := by positivity
+    have hk0 : 0≤(k:ℝ) := by positivity
+    have hd : 0<4*((k:ℝ)*((k:ℝ)+1))-4*(n:ℝ)^2+1 := by
+      nlinarith [mul_nonneg (sub_nonneg.mpr hnk) (show 0≤(k:ℝ)+(n:ℝ) by positivity)]
+    have hc := qar_a29_leading_positive k n (by omega)
+    have hp : 0≤qarA29Subleading ((k:ℝ)*((k:ℝ)+1)) n := by
+      by_cases h : n=0
+      · simp [h,qarA29Subleading]
+      · exact (ih (by omega) (by omega)).le
+    rw [qarA29Subleading]
+    positivity
+
+theorem qar_a29_subleading_nonzero (k n : ℕ) (hn : 0<n) :
+    qarA29Subleading ((k:ℝ)*((k:ℝ)+1)) n≠0 := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    by_cases h : n+1≤k+1
+    · exact ne_of_gt (qar_a29_subleading_positive k (n+1) hn h)
+    · have hnk : (k:ℝ)+1≤(n:ℝ) := by exact_mod_cast (show k+1≤n by omega)
+      have hk0 : 0≤(k:ℝ) := by positivity
+      have hn0 : 0<(n:ℝ) := by exact_mod_cast (show 0<n by omega)
+      have hg : 4*((k:ℝ)*((k:ℝ)+1))-4*(n:ℝ)^2+1<0 := by
+        nlinarith [mul_nonneg (sub_nonneg.mpr hnk) (show 0≤(n:ℝ)+(k:ℝ)+1 by positivity)]
+      rw [qarA29Subleading,qar_a29_leading_terminated k n (by omega),mul_zero,add_zero]
+      exact div_ne_zero (mul_ne_zero (mul_ne_zero (by positivity) (ne_of_lt hg)) (ih (by omega))) (by positivity)
+
+/-- No cancellation in the subleading jet after the leading sequence
+terminates. This is the residue obstruction in coefficient space. -/
+theorem qar_a29_subleading_recursion_obstruction (A B : ℂ) (k n : ℕ) (hn : 0<n)
+    (hA : A=(k:ℂ)*((k:ℂ)+1)) (C D : ℕ → ℂ) (hC : C 0=1) (hD : D 0=0)
+    (hc : ∀ j : ℕ, ((j:ℂ)+1)*C (j+1)=2*(2*(j:ℂ)+1)*((j:ℂ)*((j:ℂ)+1)-A)*C j)
+    (hd : ∀ j : ℕ, -(2*(j:ℂ)+1)*D (j+1)=2*(j:ℂ)*(4*A-4*(j:ℂ)^2+1)*D j+(8*(j:ℂ)+2)*B*C j)
+    (hz : D n=0) : B=0 := by
+  let a : ℝ := (k:ℝ)*((k:ℝ)+1)
+  have ha : (a:ℂ)=A := by rw [hA]; dsimp [a]; push_cast <;> rfl
+  have hC' (j : ℕ) : C j=(-1:ℂ)^j*(qarA29Leading a j:ℂ) := by
+    induction j with
+    | zero => simp [hC,qarA29Leading]
+    | succ j ih =>
+      have hj : (j:ℂ)+1≠0 := by exact_mod_cast (show j+1≠0 by omega)
+      apply mul_left_cancel₀ hj
+      rw [hc j,ih,qarA29Leading,pow_succ]
+      push_cast
+      rw [ha]
+      field_simp [hj] <;> ring
+  have hD' (j : ℕ) : D j=(-1:ℂ)^j*(qarA29Subleading a j:ℂ)*B := by
+    induction j with
+    | zero => simp [hD,qarA29Subleading]
+    | succ j ih =>
+      have hj : -(2*(j:ℂ)+1)≠0 := by
+        apply neg_ne_zero.mpr
+        exact_mod_cast (show 2*j+1≠0 by omega)
+      apply mul_left_cancel₀ hj
+      rw [hd j,ih,hC' j,qarA29Subleading,pow_succ]
+      push_cast
+      rw [ha]
+      field_simp [hj,neg_ne_zero.mp hj] <;> ring
+  rw [hD' n] at hz
+  have hdn : (qarA29Subleading a n:ℂ)≠0 := by exact_mod_cast (qar_a29_subleading_nonzero k n hn)
+  exact (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (pow_ne_zero _ (by norm_num)) hdn)
+
+/-- Actual first derivative of the cleared numerator vanishes at every
+stationary double pole. This is stronger than leading-order quantization. -/
+theorem qar_a29_actual_residue_zero (V H : ℝ → ℂ) (hH : atSmooth H)
+    (U : Set ℝ) (hU : IsOpen U) (hU0 : ∀ t∈U,t≠0)
+    (hnear : ∀ᶠ t in 𝓝[≠] (0:ℝ),t∈U) (hV : ∀ t∈U,V t=H t/(t:ℂ)^2)
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ) (hs : ∀ t∈U,ajValue V (ajStationary n c) t=0) :
+    deriv H 0=0 := by
+  obtain ⟨k,hk,hval⟩ := qar_a7_double_pole_quantized V H hH U hU hU0 hnear hV n hn c hs
+  let C := fun j => qarA7Flow H 0 j 0
+  let D := fun j => deriv (qarA7Flow H 0 j) 0
+  have hD : D 0=0 := by
+    have he : qarA7Flow H 0 0=(fun _ => (1:ℂ)) := by funext t; simp [qarA7Flow,qarA7RegValue,aoIter,ajGD,qarA7RegMon]
+    simp [D,he]
+  exact qar_a29_subleading_recursion_obstruction (H 0) (deriv H 0) k n hn hval C D
+    (qar_a7_flow_initial H) hD (qar_a7_pole_coefficient_recurrence V H hH U hU hU0 hnear hV)
+    (qar_a29_lenard_first_derivative V H hH U hU hU0 hnear hV)
+    (qar_a29_stationary_first_zero V H hH U hU hU0 hnear hV n hn c hs)
+
+end
+end A29Residue
+
+/-! Meromorphic continuation and the local Laurent normal form. -/
+section A29LocalNormal
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+theorem qar_a29_cleared_residue (V F : ℂ → ℂ) (p : ℂ)
+    (hm : ∀ z, MeromorphicAt V z) (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
+    (hF : qarA29Cleared V p 2 F) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    deriv F p=0 := by
+  obtain ⟨H,hH,hGerm⟩ := qar_a27_analytic_slice_cutoff F p hF.1
+  have hE := qar_a27_slice_punctured p _ hF.2
+  have hA := qar_a27_slice_punctured p _ (hm p).eventually_analyticAt
+  have hZ := qar_a27_slice_punctured p _ (qar_a27_stationary_continue V hm ha n c hs p)
+  have hCombined : ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ),
+      AnalyticAt ℂ V ((t:ℂ)+p) ∧ qarA27CValue V (ajStationary n c) ((t:ℂ)+p)=0 ∧
+      qarA27Slice V p t=H t/(t:ℂ)^2 := by
+    filter_upwards [hA,hZ,hE,hGerm.filter_mono nhdsWithin_le_nhds] with t h1 h2 h3 h4
+    refine ⟨h1,h2,?_⟩
+    change V ((t:ℂ)+p)=_
+    rw [h3]
+    change H t=F ((t:ℂ)+p) at h4
+    rw [h4,add_sub_cancel_right]
+  obtain ⟨U,hU,hU0,hnear,hall⟩ := qar_a27_punctured_open _ hCombined
+  have hstation : ∀ t∈U, ajValue (qarA27Slice V p) (ajStationary n c) t=0 := by
+    intro t ht
+    rw [qar_a27_slice_value V p U hU (fun u hu => (hall u hu).1) _ t ht]
+    exact (hall t ht).2.1
+  have hz := qar_a29_actual_residue_zero (qarA27Slice V p) H hH U hU hU0 hnear
+    (fun t ht => (hall t ht).2.2) n hn c hstation
+  have hd := qar_a27_slice_derivative F p 0 (by simpa using hF.1)
+  have he := hGerm.deriv_eq
+  rw [hd.deriv] at he
+  simpa using he.symm.trans hz
+
+theorem qar_a29_dslope_analytic (F : ℂ → ℂ) (p : ℂ) (hF : AnalyticAt ℂ F p) :
+    AnalyticAt ℂ (dslope F p) p := by
+  first | exact hF.dslope p | exact hF.dslope
+
+theorem qar_a29_analytic_double_division (F : ℂ → ℂ) (p : ℂ)
+    (hF : AnalyticAt ℂ F p) (hd : deriv F p=0) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R p ∧ ∀ z, F z=F p+(z-p)^2*R z := by
+  let G := dslope F p
+  let R := dslope G p
+  have hG : AnalyticAt ℂ G p := qar_a29_dslope_analytic F p hF
+  refine ⟨R,qar_a29_dslope_analytic G p hG,?_⟩
+  intro z
+  have h1 : F z-F p=(z-p)*G z := by
+    simpa [G,smul_eq_mul] using (sub_smul_dslope F p z).symm
+  have h2 : G z-G p=(z-p)*R z := by
+    simpa [R,smul_eq_mul] using (sub_smul_dslope G p z).symm
+  have hg0 : G p=0 := by simpa [G] using hd
+  rw [hg0,sub_zero] at h2
+  linear_combination h1+(z-p)*h2
+
+theorem qar_a29_cleared_normal (V F : ℂ → ℂ) (p : ℂ)
+    (hF : qarA29Cleared V p 2 F) (hd : deriv F p=0) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R p ∧ V =ᶠ[𝓝[≠] p] (fun z => F p/(z-p)^2+R z) := by
+  obtain ⟨R,hR,he⟩ := qar_a29_analytic_double_division F p hF.1 hd
+  refine ⟨R,hR,?_⟩
+  filter_upwards [hF.2,self_mem_nhdsWithin] with z hz hnz
+  have hne : z≠p := by simpa using hnz
+  rw [hz,he z]
+  field_simp [sub_ne_zero.mpr hne]
+
+/-- Complete local singular part of any globally continued stationary
+potential, including the removable points. No tau function is used. -/
+theorem qar_a29_stationary_normal_form (V : ℂ → ℂ) (hm : ∀ z, MeromorphicAt V z)
+    (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) (p : ℂ) :
+    ∃ (k : ℕ) (R : ℂ → ℂ), k<n ∧ AnalyticAt ℂ R p ∧
+      V =ᶠ[𝓝[≠] p] (fun z => ((k:ℂ)*((k:ℂ)+1))/(z-p)^2+R z) := by
+  obtain ⟨F,k,hk,hF,hval⟩ := qar_a29_all_cleared V hm ha n hn c hs p
+  obtain ⟨R,hR,hform⟩ := qar_a29_cleared_normal V F p hF (qar_a29_cleared_residue V F p hm ha hF n hn c hs)
+  rw [hval] at hform
+  exact ⟨k,R,hk,hR,hform⟩
+
+theorem qar_a29_tail_normal_form (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) (h : qarA6Tail q) :
+    ∃ n : ℕ, 0<n ∧ ∀ p : ℂ, ∃ (k : ℕ) (R : ℂ → ℂ), k<n ∧ AnalyticAt ℂ R p ∧
+      T.V =ᶠ[𝓝[≠] p] (fun z => ((k:ℂ)*((k:ℂ)+1))/(z-p)^2+R z) := by
+  obtain ⟨b,hb⟩ := h
+  let W : ℂ → ℂ := fun z => T.V z-(b:ℂ)
+  have hm : ∀ p, MeromorphicAt W p := fun p => (T.meromorphic p).sub analyticAt_const.meromorphicAt
+  have ha : ∀ t : ℝ, AnalyticAt ℂ W (t:ℂ) := fun t => (T.realAnalytic t).sub analyticAt_const
+  obtain ⟨n,hn,c,hs⟩ := qar_a6_any_stationary _ hb
+  have he : (fun t : ℝ => W (t:ℂ))=(fun t => -((q t+b:ℝ):ℂ)) := by
+    funext t
+    dsimp [W]
+    rw [T.realValue]
+    push_cast
+    ring
+  refine ⟨n,hn,?_⟩
+  intro p
+  obtain ⟨k,R,hk,hR,hform⟩ := qar_a29_stationary_normal_form W hm ha n hn c (by rw [he]; exact hs) p
+  refine ⟨k,fun z => R z+(b:ℂ),hk,hR.add analyticAt_const,?_⟩
+  filter_upwards [hform] with z hz
+  change T.V z-(b:ℂ)=_ at hz
+  dsimp only
+  linear_combination hz
+
+theorem qar_a29_normal_principal (V R : ℂ → ℂ) (p A : ℂ) (hR : AnalyticAt ℂ R p)
+    (h : V =ᶠ[𝓝[≠] p] (fun z => A/(z-p)^2+R z)) : PrincipalPart V p A := by
+  apply principalPart_congr h.symm
+  simpa using principalPart_add (principalPart_inverse_square p A) (principalPart_regular hR.continuousAt)
+
+end
+end A29LocalNormal
+
+/-! Direct theta-free parameter classification and global cancellation.
+The global continuation and cofinal growth premises are explicit. -/
+section A29Rigidity
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+def qarA29Slope (V0 V1 : ℂ → ℂ) (p : ℂ) : ℝ := qarA29Obs V1 p-qarA29Obs V0 p
+
+theorem qar_a29_line_obs_affine (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ) (p : ℂ) :
+    qarA29Obs (qarA29LineRef q0 q1 T0 T1 r).V p=qarA29Obs T0.V p+r*qarA29Slope T0.V T1.V p := by
+  obtain ⟨n0,_,hP0⟩ := qar_a29_tail_principal_uniform q0 T0 h0
+  obtain ⟨n1,_,hP1⟩ := qar_a29_tail_principal_uniform q1 T1 h1
+  obtain ⟨k0,_,hp0⟩ := hP0 p
+  obtain ⟨k1,_,hp1⟩ := hP1 p
+  have hp := principalPart_add (principalPart_scale (1-(r:ℂ)) hp0) (principalPart_scale (r:ℂ) hp1)
+  change PrincipalPart (qarA29LineRef q0 q1 T0 T1 r).V p _ at hp
+  rw [qar_a29_obs_of_principal _ _ _ hp,qar_a29_obs_of_principal _ _ _ hp0]
+  unfold qarA29Slope
+  rw [qar_a29_obs_of_principal _ _ _ hp0,qar_a29_obs_of_principal _ _ _ hp1]
+  simp [Complex.add_re,Complex.sub_re,Complex.mul_re,Complex.add_im,Complex.sub_im] <;> ring
+
+theorem qar_a29_line_tail_uniform (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) :
+    ∃ n : ℕ, 0<n ∧ ∀ p, ∃ k<n, qarA29Obs T0.V p+r*qarA29Slope T0.V T1.V p=qarA27Tri k := by
+  obtain ⟨n,hn,h⟩ := qar_a29_tail_obs_uniform _ (qarA29LineRef q0 q1 T0 T1 r) hr
+  refine ⟨n,hn,?_⟩
+  intro p
+  obtain ⟨k,hk,he⟩ := h p
+  rw [qar_a29_line_obs_affine q0 q1 T0 T1 h0 h1 r p] at he
+  exact ⟨k,hk,he⟩
+
+theorem qar_a29_line_tail_tri (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) (p : ℂ) :
+    ∃ k : ℕ, qarA29Obs T0.V p+r*qarA29Slope T0.V T1.V p=qarA27Tri k := by
+  obtain ⟨n,_,h⟩ := qar_a29_line_tail_uniform q0 q1 T0 T1 h0 h1 r hr
+  obtain ⟨k,_,hk⟩ := h p
+  exact ⟨k,hk⟩
+
+theorem qar_a29_slope_integral (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (p : ℂ) :
+    Integral (qarA29Slope T0.V T1.V p) :=
+  integral_sub (qar_a29_tail_obs_integral q1 T1 h1 p) (qar_a29_tail_obs_integral q0 T0 h0 p)
+
+theorem qar_a29_slope_product_integral (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) (p : ℂ) : Integral (r*qarA29Slope T0.V T1.V p) := by
+  obtain ⟨k,hk⟩ := qar_a29_line_tail_tri q0 q1 T0 T1 h0 h1 r hr p
+  have hi : Integral (qarA29Obs T0.V p+r*qarA29Slope T0.V T1.V p) := by
+    rw [hk]; exact qar_a27_tri_integral k
+  have hh := integral_sub hi (qar_a29_tail_obs_integral q0 T0 h0 p)
+  have he : qarA29Obs T0.V p+r*qarA29Slope T0.V T1.V p-qarA29Obs T0.V p=r*qarA29Slope T0.V T1.V p := by ring
+  rwa [he] at hh
+
+theorem qar_a29_irrational_equal_obs (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ)
+    (hi : NoIntRatio r) (hr : qarA6Tail (qarA27Line q0 q1 r)) :
+    ∀ p, qarA29Obs T1.V p=qarA29Obs T0.V p := by
+  intro p
+  exact sub_eq_zero.mp (integral_irrational_product_zero hi (qar_a29_slope_integral q0 q1 T0 T1 h0 h1 p)
+    (qar_a29_slope_product_integral q0 q1 T0 T1 h0 h1 r hr p))
+
+theorem qar_a29_triangular_grid (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (p : ℂ)
+    (hp : qarA29Slope T0.V T1.V p≠0) (r : ℝ) (hr : qarA6Tail (qarA27Line q0 q1 r)) :
+    ∃ k : ℕ, r=(qarA27Tri k-qarA29Obs T0.V p)/qarA29Slope T0.V T1.V p := by
+  obtain ⟨k,hk⟩ := qar_a29_line_tail_tri q0 q1 T0 T1 h0 h1 r hr p
+  exact ⟨k,(eq_div_iff hp).2 (by linarith)⟩
+
+theorem qar_a29_line_separation (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (p : ℂ)
+    (hp : qarA29Slope T0.V T1.V p≠0) (r s : ℝ) (hne : r≠s)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) (hs : qarA6Tail (qarA27Line q0 q1 s)) :
+    1/|qarA29Slope T0.V T1.V p|≤|r-s| := by
+  obtain ⟨k,hk⟩ := qar_a29_line_tail_tri q0 q1 T0 T1 h0 h1 r hr p
+  obtain ⟨l,hl⟩ := qar_a29_line_tail_tri q0 q1 T0 T1 h0 h1 s hs p
+  have hri : Integral (qarA29Obs T0.V p+r*qarA29Slope T0.V T1.V p) := by rw [hk]; exact qar_a27_tri_integral k
+  have hsi : Integral (qarA29Obs T0.V p+s*qarA29Slope T0.V T1.V p) := by rw [hl]; exact qar_a27_tri_integral l
+  exact affine_integral_separation hp hne hri hsi
+
+theorem qar_a29_line_bounded_interval_cover (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (p : ℂ)
+    (hp : qarA29Slope T0.V T1.V p≠0) (B : ℝ) (N : ℕ)
+    (hB : qarA29Obs T0.V p+B*|qarA29Slope T0.V T1.V p|<(N:ℝ)) :
+    ∃ F : Finset ℝ, F.card≤N ∧ ∀ r, |r|≤B → qarA6Tail (qarA27Line q0 q1 r) → r∈F := by
+  classical
+  let e : ℕ → ℝ := fun k => (qarA27Tri k-qarA29Obs T0.V p)/qarA29Slope T0.V T1.V p
+  refine ⟨(Finset.range N).image e,(Finset.card_image_le : ((Finset.range N).image e).card≤(Finset.range N).card).trans (by simp),?_⟩
+  intro r hr htail
+  obtain ⟨k,hk⟩ := qar_a29_line_tail_tri q0 q1 T0 T1 h0 h1 r htail p
+  have hm : r*qarA29Slope T0.V T1.V p≤B*|qarA29Slope T0.V T1.V p| := by
+    calc
+      _ ≤ |r*qarA29Slope T0.V T1.V p| := le_abs_self _
+      _ = |r| * |qarA29Slope T0.V T1.V p| := abs_mul _ _
+      _ ≤ _ := mul_le_mul_of_nonneg_right hr (abs_nonneg _)
+  have hlt : (k:ℝ)<(N:ℝ) := by linarith [qar_a27_tri_ge_nat k]
+  have hkn : k<N := by exact_mod_cast hlt
+  apply Finset.mem_image.mpr
+  refine ⟨k,Finset.mem_range.mpr hkn,?_⟩
+  change (qarA27Tri k-qarA29Obs T0.V p)/qarA29Slope T0.V T1.V p=r
+  symm
+  exact (eq_div_iff hp).2 (by linarith)
+
+/-- All singularities of the difference are removable when normalized
+Laurent coefficients agree. The normal-form API patches the actual germ. -/
+theorem qar_a29_equal_obs_entire_difference (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (he : ∀ p, qarA29Obs T1.V p=qarA29Obs T0.V p) :
+    ∃ D : ℂ → ℂ, (∀ p, AnalyticAt ℂ D p) ∧
+      (∀ p, D =ᶠ[𝓝[≠] p] (fun z => T1.V z-T0.V z)) ∧
+      ∀ p, AnalyticAt ℂ T0.V p → AnalyticAt ℂ T1.V p → D p=T1.V p-T0.V p := by
+  let W : ℂ → ℂ := fun z => T1.V z-T0.V z
+  let D := toMeromorphicNFOn W Set.univ
+  have hm : MeromorphicOn W Set.univ := fun p _ => (T1.meromorphic p).sub (T0.meromorphic p)
+  have hnf : MeromorphicNFOn D Set.univ := meromorphicNFOn_toMeromorphicNFOn W Set.univ
+  obtain ⟨n0,_,hf0⟩ := qar_a29_tail_normal_form q0 T0 h0
+  obtain ⟨n1,_,hf1⟩ := qar_a29_tail_normal_form q1 T1 h1
+  refine ⟨D,?_,?_,?_⟩
+  · intro p
+    obtain ⟨k0,R0,_,hR0,hp0⟩ := hf0 p
+    obtain ⟨k1,R1,_,hR1,hp1⟩ := hf1 p
+    have hO0 := qar_a29_principal_tri T0.V p k0 (qar_a29_normal_principal _ R0 p _ hR0 hp0)
+    have hO1 := qar_a29_principal_tri T1.V p k1 (qar_a29_normal_principal _ R1 p _ hR1 hp1)
+    have hk : k1=k0 := qar_a27_tri_strictMono.injective (hO1.symm.trans ((he p).trans hO0))
+    subst k1
+    have hW : W =ᶠ[𝓝[≠] p] (fun z => R1 z-R0 z) := by
+      filter_upwards [hp0,hp1] with z hZ0 hZ1
+      change T1.V z-T0.V z=_
+      rw [hZ0,hZ1]
+      ring
+    have hDn := hm.toMeromorphicNFOn_eq_self_on_nhdsNE (Set.mem_univ p)
+    have hh : D =ᶠ[𝓝[≠] p] (fun z => R1 z-R0 z) := hDn.trans hW
+    have hN : MeromorphicNFAt D p := hnf (Set.mem_univ p)
+    have hR : AnalyticAt ℂ (fun z => R1 z-R0 z) p := hR1.sub hR0
+    have hE := (hN.eventuallyEq_nhdsNE_iff_eventuallyEq_nhds hR.meromorphicNFAt).mp hh
+    exact hR.congr hE.symm
+  · intro p
+    exact hm.toMeromorphicNFOn_eq_self_on_nhdsNE (Set.mem_univ p)
+  · intro p hp0 hp1
+    have hp : AnalyticAt ℂ W p := hp1.sub hp0
+    change toMeromorphicNFOn W Set.univ p=W p
+    rw [toMeromorphicNFOn_eq_toMeromorphicNFAt hm (Set.mem_univ p),toMeromorphicNFAt_eq_self.mpr hp.meromorphicNFAt]
+
+/-- This is a genuine growth premise on the meromorphic potentials, not a
+reintroduced tau representation. It suffices for the global detection step. -/
+def qarA29CofinalBound (V0 V1 : ℂ → ℂ) : Prop :=
+  ∃ C : ℝ, ∀ M : ℝ, ∃ R : ℝ, max 1 M≤R ∧ ∀ z : ℂ, ‖z‖=R →
+    AnalyticAt ℂ V0 z ∧ AnalyticAt ℂ V1 z ∧ ‖V1 z-V0 z‖≤C
+
+theorem qar_a29_equal_obs_constant_difference (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA29CofinalBound T0.V T1.V) (he : ∀ p, qarA29Obs T1.V p=qarA29Obs T0.V p) :
+    ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨D,hD,_,hagree⟩ := qar_a29_equal_obs_entire_difference q0 q1 T0 T1 h0 h1 he
+  obtain ⟨C,hC⟩ := hg
+  have hbound : ∀ M : ℝ, ∃ R : ℝ, max 1 M≤R ∧ ∀ z : ℂ, ‖z‖=R → ‖D z‖≤C := by
+    intro M
+    obtain ⟨R,hR,hh⟩ := hC M
+    refine ⟨R,hR,?_⟩
+    intro z hz
+    obtain ⟨hz0,hz1,hb⟩ := hh z hz
+    rw [hagree z hz0 hz1]
+    exact hb
+  have hc := qar_entire_cofinal_constant D hD C hbound
+  intro t
+  have ht := hc (t:ℂ)
+  rw [hagree _ (T0.realAnalytic t) (T1.realAnalytic t)] at ht
+  have hz := hagree ((0:ℝ):ℂ) (T0.realAnalytic 0) (T1.realAnalytic 0)
+  rw [T0.realValue,T1.realValue] at ht hz
+  have hh := congrArg Complex.re (ht.trans (by simpa using hz))
+  simp only [Complex.sub_re,Complex.neg_re,Complex.ofReal_re] at hh
+  linarith
+
+theorem qar_a29_meromorphic_three_parameter_rigidity (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA29CofinalBound T0.V T1.V) (r : ℝ) (hi : NoIntRatio r)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 :=
+  qar_a29_equal_obs_constant_difference q0 q1 T0 T1 h0 h1 hg
+    (qar_a29_irrational_equal_obs q0 q1 T0 T1 h0 h1 r hi hr)
+
+theorem qar_a29_detecting_slope (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA29CofinalBound T0.V T1.V) (hn : ¬ ∀ t, q1 t-q0 t=q1 0-q0 0) :
+    ∃ p, qarA29Slope T0.V T1.V p≠0 := by
+  classical
+  by_contra h
+  apply hn
+  apply qar_a29_equal_obs_constant_difference q0 q1 T0 T1 h0 h1 hg
+  intro p
+  have hp : qarA29Slope T0.V T1.V p=0 := by by_contra hh; exact h ⟨p,hh⟩
+  exact sub_eq_zero.mp hp
+
+/-- A single detecting pole classifies the entire admissible parameter set
+without any global tau reconstruction. -/
+theorem qar_a29_meromorphic_parameter_classification (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA29CofinalBound T0.V T1.V) (hn : ¬ ∀ t, q1 t-q0 t=q1 0-q0 0) :
+    ∃ p, qarA29Slope T0.V T1.V p≠0 ∧ ∀ r, qarA6Tail (qarA27Line q0 q1 r) →
+      ∃ k : ℕ, r=(qarA27Tri k-qarA29Obs T0.V p)/qarA29Slope T0.V T1.V p := by
+  obtain ⟨p,hp⟩ := qar_a29_detecting_slope q0 q1 T0 T1 h0 h1 hg hn
+  exact ⟨p,hp,fun r hr => qar_a29_triangular_grid q0 q1 T0 T1 h0 h1 p hp r hr⟩
+
+end
+end A29Rigidity
+
+/-! FHT N22: nonzero moving-momentum limits and sequential wavefront tests.
+The limit and integrable majorant are still required for the actual scalar
+finite amplitude; no Dirac projector is used in these statements. -/
+section A29FHT
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a29_moving_integral_limit (A : ℕ → avSpatial → ℂ)
+    (b : ℕ → avSpatial) (L : avSpatial → ℂ) (g : avSpatial → ℝ) (hg : Integrable g volume)
+    (hm : ∀ n, AEStronglyMeasurable (fun v => A n (b n+v)) volume)
+    (hbound : ∀ n, ∀ᵐ v ∂(volume : Measure avSpatial), ‖A n (b n+v)‖≤g v)
+    (hlim : ∀ᵐ v ∂(volume : Measure avSpatial), Tendsto (fun n => A n (b n+v)) atTop (𝓝 (L v))) :
+    Tendsto (fun n => ∫ v : avSpatial, A n v) atTop (𝓝 (∫ v : avSpatial,L v)) := by
+  have ht : Tendsto (fun n => ∫ v : avSpatial, A n (b n+v)) atTop (𝓝 (∫ v : avSpatial,L v)) :=
+    tendsto_integral_of_dominated_convergence g hm hg hbound hlim
+  apply ht.congr'
+  exact Eventually.of_forall (fun n => integral_add_left_eq_self (μ:=volume) (A n) (b n))
+
+/-- A nonzero limit gives the quantitative eventual lower bound required by
+microlocal nonregularity, even when only a sequence of momenta is available. -/
+theorem qar_a29_nonzero_limit_lower (A : ℕ → ℂ) (L : ℂ) (hL : L≠0)
+    (h : Tendsto A atTop (𝓝 L)) :
+    ∃ N : ℕ, ∀ n≥N, ‖L‖/2≤‖A n‖ := by
+  have hp : 0<‖L‖ := norm_pos_iff.mpr hL
+  have he : ∀ᶠ n in atTop, A n ∈ Metric.ball L (‖L‖/2) := h.eventually (Metric.ball_mem_nhds L (by positivity))
+  obtain ⟨N,hN⟩ := eventually_atTop.1 he
+  refine ⟨N,?_⟩
+  intro n hn
+  have hd := Metric.mem_ball.mp (hN n hn)
+  rw [dist_eq_norm] at hd
+  have ht := norm_sub_le (A n) (A n-L)
+  rw [sub_sub_cancel] at ht
+  linarith
+
+theorem qar_a29_moving_integral_nonzero_lower (A : ℕ → avSpatial → ℂ)
+    (b : ℕ → avSpatial) (L : avSpatial → ℂ) (g : avSpatial → ℝ) (hg : Integrable g volume)
+    (hm : ∀ n, AEStronglyMeasurable (fun v => A n (b n+v)) volume)
+    (hbound : ∀ n, ∀ᵐ v ∂(volume : Measure avSpatial), ‖A n (b n+v)‖≤g v)
+    (hlim : ∀ᵐ v ∂(volume : Measure avSpatial), Tendsto (fun n => A n (b n+v)) atTop (𝓝 (L v)))
+    (hne : (∫ v : avSpatial,L v)≠0) :
+    ∃ N : ℕ, ∀ n≥N, ‖∫ v : avSpatial,L v‖/2≤‖∫ v : avSpatial,A n v‖ :=
+  qar_a29_nonzero_limit_lower _ _ hne (qar_a29_moving_integral_limit A b L g hg hm hbound hlim)
+
+theorem qar_a29_scalar_seq_nonregular (W : SchwartzMap avPairSpace ℂ → ℂ)
+    (x k : avPairSpace) (hk : k ≠ 0)
+    (h : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      f x ≠ 0 → ∃ (η : avPairSpace) (c : ℝ) (N : ℕ), 0 < c ∧
+        ∀ n : ℕ, N ≤ n → c ≤ (n:ℝ)*‖W (avLocalizedTest ((n:ℝ) • k+η) f)‖) :
+    (x,k) ∈ qarA20LocalWavefront W := by
+  refine ⟨hk, ?_⟩
+  rintro ⟨f,hf,hfx,S,ho,hks,hz,hs,hrapid⟩
+  obtain ⟨η,c,N,hc,hl⟩ := h f hf hfx
+  obtain ⟨δ,hδ,hball⟩ := Metric.isOpen_iff.mp ho k hks
+  obtain ⟨B,hB,hb⟩ := hrapid 2
+  have hkpos : 0 < ‖k‖ := norm_pos_iff.mpr hk
+  let R : ℝ := (N:ℝ)+‖η‖/δ+2*‖η‖/‖k‖+4*B/(c*‖k‖^2)+1
+  obtain ⟨n,hnR⟩ := exists_nat_gt R
+  let r : ℝ := n
+  have hR0 : 0≤(N:ℝ) := by positivity
+  have h1 : 0≤‖η‖/δ := by positivity
+  have h2 : 0≤2*‖η‖/‖k‖ := by positivity
+  have h3 : 0≤4*B/(c*‖k‖^2) := by positivity
+  have hnr : R<r := hnR
+  have hr : 0<r := by dsimp [R] at hnr; linarith
+  have hrN : N≤n := by
+    have h : (N:ℝ)≤r := by dsimp [R] at hnr; linarith
+    change (N:ℝ)≤(n:ℝ) at h
+    exact_mod_cast h
+  have hrδ : ‖η‖<r*δ := by
+    apply (div_lt_iff₀ hδ).mp
+    dsimp [R] at hnr
+    linarith
+  have hrk : 2*‖η‖≤r*‖k‖ := by
+    apply (div_le_iff₀ hkpos).mp
+    dsimp [R] at hnr
+    linarith
+  have hrc : 4*B<r*(c*‖k‖^2) := by
+    apply (div_lt_iff₀ (show 0<c*‖k‖^2 by positivity)).mp
+    dsimp [R] at hnr
+    linarith
+  let ξ : avPairSpace := r • k+η
+  have hξ : ξ∈S := qar_a23_shift_in_cone S k η r δ ‖η‖ hball hs hr hδ le_rfl hrδ
+  have hn : r*‖k‖/2 ≤ ‖ξ‖ := by
+    have H := qar_a28_shifted_ray_norm_lower k η r hr
+    change r*‖k‖-‖η‖ ≤ ‖ξ‖ at H
+    linarith
+  have hsq : (r*‖k‖/2)^2 ≤ (1+‖ξ‖)^2 :=
+    pow_le_pow_left₀ (by positivity) (by linarith) 2
+  have hh := hb ξ hξ
+  unfold avDecay at hh
+  have hB' : ‖W (avLocalizedTest ξ f)‖ * (1+‖ξ‖)^2 ≤ B := by
+    exact (le_div_iff₀ (show 0<(1+‖ξ‖)^2 by positivity)).mp (by simpa only [div_eq_mul_inv] using hh)
+  have hA := hl n hrN
+  change c ≤ r*‖W (avLocalizedTest ξ f)‖ at hA
+  have ha := mul_le_mul_of_nonneg_right hA (show 0≤(r*‖k‖/2)^2 by positivity)
+  have hb' := mul_le_mul_of_nonneg_left hsq (norm_nonneg (W (avLocalizedTest ξ f)))
+  have hfinal : c*(r*‖k‖/2)^2 ≤ r*B := by
+    calc
+      _ ≤ (r*‖W (avLocalizedTest ξ f)‖)*(r*‖k‖/2)^2 := ha
+      _ = r*(‖W (avLocalizedTest ξ f)‖*(r*‖k‖/2)^2) := by ring
+      _ ≤ r*B := mul_le_mul_of_nonneg_left (hb'.trans hB') hr.le
+  have hcontra := mul_lt_mul_of_pos_left hrc hr
+  nlinarith only [hfinal,hcontra]
+
+theorem qar_a29_scalar_seq_limit_nonregular (W : SchwartzMap avPairSpace ℂ → ℂ)
+    (x k : avPairSpace) (hk : k≠0)
+    (h : ∀ f : SchwartzMap avPairSpace ℂ, HasCompactSupport (f : avPairSpace → ℂ) →
+      f x≠0 → ∃ (η : avPairSpace) (L : ℂ), L≠0 ∧
+      Tendsto (fun n : ℕ => (n:ℂ)*W (avLocalizedTest ((n:ℝ) • k+η) f)) atTop (𝓝 L)) :
+    (x,k)∈qarA20LocalWavefront W := by
+  apply qar_a29_scalar_seq_nonregular W x k hk
+  intro f hf hfx
+  obtain ⟨η,L,hL,hl⟩ := h f hf hfx
+  obtain ⟨N,hN⟩ := qar_a29_nonzero_limit_lower _ L hL hl
+  refine ⟨η,‖L‖/2,N,by positivity,?_⟩
+  intro n hn
+  have hh := hN n hn
+  simpa [norm_mul] using hh
+
+end
+end A29FHT
+
+/-! The reusable geometric time and shooting lemmas, separately registered. -/
+section A29GeometricLemmas
+open Filter Topology Set MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a29_reversed_time_derivative (θ : ℝ → ℝ) (t c : ℝ)
+    (h : HasDerivAt θ c (1-t)) : HasDerivAt (fun u => θ (1-u)) (-c) t := by
+  apply (h.comp t (reverse_parameter_derivative t)).congr_deriv
+  ring
+
+theorem qar_a29_scaled_time_derivative (θ : ℝ → ℝ) (r t c : ℝ)
+    (h : HasDerivAt θ c (r*t)) : HasDerivAt (fun u => θ (r*u)) (r*c) t := by
+  apply (h.comp t ((hasDerivAt_id t).const_mul r)).congr_deriv
+  ring
+
+theorem qar_a29_shot_time_local (a ap : ℝ → ℝ) (U : AuxState → PathPair) (I : AuxState → AuxState) (x : ℝ)
+    (ha : ContDiffAt ℝ (⊤ : WithTop ENat) a x) (hap : ContDiffAt ℝ (⊤ : WithTop ENat) ap x)
+    (hU : ContDiffAt ℝ (⊤ : WithTop ENat) U ((x,0),0))
+    (hI : ContDiffAt ℝ (⊤ : WithTop ENat) I ((x,0),0)) (h0 : I ((x,0),0)=((x,0),0)) :
+    ContDiffAt ℝ (⊤ : WithTop ENat) (shotT a ap U I) (coincidence x) := by
+  change ContDiffAt ℝ (⊤ : WithTop ENat) (fun q => constPath (initialShot I q).1.1+pathIntegralCLM (shotV a ap U I q)) (coincidence x)
+  exact (ax112_constPath_smooth_analytic.contDiffAt.comp _ (initial_shot_smooth I x hI).fst.fst).add
+    (pathIntegralCLM.contDiff.contDiffAt.comp _ (shot_vel_local a ap U I x ha hap hU hI h0))
+
+end
+end A29GeometricLemmas
+
+/-! Quadratic cofinal growth suffices because the real SAP profiles are
+periodic and bounded. The two periods need not coincide. -/
+section A29QuadraticGrowth
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 14000000
+
+theorem qar_a29_tail_real_bound (q : ℝ → ℝ) (h : qarA6Tail q) :
+    ∃ B : ℝ, 0≤B ∧ ∀ t, |q t|≤B := by
+  obtain ⟨b,L,hL,hc,hp,_⟩ := h
+  have hper : Function.Periodic (fun t => |q t+b|) L := fun t => congrArg abs (hp t)
+  obtain ⟨C,hC,hbound⟩ := ax54_periodic_real_bound _ L hL.ne' hc.abs hper
+  refine ⟨C+|b|,by positivity,?_⟩
+  intro t
+  calc
+    |q t|=|q t+b-b| := by rw [add_sub_cancel_right]
+    _ ≤ |q t+b|+|b| := abs_sub _ _
+    _ ≤ _ := add_le_add_right (hbound t) _
+
+theorem qar_a29_bounded_linear_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t|≤B) : a=0 := by
+  by_contra ha
+  have hB : 0≤B := (abs_nonneg _).trans (h 0)
+  have hp : 0<|a| := abs_pos.mpr ha
+  let t := (B+1)/|a|
+  have ht : 0≤t := by dsimp [t]; positivity
+  have he : |a|*t=B+1 := by dsimp [t]; field_simp [hp.ne']
+  have hh := h t
+  rw [abs_mul,abs_of_nonneg ht,he] at hh
+  linarith
+
+theorem qar_a29_bounded_square_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t^2|≤B) : a=0 := by
+  by_contra ha
+  have hB : 0≤B := (abs_nonneg _).trans (h 0)
+  have hp : 0<|a| := abs_pos.mpr ha
+  let t := (B+1)/|a|+1
+  have ht : 1≤t := by dsimp [t]; linarith [show 0≤(B+1)/|a| by positivity]
+  have he : |a|*t=B+1+|a| := by dsimp [t]; field_simp [hp.ne'] <;> ring
+  have hsq : t≤t^2 := by nlinarith [mul_nonneg (show 0≤t by linarith) (show 0≤t-1 by linarith)]
+  have hh := h t
+  rw [abs_mul,abs_of_nonneg (sq_nonneg t)] at hh
+  have hb := mul_le_mul_of_nonneg_left hsq hp.le
+  linarith
+
+theorem qar_a29_bounded_quadratic_constant (a b c B : ℝ)
+    (h : ∀ t : ℝ, |a*t^2+b*t+c|≤B) : a=0 ∧ b=0 := by
+  have ha : a=0 := by
+    apply qar_a29_bounded_square_zero a (2*B)
+    intro t
+    have h1 := abs_le.mp (h t)
+    have h2 := abs_le.mp (h (-t))
+    have h3 := abs_le.mp (h 0)
+    apply abs_le.mpr
+    constructor <;> nlinarith only [h1.1,h1.2,h2.1,h2.2,h3.1,h3.2]
+  have hb : b=0 := by
+    apply qar_a29_bounded_linear_zero b B
+    intro t
+    have h1 := abs_le.mp (h t)
+    have h2 := abs_le.mp (h (-t))
+    rw [ha] at h1 h2
+    apply abs_le.mpr
+    constructor <;> linarith [h1.1,h1.2,h2.1,h2.2]
+  exact ⟨ha,hb⟩
+
+def qarA29QuadraticCofinal (V0 V1 : ℂ → ℂ) : Prop :=
+  ∃ C : ℝ, ∀ M : ℝ, ∃ R : ℝ, max 1 M≤R ∧ ∀ z : ℂ, ‖z‖=R →
+    AnalyticAt ℂ V0 z ∧ AnalyticAt ℂ V1 z ∧ ‖V1 z-V0 z‖≤C*R^2
+
+theorem qar_a29_equal_obs_quadratic_rigidity (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA29QuadraticCofinal T0.V T1.V) (he : ∀ p, qarA29Obs T1.V p=qarA29Obs T0.V p) :
+    ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨D,hD,_,hagree⟩ := qar_a29_equal_obs_entire_difference q0 q1 T0 T1 h0 h1 he
+  obtain ⟨C,hC⟩ := hg
+  have hbound : ∀ M : ℝ, ∃ R : ℝ, max 1 M≤R ∧ ∀ z : ℂ, ‖z‖=R → ‖D z‖≤C*R^2 := by
+    intro M
+    obtain ⟨R,hR,hh⟩ := hC M
+    refine ⟨R,hR,?_⟩
+    intro z hz
+    obtain ⟨hz0,hz1,hb⟩ := hh z hz
+    rw [hagree z hz0 hz1]
+    exact hb
+  obtain ⟨a,b,c,hpoly⟩ := qar_entire_quadratic_of_cofinal D hD C hbound
+  have hreal (t : ℝ) : -(q1 t)+q0 t=a.re*t^2+b.re*t+c.re := by
+    have hh := hpoly (t:ℂ)
+    rw [hagree _ (T0.realAnalytic t) (T1.realAnalytic t),T0.realValue,T1.realValue] at hh
+    have hr := congrArg Complex.re hh
+    simp [pow_two,Complex.mul_re,Complex.mul_im,Complex.add_re,Complex.sub_re] at hr
+    nlinarith only [hr]
+  obtain ⟨B0,_,hb0⟩ := qar_a29_tail_real_bound q0 h0
+  obtain ⟨B1,_,hb1⟩ := qar_a29_tail_real_bound q1 h1
+  have hb (t : ℝ) : |a.re*t^2+b.re*t+c.re|≤B0+B1 := by
+    rw [← hreal t]
+    calc
+      |-(q1 t)+q0 t|=|q0 t-q1 t| := by congr 1; ring
+      _ ≤ |q0 t|+|q1 t| := abs_sub _ _
+      _ ≤ _ := add_le_add (hb0 t) (hb1 t)
+  obtain ⟨ha,hb'⟩ := qar_a29_bounded_quadratic_constant _ _ _ _ hb
+  intro t
+  have ht := hreal t
+  have hz := hreal 0
+  rw [ha,hb'] at ht hz
+  linarith
+
+theorem qar_a29_quadratic_three_parameter_rigidity (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA29QuadraticCofinal T0.V T1.V) (r : ℝ) (hi : NoIntRatio r)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 :=
+  qar_a29_equal_obs_quadratic_rigidity q0 q1 T0 T1 h0 h1 hg
+    (qar_a29_irrational_equal_obs q0 q1 T0 T1 h0 h1 r hi hr)
+
+theorem qar_a29_quadratic_parameter_classification (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA29QuadraticCofinal T0.V T1.V) (hn : ¬ ∀ t, q1 t-q0 t=q1 0-q0 0) :
+    ∃ p, qarA29Slope T0.V T1.V p≠0 ∧ ∀ r, qarA6Tail (qarA27Line q0 q1 r) →
+      ∃ k : ℕ, r=(qarA27Tri k-qarA29Obs T0.V p)/qarA29Slope T0.V T1.V p := by
+  classical
+  have hd : ∃ p, qarA29Slope T0.V T1.V p≠0 := by
+    by_contra h
+    apply hn
+    apply qar_a29_equal_obs_quadratic_rigidity q0 q1 T0 T1 h0 h1 hg
+    intro p
+    have hp : qarA29Slope T0.V T1.V p=0 := by by_contra hh; exact h ⟨p,hh⟩
+    exact sub_eq_zero.mp hp
+  obtain ⟨p,hp⟩ := hd
+  exact ⟨p,hp,fun r hr => qar_a29_triangular_grid q0 q1 T0 T1 h0 h1 p hp r hr⟩
+
+end
+end A29QuadraticGrowth
+
+section A29AffineApplication
+open Filter Topology Set
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a29_affine_three_tail (f g : ℝ → ℝ) (x0 x1 x2 : ℝ) (hne : x1≠x0)
+    (T0 : qarA29MeromorphicRef (fun t => f t+x0*g t))
+    (T1 : qarA29MeromorphicRef (fun t => f t+x1*g t))
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (h2 : qarA6Tail (fun t => f t+x2*g t))
+    (hg : qarA29QuadraticCofinal T0.V T1.V) (hr : NoIntRatio (qarA27Parameter x0 x1 x2)) :
+    ∀ t, g t=g 0 := by
+  apply qar_a27_affine_endpoint_rigidity f g x0 x1 hne
+  apply qar_a29_quadratic_three_parameter_rigidity _ _ T0 T1 h0 h1 hg (qarA27Parameter x0 x1 x2) hr
+  rw [qar_a27_line_reparam f g x0 x1 x2 hne]
+  exact h2
+
+theorem qar_a29_affine_tail_grid (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (T0 : qarA29MeromorphicRef (fun t => f t+x0*g t))
+    (T1 : qarA29MeromorphicRef (fun t => f t+x1*g t))
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (hg : qarA29QuadraticCofinal T0.V T1.V) (hn : ¬ ∀ t, g t=g 0) :
+    ∃ (s m : ℝ), s≠0 ∧ ∀ x, qarA6Tail (fun t => f t+x*g t) →
+      ∃! k : ℕ, x=x0+(qarA27Tri k-m)/s := by
+  have hn' : ¬ ∀ t, (f t+x1*g t)-(f t+x0*g t)=(f 0+x1*g 0)-(f 0+x0*g 0) :=
+    fun h => hn (qar_a27_affine_endpoint_rigidity f g x0 x1 hne h)
+  obtain ⟨p,hp,hclass⟩ := qar_a29_quadratic_parameter_classification _ _ T0 T1 h0 h1 hg hn'
+  let s := qarA29Slope T0.V T1.V p/(x1-x0)
+  have hs : s≠0 := div_ne_zero hp (sub_ne_zero.mpr hne)
+  refine ⟨s,qarA29Obs T0.V p,hs,?_⟩
+  intro x hx
+  have hl : qarA6Tail (qarA27Line (fun t => f t+x0*g t) (fun t => f t+x1*g t) (qarA27Parameter x0 x1 x)) := by
+    rw [qar_a27_line_reparam f g x0 x1 x hne]
+    exact hx
+  obtain ⟨k,hk⟩ := hclass _ hl
+  have hgrid : x=x0+(qarA27Tri k-qarA29Obs T0.V p)/s := by
+    have he : (x-x0)*s=qarA27Tri k-qarA29Obs T0.V p := by
+      have hmul := (eq_div_iff hp).mp hk
+      dsimp [s]
+      unfold qarA27Parameter at hmul
+      calc
+        _ = ((x-x0)/(x1-x0))*qarA29Slope T0.V T1.V p := by ring
+        _ = _ := hmul
+    have he' := (eq_div_iff hs).2 he
+    linarith
+  refine ⟨k,hgrid,?_⟩
+  intro j hj
+  apply qar_a27_tri_strictMono.injective
+  have he : (qarA27Tri j-qarA29Obs T0.V p)/s=(qarA27Tri k-qarA29Obs T0.V p)/s := by linarith [hj,hgrid]
+  have he' := congrArg (fun z : ℝ => z*s) he
+  simp only [div_mul_cancel₀ _ hs] at he'
+  linarith
+
+end
+end A29AffineApplication
 
 end QAR
