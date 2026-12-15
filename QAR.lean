@@ -40615,9 +40615,11 @@ theorem qar_a28_radial_inverse_smooth (n : ℕ) (F : ℝ → E) (hF : ContDiff �
     (contDiff_snd.pow n).smul (hF.comp (contDiff_fst.mul contDiff_snd))
   exact h.parametric_intervalIntegral (μ:=volume) (a:=0) (b:=1)
 
+omit [CompleteSpace E] in
 theorem qar_a28_radial_inverse_continuous (n : ℕ) (F : ℝ → E) (hF : ContDiff ℝ smOrder F) : Continuous (qarA28RadialInverse n F) :=
   (qar_a28_radial_inverse_smooth n F hF).continuous
 
+omit [CompleteSpace E] in
 theorem qar_a28_radial_inverse_differentiable (n : ℕ) (F : ℝ → E) (hF : ContDiff ℝ smOrder F) : Differentiable ℝ (qarA28RadialInverse n F) :=
   (qar_a28_radial_inverse_smooth n F hF).differentiable (by simp)
 
@@ -40706,8 +40708,9 @@ theorem qar_a28_moving_integral_zero (A : ℕ → avSpatial → ℂ)
     Tendsto (fun n => ∫ v : avSpatial, A n v) atTop (𝓝 0) := by
   have ht : Tendsto (fun n => ∫ v : avSpatial, A n (b n+v)) atTop (𝓝 (∫ _ : avSpatial, (0:ℂ))) := by
     exact tendsto_integral_of_dominated_convergence g hm hg hbound hlim
-  simp only [integral_zero] at ht
-  apply ht.congr'
+  have ht0 : Tendsto (fun n => ∫ v : avSpatial, A n (b n+v)) atTop (𝓝 (0:ℂ)) := by
+    simpa using ht
+  apply ht0.congr'
   exact Eventually.of_forall (fun n => integral_add_left_eq_self (μ:=volume) (A n) (b n))
 
 -- The scalar kernel has a different leading momentum order from the
@@ -40880,8 +40883,8 @@ theorem ax121_weight_pure (a v w : ℝ → ℝ) (ha : ContDiff ℝ smOrder a) (h
     rw [add_zero]
     apply ((hV x).neg.div ((hA x).pow 2) (pow_ne_zero 2 (hp x).ne')).congr_deriv
     norm_num [Pi.pow_apply, Pi.neg_apply]
-    all_goals field_simp [(hp x).ne']
-    all_goals ring
+    field_simp [(hp x).ne']
+    ring
   have H := (hR.comp 0 hx).div_const (a y)
   change HasDerivAt (fun t => (-v (x+t)/(a (x+t))^2)/a y) _ 0 at H
   have h2 := ax121_radial_left_time (chartPartial (chartWeight a) ex)
@@ -41038,13 +41041,13 @@ theorem ax122_gap_partial (v p : RadialChart) :
     chartPartial chartGap v p=v.2-2*(p.1.2-p.1.1)*(v.1.2-v.1.1) := by
   rw [show chartGap = (fun q => 2*halfGap q) from funext (fun q => by unfold halfGap; ring),
     ax119_partial_const_mul _ _ ax119_halfGap_smooth,ax119_halfGap_partial]
-  all_goals ring
+  ring
 
 theorem ax122_gap_second (v w p : RadialChart) :
     secondPartial chartGap v w p= -2*(v.1.2-v.1.1)*(w.1.2-w.1.1) := by
   rw [show chartGap = (fun q => 2*halfGap q) from funext (fun q => by unfold halfGap; ring),
     ax122_second_const_mul _ _ ax119_halfGap_smooth,ax119_halfGap_second]
-  all_goals ring
+  ring
 
 theorem ax122_gap_x (p : RadialChart) : chartPartial chartGap ex p=2*(p.1.2-p.1.1) := by
   rw [ax122_gap_partial]; norm_num [ex]
@@ -41540,14 +41543,14 @@ theorem D_jet_y (F : Field) (hF : ContDiff ℝ smOrder F) (i j k : ℕ) :
     D (jet F i j k) ey = jet F i (j+1) k := by
   unfold jet
   rw [powerD_commute _ (powerD_smooth _ (powerD_smooth F hF es k) ey j)]
-  all_goals rfl
+  rfl
 
 theorem D_jet_s (F : Field) (hF : ContDiff ℝ smOrder F) (i j k : ℕ) :
     D (jet F i j k) es = jet F i j (k+1) := by
   unfold jet
   rw [powerD_commute _ (powerD_smooth _ (powerD_smooth F hF es k) ey j),
     powerD_commute _ (powerD_smooth F hF es k)]
-  all_goals rfl
+  rfl
 
 theorem D_const (c : ℝ) (d : RadialChart) : D (fun _ => c) d = fun _ => 0 := by
   funext p
@@ -41593,14 +41596,16 @@ theorem D_liftLeft (f df : ℝ → ℝ) (h : ∀ t, HasDerivAt f (df t) t) (d : 
   funext p
   have H := (h (leftCoord p)).hasFDerivAt.comp p leftCoord.hasFDerivAt
   change fderiv ℝ (f ∘ leftCoord) p d = df p.1.1*d.1.1
-  rw [H.fderiv] <;> first | rfl | (change d.1.1 * df p.1.1 = df p.1.1 * d.1.1; ring)
+  rw [H.fderiv]
+  change d.1.1 * df p.1.1 = df p.1.1 * d.1.1; ring
 
 theorem D_liftRight (f df : ℝ → ℝ) (h : ∀ t, HasDerivAt f (df t) t) (d : RadialChart) :
     D (liftRight f) d = fun p => df p.1.2*d.1.2 := by
   funext p
   have H := (h (rightCoord p)).hasFDerivAt.comp p rightCoord.hasFDerivAt
   change fderiv ℝ (f ∘ rightCoord) p d = df p.1.2*d.1.2
-  rw [H.fderiv] <;> first | rfl | (change d.1.2 * df p.1.2 = df p.1.2 * d.1.2; ring)
+  rw [H.fderiv]
+  change d.1.2 * df p.1.2 = df p.1.2 * d.1.2; ring
 
 theorem D_radius (d : RadialChart) : D radius d = fun _ => d.2 := by
   funext p
@@ -41877,7 +41882,7 @@ theorem transport_numerator (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H : transportExpr.eval (qarA28GeometricFamily S U a v) p=
       (a p.1.1)^3*(2*gradProduct a U S p+(boxField a v S p-4)*U p) := by
     simp only [transportExpr,Expr.eval,qarA28GeometricFamily,jet,powerD,D,liftLeft,radius,gradProduct,boxField,flatField,secondPartial,chartPartial]
-    field_simp [hn] <;> ring
+    field_simp [hn]; ring
   rw [H,mul_eq_zero]
   exact or_iff_right (pow_ne_zero 3 hn)
 
@@ -41909,8 +41914,8 @@ theorem eik_y (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := qar_a28_expr_word_zero (qarA28GeometricFamily S U a v) hs eikonalExpr [Direction.y] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,qarA28GeometricFamily,Nat.reduceAdd] at hr
-  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_s (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -41921,8 +41926,8 @@ theorem eik_s (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := qar_a28_expr_word_zero (qarA28GeometricFamily S U a v) hs eikonalExpr [Direction.s] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,qarA28GeometricFamily,Nat.reduceAdd] at hr
-  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_xy (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -41933,8 +41938,8 @@ theorem eik_xy (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := qar_a28_expr_word_zero (qarA28GeometricFamily S U a v) hs eikonalExpr [Direction.x,Direction.y] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,qarA28GeometricFamily,Nat.reduceAdd] at hr
-  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_sy (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -41945,8 +41950,8 @@ theorem eik_sy (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := qar_a28_expr_word_zero (qarA28GeometricFamily S U a v) hs eikonalExpr [Direction.s,Direction.y] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,qarA28GeometricFamily,Nat.reduceAdd] at hr
-  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_xs (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -41957,8 +41962,8 @@ theorem eik_xs (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := qar_a28_expr_word_zero (qarA28GeometricFamily S U a v) hs eikonalExpr [Direction.x,Direction.s] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,qarA28GeometricFamily,Nat.reduceAdd] at hr
-  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem eik_ss (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -41969,8 +41974,8 @@ theorem eik_ss (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := qar_a28_expr_word_zero (qarA28GeometricFamily S U a v) hs eikonalExpr [Direction.s,Direction.s] p h
   filter_upwards [H] with r hr
   simp only [eikonalExpr,Expr.word,Expr.diff,Expr.eval,qarA28GeometricFamily,Nat.reduceAdd] at hr
-  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem det_x (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -41981,8 +41986,8 @@ theorem det_x (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := qar_a28_expr_word_zero (qarA28GeometricFamily S U a v) hs detExpr [Direction.x] p h
   filter_upwards [H] with r hr
   simp only [detExpr,Expr.word,Expr.diff,Expr.eval,qarA28GeometricFamily,Nat.reduceAdd] at hr
-  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem det_s (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
@@ -41993,8 +41998,8 @@ theorem det_s (a v : ℝ → ℝ) (S U : Field) (p : RadialChart)
   have H := qar_a28_expr_word_zero (qarA28GeometricFamily S U a v) hs detExpr [Direction.s] p h
   filter_upwards [H] with r hr
   simp only [detExpr,Expr.word,Expr.diff,Expr.eval,qarA28GeometricFamily,Nat.reduceAdd] at hr
-  try simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
-  try simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
+  simp only [jet_left_succ_s a v hA,jet_left_succ_y a v hA,left_jet_x a v hA,right_jet_x a v hA,right_jet_s a v hA,radius_jet_001,radius_jet_002,radius_jet_003,radius_jet_010,radius_jet_011,radius_jet_100,radius_jet_101,radius_jet_102,radius_jet_110,radius_jet_200,radius_jet_201,radius_jet_202,radius_jet_300,radius_jet_301,radius_jet_400,radius_jet_401,radius_jet_500,radius_jet_600] at hr
+  simp only [jet_zero,liftLeft,liftRight,radius,zero_mul,mul_zero,zero_add,add_zero,one_mul,mul_one] at hr
   linear_combination hr
 
 theorem determinant_flow_algebra (a v : ℝ → ℝ) (S : Field) (r : RadialChart)
@@ -42171,7 +42176,7 @@ theorem action_derivative (k L : ℝ → ℝ) (r dk dL : ℝ)
   have H := (hk.neg.mul (hL.pow 2)).div_const 2
   apply H.congr_deriv
   norm_num [Pi.neg_apply, Pi.pow_apply]
-  all_goals ring
+  ring
 
 theorem first_variation_algebra (L k dk dL dx dy ds v0 v1 : ℝ)
     (h : v1*dy-v0*dx=ds/2+dk*L/2+k*dL) :
@@ -42584,7 +42589,10 @@ theorem reverse_auxiliary (f θ v : ℝ → ℝ) (k : ℝ)
     ∀ t∈Ioo (-1:ℝ) 2, HasDerivAt (fun u => θ (1-u)) (-v (1-t)) t ∧
       HasDerivAt (fun u => -v (1-u)) (k*f (θ (1-t))) t := by
   intro t ht
-  exact ⟨reversed_time_derivative θ v t (h _ (reverse_interval t ht)).1,
+  have htime : HasDerivAt (fun u => θ (1-u)) (-v (1-t)) t := by
+    apply (((h _ (reverse_interval t ht)).1).comp t (reverse_parameter_derivative t)).congr_deriv
+    ring
+  exact ⟨htime,
     reversed_velocity_derivative v t _ (h _ (reverse_interval t ht)).2⟩
 
 theorem reverse_integral (f : ℝ → ℝ) (hf : Continuous f) :
@@ -43005,7 +43013,7 @@ theorem endpoint_inverse_local (a : ℝ → ℝ) (T : AuxState → ℝ) (x : ℝ
   let I := hs.localInverse hd hn
   have h0 := hs.localInverse_apply_image hd hn
   have hi := hs.to_localInverse hd hn
-  have hstrict := hs.hasStrictFDerivAt' hd hn
+  have hstrict := hs.hasStrictFDerivAt hd hn
   have hright := hstrict.eventually_right_inverse
   have hleft := hstrict.eventually_left_inverse
   rw [ax108_endpoint_rest] at h0 hi hright
@@ -43060,7 +43068,11 @@ theorem actual_shot_local (a ap : ℝ → ℝ) (U : AuxState → PathPair) (I : 
     change Tendsto toNormal (𝓝 (((x,x),0):RadialChart)) _
     rw [← ax109_toNormal_diagonal x]
     exact ax109_toNormal_smooth.continuous.continuousAt
-  refine ⟨shot_time_local a ap U I x ha hap hU hI h0,shot_vel_local a ap U I x ha hap hU hI h0,
+  have htime : ContDiffAt ℝ (⊤ : WithTop ENat) (shotT a ap U I) (coincidence x) := by
+    change ContDiffAt ℝ (⊤ : WithTop ENat) (fun q => constPath (initialShot I q).1.1+pathIntegralCLM (shotV a ap U I q)) (coincidence x)
+    exact (ax112_constPath_smooth_analytic.contDiffAt.comp _ (initial_shot_smooth I x hI).fst.fst).add
+      (pathIntegralCLM.contDiff.contDiffAt.comp _ (shot_vel_local a ap U I x ha hap hU hI h0))
+  refine ⟨htime,shot_vel_local a ap U I x ha hap hU hI h0,
     shot_scale_smooth U I x hU hI h0,shot_k_smooth I x hI,?_⟩
   filter_upwards [hn.eventually hE,(initial_shot_tendsto I x hI h0).eventually hGeo] with p he hg
   exact actual_shot_path a ap U I p hA he hg
@@ -43363,7 +43375,7 @@ def auxChartInv (I : AuxState → AuxState) (p : RadialChart) : AuxState := init
 theorem aux_chart_left (a ap : ℝ → ℝ) (U : AuxState → PathPair) (z : AuxState) :
     (auxChart a U z).1.1=auxTheta a ap U z 1 := by
   unfold auxTheta auxChart
-  rw [ax108_endpoint_exact] <;> rfl
+  rw [ax108_endpoint_exact]; rfl
 
 theorem aux_chart_rest (a : ℝ → ℝ) (U : AuxState → PathPair) (x : ℝ) :
     auxChart a U ((x,0),0)=coincidence x := by
@@ -43467,7 +43479,10 @@ theorem aux_scaled_match (a ap df : ℝ → ℝ) (U : AuxState → PathPair) (z 
       HasDerivAt (fun u => θ (r*u)) (r*v (r*t)) t ∧
       HasDerivAt (fun u => r*v (r*u)) ((r^2*z.2)*f (θ (r*t))) t := by
     have H := aux_ode a ap U z hG (r*t) (dilation_short_interval r t hr ht)
-    exact ⟨scaled_time_derivative θ v r t H.1,
+    have htime : HasDerivAt (fun u => θ (r*u)) (r*v (r*t)) t := by
+      apply (H.1.comp t ((hasDerivAt_id t).const_mul r)).congr_deriv
+      ring
+    exact ⟨htime,
       (scaled_velocity_derivative v r t _ H.2).congr_deriv (by ring)⟩
   have h0 : ψ 0=θ (r*0) := by
     rw [mul_zero]; exact hR.1.trans hG.1.symm
@@ -43558,7 +43573,7 @@ theorem euler_chart_pullback (a ap df : ℝ → ℝ) (U : AuxState → PathPair)
     apply Prod.ext
     · apply Prod.ext <;> simp [ex,es,smul_eq_mul]
     · simp [ex,es,smul_eq_mul]
-  rw [hv,map_add,map_smul,map_smul] <;> rfl
+  rw [hv,map_add,map_smul,map_smul]; rfl
 
 theorem eventually_near_pred {X : Type*} [TopologicalSpace X] (x : X) (P : X → Prop)
     (h : ∀ᶠ z in 𝓝 x,P z) : ∀ᶠ z in 𝓝 x,∀ᶠ u in 𝓝 z,P u := by
@@ -43882,7 +43897,7 @@ theorem transport_pullback_point (h : NormalData a v w G x C J B U) (F : Field) 
   unfold physicalTransport fullAuxTransport
   rw [hg _ (hF.comp h.js),euler_germ _ _ z he]
   have hv : (F ∘ J) (C z)=F z := he.eq_of_nhds
-  rw [hv] <;> simp only [terminalScale,Function.comp_apply] <;> ring
+  rw [hv]; simp only [terminalScale,Function.comp_apply]; ring
 
 theorem canonical_physical_recursion (h : NormalData a v w G x C J B U) :
     ∀ᶠ p in 𝓝 (coincidence x),
@@ -43934,6 +43949,7 @@ theorem canonical_next_coincidence (h : NormalData a v w G x C J B U) (n : ℕ) 
   have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast <;> ring
   rw [div_div,hn]
   rw [show ((n:ℝ)+1)*(2*((n:ℝ)+2))=2*((n:ℝ)+1)*((n:ℝ)+2) by ring]
+  rfl
 
 theorem canonical_conformal_first_zero (h : NormalData a v w G x C J B U) :
     canonicalCoeff a v w G C J B U 0 (coincidence x)=0 := by
@@ -44281,6 +44297,7 @@ theorem qar_a28_canonical_next_coincidence (q : ℝ → ℝ) (hq : ContDiff ℝ 
   have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast <;> ring
   rw [div_div,hn]
   rw [show ((n:ℝ)+1)*(2*((n:ℝ)+2))=2*((n:ℝ)+1)*((n:ℝ)+2) by ring]
+  rfl
 
 theorem qar_a28_canonical_recursion_unique (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder q) (h : NormalData a v w G x C J B U) (V : ℕ → Field)
     (hs : ∀ n,ContDiff ℝ smOrder (V n))
@@ -44314,7 +44331,7 @@ theorem qar_a28_scalar_first_value (q : ℝ → ℝ) (hq : ContDiff ℝ smOrder 
     exact base_amp a G x (h.geom.hp x).ne' h.geom.hf
   unfold qarA28ScalarField
   rw [hz,hu]
-  simp only [coincidence,zero_sub,mul_one,neg_neg] <;> ring
+  simp only [coincidence,zero_sub,mul_one,neg_neg]; ring
 
 end A28ScalarNormal
 
@@ -44352,7 +44369,7 @@ set_option maxHeartbeats 12000000
 theorem qar_a28_gaussian_young (a u v : ℝ) (ha : 0<a) :
     u*v ≤ a*u^2+v^2/(4*a) := by
   have he : (a*u^2+v^2/(4*a)-u*v)*(4*a)=(2*a*u-v)^2 := by
-    field_simp [ha.ne'] <;> ring
+    field_simp [ha.ne']; ring
   have h : 0≤(a*u^2+v^2/(4*a)-u*v)*(4*a) := by
     rw [he]
     positivity
@@ -44383,7 +44400,7 @@ theorem qar_a28_gaussian_norm_summable {I : Type*} (c u : I → ℂ) (A : I → 
     (a : ℝ) (ha : 0<a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2)≤A i)
     (hs : Summable A) (z : ℂ) : Summable (fun i => ‖c i*Complex.exp (u i*z)‖) :=
   (hs.mul_right (Real.exp (‖z‖^2/(4*a)))).of_nonneg_of_le
-    (fun i => norm_nonneg _) (fun i => qar_a28_gaussian_term_bound c u A a ha hA i z)
+    (fun _i => norm_nonneg _) (fun i => qar_a28_gaussian_term_bound c u A a ha hA i z)
 
 theorem qar_a28_gaussian_sum_bound {I : Type*} (c u : I → ℂ) (A : I → ℝ)
     (a : ℝ) (ha : 0<a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2)≤A i)
@@ -44483,7 +44500,7 @@ theorem qar_a28_ray_error_scaled (W A : avPairSpace → ℂ) (k η : avPairSpace
   calc
     _ ≤ r*(C*avDecay 2 (r • k+η)) := mul_le_mul_of_nonneg_left he hr.le
     _ ≤ r*(C*((r*‖k‖/2)^2)⁻¹) := mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hi hC) hr.le
-    _ = _ := by field_simp [hr.ne',hk'.ne'] <;> ring
+    _ = _ := by field_simp [hr.ne',hk'.ne']; ring
 
 theorem qar_a28_ray_approx_lower (W A : avPairSpace → ℂ) (k η : avPairSpace)
     (hk : k≠0) (C c R : ℝ) (hC : 0≤C) (hc : 0<c) (hR : 0<R)
