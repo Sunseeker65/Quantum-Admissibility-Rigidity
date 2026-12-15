@@ -46762,11 +46762,11 @@ noncomputable def qarA31ZeroLattice : qarA30LatticeData where
   linear_bound := by intro m; simp [qarA30RadiusSq]
 
 theorem qar_a31_zero_tau (z : ℂ) : qarA31ZeroLattice.tau z=1 := by
-  unfold qarA30LatticeData.tau
-  rw [tsum_eq_single (show qarA30Lattice 0 from ())]
-  · simp [qarA30LatticeData.coeff,qarA31ZeroLattice]
+  change (∑' _ : Unit, Complex.exp (0 + 0) * Complex.exp (0 * z)) = 1
+  rw [tsum_eq_single ()]
+  · simp
   · intro b hb
-    exact False.elim (hb (by change (b : Unit)=(); exact Subsingleton.elim _ _))
+    exact (hb (Subsingleton.elim b ())).elim
 
 theorem qar_a31_constant_lattice (q : ℝ → ℝ) (h : ∀ t, q t=q 0) : qarA30LatticeReconstruct q := by
   refine ⟨qarA31ZeroLattice,-(q 0:ℂ),?_ ,?_⟩
@@ -46783,7 +46783,7 @@ theorem qar_a31_zero_genus_lattice {L : ℝ} (d : SAP.HillS300AdmissibleData L) 
 case is already constructed and a local identity suffices for positive genus.
 Neither a period matrix nor Jacobi inversion is silently assumed as an axiom. -/
 def qarA31PositiveGenusLocalBridge : Prop :=
-  ∀ (L : ℝ) (hL : 0 < L) (d : SAP.HillS300AdmissibleData L), 0 < d.m →
+  ∀ (L : ℝ) (_hL : 0 < L) (d : SAP.HillS300AdmissibleData L), 0 < d.m →
     ∃ (D : qarA30LatticeData) (C : ℂ), D.tau 0≠0 ∧
       qarA31LocalIdentity D.tau C (SAP.hillS300DataPotential d)
 
