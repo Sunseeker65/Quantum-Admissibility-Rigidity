@@ -45049,8 +45049,8 @@ theorem qar_a29_subleading_recursion_obstruction (A B : ℂ) (k n : ℕ) (hn : 0
   have hdnR : qarA29Subleading a n ≠ 0 := by
     simpa only [a] using qar_a29_subleading_nonzero k n hn
   have hdn : (qarA29Subleading a n:ℂ) ≠ 0 := by
-    rw [Complex.ofReal_eq_zero]
-    exact hdnR
+    intro hz
+    exact hdnR (Complex.ofReal_eq_zero.mp hz)
   exact (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (pow_ne_zero _ (by norm_num)) hdn)
 
 /-- Actual first derivative of the cleared numerator vanishes at every
@@ -45174,7 +45174,6 @@ theorem qar_a29_tail_normal_form (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) 
   refine ⟨k,fun z => R z+(b:ℂ),hk,hR.add analyticAt_const,?_⟩
   filter_upwards [hform] with z hz
   change T.V z-(b:ℂ)=_ at hz
-  change T.V z = (k:ℂ)*((k:ℂ)+1)/(z-p)^2+ (R z+(b:ℂ))
   linear_combination hz
 
 theorem qar_a29_normal_principal (V R : ℂ → ℂ) (p A : ℂ) (hR : AnalyticAt ℂ R p)
@@ -45577,7 +45576,9 @@ theorem qar_a29_bounded_linear_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t|≤B) : a
   have hp : 0 < |a| := abs_pos.mpr ha
   let t := (B+1)/|a|
   have ht : 0≤t := by dsimp [t]; positivity
-  have he : |a|*t=B+1 := by dsimp [t]; field_simp [hp.ne']
+  have he : |a| * t = B+1 := by
+    dsimp [t]
+    exact mul_div_cancel_left₀ _ hp.ne'
   have hh := h t
   rw [abs_mul,abs_of_nonneg ht,he] at hh
   linarith
@@ -45588,7 +45589,9 @@ theorem qar_a29_bounded_square_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t^2|≤B) :
   have hp : 0 < |a| := abs_pos.mpr ha
   let t := (B+1)/|a|+1
   have ht : 1≤t := by dsimp [t]; linarith [show 0≤(B+1)/|a| by positivity]
-  have he : |a|*t=B+1+|a| := by dsimp [t]; field_simp [hp.ne'] <;> ring
+  have he : |a| * t = B+1+|a| := by
+    dsimp [t]
+    rw [mul_add, mul_div_cancel_left₀ _ hp.ne', mul_one]
   have hsq : t≤t^2 := by nlinarith [mul_nonneg (show 0≤t by linarith) (show 0≤t-1 by linarith)]
   have hh := h t
   rw [abs_mul,abs_of_nonneg (sq_nonneg t)] at hh
