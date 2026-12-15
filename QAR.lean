@@ -46373,4 +46373,544 @@ theorem qar_a30_affine_grid_via_inverse (bridge : qarA30ItsMatveevBridge)
 end
 end A30Reconstruction
 
+
+/-! A31: actual real inverse spectral geometry and reduction to a local
+complex theta identity. SAP S295--S300 already supply the global real
+inverse map; we use those certified results rather than assume a divisor.
+The complex period construction remains a separate mathematical obligation. -/
+section A31InverseGeometry
+open Polynomial Filter Set Topology
+open scoped BigOperators Topology
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+abbrev qarA31Curve {L : ℝ} (d : SAP.HillS300AdmissibleData L) :=
+  SAP.hillS300SortedCurve d.A d.card_eq
+
+/-- Actual canonical data, with the original physical certificate as input. -/
+theorem qar_a31_actual_data (q : ℝ → ℝ) (L : ℝ) (hL : 0 < L)
+    (hc : Continuous q) (hp : Function.Periodic q L)
+    (ha : SAP.HillSAPCanonicalPure hL hc hp) :
+    ∃! d : SAP.HillS300AdmissibleData L, SAP.hillS300DataPotential d = q :=
+  (SAP.hill_s300_full_classification hL hc hp).mp ha
+
+theorem qar_a31_any_data (q : ℝ → ℝ) (h : qarA6AnyPeriod q) :
+    ∃ L : ℝ, 0 < L ∧ ∃ d : SAP.HillS300AdmissibleData L, SAP.hillS300DataPotential d=q := by
+  obtain ⟨L,hL,hc,hp,ha⟩ := h
+  obtain ⟨d,hd⟩ := SAP.hill_s300_admissible_actual_data hL hc hp ha
+  exact ⟨L,hL,d,hd⟩
+
+theorem qar_a31_tail_data (q : ℝ → ℝ) (h : qarA6Tail q) :
+    ∃ b L : ℝ, 0 < L ∧ ∃ d : SAP.HillS300AdmissibleData L,
+      SAP.hillS300DataPotential d = fun t => q t+b := by
+  obtain ⟨b,hb⟩ := h
+  obtain ⟨L,hL,d,hd⟩ := qar_a31_any_data _ hb
+  exact ⟨b,L,hL,d,hd⟩
+
+/-- The polynomial of the actual reconstructed curve is the endpoint product. -/
+theorem qar_a31_curve_product {L : ℝ} (d : SAP.HillS300AdmissibleData L) :
+    (qarA31Curve d).R=SAP.hillEndpointPolynomial d.A :=
+  (SAP.hill_s300_sorted_polynomial d.A d.card_eq).symm
+
+theorem qar_a31_curve_eval {L : ℝ} (d : SAP.HillS300AdmissibleData L) (E : ℝ) :
+    (qarA31Curve d).R.eval E=∏ e ∈ d.A, (E-e) := by
+  rw [qar_a31_curve_product,SAP.hill_endpoint_polynomial_eval]
+
+theorem qar_a31_curve_root {L : ℝ} (d : SAP.HillS300AdmissibleData L) (E : ℝ) :
+    (qarA31Curve d).R.eval E=0 ↔ E∈d.A :=
+  SAP.hill_s300_sorted_root_iff d.A d.card_eq E
+
+theorem qar_a31_curve_root_simple {L : ℝ} (d : SAP.HillS300AdmissibleData L) (E : ℝ)
+    (hE : (qarA31Curve d).R.eval E=0) : (qarA31Curve d).R.derivative.eval E≠0 :=
+  SAP.hill_s300_sorted_all_simple d.A d.card_eq E hE
+
+theorem qar_a31_actual_curve_spectrum {L : ℝ} (hL : 0 < L) (d : SAP.HillS300AdmissibleData L) :
+    SAP.hillRealSpectrum (SAP.hill_s300_data_continuous d) =
+      {E : ℝ | 0 ≤ (qarA31Curve d).R.eval E} := by
+  rw [qar_a31_curve_product]
+  exact SAP.hill_s300_data_spectrum hL d
+
+theorem qar_a31_positive_energy_curve {L : ℝ} (d : SAP.HillS300AdmissibleData L)
+    (E : ℝ) (hE : 0 < E) : 0 < (qarA31Curve d).R.eval E := by
+  rw [qar_a31_curve_eval]
+  exact Finset.prod_pos (fun e he => sub_pos.mpr ((d.nonpositive e he).trans_lt hE))
+
+/-- Every genuine affine curve point on the real algebraic curve y²=-R(E)
+    is regular in at least one of its two coordinates. -/
+theorem qar_a31_affine_curve_regular {L : ℝ} (d : SAP.HillS300AdmissibleData L)
+    (E y : ℝ) (hy : y^2= -(qarA31Curve d).R.eval E) :
+    (qarA31Curve d).R.derivative.eval E≠0 ∨ y≠0 := by
+  by_cases h : y=0
+  · left
+    apply qar_a31_curve_root_simple d E
+    rw [h,zero_pow (by decide : 2≠0)] at hy
+    linarith
+  · exact Or.inr h
+
+/-- Equality of actual potentials at the same period fixes the whole curve and
+    the signed divisor, not just the branch point set. -/
+theorem qar_a31_same_data {L : ℝ} (hL : 0 < L)
+    (d e : SAP.HillS300AdmissibleData L)
+    (he : SAP.hillS300DataPotential d=SAP.hillS300DataPotential e) : d=e :=
+  SAP.hill_s300_data_injective hL he
+
+theorem qar_a31_same_curve {L : ℝ} (hL : 0 < L) (d e : SAP.HillS300AdmissibleData L)
+    (he : SAP.hillS300DataPotential d=SAP.hillS300DataPotential e) :
+    (qarA31Curve d).R=(qarA31Curve e).R := by
+  rw [qar_a31_same_data hL d e he]
+
+/-- Explicit trajectory for a specified signed divisor, with no local-only
+    root chart or exclusion of branch endpoints. -/
+theorem qar_a31_divisor_flow {m : ℕ} (c : SAP.HillS295Curve m) (d : SAP.HillS299Divisor c) :
+    ∃ θ : ℝ → Fin m → ℝ,
+      (∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) ∧
+      SAP.hillS295Mu c (θ 0)=d.val.1 ∧ SAP.hillS295Nu c (θ 0)=d.val.2 ∧
+      SAP.hillS295Potential c θ=(SAP.hillS299Reconstruct c d).q := by
+  obtain ⟨θ₀,hμ,hν⟩ := SAP.hill_s295_seed_angles c d.val.1 d.val.2 d.property.1 d.property.2
+  let θ := SAP.hillS295Flow c θ₀
+  have hθ := SAP.hill_s295_flow_ode c θ₀
+  have h0 : θ 0=θ₀ := SAP.hill_s295_flow_initial c θ₀
+  let s := SAP.hillS295StationarySolution c θ hθ
+  have hs : SAP.HillS299SeedRelation c d s := by
+    constructor
+    · change SAP.hillS294SeedP (SAP.hillS295Mu c (θ 0))=SAP.hillS294SeedP d.val.1
+      rw [h0,hμ]
+    · intro i
+      change (SAP.hillS295G c θ 0).eval (d.val.1 i)=2*d.val.2 i
+      have hh := SAP.hill_s295_G_at_divisor c θ hθ 0 i
+      rw [h0,hμ,hν] at hh
+      exact hh
+  have hr := SAP.hill_s299_reconstruct_unique c d s hs
+  refine ⟨θ,hθ,?_,?_,?_⟩
+  · rw [h0,hμ]
+  · rw [h0,hν]
+  · change s.q=(SAP.hillS299Reconstruct c d).q
+    rw [hr]
+
+theorem qar_a31_actual_flow {L : ℝ} (d : SAP.HillS300AdmissibleData L) :
+    ∃ θ : ℝ → Fin d.m → ℝ,
+      (∀ t, HasDerivAt θ (SAP.hillS295Field (qarA31Curve d) (θ t)) t) ∧
+      SAP.hillS295Mu (qarA31Curve d) (θ 0)=d.divisor.val.1 ∧
+      SAP.hillS295Nu (qarA31Curve d) (θ 0)=d.divisor.val.2 ∧
+      SAP.hillS295Potential (qarA31Curve d) θ=SAP.hillS300DataPotential d :=
+  qar_a31_divisor_flow (qarA31Curve d) d.divisor
+
+/-- The two moving coordinates obey the Dubrovin system everywhere on the
+    real line, including the branch points. -/
+theorem qar_a31_dubrovin_pair {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (t : ℝ) (i : Fin m) :
+    HasDerivAt (fun x => SAP.hillS295Mu c (θ x) i)
+      (-2*SAP.hillS295Nu c (θ t) i/SAP.hillS294DivisorDenominator (SAP.hillS295Mu c (θ t)) i) t ∧
+    HasDerivAt (fun x => SAP.hillS295Nu c (θ x) i)
+      (c.R.derivative.eval (SAP.hillS295Mu c (θ t) i)/SAP.hillS294DivisorDenominator (SAP.hillS295Mu c (θ t)) i) t :=
+  ⟨SAP.hill_s295_mu_dubrovin c θ hθ t i,SAP.hill_s295_nu_dubrovin c θ hθ t i⟩
+
+/-- No singular denominator occurs at a turning point. Its first coordinate
+    stops momentarily, while the signed second coordinate crosses transversely. -/
+theorem qar_a31_turning_transverse {L : ℝ} (d : SAP.HillS300AdmissibleData L)
+    (θ : ℝ → Fin d.m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field (qarA31Curve d) (θ t)) t)
+    (t : ℝ) (i : Fin d.m) (hz : SAP.hillS295Nu (qarA31Curve d) (θ t) i=0) :
+    deriv (fun x => SAP.hillS295Mu (qarA31Curve d) (θ x) i) t=0 ∧
+    deriv (fun x => SAP.hillS295Nu (qarA31Curve d) (θ x) i) t≠0 := by
+  have h := qar_a31_dubrovin_pair (qarA31Curve d) θ hθ t i
+  have he := SAP.hill_s295_lift_curve (qarA31Curve d) (θ t) i
+  rw [hz,zero_pow (by decide : 2≠0)] at he
+  have hr : (qarA31Curve d).R.eval (SAP.hillS295Mu (qarA31Curve d) (θ t) i)=0 := by linarith
+  refine ⟨?_,?_⟩
+  · rw [h.1.deriv,hz]; simp
+  · rw [h.2.deriv]
+    exact div_ne_zero (qar_a31_curve_root_simple d _ hr)
+      (SAP.hill_s295_mu_denominator (qarA31Curve d) (θ t) i)
+
+/-! Normalize the real Abel coordinates by the actual real period matrix.
+This is not a complex Riemann period matrix. -/
+noncomputable def qarA31AbelVelocity (m : ℕ) : Fin m → ℝ :=
+  fun j => 2*(SAP.hillS299Basis j).coeff (m-1)
+
+noncomputable def qarA31NormalizedAbel {m : ℕ} (c : SAP.HillS295Curve m) (θ : Fin m → ℝ) : Fin m → ℝ :=
+  (SAP.hillS300PeriodLinearEquiv c).symm (SAP.hillS299AbelCoordinates c θ)
+
+noncomputable def qarA31NormalizedVelocity {m : ℕ} (c : SAP.HillS295Curve m) : Fin m → ℝ :=
+  (SAP.hillS300PeriodLinearEquiv c).symm (qarA31AbelVelocity m)
+
+noncomputable def qarA31InverseAbel {m : ℕ} (c : SAP.HillS295Curve m) (x : Fin m → ℝ) : Fin m → ℝ :=
+  (SAP.hillS299AbelEquiv c).symm ((SAP.hillS300PeriodLinearEquiv c) x)
+
+theorem qar_a31_normalized_left {m : ℕ} (c : SAP.HillS295Curve m) (θ : Fin m → ℝ) :
+    qarA31InverseAbel c (qarA31NormalizedAbel c θ)=θ := by
+  unfold qarA31InverseAbel qarA31NormalizedAbel
+  rw [LinearEquiv.apply_symm_apply]
+  exact (SAP.hillS299AbelEquiv c).symm_apply_apply θ
+
+theorem qar_a31_normalized_right {m : ℕ} (c : SAP.HillS295Curve m) (x : Fin m → ℝ) :
+    qarA31NormalizedAbel c (qarA31InverseAbel c x)=x := by
+  unfold qarA31InverseAbel qarA31NormalizedAbel
+  change (SAP.hillS300PeriodLinearEquiv c).symm
+    ((SAP.hillS299AbelEquiv c) ((SAP.hillS299AbelEquiv c).symm ((SAP.hillS300PeriodLinearEquiv c) x)))=x
+  rw [Equiv.apply_symm_apply,LinearEquiv.symm_apply_apply]
+
+theorem qar_a31_normalized_injective {m : ℕ} (c : SAP.HillS295Curve m) :
+    Function.Injective (qarA31NormalizedAbel c) := by
+  intro x y h
+  simpa only [qar_a31_normalized_left] using congrArg (qarA31InverseAbel c) h
+
+theorem qar_a31_normalized_surjective {m : ℕ} (c : SAP.HillS295Curve m) :
+    Function.Surjective (qarA31NormalizedAbel c) :=
+  fun x => ⟨qarA31InverseAbel c x,qar_a31_normalized_right c x⟩
+
+theorem qar_a31_abel_linear_all {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    SAP.hillS299AbelCoordinates c (θ t)=SAP.hillS299AbelCoordinates c (θ 0)+t • qarA31AbelVelocity m := by
+  funext j
+  have hm : 0 < m := Nat.zero_lt_of_lt j.isLt
+  have hh := SAP.hill_s297_abel_linear c (SAP.hillS299Basis j) hm (SAP.hill_s299_basis_degree j) θ hθ t
+  change SAP.hillS297Abel c (SAP.hillS299Basis j) (θ t)=
+    SAP.hillS297Abel c (SAP.hillS299Basis j) (θ 0)+t*(2*(SAP.hillS299Basis j).coeff (m-1))
+  rw [hh]; ring
+
+theorem qar_a31_normalized_linear {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    qarA31NormalizedAbel c (θ t)=qarA31NormalizedAbel c (θ 0)+t • qarA31NormalizedVelocity c := by
+  unfold qarA31NormalizedAbel qarA31NormalizedVelocity
+  rw [qar_a31_abel_linear_all c θ hθ t,map_add,map_smul]
+
+theorem qar_a31_normalized_winding {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : Fin m → ℝ) (k : Fin m → ℤ) :
+    qarA31NormalizedAbel c (fun i => θ i+(k i:ℝ)*(2*Real.pi)) =
+      qarA31NormalizedAbel c θ+(fun i => (k i:ℝ)) := by
+  unfold qarA31NormalizedAbel
+  rw [SAP.hill_s299_abel_coordinates_winding,map_add]
+  have he : SAP.hillS299PeriodVector c (fun i => (k i:ℝ)) =
+      (SAP.hillS300PeriodLinearEquiv c) (fun i => (k i:ℝ)) := rfl
+  rw [he,LinearEquiv.symm_apply_apply]
+
+theorem qar_a31_inverse_winding {m : ℕ} (c : SAP.HillS295Curve m)
+    (x : Fin m → ℝ) (k : Fin m → ℤ) :
+    qarA31InverseAbel c (x+(fun i => (k i:ℝ))) =
+      fun i => qarA31InverseAbel c x i+(k i:ℝ)*(2*Real.pi) := by
+  apply qar_a31_normalized_injective c
+  rw [qar_a31_normalized_right,qar_a31_normalized_winding,qar_a31_normalized_right]
+
+/-- Trace reconstruction as a scalar profile on the normalized universal cover. -/
+noncomputable def qarA31TraceProfile {m : ℕ} (c : SAP.HillS295Curve m) (x : Fin m → ℝ) : ℝ :=
+  c.R.coeff (2*m)-(Polynomial.X*(SAP.hillS294SeedP (SAP.hillS295Mu c (qarA31InverseAbel c x)))^2).coeff (2*m)
+
+theorem qar_a31_profile_on_flow {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (t : ℝ) : SAP.hillS295Potential c θ t=qarA31TraceProfile c (qarA31NormalizedAbel c (θ t)) := by
+  unfold qarA31TraceProfile SAP.hillS295Potential SAP.hillS295P
+  rw [qar_a31_normalized_left]
+
+theorem qar_a31_profile_integer_period {m : ℕ} (c : SAP.HillS295Curve m)
+    (x : Fin m → ℝ) (k : Fin m → ℤ) :
+    qarA31TraceProfile c (x+(fun i => (k i:ℝ)))=qarA31TraceProfile c x := by
+  unfold qarA31TraceProfile
+  rw [qar_a31_inverse_winding,SAP.hill_s295_mu_winding]
+
+theorem qar_a31_linear_trace {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    SAP.hillS295Potential c θ t=qarA31TraceProfile c (qarA31NormalizedAbel c (θ 0)+t • qarA31NormalizedVelocity c) := by
+  rw [qar_a31_profile_on_flow,qar_a31_normalized_linear c θ hθ]
+
+/-- The actual potential is a restriction of one curve-dependent trace profile
+    to a straight line in the real normalized Abel coordinates. -/
+theorem qar_a31_actual_linear_trace {L : ℝ} (d : SAP.HillS300AdmissibleData L) :
+    ∃ x : Fin d.m → ℝ, ∀ t, SAP.hillS300DataPotential d t =
+      qarA31TraceProfile (qarA31Curve d) (x+t • qarA31NormalizedVelocity (qarA31Curve d)) := by
+  obtain ⟨θ,hθ,_,_,hq⟩ := qar_a31_actual_flow d
+  exact ⟨qarA31NormalizedAbel (qarA31Curve d) (θ 0),fun t => by
+    rw [← hq]; exact qar_a31_linear_trace _ θ hθ t⟩
+
+theorem qar_a31_sap_linear_trace (q : ℝ → ℝ) (h : qarA6AnyPeriod q) :
+    ∃ L : ℝ, 0 < L ∧ ∃ d : SAP.HillS300AdmissibleData L, ∃ x : Fin d.m → ℝ,
+      ∀ t, q t=qarA31TraceProfile (qarA31Curve d) (x+t • qarA31NormalizedVelocity (qarA31Curve d)) := by
+  obtain ⟨L,hL,d,hd⟩ := qar_a31_any_data q h
+  obtain ⟨x,hx⟩ := qar_a31_actual_linear_trace d
+  exact ⟨L,hL,d,x,fun t => by rw [← hd]; exact hx t⟩
+
+/-- A known intrinsic period is an integer displacement of the normalized
+    straight-line flow. Conversely such displacement suffices for any phase. -/
+theorem qar_a31_integer_velocity_period {m : ℕ} (c : SAP.HillS295Curve m)
+    (T : ℝ) (h : SAP.HillS298Period c T) :
+    ∃ k : Fin m → ℤ, T • qarA31NormalizedVelocity c=(fun i => (k i:ℝ)) := by
+  let θ₀ : Fin m → ℝ := 0
+  let θ := SAP.hillS295Flow c θ₀
+  obtain ⟨k,hk⟩ := (SAP.hill_s298_period_all_genus c θ₀ T).mpr h
+  have h0 : θ 0=θ₀ := SAP.hill_s295_flow_initial c θ₀
+  have hT : θ T=fun i => θ₀ i+(k i:ℝ)*(2*Real.pi) := funext hk
+  have he := qar_a31_normalized_linear c θ (SAP.hill_s295_flow_ode c θ₀) T
+  rw [hT,h0,qar_a31_normalized_winding] at he
+  exact ⟨k,(add_left_cancel he).symm⟩
+
+theorem qar_a31_velocity_period_converse {m : ℕ} (c : SAP.HillS295Curve m)
+    (T : ℝ) (k : Fin m → ℤ) (hk : T • qarA31NormalizedVelocity c=(fun i => (k i:ℝ))) :
+    SAP.HillS298Period c T := by
+  let θ₀ : Fin m → ℝ := 0
+  let θ := SAP.hillS295Flow c θ₀
+  have h0 : θ 0=θ₀ := SAP.hill_s295_flow_initial c θ₀
+  have he := qar_a31_normalized_linear c θ (SAP.hill_s295_flow_ode c θ₀) T
+  rw [h0,hk] at he
+  have ht : θ T=fun i => θ₀ i+(k i:ℝ)*(2*Real.pi) := by
+    apply qar_a31_normalized_injective c
+    rw [qar_a31_normalized_winding]
+    exact he
+  exact (SAP.hill_s298_period_all_genus c θ₀ T).mp ⟨k,fun i => congrFun ht i⟩
+
+theorem qar_a31_actual_period_lattice {L : ℝ} (d : SAP.HillS300AdmissibleData L) (T : ℝ) :
+    Function.Periodic (SAP.hillS300DataPotential d) T ↔
+      ∃ k : Fin d.m → ℤ, T • qarA31NormalizedVelocity (qarA31Curve d)=(fun i => (k i:ℝ)) := by
+  rw [SAP.hill_s300_data_all_periods]
+  exact ⟨qar_a31_integer_velocity_period _ T,fun ⟨k,hk⟩ => qar_a31_velocity_period_converse _ T k hk⟩
+
+theorem qar_a31_phase_period {m : ℕ} (c : SAP.HillS295Curve m) (x : Fin m → ℝ)
+    (T : ℝ) (k : Fin m → ℤ) (hk : T • qarA31NormalizedVelocity c=(fun i => (k i:ℝ))) :
+    Function.Periodic (fun t : ℝ => qarA31TraceProfile c (x+t • qarA31NormalizedVelocity c)) T := by
+  intro t
+  change qarA31TraceProfile c (x+(t+T) • qarA31NormalizedVelocity c)=qarA31TraceProfile c (x+t • qarA31NormalizedVelocity c)
+  rw [add_smul,← add_assoc,hk,qar_a31_profile_integer_period]
+
+/-- Genus zero does not require any complex reconstruction theorem. -/
+theorem qar_a31_genus_zero_constant {L : ℝ} (d : SAP.HillS300AdmissibleData L) (hm : d.m=0) :
+    ∀ t, SAP.hillS300DataPotential d t=SAP.hillS300DataPotential d 0 := by
+  obtain ⟨x,hx⟩ := qar_a31_actual_linear_trace d
+  intro t
+  rw [hx t,hx 0]
+  have he : x+t • qarA31NormalizedVelocity (qarA31Curve d)=x+(0:ℝ) • qarA31NormalizedVelocity (qarA31Curve d) := by
+    funext i
+    exact False.elim (by have hi := i.isLt; omega)
+  rw [he]
+
+end
+end A31InverseGeometry
+
+/-! A31. Local-to-global analytic reconstruction. The only complex
+input is now a local cleared identity on actual positive-genus spectral data. -/
+section A31LocalTheta
+open Filter Set Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+theorem qar_a31_real_slice_analytic (F : ℂ → ℂ) (x : ℝ)
+    (h : AnalyticAt ℂ F (x:ℂ)) : AnalyticAt ℝ (fun t : ℝ => F (t:ℂ)) x :=
+  h.restrictScalars.comp (Complex.ofRealCLM.analyticAt x)
+
+theorem qar_a31_real_cast_analytic (q : ℝ → ℝ) (x : ℝ)
+    (h : AnalyticAt ℝ q x) : AnalyticAt ℝ (fun t => (q t:ℂ)) x :=
+  (Complex.ofRealCLM.analyticAt (q x)).comp h
+
+def qarA31Residual (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ) (t : ℝ) : ℂ :=
+  (C+(q t:ℂ))*F (t:ℂ)^2-2*(F (t:ℂ)*deriv (deriv F) (t:ℂ)-(deriv F (t:ℂ))^2)
+
+theorem qar_a31_residual_analytic (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (hq : ∀ t, AnalyticAt ℝ q t) (x : ℝ) :
+    AnalyticAt ℝ (qarA31Residual F C q) x := by
+  have h0 := qar_a31_real_slice_analytic F x (hF x)
+  have h1 := qar_a31_real_slice_analytic (deriv F) x (hF x).deriv
+  have h2 := qar_a31_real_slice_analytic (deriv (deriv F)) x (hF x).deriv.deriv
+  have hq' := qar_a31_real_cast_analytic q x (hq x)
+  exact ((analyticAt_const.add hq').mul (h0.pow 2)).sub
+    (analyticAt_const.mul ((h0.mul h2).sub (h1.pow 2)))
+
+def qarA31LocalIdentity (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ) : Prop :=
+  ∃ x : ℝ, ∀ᶠ t in 𝓝 x, qarA31Residual F C q t=0
+
+theorem qar_a31_global_to_local (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (h : qarA30ClearedReconstruction F C q) : qarA31LocalIdentity F C q :=
+  ⟨0,Filter.Eventually.of_forall (fun t => sub_eq_zero.mpr (h t))⟩
+
+/-- Analytic continuation on the actual real axis removes any global
+    identity hypothesis. No complex continuation of the potential is assumed. -/
+theorem qar_a31_local_to_global (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (hq : ∀ t, AnalyticAt ℝ q t)
+    (h : qarA31LocalIdentity F C q) : qarA30ClearedReconstruction F C q := by
+  obtain ⟨x,hx⟩ := h
+  have ha : AnalyticOnNhd ℝ (qarA31Residual F C q) Set.univ :=
+    fun t _ => qar_a31_residual_analytic F C q hF hq t
+  have hz : qarA31Residual F C q =ᶠ[𝓝 x] (0 : ℝ → ℂ) := hx
+  have he := ha.eqOn_zero_of_preconnected_of_eventuallyEq_zero isPreconnected_univ (Set.mem_univ x) hz
+  intro t
+  exact sub_eq_zero.mp (he (Set.mem_univ t))
+
+theorem qar_a31_local_identity_iff (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (hq : ∀ t, AnalyticAt ℝ q t) :
+    qarA31LocalIdentity F C q ↔ qarA30ClearedReconstruction F C q :=
+  ⟨qar_a31_local_to_global F C q hF hq,qar_a31_global_to_local F C q⟩
+
+theorem qar_a31_local_lattice_theta (D : qarA30LatticeData) (C : ℂ) (q : ℝ → ℝ)
+    (h0 : D.tau 0≠0) (hq : ∀ t, AnalyticAt ℝ q t) (h : qarA31LocalIdentity D.tau C q) :
+    ThetaRealizable q :=
+  qar_a30_lattice_reconstruct_theta D C q h0 (continuous_iff_continuousAt.mpr (fun t => (hq t).continuousAt))
+    (qar_a31_local_to_global D.tau C q (qar_a30_lattice_tau_entire D) hq h)
+
+/-- The zero-genus lattice consists of one term, exactly the constant tau 1. -/
+noncomputable def qarA31ZeroLattice : qarA30LatticeData where
+  genus := 0
+  phase := fun _ => 0
+  linear := fun _ => 0
+  velocity := fun _ => 0
+  delta := 1
+  velBound := 0
+  linBound := 0
+  delta_pos := by norm_num
+  vel_nonneg := le_rfl
+  lin_nonneg := le_rfl
+  phase_coercive := by intro m; simp [qarA30RadiusSq]
+  velocity_bound := by intro m; simp [qarA30RadiusSq]
+  linear_bound := by intro m; simp [qarA30RadiusSq]
+
+theorem qar_a31_zero_tau (z : ℂ) : qarA31ZeroLattice.tau z=1 := by
+  unfold qarA30LatticeData.tau
+  rw [tsum_eq_single (show qarA30Lattice 0 from ())]
+  · simp [qarA30LatticeData.coeff,qarA31ZeroLattice]
+  · intro b hb
+    exact False.elim (hb (by change (b : Unit)=(); exact Subsingleton.elim _ _))
+
+theorem qar_a31_constant_lattice (q : ℝ → ℝ) (h : ∀ t, q t=q 0) : qarA30LatticeReconstruct q := by
+  refine ⟨qarA31ZeroLattice,-(q 0:ℂ),?_ ,?_⟩
+  · rw [qar_a31_zero_tau]; exact one_ne_zero
+  · have he : qarA31ZeroLattice.tau = (fun _ : ℂ => 1) := funext qar_a31_zero_tau
+    intro t
+    simp [he,h t]
+
+theorem qar_a31_zero_genus_lattice {L : ℝ} (d : SAP.HillS300AdmissibleData L) (hm : d.m=0) :
+    qarA30LatticeReconstruct (SAP.hillS300DataPotential d) :=
+  qar_a31_constant_lattice _ (qar_a31_genus_zero_constant d hm)
+
+/-- Exact residual obligation on real inverse spectral data. The zero-genus
+case is already constructed and a local identity suffices for positive genus.
+Neither a period matrix nor Jacobi inversion is silently assumed as an axiom. -/
+def qarA31PositiveGenusLocalBridge : Prop :=
+  ∀ (L : ℝ) (hL : 0 < L) (d : SAP.HillS300AdmissibleData L), 0 < d.m →
+    ∃ (D : qarA30LatticeData) (C : ℂ), D.tau 0≠0 ∧
+      qarA31LocalIdentity D.tau C (SAP.hillS300DataPotential d)
+
+theorem qar_a31_local_bridge_data (bridge : qarA31PositiveGenusLocalBridge)
+    (L : ℝ) (hL : 0 < L) (d : SAP.HillS300AdmissibleData L) :
+    qarA30LatticeReconstruct (SAP.hillS300DataPotential d) := by
+  by_cases hm : d.m=0
+  · exact qar_a31_zero_genus_lattice d hm
+  · obtain ⟨D,C,h0,h⟩ := bridge L hL d (Nat.pos_of_ne_zero hm)
+    exact ⟨D,C,h0,qar_a31_local_to_global D.tau C _ (qar_a30_lattice_tau_entire D)
+      (SAP.hill_s300_data_analytic hL d) h⟩
+
+theorem qar_a31_local_bridge_global (bridge : qarA31PositiveGenusLocalBridge) : qarA30ItsMatveevBridge := by
+  intro L hL q hc hp ha
+  obtain ⟨d,hd⟩ := SAP.hill_s300_admissible_actual_data hL hc hp ha
+  rw [← hd]
+  exact qar_a31_local_bridge_data bridge L hL d
+
+theorem qar_a31_global_bridge_local (bridge : qarA30ItsMatveevBridge) : qarA31PositiveGenusLocalBridge := by
+  intro L hL d hm
+  obtain ⟨D,C,h0,h⟩ := bridge L hL _ (SAP.hill_s300_data_continuous d)
+    (SAP.hill_s300_data_periodic d) (SAP.hill_s300_data_admissible hL d)
+  exact ⟨D,C,h0,qar_a31_global_to_local D.tau C _ h⟩
+
+theorem qar_a31_bridge_equivalence : qarA31PositiveGenusLocalBridge ↔ qarA30ItsMatveevBridge :=
+  ⟨qar_a31_local_bridge_global,qar_a31_global_bridge_local⟩
+
+theorem qar_a31_theta_bridge (bridge : qarA31PositiveGenusLocalBridge) :
+    ∀ L (hL : 0 < L), SAPThetaRepresentation L hL :=
+  qar_a30_its_matveev_theta_bridge (qar_a31_local_bridge_global bridge)
+
+theorem qar_a31_tail_theta (bridge : qarA31PositiveGenusLocalBridge) (q : ℝ → ℝ) (h : qarA6Tail q) :
+    ThetaRealizable q := qar_a30_tail_theta (qar_a31_local_bridge_global bridge) q h
+
+theorem qar_a31_three_via_local (bridge : qarA31PositiveGenusLocalBridge) (q0 q1 : ℝ → ℝ)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ) (hi : NoIntRatio r)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 :=
+  qar_a30_three_via_inverse (qar_a31_local_bridge_global bridge) q0 q1 h0 h1 r hi hr
+
+theorem qar_a31_affine_three_via_local (bridge : qarA31PositiveGenusLocalBridge)
+    (f g : ℝ → ℝ) (x0 x1 x2 : ℝ) (hne : x1 ≠ x0) (hr : NoIntRatio (qarA27Parameter x0 x1 x2))
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (h2 : qarA6Tail (fun t => f t+x2*g t)) : ∀ t, g t=g 0 :=
+  qar_a30_affine_three_via_inverse (qar_a31_local_bridge_global bridge) f g x0 x1 x2 hne hr h0 h1 h2
+
+theorem qar_a31_affine_grid_via_local (bridge : qarA31PositiveGenusLocalBridge)
+    (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1 ≠ x0)
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ (s : ℝ) (m : ℕ), s≠0 ∧ ∀ x,
+      qarA6Tail (fun t => f t+x*g t) → ∃! k : ℕ, x=x0+(qarA27Tri k-(m:ℝ))/s :=
+  qar_a30_affine_grid_via_inverse (qar_a31_local_bridge_global bridge) f g x0 x1 hne h0 h1 hg
+
+end
+end A31LocalTheta
+
+/-! A31. Phase translations and nonzero straight-line velocity. -/
+section A31PhaseTranslations
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+theorem qar_a31_velocity_ne_zero {m : ℕ} (c : SAP.HillS295Curve m) (hm : 0 < m) :
+    qarA31NormalizedVelocity c≠0 := by
+  intro hz
+  let θ₀ : Fin m → ℝ := 0
+  let θ := SAP.hillS295Flow c θ₀
+  have hθ := SAP.hill_s295_flow_ode c θ₀
+  have he : θ=(fun _ : ℝ => θ 0) := by
+    funext t
+    apply qar_a31_normalized_injective c
+    rw [qar_a31_normalized_linear c θ hθ t,hz,smul_zero,add_zero]
+  have hd : HasDerivAt (fun _ : ℝ => θ 0) (SAP.hillS295Field c (θ 0)) 0 := by
+    exact (congrArg (fun f : ℝ → Fin m → ℝ => HasDerivAt f (SAP.hillS295Field c (θ 0)) 0) he).mp (hθ 0)
+  have hfield : SAP.hillS295Field c (θ 0)=0 := hd.unique (hasDerivAt_const (0:ℝ) (θ 0))
+  exact SAP.hill_s295_angular_field_ne c (θ 0) ⟨0,hm⟩ (congrFun hfield ⟨0,hm⟩)
+
+theorem qar_a31_phase_shift {m : ℕ} (c : SAP.HillS295Curve m) (x : Fin m → ℝ) (s t : ℝ) :
+    qarA31TraceProfile c ((x+s • qarA31NormalizedVelocity c)+t • qarA31NormalizedVelocity c)=
+    qarA31TraceProfile c (x+(t+s) • qarA31NormalizedVelocity c) := by
+  rw [add_smul,add_comm (t • qarA31NormalizedVelocity c),add_assoc]
+
+theorem qar_a31_phase_shift_integer {m : ℕ} (c : SAP.HillS295Curve m) (x : Fin m → ℝ)
+    (s t : ℝ) (k : Fin m → ℤ) :
+    qarA31TraceProfile c ((x+s • qarA31NormalizedVelocity c+(fun i => (k i:ℝ)))+t • qarA31NormalizedVelocity c)=
+    qarA31TraceProfile c (x+(t+s) • qarA31NormalizedVelocity c) := by
+  rw [add_right_comm (x+s • qarA31NormalizedVelocity c),qar_a31_profile_integer_period,qar_a31_phase_shift]
+
+/-- In one real Abel dimension, every phase is a time translate. -/
+theorem qar_a31_genus_one_phase_orbit (c : SAP.HillS295Curve 1) (x y : Fin 1 → ℝ) :
+    ∃ s : ℝ, y=x+s • qarA31NormalizedVelocity c := by
+  have hv : qarA31NormalizedVelocity c 0≠0 := by
+    intro h
+    apply qar_a31_velocity_ne_zero c (by decide)
+    funext i
+    have hi : i=0 := Subsingleton.elim _ _
+    rw [hi]
+    exact h
+  refine ⟨(y 0-x 0)/qarA31NormalizedVelocity c 0,?_⟩
+  funext i
+  have hi : i=0 := Subsingleton.elim _ _
+  subst i
+  change y 0=x 0+(y 0-x 0)/qarA31NormalizedVelocity c 0*qarA31NormalizedVelocity c 0
+  rw [div_mul_cancel₀ _ hv]
+  ring
+
+theorem qar_a31_genus_one_trace_translate (c : SAP.HillS295Curve 1) (x y : Fin 1 → ℝ) :
+    ∃ s : ℝ, ∀ t : ℝ,
+      qarA31TraceProfile c (y+t • qarA31NormalizedVelocity c)=
+      qarA31TraceProfile c (x+(t+s) • qarA31NormalizedVelocity c) := by
+  obtain ⟨s,hs⟩ := qar_a31_genus_one_phase_orbit c x y
+  exact ⟨s,fun t => by rw [hs,qar_a31_phase_shift]⟩
+
+/-- A common one-gap curve fixes the real reconstructed potential up to
+translation, without using any theta representation. -/
+theorem qar_a31_genus_one_isospectral_translate (c : SAP.HillS295Curve 1)
+    (d e : SAP.HillS299Divisor c) :
+    ∃ s : ℝ, ∀ t : ℝ, (SAP.hillS299Reconstruct c e).q t=(SAP.hillS299Reconstruct c d).q (t+s) := by
+  obtain ⟨θ,hθ,_,_,hd⟩ := qar_a31_divisor_flow c d
+  obtain ⟨η,hη,_,_,he⟩ := qar_a31_divisor_flow c e
+  obtain ⟨s,hs⟩ := qar_a31_genus_one_trace_translate c
+    (qarA31NormalizedAbel c (θ 0)) (qarA31NormalizedAbel c (η 0))
+  refine ⟨s,?_⟩
+  intro t
+  rw [← he,← hd,qar_a31_linear_trace c η hη t,qar_a31_linear_trace c θ hθ (t+s)]
+  exact hs t
+
+end
+end A31PhaseTranslations
+
 end QAR
