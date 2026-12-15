@@ -45022,7 +45022,7 @@ theorem qar_a29_subleading_recursion_obstruction (A B : ℂ) (k n : ℕ) (hn : 0
     (hd : ∀ j : ℕ, -(2*(j:ℂ)+1)*D (j+1)=2*(j:ℂ)*(4*A-4*(j:ℂ)^2+1)*D j+(8*(j:ℂ)+2)*B*C j)
     (hz : D n=0) : B=0 := by
   let a : ℝ := (k:ℝ)*((k:ℝ)+1)
-  have ha : (a:ℂ)=A := by rw [hA]; dsimp [a]; push_cast <;> rfl
+  have ha : (a:ℂ)=A := by rw [hA]; dsimp [a]; push_cast; rfl
   have hC' (j : ℕ) : C j=(-1:ℂ)^j*(qarA29Leading a j:ℂ) := by
     induction j with
     | zero => simp [hC,qarA29Leading]
@@ -45032,7 +45032,7 @@ theorem qar_a29_subleading_recursion_obstruction (A B : ℂ) (k n : ℕ) (hn : 0
       rw [hc j,ih,qarA29Leading,pow_succ]
       push_cast
       rw [ha]
-      field_simp [hj] <;> ring
+      field_simp [hj]; ring
   have hD' (j : ℕ) : D j=(-1:ℂ)^j*(qarA29Subleading a j:ℂ)*B := by
     induction j with
     | zero => simp [hD,qarA29Subleading]
@@ -45044,7 +45044,7 @@ theorem qar_a29_subleading_recursion_obstruction (A B : ℂ) (k n : ℕ) (hn : 0
       rw [hd j,ih,hC' j,qarA29Subleading,pow_succ]
       push_cast
       rw [ha]
-      field_simp [hj,neg_ne_zero.mp hj] <;> ring
+      field_simp [hj,neg_ne_zero.mp hj]; ring
   rw [hD' n] at hz
   have hdnR : qarA29Subleading a n ≠ 0 := by
     simpa only [a] using qar_a29_subleading_nonzero k n hn
@@ -45578,7 +45578,7 @@ theorem qar_a29_bounded_linear_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t|≤B) : a
   have ht : 0≤t := by dsimp [t]; positivity
   have he : |a| * t = B+1 := by
     dsimp [t]
-    exact mul_div_cancel_left₀ _ hp.ne'
+    rw [← mul_div_assoc, mul_div_cancel_left₀ _ hp.ne']
   have hh := h t
   rw [abs_mul,abs_of_nonneg ht,he] at hh
   linarith
@@ -45591,7 +45591,7 @@ theorem qar_a29_bounded_square_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t^2|≤B) :
   have ht : 1≤t := by dsimp [t]; linarith [show 0≤(B+1)/|a| by positivity]
   have he : |a| * t = B+1+|a| := by
     dsimp [t]
-    rw [mul_add, mul_div_cancel_left₀ _ hp.ne', mul_one]
+    rw [mul_add, ← mul_div_assoc, mul_div_cancel_left₀ _ hp.ne', mul_one]
   have hsq : t≤t^2 := by nlinarith [mul_nonneg (show 0≤t by linarith) (show 0≤t-1 by linarith)]
   have hh := h t
   rw [abs_mul,abs_of_nonneg (sq_nonneg t)] at hh
