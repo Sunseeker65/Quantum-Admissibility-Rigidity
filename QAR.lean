@@ -46913,4 +46913,1304 @@ theorem qar_a31_genus_one_isospectral_translate (c : SAP.HillS295Curve 1)
 end
 end A31PhaseTranslations
 
+
+/-! A32: A direct real proof of affine rigidity in the zero/one-gap sector.
+No meromorphic continuation, theta identity, or irrational ratio is needed
+in this sector. We retain the general inverse theta obligation separately. -/
+section A32OneGap
+open Polynomial Set
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+/-- The one-gap stationary ODE with explicit first derivative witness. -/
+def qarA32QuadraticODE (q : ℝ → ℝ) : Prop :=
+  ∃ a b : ℝ, ∃ v : ℝ → ℝ, ∀ t, HasDerivAt q (v t) t ∧
+    HasDerivAt v (-3*(q t)^2+a*q t+b) t
+
+theorem qar_a32_quadratic_continuous (q : ℝ → ℝ) (h : qarA32QuadraticODE q) : Continuous q := by
+  obtain ⟨a,b,v,hv⟩ := h
+  exact continuous_iff_continuousAt.mpr (fun t => (hv t).1.continuousAt)
+
+theorem qar_a32_quadratic_deriv (q : ℝ → ℝ) (h : qarA32QuadraticODE q) :
+    ∃ a b : ℝ, ∀ t, deriv (deriv q) t = -3*(q t)^2+a*q t+b := by
+  obtain ⟨a,b,v,hv⟩ := h
+  have he : deriv q=v := funext (fun t => (hv t).1.deriv)
+  exact ⟨a,b,fun t => by rw [he,(hv t).2.deriv]⟩
+
+theorem qar_a32_constant_quadratic (q : ℝ → ℝ) (h : ∀ t, q t=q 0) : qarA32QuadraticODE q := by
+  have he : q=fun _ : ℝ => q 0 := funext h
+  refine ⟨0,3*(q 0)^2,fun _ => 0,?_⟩
+  intro t
+  constructor
+  · rw [he]; exact hasDerivAt_const t _
+  · rw [h t]
+    convert hasDerivAt_const t (0:ℝ) using 1 <;> ring
+
+theorem qar_a32_quadratic_shift (q : ℝ → ℝ) (s : ℝ) (h : qarA32QuadraticODE q) :
+    qarA32QuadraticODE (fun t => q t+s) := by
+  obtain ⟨a,b,v,hv⟩ := h
+  refine ⟨a+6*s,b-a*s-3*s^2,v,?_⟩
+  intro t
+  refine ⟨(hv t).1.add_const s,?_⟩
+  convert (hv t).2 using 1 <;> ring
+
+theorem qar_a32_quadratic_shift_iff (q : ℝ → ℝ) (s : ℝ) :
+    qarA32QuadraticODE (fun t => q t+s) ↔ qarA32QuadraticODE q := by
+  constructor
+  · intro h
+    have hh := qar_a32_quadratic_shift (fun t => q t+s) (-s) h
+    simpa only [add_assoc,add_neg_cancel,add_zero] using hh
+  · exact qar_a32_quadratic_shift q s
+
+theorem qar_a32_quadratic_translate (q : ℝ → ℝ) (s : ℝ) (h : qarA32QuadraticODE q) :
+    qarA32QuadraticODE (fun t => q (t+s)) := by
+  obtain ⟨a,b,v,hv⟩ := h
+  refine ⟨a,b,fun t => v (t+s),?_⟩
+  intro t
+  have hi := (hasDerivAt_id t).add_const s
+  exact ⟨by simpa only [Function.comp_def,mul_one] using (hv (t+s)).1.comp t hi,
+    by simpa only [Function.comp_def,mul_one] using (hv (t+s)).2.comp t hi⟩
+
+theorem qar_a32_single_denominator (μ : Fin 1 → ℝ) (i : Fin 1) :
+    SAP.hillS294DivisorDenominator μ i=1 := by
+  classical
+  have he : Finset.univ.erase i = (∅ : Finset (Fin 1)) := by
+    ext j
+    simp [Subsingleton.elim j i]
+  unfold SAP.hillS294DivisorDenominator
+  rw [he,Finset.prod_empty]
+
+theorem qar_a32_single_seed (μ : Fin 1 → ℝ) : SAP.hillS294SeedP μ=X-C (μ 0) := by
+  classical
+  have he : Finset.univ.image μ = {μ 0} := by
+    ext x
+    constructor
+    · intro hx
+      obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp hx
+      rw [Subsingleton.elim i 0]; simp
+    · intro hx
+      have hx' : x=μ 0 := Finset.mem_singleton.mp hx
+      exact Finset.mem_image.mpr ⟨0,Finset.mem_univ _,hx'.symm⟩
+  unfold SAP.hillS294SeedP SAP.hillEndpointPolynomial
+  rw [he,Finset.prod_singleton]
+
+theorem qar_a32_single_trace (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ) (t : ℝ) :
+    SAP.hillS295Potential c θ t=c.R.coeff 2+2*SAP.hillS295Mu c (θ t) 0 := by
+  unfold SAP.hillS295Potential SAP.hillS295P
+  rw [qar_a32_single_seed]
+  have he (x : ℝ) : X*(X-C x)^2 = X^3+C (-2*x)*X^2+C (x^2)*X := by
+    simp only [map_mul,map_neg,map_pow,map_ofNat]
+    ring
+  rw [he]
+  norm_num [Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] <;> ring
+
+theorem qar_a32_single_mu_derivative (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    HasDerivAt (fun x => SAP.hillS295Mu c (θ x) 0) (-2*SAP.hillS295Nu c (θ t) 0) t := by
+  simpa only [qar_a32_single_denominator,div_one] using (qar_a31_dubrovin_pair c θ hθ t 0).1
+
+theorem qar_a32_single_nu_derivative (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    HasDerivAt (fun x => SAP.hillS295Nu c (θ x) 0)
+      (c.R.derivative.eval (SAP.hillS295Mu c (θ t) 0)) t := by
+  simpa only [qar_a32_single_denominator,div_one] using (qar_a31_dubrovin_pair c θ hθ t 0).2
+
+theorem qar_a32_monic_cubic (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) :
+    P = X^3+C (P.coeff 2)*X^2+C (P.coeff 1)*X+C (P.coeff 0) := by
+  ext n
+  have h3 : P.coeff 3=1 := by rw [← hd]; exact hm.coeff_natDegree
+  by_cases hn : n<4
+  · interval_cases n <;> simp [Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X,h3]
+  · have hlt : P.natDegree<n := by omega
+    have h0 : n≠0 := by omega
+    have h1 : n≠1 := by omega
+    have h2 : n≠2 := by omega
+    have h3' : n≠3 := by omega
+    rw [Polynomial.coeff_eq_zero_of_natDegree_lt hlt]
+    simp [Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X,h0,h1,h2,h3',Ne.symm h0,Ne.symm h1,Ne.symm h2,Ne.symm h3']
+
+theorem qar_a32_cubic_derivative_eval (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) (x : ℝ) :
+    P.derivative.eval x=3*x^2+2*P.coeff 2*x+P.coeff 1 := by
+  conv_lhs => rw [qar_a32_monic_cubic P hm hd]
+  simp [Polynomial.derivative_add,Polynomial.derivative_mul,Polynomial.derivative_pow,Polynomial.eval_add,Polynomial.eval_mul]
+  <;> ring
+
+theorem qar_a32_single_trace_derivative (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    HasDerivAt (SAP.hillS295Potential c θ) (-4*SAP.hillS295Nu c (θ t) 0) t := by
+  rw [show SAP.hillS295Potential c θ = fun s => c.R.coeff 2+2*SAP.hillS295Mu c (θ s) 0 from
+    funext (qar_a32_single_trace c θ)]
+  convert ((qar_a32_single_mu_derivative c θ hθ t).const_mul (2:ℝ)).const_add (c.R.coeff 2) using 1 <;> (first | rfl | ring | (funext s; ring))
+
+theorem qar_a32_single_trace_acceleration (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    HasDerivAt (fun s => -4*SAP.hillS295Nu c (θ s) 0)
+      (-3*(SAP.hillS295Potential c θ t)^2+2*c.R.coeff 2*SAP.hillS295Potential c θ t+
+       (c.R.coeff 2)^2-4*c.R.coeff 1) t := by
+  apply ((qar_a32_single_nu_derivative c θ hθ t).const_mul (-4:ℝ)).congr_deriv
+  rw [qar_a32_cubic_derivative_eval c.R c.monic (by simpa using c.degree),qar_a32_single_trace]
+  ring
+
+theorem qar_a32_single_curve_quadratic (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) : qarA32QuadraticODE (SAP.hillS295Potential c θ) :=
+  ⟨2*c.R.coeff 2,(c.R.coeff 2)^2-4*c.R.coeff 1,fun t => -4*SAP.hillS295Nu c (θ t) 0,
+   fun t => ⟨qar_a32_single_trace_derivative c θ hθ t,by
+     convert qar_a32_single_trace_acceleration c θ hθ t using 1 <;> ring⟩⟩
+
+theorem qar_a32_divisor_one_quadratic {m : ℕ} (c : SAP.HillS295Curve m) (d : SAP.HillS299Divisor c) (hm : m=1) :
+    qarA32QuadraticODE (SAP.hillS299Reconstruct c d).q := by
+  subst m
+  obtain ⟨θ,hθ,_,_,he⟩ := qar_a31_divisor_flow c d
+  rw [← he]
+  exact qar_a32_single_curve_quadratic c θ hθ
+
+theorem qar_a32_data_low_genus_quadratic {L : ℝ} (d : SAP.HillS300AdmissibleData L) (hm : d.m≤1) :
+    qarA32QuadraticODE (SAP.hillS300DataPotential d) := by
+  by_cases h : d.m=0
+  · exact qar_a32_constant_quadratic _ (qar_a31_genus_zero_constant d h)
+  · exact qar_a32_divisor_one_quadratic (qarA31Curve d) d.divisor (by omega)
+
+/-- Shift-invariant, intrinsic zero/one-gap sector of SAP, expressed using
+actual reconstructed data rather than a separate assumed ODE. -/
+def qarA32LowGenusTail (q : ℝ → ℝ) : Prop :=
+  ∃ b L : ℝ, 0 < L ∧ ∃ d : SAP.HillS300AdmissibleData L, d.m≤1 ∧
+    SAP.hillS300DataPotential d=fun t => q t+b
+
+theorem qar_a32_low_genus_quadratic (q : ℝ → ℝ) (h : qarA32LowGenusTail q) : qarA32QuadraticODE q := by
+  obtain ⟨b,L,hL,d,hm,he⟩ := h
+  apply (qar_a32_quadratic_shift_iff q b).mp
+  rw [← he]
+  exact qar_a32_data_low_genus_quadratic d hm
+
+theorem qar_a32_low_genus_tail (q : ℝ → ℝ) (h : qarA32LowGenusTail q) : qarA6Tail q := by
+  obtain ⟨b,L,hL,d,hm,he⟩ := h
+  refine ⟨b,L,hL,?_⟩
+  rw [← he]
+  exact ⟨SAP.hill_s300_data_continuous d,SAP.hill_s300_data_periodic d,SAP.hill_s300_data_admissible hL d⟩
+
+theorem qar_a32_low_genus_shift (q : ℝ → ℝ) (s : ℝ) (h : qarA32LowGenusTail q) :
+    qarA32LowGenusTail (fun t => q t+s) := by
+  obtain ⟨b,L,hL,d,hm,he⟩ := h
+  refine ⟨b-s,L,hL,d,hm,?_⟩
+  rw [he]
+  funext t; ring
+
+theorem qar_a32_low_genus_shift_iff (q : ℝ → ℝ) (s : ℝ) :
+    qarA32LowGenusTail (fun t => q t+s) ↔ qarA32LowGenusTail q := by
+  constructor
+  · intro h
+    simpa only [add_assoc,add_neg_cancel,add_zero] using qar_a32_low_genus_shift _ (-s) h
+  · exact qar_a32_low_genus_shift q s
+
+/-- A polynomial identity on a nonconstant continuous trajectory is a
+polynomial identity on the entire line. -/
+theorem qar_a32_poly_zero_on_range (g : ℝ → ℝ) (hg : Continuous g)
+    (hn : ¬ ∀ t, g t=g 0) (P : ℝ[X]) (he : ∀ t, P.eval (g t)=0) : P=0 := by
+  have hi : (Set.range g).Infinite := by
+    apply qar_a5_real_range_infinite g hg
+    push_neg at hn
+    obtain ⟨t,ht⟩ := hn
+    exact ⟨t,0,ht⟩
+  apply Polynomial.eq_zero_of_infinite_isRoot P
+  apply hi.mono
+  rintro z ⟨t,rfl⟩
+  exact he t
+
+theorem qar_a32_quadratic_coeff_vanish (g : ℝ → ℝ) (hg : Continuous g)
+    (hn : ¬ ∀ t, g t=g 0) (a b c : ℝ) (he : ∀ t, a*(g t)^2+b*g t+c=0) : a=0 := by
+  let P : ℝ[X] := C a*X^2+C b*X+C c
+  have hz : P=0 := qar_a32_poly_zero_on_range g hg hn P (fun t => by simpa [P] using he t)
+  have hh := congrArg (fun P : ℝ[X] => P.coeff 2) hz
+  simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] using hh
+
+theorem qar_a32_quartic_coeff_vanish (g : ℝ → ℝ) (hg : Continuous g)
+    (hn : ¬ ∀ t, g t=g 0) (a b c d e : ℝ)
+    (he : ∀ t, a*(g t)^4+b*(g t)^3+c*(g t)^2+d*g t+e=0) : a=0 := by
+  let P : ℝ[X] := C a*X^4+C b*X^3+C c*X^2+C d*X+C e
+  have hz : P=0 := qar_a32_poly_zero_on_range g hg hn P (fun t => by simpa [P] using he t)
+  have hh := congrArg (fun P : ℝ[X] => P.coeff 4) hz
+  simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] using hh
+
+/-- Exact first integral of the cubic acceleration equation. -/
+theorem qar_a32_cubic_energy (g v : ℝ → ℝ) (a b c d : ℝ)
+    (hg : ∀ t, HasDerivAt g (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(g t)^3+b*(g t)^2+c*g t+d) t) :
+    ∃ K : ℝ, ∀ t, (v t)^2=a/2*(g t)^4+2*b/3*(g t)^3+c*(g t)^2+2*d*g t+K := by
+  let F : ℝ → ℝ := fun t => (v t)^2-(a/2*(g t)^4+2*b/3*(g t)^3+c*(g t)^2+2*d*g t)
+  have hF (t : ℝ) : HasDerivAt F 0 t := by
+    have hp := ((((hg t).pow 4).const_mul (a/2)).add (((hg t).pow 3).const_mul (2*b/3))).add
+      (((hg t).pow 2).const_mul c)
+    have hq := hp.add ((hg t).const_mul (2*d))
+    convert ((hv t).pow 2).sub hq using 1 <;> (first | rfl | ring | (funext s; ring))
+  refine ⟨F 0,?_⟩
+  intro t
+  have he := is_const_of_deriv_eq_zero (fun s => (hF s).differentiableAt) (fun s => (hF s).deriv) t 0
+  change F t=F 0 at he
+  dsimp only [F] at he ⊢
+  linarith
+
+/-- Differentiating a quadratic trace profile twice and using the cubic
+energy integral forces the leading quartic coefficient to vanish. -/
+theorem qar_a32_quadratic_profile_obstruction (q w g v : ℝ → ℝ)
+    (A B C a b f3 f2 f1 f0 : ℝ)
+    (hq : ∀ t, q t=A*(g t)^2+B*g t+C)
+    (hqd : ∀ t, HasDerivAt q (w t) t)
+    (hwd : ∀ t, HasDerivAt w (-3*(q t)^2+a*q t+b) t)
+    (hgd : ∀ t, HasDerivAt g (v t) t)
+    (hvd : ∀ t, HasDerivAt v (f3*(g t)^3+f2*(g t)^2+f1*g t+f0) t)
+    (hn : ¬ ∀ t, g t=g 0) : 3*A^2+3*A*f3=0 := by
+  have hqf : q=fun t => A*(g t)^2+B*g t+C := funext hq
+  have hw (t : ℝ) : w t=(2*A*g t+B)*v t := by
+    have hh := ((((hgd t).pow 2).const_mul A).add ((hgd t).const_mul B)).add_const C
+    have hh' : HasDerivAt q ((2*A*g t+B)*v t) t := by
+      rw [hqf]
+      convert hh using 1 <;> (first | rfl | ring | (funext s; ring))
+    exact (hqd t).unique hh'
+  have hwf : w=fun t => (2*A*g t+B)*v t := funext hw
+  obtain ⟨K,hK⟩ := qar_a32_cubic_energy g v f3 f2 f1 f0 hgd hvd
+  have hacc (t : ℝ) :
+      -3*(q t)^2+a*q t+b=2*A*(v t)^2+(2*A*g t+B)*(f3*(g t)^3+f2*(g t)^2+f1*g t+f0) := by
+    have hh := (((hgd t).const_mul (2*A)).add_const B).mul (hvd t)
+    have hh' : HasDerivAt w (2*A*(v t)^2+(2*A*g t+B)*(f3*(g t)^3+f2*(g t)^2+f1*g t+f0)) t := by
+      rw [hwf]
+      convert hh using 1 <;> (first | rfl | ring | (funext s; ring))
+    exact (hwd t).unique hh'
+  apply qar_a32_quartic_coeff_vanish g
+    (continuous_iff_continuousAt.mpr (fun t => (hgd t).continuousAt)) hn
+    (3*A^2+3*A*f3) (6*A*B+10*A*f2/3+B*f3)
+    (6*A*C+4*A*f1-A*a+3*B^2+B*f2) (6*A*f0+6*B*C+B*f1-B*a)
+    (2*A*K+B*f0+3*C^2-C*a-b)
+  intro t
+  have he := hacc t
+  rw [hq t,hK t] at he
+  linear_combination -he
+
+/-- Three distinct affine samples in the quadratic stationary sector force
+constant differences, even for rational parameter ratios. -/
+theorem qar_a32_quadratic_three_rigidity (q0 q1 : ℝ → ℝ) (r : ℝ) (hr0 : r≠0) (hr1 : r≠1)
+    (h0 : qarA32QuadraticODE q0) (h1 : qarA32QuadraticODE q1)
+    (hr : qarA32QuadraticODE (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨a0,b0,v0,hv0⟩ := h0
+  obtain ⟨a1,b1,v1,hv1⟩ := h1
+  obtain ⟨ar,br,vr,hvr⟩ := hr
+  let g : ℝ → ℝ := fun t => q1 t-q0 t
+  let v : ℝ → ℝ := fun t => v1 t-v0 t
+  change ∀ t, g t=g 0
+  by_contra hn
+  have hgd (t : ℝ) : HasDerivAt g (v t) t := (hv1 t).1.sub (hv0 t).1
+  have hg : Continuous g := continuous_iff_continuousAt.mpr (fun t => (hgd t).continuousAt)
+  have hevr (t : ℝ) : vr t=(1-r)*v0 t+r*v1 t := by
+    exact (hvr t).1.unique (((hv0 t).1.const_mul (1-r)).add ((hv1 t).1.const_mul r))
+  have hevrf : vr=fun t => (1-r)*v0 t+r*v1 t := funext hevr
+  let A := (1-r)*a0+r*a1-ar
+  let B := r*(a1-ar)
+  let C := (1-r)*b0+r*b1-br
+  let K := 3*r*(1-r)
+  have hK : K≠0 := mul_ne_zero (mul_ne_zero (by norm_num) hr0) (sub_ne_zero.mpr (Ne.symm hr1))
+  have hrel (t : ℝ) : A*q0 t+B*g t+C-K*(g t)^2=0 := by
+    have hd : HasDerivAt vr ((1-r)*(-3*(q0 t)^2+a0*q0 t+b0)+r*(-3*(q1 t)^2+a1*q1 t+b1)) t := by
+      rw [hevrf]
+      exact (((hv0 t).2.const_mul (1-r)).add ((hv1 t).2.const_mul r))
+    have hh := (hvr t).2.unique hd
+    dsimp [qarA27Line] at hh
+    dsimp [A,B,C,K,g]
+    linear_combination -hh
+  by_cases hA : A=0
+  · apply hK
+    apply qar_a32_quadratic_coeff_vanish g hg hn K (-B) (-C)
+    intro t
+    have hh := hrel t
+    rw [hA,zero_mul,zero_add] at hh
+    linear_combination -hh
+  · let α := K/A
+    let β := -B/A
+    let γ := -C/A
+    have hα : α≠0 := div_ne_zero hK hA
+    have hq (t : ℝ) : q0 t=α*(g t)^2+β*g t+γ := by
+      have hh := hrel t
+      dsimp [α,β,γ]
+      field_simp [hA]
+      linear_combination hh
+    let f3 := -6*α
+    let f2 := -6*β-3+(a1-a0)*α
+    let f1 := -6*γ+(a1-a0)*β+a1
+    let f0 := (a1-a0)*γ+b1-b0
+    have hvd (t : ℝ) : HasDerivAt v (f3*(g t)^3+f2*(g t)^2+f1*g t+f0) t := by
+      apply ((hv1 t).2.sub (hv0 t).2).congr_deriv
+      have hq1 : q1 t=q0 t+g t := by dsimp [g]; ring
+      rw [hq1,hq t]
+      dsimp [f3,f2,f1,f0]
+      ring
+    have hz := qar_a32_quadratic_profile_obstruction q0 v0 g v α β γ a0 b0 f3 f2 f1 f0
+      hq (fun t => (hv0 t).1) (fun t => (hv0 t).2) hgd hvd hn
+    dsimp [f3] at hz
+    exact hα (by nlinarith [sq_nonneg α])
+
+theorem qar_a32_low_genus_three (q0 q1 : ℝ → ℝ) (r : ℝ) (hr0 : r≠0) (hr1 : r≠1)
+    (h0 : qarA32LowGenusTail q0) (h1 : qarA32LowGenusTail q1)
+    (hr : qarA32LowGenusTail (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 :=
+  qar_a32_quadratic_three_rigidity q0 q1 r hr0 hr1 (qar_a32_low_genus_quadratic _ h0)
+    (qar_a32_low_genus_quadratic _ h1) (qar_a32_low_genus_quadratic _ hr)
+
+theorem qar_a32_parameter_ne_zero (x0 x1 x2 : ℝ) (h01 : x1≠x0) (h02 : x2≠x0) :
+    qarA27Parameter x0 x1 x2≠0 := div_ne_zero (sub_ne_zero.mpr h02) (sub_ne_zero.mpr h01)
+
+theorem qar_a32_parameter_ne_one (x0 x1 x2 : ℝ) (h01 : x1≠x0) (h12 : x2≠x1) :
+    qarA27Parameter x0 x1 x2≠1 := by
+  intro h
+  have hh := qar_a27_parameter_mul x0 x1 x2 h01
+  rw [h,one_mul] at hh
+  exact h12 (by linarith)
+
+theorem qar_a32_quadratic_affine_three (f g : ℝ → ℝ) (x0 x1 x2 : ℝ)
+    (h01 : x1≠x0) (h02 : x2≠x0) (h12 : x2≠x1)
+    (h0 : qarA32QuadraticODE (fun t => f t+x0*g t)) (h1 : qarA32QuadraticODE (fun t => f t+x1*g t))
+    (h2 : qarA32QuadraticODE (fun t => f t+x2*g t)) : ∀ t, g t=g 0 := by
+  apply qar_a27_affine_endpoint_rigidity f g x0 x1 h01
+  apply qar_a32_quadratic_three_rigidity _ _ (qarA27Parameter x0 x1 x2)
+    (qar_a32_parameter_ne_zero x0 x1 x2 h01 h02) (qar_a32_parameter_ne_one x0 x1 x2 h01 h12) h0 h1
+  rw [qar_a27_line_reparam f g x0 x1 x2 h01]
+  exact h2
+
+theorem qar_a32_low_genus_affine_three (f g : ℝ → ℝ) (x0 x1 x2 : ℝ)
+    (h01 : x1≠x0) (h02 : x2≠x0) (h12 : x2≠x1)
+    (h0 : qarA32LowGenusTail (fun t => f t+x0*g t)) (h1 : qarA32LowGenusTail (fun t => f t+x1*g t))
+    (h2 : qarA32LowGenusTail (fun t => f t+x2*g t)) : ∀ t, g t=g 0 :=
+  qar_a32_quadratic_affine_three f g x0 x1 x2 h01 h02 h12
+    (qar_a32_low_genus_quadratic _ h0) (qar_a32_low_genus_quadratic _ h1) (qar_a32_low_genus_quadratic _ h2)
+
+/-- Sharp two-point cover, stronger than countability in this sector. -/
+theorem qar_a32_low_genus_two_point_cover (f g : ℝ → ℝ) (x0 x1 : ℝ)
+    (h01 : x1≠x0) (hn : ¬ ∀ t, g t=g 0)
+    (h0 : qarA32LowGenusTail (fun t => f t+x0*g t)) (h1 : qarA32LowGenusTail (fun t => f t+x1*g t)) :
+    ∀ x, qarA32LowGenusTail (fun t => f t+x*g t) → x=x0 ∨ x=x1 := by
+  intro x hx
+  by_contra he
+  push_neg at he
+  exact hn (qar_a32_low_genus_affine_three f g x0 x1 x h01 he.1 he.2 h0 h1 hx)
+
+theorem qar_a32_low_genus_two_point_exact (f g : ℝ → ℝ) (x0 x1 : ℝ)
+    (h01 : x1≠x0) (hn : ¬ ∀ t, g t=g 0)
+    (h0 : qarA32LowGenusTail (fun t => f t+x0*g t)) (h1 : qarA32LowGenusTail (fun t => f t+x1*g t)) :
+    {x : ℝ | qarA32LowGenusTail (fun t => f t+x*g t)} = {x0,x1} := by
+  ext x
+  simp only [Set.mem_setOf_eq,Set.mem_insert_iff,Set.mem_singleton_iff]
+  constructor
+  · exact fun hx => qar_a32_low_genus_two_point_cover f g x0 x1 h01 hn h0 h1 x hx
+  · rintro (rfl|rfl)
+    · exact h0
+    · exact h1
+
+end
+end A32OneGap
+
+
+/-! A32: the nonsingular elliptic cubic of the actual one-gap curve.
+This is an independent algebraic/differential foundation for elliptic
+uniformization, which still needs its analytic existence theorem. -/
+section A32EllipticCubic
+open Polynomial Set
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+noncomputable def qarA32G2 (R : ℝ[X]) : ℝ := 4*(R.coeff 2)^2/3-4*R.coeff 1
+noncomputable def qarA32G3 (R : ℝ[X]) : ℝ := 8*(R.coeff 2)^3/27-4*R.coeff 2*R.coeff 1/3+4*R.coeff 0
+noncomputable def qarA32EllipticCoord (R : ℝ[X]) (q : ℝ → ℝ) (t : ℝ) : ℝ := R.coeff 2/6-q t/2
+
+theorem qar_a32_monic_cubic_eval (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) (x : ℝ) :
+    P.eval x=x^3+P.coeff 2*x^2+P.coeff 1*x+P.coeff 0 := by
+  conv_lhs => rw [qar_a32_monic_cubic P hm hd]
+  simp
+
+theorem qar_a32_cubic_normalization (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) (w : ℝ) :
+    -4*P.eval (-w-P.coeff 2/3)=4*w^3-qarA32G2 P*w-qarA32G3 P := by
+  rw [qar_a32_monic_cubic_eval P hm hd]
+  unfold qarA32G2 qarA32G3
+  ring
+
+theorem qar_a32_cubic_normalization_derivative (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3) (w : ℝ) :
+    2*P.derivative.eval (-w-P.coeff 2/3)=6*w^2-qarA32G2 P/2 := by
+  rw [qar_a32_cubic_derivative_eval P hm hd]
+  unfold qarA32G2
+  ring
+
+theorem qar_a32_single_curve_energy (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    (deriv (SAP.hillS295Potential c θ) t)^2= -16*c.R.eval (SAP.hillS295Mu c (θ t) 0) := by
+  rw [(qar_a32_single_trace_derivative c θ hθ t).deriv]
+  have h := SAP.hill_s295_lift_curve c (θ t) 0
+  nlinarith
+
+theorem qar_a32_single_elliptic_coord (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ) (t : ℝ) :
+    qarA32EllipticCoord c.R (SAP.hillS295Potential c θ) t= -SAP.hillS295Mu c (θ t) 0-c.R.coeff 2/3 := by
+  unfold qarA32EllipticCoord
+  rw [qar_a32_single_trace]
+  ring
+
+theorem qar_a32_single_elliptic_velocity (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    HasDerivAt (qarA32EllipticCoord c.R (SAP.hillS295Potential c θ)) (2*SAP.hillS295Nu c (θ t) 0) t := by
+  rw [show qarA32EllipticCoord c.R (SAP.hillS295Potential c θ)=
+    fun s => -SAP.hillS295Mu c (θ s) 0-c.R.coeff 2/3 from funext (qar_a32_single_elliptic_coord c θ)]
+  convert ((qar_a32_single_mu_derivative c θ hθ t).neg).sub_const (c.R.coeff 2/3) using 1 <;> ring
+
+theorem qar_a32_single_elliptic_equation (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    (deriv (qarA32EllipticCoord c.R (SAP.hillS295Potential c θ)) t)^2=
+      4*(qarA32EllipticCoord c.R (SAP.hillS295Potential c θ) t)^3-
+      qarA32G2 c.R*qarA32EllipticCoord c.R (SAP.hillS295Potential c θ) t-qarA32G3 c.R := by
+  rw [(qar_a32_single_elliptic_velocity c θ hθ t).deriv,
+    ← qar_a32_cubic_normalization c.R c.monic (by simpa using c.degree),qar_a32_single_elliptic_coord]
+  have he : -(-SAP.hillS295Mu c (θ t) 0-c.R.coeff 2/3)-c.R.coeff 2/3=SAP.hillS295Mu c (θ t) 0 := by ring
+  rw [he]
+  have h := SAP.hill_s295_lift_curve c (θ t) 0
+  nlinarith
+
+theorem qar_a32_single_elliptic_acceleration (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    HasDerivAt (fun s => 2*SAP.hillS295Nu c (θ s) 0)
+      (6*(qarA32EllipticCoord c.R (SAP.hillS295Potential c θ) t)^2-qarA32G2 c.R/2) t := by
+  apply ((qar_a32_single_nu_derivative c θ hθ t).const_mul (2:ℝ)).congr_deriv
+  rw [← qar_a32_cubic_normalization_derivative c.R c.monic (by simpa using c.degree),qar_a32_single_elliptic_coord]
+  have he : -(-SAP.hillS295Mu c (θ t) 0-c.R.coeff 2/3)-c.R.coeff 2/3=SAP.hillS295Mu c (θ t) 0 := by ring
+  rw [he]
+
+theorem qar_a32_single_elliptic_second (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    deriv (deriv (qarA32EllipticCoord c.R (SAP.hillS295Potential c θ))) t=
+      6*(qarA32EllipticCoord c.R (SAP.hillS295Potential c θ) t)^2-qarA32G2 c.R/2 := by
+  rw [show deriv (qarA32EllipticCoord c.R (SAP.hillS295Potential c θ))=fun s => 2*SAP.hillS295Nu c (θ s) 0 from
+    funext (fun s => (qar_a32_single_elliptic_velocity c θ hθ s).deriv)]
+  exact (qar_a32_single_elliptic_acceleration c θ hθ t).deriv
+
+theorem qar_a32_elliptic_actual {m : ℕ} (c : SAP.HillS295Curve m) (d : SAP.HillS299Divisor c) (hm : m=1) :
+    let w := qarA32EllipticCoord c.R (SAP.hillS299Reconstruct c d).q
+    ∀ t, (deriv w t)^2=4*(w t)^3-qarA32G2 c.R*w t-qarA32G3 c.R ∧
+      deriv (deriv w) t=6*(w t)^2-qarA32G2 c.R/2 := by
+  subst m
+  obtain ⟨θ,hθ,_,_,he⟩ := qar_a31_divisor_flow c d
+  rw [← he]
+  exact fun t => ⟨qar_a32_single_elliptic_equation c θ hθ t,qar_a32_single_elliptic_second c θ hθ t⟩
+
+/-- The actual one-gap SAP potential satisfies both normalized Weierstrass
+ODEs, with invariants computed from the actual spectral polynomial. -/
+theorem qar_a32_elliptic_data {L : ℝ} (d : SAP.HillS300AdmissibleData L) (hm : d.m=1) :
+    let w := qarA32EllipticCoord (qarA31Curve d).R (SAP.hillS300DataPotential d)
+    ∀ t, (deriv w t)^2=4*(w t)^3-qarA32G2 (qarA31Curve d).R*w t-qarA32G3 (qarA31Curve d).R ∧
+      deriv (deriv w) t=6*(w t)^2-qarA32G2 (qarA31Curve d).R/2 :=
+  qar_a32_elliptic_actual (qarA31Curve d) d.divisor hm
+
+theorem qar_a32_elliptic_recover (P : ℝ[X]) (q : ℝ → ℝ) (t : ℝ) :
+    q t=P.coeff 2/3-2*qarA32EllipticCoord P q t := by unfold qarA32EllipticCoord; ring
+
+/-- The normalized cubic has no real singular point when the original
+spectral polynomial has only simple roots. -/
+theorem qar_a32_normalized_cubic_simple (P : ℝ[X]) (hm : P.Monic) (hd : P.natDegree=3)
+    (hs : ∀ x : ℝ, P.eval x=0 → P.derivative.eval x≠0) (w : ℝ)
+    (hw : 4*w^3-qarA32G2 P*w-qarA32G3 P=0) : 6*w^2-qarA32G2 P/2≠0 := by
+  intro hz
+  have h1 := qar_a32_cubic_normalization P hm hd w
+  have h2 := qar_a32_cubic_normalization_derivative P hm hd w
+  rw [hw] at h1
+  rw [hz] at h2
+  exact hs _ (by linarith) (by linarith)
+
+theorem qar_a32_actual_elliptic_simple {L : ℝ} (d : SAP.HillS300AdmissibleData L) (hm : d.m=1) (w : ℝ)
+    (hw : 4*w^3-qarA32G2 (qarA31Curve d).R*w-qarA32G3 (qarA31Curve d).R=0) :
+    6*w^2-qarA32G2 (qarA31Curve d).R/2≠0 := by
+  apply qar_a32_normalized_cubic_simple _ (qarA31Curve d).monic _ (qar_a31_curve_root_simple d) w hw
+  rw [(qarA31Curve d).degree,hm]
+
+end
+end A32EllipticCubic
+
+
+/-! A32: actual multivariate Riemann theta series for finite-dimensional
+period data. All positivity and symmetry premises on the supplied period
+matrix are explicit. The construction of that matrix from the actual
+hyperelliptic spectral curve is still an inverse-geometric obligation. -/
+section A32PeriodTheta
+open Filter Set Topology
+open scoped BigOperators Topology
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+/-- Coordinate equivalence with the recursively summable lattice of A30. -/
+def qarA32Coordinates : (n : ℕ) → qarA30Lattice n ≃ (Fin n → ℤ)
+  | 0 =>
+    { toFun := fun _ i => Fin.elim0 i
+      invFun := fun _ => ()
+      left_inv := fun x => Subsingleton.elim _ _
+      right_inv := fun x => funext (fun i => Fin.elim0 i) }
+  | n+1 => (Equiv.prodCongr (Equiv.refl ℤ) (qarA32Coordinates n)).trans (Fin.consEquiv (fun _ : Fin (n+1) => ℤ))
+
+noncomputable def qarA32Radius {n : ℕ} (m : Fin n → ℤ) : ℝ := ∑ i, (m i:ℝ)^2
+
+theorem qar_a32_coordinates_radius (n : ℕ) (m : qarA30Lattice n) :
+    qarA32Radius (qarA32Coordinates n m)=qarA30RadiusSq n m := by
+  induction n with
+  | zero => simp [qarA32Radius,qarA30RadiusSq]
+  | succ n ih =>
+    change (∑ i : Fin (n+1), ((Fin.cons m.1 (qarA32Coordinates n m.2)) i:ℝ)^2) =
+      (m.1:ℝ)^2+qarA30RadiusSq n m.2
+    rw [Fin.sum_univ_succ]
+    simp only [Fin.cons_zero,Fin.cons_succ]
+    exact congrArg (fun r : ℝ => (m.1:ℝ)^2+r) (ih m.2)
+
+theorem qar_a32_radius_nonneg {n : ℕ} (m : Fin n → ℤ) : 0≤qarA32Radius m :=
+  Finset.sum_nonneg (fun i _ => sq_nonneg (m i:ℝ))
+
+theorem qar_a32_radius_component {n : ℕ} (m : Fin n → ℤ) (i : Fin n) : (m i:ℝ)^2≤qarA32Radius m :=
+  Finset.single_le_sum (fun j _ => sq_nonneg (m j:ℝ)) (Finset.mem_univ i)
+
+theorem qar_a32_radius_zero {n : ℕ} (m : Fin n → ℤ) : qarA32Radius m=0 ↔ m=0 := by
+  constructor
+  · intro h
+    funext i
+    have hi := qar_a32_radius_component m i
+    rw [h] at hi
+    have hz : (m i:ℝ)=0 := by nlinarith [sq_nonneg (m i:ℝ)]
+    exact_mod_cast hz
+  · rintro rfl
+    simp [qarA32Radius]
+
+theorem qar_a32_radius_pos {n : ℕ} (m : Fin n → ℤ) (hm : m≠0) : 0<qarA32Radius m :=
+  lt_of_le_of_ne (qar_a32_radius_nonneg m) (Ne.symm (fun h => hm ((qar_a32_radius_zero m).mp h)))
+
+theorem qar_a32_radius_neg {n : ℕ} (m : Fin n → ℤ) : qarA32Radius (-m)=qarA32Radius m := by
+  simp [qarA32Radius]
+
+/-- Gaussian summability on the conventional integer-coordinate lattice. -/
+theorem qar_a32_coordinate_gaussian_summable (n : ℕ) (a : ℝ) (ha : 0<a) :
+    Summable (fun m : Fin n → ℤ => Real.exp (-a*qarA32Radius m)) := by
+  apply (qarA32Coordinates n).summable_iff.mp
+  simpa only [Function.comp_def,qar_a32_coordinates_radius] using qar_a30_gaussian_lattice_summable n a ha
+
+/-- The integer-real complex pairing. No complex conjugation occurs in the
+bilinear theta phase. -/
+noncomputable def qarA32Dot {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) : ℂ := ∑ i, (m i:ℂ)*z i
+
+noncomputable def qarA32VectorNormSq {n : ℕ} (z : Fin n → ℂ) : ℝ := ∑ i, ‖z i‖^2
+
+theorem qar_a32_vector_norm_nonneg {n : ℕ} (z : Fin n → ℂ) : 0≤qarA32VectorNormSq z :=
+  Finset.sum_nonneg (fun i _ => sq_nonneg ‖z i‖)
+
+theorem qar_a32_dot_zero_left {n : ℕ} (z : Fin n → ℂ) : qarA32Dot 0 z=0 := by simp [qarA32Dot]
+
+theorem qar_a32_dot_zero_right {n : ℕ} (m : Fin n → ℤ) : qarA32Dot m 0=0 := by simp [qarA32Dot]
+
+theorem qar_a32_dot_add_left {n : ℕ} (m k : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Dot (m+k) z=qarA32Dot m z+qarA32Dot k z := by
+  simp [qarA32Dot,Int.cast_add,add_mul,Finset.sum_add_distrib]
+
+theorem qar_a32_dot_add_right {n : ℕ} (m : Fin n → ℤ) (z w : Fin n → ℂ) :
+    qarA32Dot m (z+w)=qarA32Dot m z+qarA32Dot m w := by
+  simp [qarA32Dot,mul_add,Finset.sum_add_distrib]
+
+theorem qar_a32_dot_neg_left {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Dot (-m) z= -qarA32Dot m z := by
+  simp [qarA32Dot,Finset.sum_neg_distrib]
+
+theorem qar_a32_dot_neg_right {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Dot m (-z)= -qarA32Dot m z := by
+  simp [qarA32Dot,Finset.sum_neg_distrib]
+
+theorem qar_a32_dot_sub_left {n : ℕ} (m k : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Dot (m-k) z=qarA32Dot m z-qarA32Dot k z := by
+  simp only [sub_eq_add_neg,qar_a32_dot_add_left,qar_a32_dot_neg_left]
+
+theorem qar_a32_dot_sub_right {n : ℕ} (m : Fin n → ℤ) (z w : Fin n → ℂ) :
+    qarA32Dot m (z-w)=qarA32Dot m z-qarA32Dot m w := by
+  simp only [sub_eq_add_neg,qar_a32_dot_add_right,qar_a32_dot_neg_right]
+
+theorem qar_a32_dot_smul {n : ℕ} (m : Fin n → ℤ) (c : ℂ) (z : Fin n → ℂ) :
+    qarA32Dot m (c • z)=c*qarA32Dot m z := by
+  unfold qarA32Dot
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  change (m i:ℂ)*(c*z i)=c*((m i:ℂ)*z i)
+  ring
+
+/-- Genuine finite-dimensional Cauchy--Schwarz bound, replacing the two
+independent linear-growth hypotheses of the abstract A30 lattice data. -/
+theorem qar_a32_dot_bound {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    ‖qarA32Dot m z‖^2≤qarA32VectorNormSq z*qarA32Radius m := by
+  have hnorm : ‖qarA32Dot m z‖≤∑ i, |(m i:ℝ)|*‖z i‖ := by
+    unfold qarA32Dot
+    calc
+      ‖∑ i, (m i:ℂ)*z i‖ ≤ ∑ i, ‖(m i:ℂ)*z i‖ := norm_sum_le _ _
+      _ = _ := by
+        apply Finset.sum_congr rfl
+        intro i _
+        rw [norm_mul]
+        congr 1
+        rw [show (m i:ℂ)=((m i:ℝ):ℂ) by push_cast,Complex.norm_real,Real.norm_eq_abs]
+  have hcs := Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul (Finset.univ : Finset (Fin n))
+    (r := fun i => |(m i:ℝ)|*‖z i‖) (f := fun i => ‖z i‖^2) (g := fun i => (m i:ℝ)^2)
+    (fun i _ => sq_nonneg ‖z i‖) (fun i _ => sq_nonneg (m i:ℝ))
+    (fun i _ => by rw [mul_pow,sq_abs]; exact le_of_eq (mul_comm _ _))
+  exact (pow_le_pow_left₀ (norm_nonneg _) hnorm 2).trans hcs
+
+noncomputable def qarA32CastVector {n : ℕ} (m : Fin n → ℤ) : Fin n → ℂ := fun i => m i
+
+theorem qar_a32_dot_integer {n : ℕ} (m k : Fin n → ℤ) :
+    qarA32Dot m (qarA32CastVector k)=((∑ i, m i*k i : ℤ):ℂ) := by
+  simp [qarA32Dot,qarA32CastVector,Int.cast_sum,Int.cast_mul]
+
+theorem qar_a32_cast_add {n : ℕ} (m k : Fin n → ℤ) :
+    qarA32CastVector (m+k)=qarA32CastVector m+qarA32CastVector k := by ext i; simp [qarA32CastVector]
+
+theorem qar_a32_cast_neg {n : ℕ} (m : Fin n → ℤ) : qarA32CastVector (-m)= -qarA32CastVector m := by
+  ext i; simp [qarA32CastVector]
+
+noncomputable def qarA32MatrixAct {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) : Fin n → ℂ :=
+  fun i => ∑ j, B i j*(m j:ℂ)
+
+theorem qar_a32_matrix_act_add {n : ℕ} (B : Fin n → Fin n → ℂ) (m k : Fin n → ℤ) :
+    qarA32MatrixAct B (m+k)=qarA32MatrixAct B m+qarA32MatrixAct B k := by
+  ext i
+  simp [qarA32MatrixAct,mul_add,Finset.sum_add_distrib]
+
+theorem qar_a32_matrix_act_neg {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) :
+    qarA32MatrixAct B (-m)= -qarA32MatrixAct B m := by
+  ext i
+  simp [qarA32MatrixAct,Finset.sum_neg_distrib]
+
+theorem qar_a32_matrix_act_zero {n : ℕ} (B : Fin n → Fin n → ℂ) : qarA32MatrixAct B 0=0 := by
+  ext i; simp [qarA32MatrixAct]
+
+theorem qar_a32_matrix_pair_symm {n : ℕ} (B : Fin n → Fin n → ℂ) (hB : ∀ i j, B i j=B j i)
+    (m k : Fin n → ℤ) : qarA32Dot m (qarA32MatrixAct B k)=qarA32Dot k (qarA32MatrixAct B m) := by
+  unfold qarA32Dot qarA32MatrixAct
+  simp only [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro j _
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [hB i j]
+  ring
+
+noncomputable def qarA32Phase {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) : ℂ :=
+  (Real.pi:ℂ)*Complex.I*qarA32Dot m (qarA32MatrixAct B m)
+
+noncomputable def qarA32Linear {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) : ℂ :=
+  2*(Real.pi:ℂ)*Complex.I*qarA32Dot m z
+
+theorem qar_a32_phase_neg {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) :
+    qarA32Phase B (-m)=qarA32Phase B m := by
+  simp [qarA32Phase,qar_a32_matrix_act_neg,qar_a32_dot_neg_left,qar_a32_dot_neg_right]
+
+theorem qar_a32_phase_zero {n : ℕ} (B : Fin n → Fin n → ℂ) : qarA32Phase B 0=0 := by
+  simp [qarA32Phase,qar_a32_dot_zero_left]
+
+theorem qar_a32_linear_add_left {n : ℕ} (m k : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Linear (m+k) z=qarA32Linear m z+qarA32Linear k z := by
+  rw [qarA32Linear,qar_a32_dot_add_left]
+  unfold qarA32Linear; ring
+
+theorem qar_a32_linear_add_right {n : ℕ} (m : Fin n → ℤ) (z w : Fin n → ℂ) :
+    qarA32Linear m (z+w)=qarA32Linear m z+qarA32Linear m w := by
+  rw [qarA32Linear,qar_a32_dot_add_right]
+  unfold qarA32Linear; ring
+
+theorem qar_a32_linear_neg_left {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Linear (-m) z= -qarA32Linear m z := by simp [qarA32Linear,qar_a32_dot_neg_left]
+
+theorem qar_a32_linear_neg_right {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    qarA32Linear m (-z)= -qarA32Linear m z := by simp [qarA32Linear,qar_a32_dot_neg_right]
+
+theorem qar_a32_linear_smul {n : ℕ} (m : Fin n → ℤ) (c : ℂ) (z : Fin n → ℂ) :
+    qarA32Linear m (c • z)=c*qarA32Linear m z := by
+  unfold qarA32Linear; rw [qar_a32_dot_smul]; ring
+
+theorem qar_a32_linear_bound {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
+    ‖qarA32Linear m z‖^2≤(‖(2:ℂ)*(Real.pi:ℂ)*Complex.I‖^2*qarA32VectorNormSq z)*qarA32Radius m := by
+  unfold qarA32Linear
+  rw [norm_mul,mul_pow,mul_assoc]
+  exact mul_le_mul_of_nonneg_left (qar_a32_dot_bound m z) (sq_nonneg _)
+
+theorem qar_a32_phase_add {n : ℕ} (B : Fin n → Fin n → ℂ) (hB : ∀ i j, B i j=B j i)
+    (m k : Fin n → ℤ) : qarA32Phase B (m+k)=qarA32Phase B m+qarA32Phase B k+
+      qarA32Linear m (qarA32MatrixAct B k) := by
+  simp only [qarA32Phase,qarA32Linear,qar_a32_matrix_act_add,qar_a32_dot_add_left,qar_a32_dot_add_right]
+  rw [qar_a32_matrix_pair_symm B hB k m]
+  ring
+
+/-- The real quadratic form of Im(B), evaluated on real coordinates. -/
+noncomputable def qarA32ImagForm {n : ℕ} (B : Fin n → Fin n → ℂ) (x : Fin n → ℝ) : ℝ :=
+  ∑ i, ∑ j, x i*(B i j).im*x j
+
+noncomputable def qarA32RealRadius {n : ℕ} (x : Fin n → ℝ) : ℝ := ∑ i, (x i)^2
+
+theorem qar_a32_imag_form_scale {n : ℕ} (B : Fin n → Fin n → ℂ) (c : ℝ) (x : Fin n → ℝ) :
+    qarA32ImagForm B (c • x)=c^2*qarA32ImagForm B x := by
+  unfold qarA32ImagForm
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  change (c*x i)*(B i j).im*(c*x j)=c^2*(x i*(B i j).im*x j)
+  ring
+
+theorem qar_a32_real_radius_scale {n : ℕ} (c : ℝ) (x : Fin n → ℝ) :
+    qarA32RealRadius (c • x)=c^2*qarA32RealRadius x := by
+  unfold qarA32RealRadius
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  change (c*x i)^2=c^2*(x i)^2
+  ring
+
+theorem qar_a32_real_radius_nonneg {n : ℕ} (x : Fin n → ℝ) : 0≤qarA32RealRadius x :=
+  Finset.sum_nonneg (fun i _ => sq_nonneg _)
+
+theorem qar_a32_real_radius_component {n : ℕ} (x : Fin n → ℝ) (i : Fin n) :
+    (x i)^2≤qarA32RealRadius x := Finset.single_le_sum (fun j _ => sq_nonneg _) (Finset.mem_univ i)
+
+theorem qar_a32_real_radius_zero {n : ℕ} (x : Fin n → ℝ) : qarA32RealRadius x=0 ↔ x=0 := by
+  constructor
+  · intro h
+    funext i
+    have hi := qar_a32_real_radius_component x i
+    rw [h] at hi
+    change x i=0
+    nlinarith [sq_nonneg (x i)]
+  · rintro rfl; simp [qarA32RealRadius]
+
+theorem qar_a32_real_radius_pos {n : ℕ} (x : Fin n → ℝ) (hx : x≠0) : 0<qarA32RealRadius x :=
+  lt_of_le_of_ne (qar_a32_real_radius_nonneg x) (Ne.symm (fun h => hx ((qar_a32_real_radius_zero x).mp h)))
+
+theorem qar_a32_imag_form_continuous {n : ℕ} (B : Fin n → Fin n → ℂ) : Continuous (qarA32ImagForm B) := by
+  unfold qarA32ImagForm
+  fun_prop
+
+theorem qar_a32_real_radius_continuous (n : ℕ) : Continuous (@qarA32RealRadius n) := by
+  unfold qarA32RealRadius
+  fun_prop
+
+theorem qar_a32_unit_radius_compact (n : ℕ) : IsCompact {x : Fin n → ℝ | qarA32RealRadius x=1} := by
+  apply (isCompact_Icc : IsCompact (Icc (-1 : Fin n → ℝ) 1)).of_isClosed_subset
+  · exact isClosed_singleton.preimage (qar_a32_real_radius_continuous n)
+  · intro x hx
+    constructor <;> intro i
+    · have hi := qar_a32_real_radius_component x i
+      change qarA32RealRadius x=1 at hx
+      rw [hx] at hi
+      change -1≤x i
+      by_contra! h
+      nlinarith [mul_pos_of_neg_of_neg (show x i+1<0 by linarith) (show x i-1<0 by linarith)]
+    · have hi := qar_a32_real_radius_component x i
+      change qarA32RealRadius x=1 at hx
+      rw [hx] at hi
+      change x i≤1
+      by_contra! h
+      nlinarith [mul_pos (show 0<x i+1 by linarith) (show 0<x i-1 by linarith)]
+
+theorem qar_a32_unit_radius_nonempty (n : ℕ) (hn : 0<n) : {x : Fin n → ℝ | qarA32RealRadius x=1}.Nonempty := by
+  classical
+  let i : Fin n := ⟨0,hn⟩
+  refine ⟨fun j => if j=i then 1 else 0,?_⟩
+  change (∑ j : Fin n, (if j=i then (1:ℝ) else 0)^2)=1
+  rw [Finset.sum_eq_single i]
+  · simp
+  · intro j _ hj; simp [hj]
+  · simp
+
+/-- Positive definiteness implies a uniform coercivity constant, by compactness
+of the real unit sphere. It is not an extra quantitative assumption. -/
+theorem qar_a32_positive_imag_coercive {n : ℕ} (B : Fin n → Fin n → ℂ)
+    (hB : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm B x) :
+    ∃ δ : ℝ, 0<δ ∧ ∀ x : Fin n → ℝ, δ*qarA32RealRadius x≤qarA32ImagForm B x := by
+  by_cases hn : 0<n
+  · obtain ⟨y,hy,hmin⟩ := (qar_a32_unit_radius_compact n).exists_isMinOn (qar_a32_unit_radius_nonempty n hn)
+      (qar_a32_imag_form_continuous B).continuousOn
+    change qarA32RealRadius y=1 at hy
+    have hyn : y≠0 := by intro h; subst y; simp [qarA32RealRadius] at hy
+    refine ⟨qarA32ImagForm B y,hB y hyn,?_⟩
+    intro x
+    by_cases hx : x=0
+    · subst x; simp [qarA32RealRadius,qarA32ImagForm]
+    · have hr := qar_a32_real_radius_pos x hx
+      let r := Real.sqrt (qarA32RealRadius x)
+      have hrr : r^2=qarA32RealRadius x := Real.sq_sqrt hr.le
+      have hr0 : r≠0 := ne_of_gt (Real.sqrt_pos.2 hr)
+      have he : qarA32RealRadius ((r⁻¹) • x)=1 := by
+        rw [qar_a32_real_radius_scale,← hrr]
+        field_simp [hr0]
+      have hm := hmin (show (r⁻¹) • x ∈ {x : Fin n → ℝ | qarA32RealRadius x=1} from he)
+      change qarA32ImagForm B y≤qarA32ImagForm B ((r⁻¹) • x) at hm
+      rw [qar_a32_imag_form_scale] at hm
+      have hh := mul_le_mul_of_nonneg_right hm (sq_nonneg r)
+      have hc : (r⁻¹)^2*r^2=1 := by field_simp [hr0]
+      rw [mul_right_comm ((r⁻¹)^2) (qarA32ImagForm B x) (r^2), hc, one_mul,hrr] at hh
+      exact hh
+  · have hz : n=0 := by omega
+    subst n
+    refine ⟨1,by norm_num,?_⟩
+    intro x
+    simp [qarA32RealRadius,qarA32ImagForm]
+
+theorem qar_a32_phase_real {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n → ℤ) :
+    (qarA32Phase B m).re= -Real.pi*qarA32ImagForm B (fun i => (m i:ℝ)) := by
+  have he : (qarA32Dot m (qarA32MatrixAct B m)).im=qarA32ImagForm B (fun i => (m i:ℝ)) := by
+    unfold qarA32Dot qarA32MatrixAct qarA32ImagForm
+    simp [Complex.sum_im,Complex.mul_im,Finset.mul_sum,mul_assoc]
+  unfold qarA32Phase
+  simp [Complex.mul_re,Complex.mul_im,he]
+
+/-- Actual complex period data, with the geometric positivity theorem as an
+explicit premise. The coercivity number used by A30 is derived. -/
+structure qarA32PeriodData (n : ℕ) where
+  B : Fin n → Fin n → ℂ
+  symmetric : ∀ i j, B i j=B j i
+  positive : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm B x
+
+noncomputable def qarA32PeriodData.delta {n : ℕ} (P : qarA32PeriodData n) : ℝ :=
+  Real.pi*Classical.choose (qar_a32_positive_imag_coercive P.B P.positive)
+
+theorem qar_a32_period_delta_pos {n : ℕ} (P : qarA32PeriodData n) : 0<P.delta := by
+  unfold qarA32PeriodData.delta
+  exact mul_pos Real.pi_pos (Classical.choose_spec (qar_a32_positive_imag_coercive P.B P.positive)).1
+
+theorem qar_a32_period_phase_coercive {n : ℕ} (P : qarA32PeriodData n) (m : Fin n → ℤ) :
+    (qarA32Phase P.B m).re≤ -P.delta*qarA32Radius m := by
+  have h := (Classical.choose_spec (qar_a32_positive_imag_coercive P.B P.positive)).2 (fun i => (m i:ℝ))
+  change _*qarA32Radius m≤_ at h
+  rw [qar_a32_phase_real]
+  unfold qarA32PeriodData.delta
+  nlinarith [mul_le_mul_of_nonneg_left h Real.pi_pos.le]
+
+/-- Along every complex affine line the ordinary Riemann theta series is
+exactly an A30 coercive lattice series. -/
+noncomputable def qarA32LineLattice {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) : qarA30LatticeData where
+  genus := n
+  phase := fun m => qarA32Phase P.B (qarA32Coordinates n m)
+  linear := fun m => qarA32Linear (qarA32Coordinates n m) Z
+  velocity := fun m => qarA32Linear (qarA32Coordinates n m) U
+  delta := P.delta
+  velBound := ‖(2:ℂ)*(Real.pi:ℂ)*Complex.I‖^2*qarA32VectorNormSq U
+  linBound := ‖(2:ℂ)*(Real.pi:ℂ)*Complex.I‖^2*qarA32VectorNormSq Z
+  delta_pos := qar_a32_period_delta_pos P
+  vel_nonneg := mul_nonneg (sq_nonneg _) (qar_a32_vector_norm_nonneg U)
+  lin_nonneg := mul_nonneg (sq_nonneg _) (qar_a32_vector_norm_nonneg Z)
+  phase_coercive := fun m => by simpa only [qar_a32_coordinates_radius] using qar_a32_period_phase_coercive P (qarA32Coordinates n m)
+  velocity_bound := fun m => by simpa only [qar_a32_coordinates_radius] using qar_a32_linear_bound (qarA32Coordinates n m) U
+  linear_bound := fun m => by simpa only [qar_a32_coordinates_radius] using qar_a32_linear_bound (qarA32Coordinates n m) Z
+
+noncomputable def qarA32Theta {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) : ℂ :=
+  ∑' m : Fin n → ℤ, Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)
+
+theorem qar_a32_theta_line {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (z : ℂ) :
+    (qarA32LineLattice P Z U).tau z=qarA32Theta P (Z+z • U) := by
+  unfold qarA30LatticeData.tau qarA30LatticeData.coeff qarA32Theta
+  change (∑' m : qarA30Lattice n, Complex.exp (qarA32Phase P.B (qarA32Coordinates n m)+qarA32Linear (qarA32Coordinates n m) Z)*
+      Complex.exp (qarA32Linear (qarA32Coordinates n m) U*z)) = _
+  rw [← (qarA32Coordinates n).tsum_eq (fun m => Complex.exp (qarA32Phase P.B m+qarA32Linear m (Z+z • U)))]
+  apply tsum_congr
+  intro m
+  rw [← Complex.exp_add,qar_a32_linear_add_right,qar_a32_linear_smul]
+  congr 1; ring
+
+theorem qar_a32_theta_line_entire {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    ∀ z, AnalyticAt ℂ (fun w => qarA32Theta P (Z+w • U)) z := by
+  have he : (qarA32LineLattice P Z U).tau = fun w => qarA32Theta P (Z+w • U) := funext (qar_a32_theta_line P Z U)
+  rw [← he]
+  exact qar_a30_lattice_tau_entire _
+
+theorem qar_a32_theta_line_growth {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    QuadraticEntireGrowth (fun w => qarA32Theta P (Z+w • U)) := by
+  rw [← show (qarA32LineLattice P Z U).tau = fun w => qarA32Theta P (Z+w • U) from funext (qar_a32_theta_line P Z U)]
+  exact qar_a30_lattice_tau_growth _
+
+theorem qar_a32_theta_term_summable {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) :
+    Summable (fun m : Fin n → ℤ => Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)) := by
+  let D := qarA32LineLattice P Z 0
+  have hs := qar_a28_gaussian_norm_summable D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D) 0
+  have hh := hs.of_norm
+  apply (qarA32Coordinates n).summable_iff.mp
+  simpa only [D,qarA32LineLattice,qarA30LatticeData.coeff,Function.comp_def,mul_zero,Complex.exp_zero,mul_one] using hh
+
+theorem qar_a32_theta_even {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) :
+    qarA32Theta P (-Z)=qarA32Theta P Z := by
+  unfold qarA32Theta
+  rw [← tsum_comp_neg (fun m : Fin n → ℤ => Complex.exp (qarA32Phase P.B m+qarA32Linear m Z))]
+  apply tsum_congr
+  intro m
+  rw [qar_a32_phase_neg,qar_a32_linear_neg_left,qar_a32_linear_neg_right]
+
+/-- Quasi-periodicity for the B-periods, proved by reindexing the actual
+infinite sum. No theta transformation formula is assumed. -/
+theorem qar_a32_theta_B_period {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k)=
+      Complex.exp (-qarA32Phase P.B k-qarA32Linear k Z)*qarA32Theta P Z := by
+  unfold qarA32Theta
+  let e : (Fin n → ℤ) ≃ (Fin n → ℤ) :=
+    { toFun := fun m => m+k
+      invFun := fun m => m-k
+      left_inv := fun m => add_sub_cancel_right m k
+      right_inv := fun m => sub_add_cancel m k }
+  rw [← e.tsum_eq (fun m => Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)),← tsum_mul_left]
+  apply tsum_congr
+  intro m
+  change Complex.exp (qarA32Phase P.B m+qarA32Linear m (Z+qarA32MatrixAct P.B k)) =
+    Complex.exp (-qarA32Phase P.B k-qarA32Linear k Z)*Complex.exp (qarA32Phase P.B (m+k)+qarA32Linear (m+k) Z)
+  rw [← Complex.exp_add,qar_a32_phase_add P.B P.symmetric,qar_a32_linear_add_left,qar_a32_linear_add_right]
+  congr 1; ring
+
+theorem qar_a32_theta_B_zero_iff {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k)=0 ↔ qarA32Theta P Z=0 := by
+  rw [qar_a32_theta_B_period,mul_eq_zero]
+  simp [Complex.exp_ne_zero]
+
+theorem qar_a32_theta_B_ne_zero_iff {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k)≠0 ↔ qarA32Theta P Z≠0 :=
+  not_congr (qar_a32_theta_B_zero_iff P Z k)
+
+/-- Integer period law, stated in a way that also gives the exact integer
+exponent in the summand. The standard complex exponential period is used. -/
+theorem qar_a32_linear_integer {n : ℕ} (m k : Fin n → ℤ) :
+    qarA32Linear m (qarA32CastVector k)=((∑ i, m i*k i : ℤ):ℂ)*(2*(Real.pi:ℂ)*Complex.I) := by
+  rw [qarA32Linear,qar_a32_dot_integer]
+  ring
+
+theorem qar_a32_theta_integer_period {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32CastVector k)=qarA32Theta P Z := by
+  unfold qarA32Theta
+  apply tsum_congr
+  intro m
+  rw [qar_a32_linear_add_right,qar_a32_linear_integer,← add_assoc,Complex.exp_add]
+  have h : Complex.exp (((∑ i, m i*k i : ℤ):ℂ)*(2*(Real.pi:ℂ)*Complex.I))=1 := by
+    exact Complex.exp_int_mul_two_pi_mul_I _
+  rw [h,mul_one]
+
+theorem qar_a32_theta_combined_period {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k l : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k+qarA32CastVector l)=
+      Complex.exp (-qarA32Phase P.B k-qarA32Linear k Z)*qarA32Theta P Z := by
+  rw [qar_a32_theta_integer_period,qar_a32_theta_B_period]
+
+theorem qar_a32_theta_combined_zero_iff {n : ℕ} (P : qarA32PeriodData n) (Z : Fin n → ℂ) (k l : Fin n → ℤ) :
+    qarA32Theta P (Z+qarA32MatrixAct P.B k+qarA32CastVector l)=0 ↔ qarA32Theta P Z=0 := by
+  rw [qar_a32_theta_integer_period,qar_a32_theta_B_zero_iff]
+
+/-- If the normalized flow direction closes in the actual integer lattice,
+its theta restriction has the same real period, with no extra assumption
+on the theta series. -/
+theorem qar_a32_theta_flow_period {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (T : ℂ)
+    (k : Fin n → ℤ) (hk : T • U=qarA32CastVector k) :
+    Function.Periodic (fun z => qarA32Theta P (Z+z • U)) T := by
+  intro z
+  change qarA32Theta P (Z+(z+T) • U)=qarA32Theta P (Z+z • U)
+  rw [add_smul,← add_assoc,hk,qar_a32_theta_integer_period]
+
+end
+end A32PeriodTheta
+
+
+/-! A32: theta automorphy, logarithmic potential and odd half-periods.
+These identities apply to every supplied symmetric positive period matrix.
+They do not assert Jacobi inversion for the actual SAP curve. -/
+section A32ThetaGeometry
+open Filter Set Topology
+open scoped BigOperators Topology
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+noncomputable def qarA32ThetaLine {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) : ℂ → ℂ :=
+  fun z => qarA32Theta P (Z+z • U)
+
+theorem qar_a32_line_lattice_eq {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    (qarA32LineLattice P Z U).tau=qarA32ThetaLine P Z U := funext (qar_a32_theta_line P Z U)
+
+theorem qar_a32_line_first {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    deriv (qarA32ThetaLine P Z U)=fun z =>
+      ∑' m : Fin n → ℤ, Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)*qarA32Linear m U*
+        Complex.exp (qarA32Linear m U*z) := by
+  rw [← qar_a32_line_lattice_eq,qar_a30_lattice_tau_first]
+  funext z
+  exact (qarA32Coordinates n).tsum_eq _
+
+theorem qar_a32_line_second {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    deriv (deriv (qarA32ThetaLine P Z U))=fun z =>
+      ∑' m : Fin n → ℤ, (Complex.exp (qarA32Phase P.B m+qarA32Linear m Z)*qarA32Linear m U)*
+        qarA32Linear m U*Complex.exp (qarA32Linear m U*z) := by
+  rw [← qar_a32_line_lattice_eq,qar_a30_lattice_tau_second]
+  funext z
+  exact (qarA32Coordinates n).tsum_eq _
+
+theorem qar_a32_line_zero_value {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) :
+    qarA32ThetaLine P Z U 0=qarA32Theta P Z := by simp [qarA32ThetaLine]
+
+theorem qar_a32_line_integer_shift {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) :
+    qarA32ThetaLine P (Z+qarA32CastVector k) U=qarA32ThetaLine P Z U := by
+  funext z
+  unfold qarA32ThetaLine
+  rw [add_right_comm Z,qar_a32_theta_integer_period]
+
+theorem qar_a32_line_phase_shift {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (s z : ℂ) :
+    qarA32ThetaLine P (Z+s • U) U z=qarA32ThetaLine P Z U (z+s) := by
+  unfold qarA32ThetaLine
+  rw [add_smul,add_comm (z • U),← add_assoc]
+
+theorem qar_a32_line_B_shift {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (z : ℂ) :
+    qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U z=
+      Complex.exp (-qarA32Phase P.B k-qarA32Linear k Z-qarA32Linear k U*z)*qarA32ThetaLine P Z U z := by
+  unfold qarA32ThetaLine
+  rw [add_right_comm Z,qar_a32_theta_B_period,qar_a32_linear_add_right,qar_a32_linear_smul]
+  congr 1 <;> congr 1 <;> ring
+
+theorem qar_a32_line_B_nonzero {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (z : ℂ) :
+    qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U z≠0 ↔ qarA32ThetaLine P Z U z≠0 := by
+  rw [qar_a32_line_B_shift]
+  simp [mul_ne_zero_iff,Complex.exp_ne_zero]
+
+theorem qar_a32_line_even_phase {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (z : ℂ) :
+    qarA32ThetaLine P (-Z) (-U) z=qarA32ThetaLine P Z U z := by
+  unfold qarA32ThetaLine
+  rw [smul_neg,← neg_add,qar_a32_theta_even]
+
+/-- Logarithmic second derivatives are invariant under nonvanishing affine
+exponential gauges, exactly the theta quasi-period multipliers. -/
+theorem qar_a32_logJet_affine_gauge (F : ℂ → ℂ) (a b z : ℂ)
+    (hF : AnalyticAt ℂ F z) (h0 : F z≠0) :
+    actualLogJet (fun w => F w*Complex.exp (a*w+b)) z=actualLogJet F z := by
+  let H : ℂ → ℂ := fun w => 0*w^2+a*w+b
+  have hH : ∀ w, AnalyticAt ℂ H w := by
+    intro w
+    unfold H
+    fun_prop
+  have he := qar_exp_actual_logJet H hH z
+  rw [show deriv (deriv H) z=0 by unfold H; rw [qar_quadratic_second_deriv]; ring] at he
+  have hE : AnalyticAt ℂ (fun w => Complex.exp (H w)) z := by
+    apply Differentiable.analyticAt
+    intro w
+    exact ((Complex.hasDerivAt_exp (H w)).comp w (hH w).differentiableAt.hasDerivAt).differentiableAt
+  have hh := qar_actual_logJet_product F (fun w => Complex.exp (H w)) z hF hE h0 (Complex.exp_ne_zero _)
+  rw [he,add_zero] at hh
+  simpa [H] using hh
+
+theorem qar_a32_potential_affine_gauge (F : ℂ → ℂ) (a b C z : ℂ)
+    (hF : AnalyticAt ℂ F z) (h0 : F z≠0) :
+    thetaPotential (fun w => F w*Complex.exp (a*w+b)) C z=thetaPotential F C z := by
+  unfold thetaPotential
+  rw [qar_a32_logJet_affine_gauge F a b z hF h0]
+
+theorem qar_a32_line_B_logJet {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (z : ℂ)
+    (h0 : qarA32ThetaLine P Z U z≠0) :
+    actualLogJet (qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U) z=actualLogJet (qarA32ThetaLine P Z U) z := by
+  have he : qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U =
+      fun w => qarA32ThetaLine P Z U w*Complex.exp ((-qarA32Linear k U)*w+(-qarA32Phase P.B k-qarA32Linear k Z)) := by
+    funext w
+    rw [qar_a32_line_B_shift,mul_comm]
+    congr 1 <;> congr 1 <;> ring
+  rw [he]
+  exact qar_a32_logJet_affine_gauge _ _ _ _ (qar_a32_theta_line_entire P Z U z) h0
+
+theorem qar_a32_line_B_potential {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (C z : ℂ)
+    (h0 : qarA32ThetaLine P Z U z≠0) :
+    thetaPotential (qarA32ThetaLine P (Z+qarA32MatrixAct P.B k) U) C z=thetaPotential (qarA32ThetaLine P Z U) C z := by
+  unfold thetaPotential
+  rw [qar_a32_line_B_logJet P Z U k z h0]
+
+theorem qar_a32_line_integer_potential {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k : Fin n → ℤ) (C z : ℂ) :
+    thetaPotential (qarA32ThetaLine P (Z+qarA32CastVector k) U) C z=thetaPotential (qarA32ThetaLine P Z U) C z := by
+  rw [qar_a32_line_integer_shift]
+
+theorem qar_a32_line_combined_potential {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (k l : Fin n → ℤ) (C z : ℂ)
+    (h0 : qarA32ThetaLine P Z U z≠0) :
+    thetaPotential (qarA32ThetaLine P (Z+qarA32MatrixAct P.B k+qarA32CastVector l) U) C z=
+      thetaPotential (qarA32ThetaLine P Z U) C z := by
+  rw [qar_a32_line_integer_shift,qar_a32_line_B_potential P Z U k C z h0]
+
+theorem qar_a32_deriv_translate (F : ℂ → ℂ) (s : ℂ) (hF : ∀ z, AnalyticAt ℂ F z) :
+    deriv (fun z => F (z+s))=fun z => deriv F (z+s) := by
+  funext z
+  have hd := ((hF (z+s)).differentiableAt.hasDerivAt.comp z ((hasDerivAt_id z).add_const s)).deriv
+  simpa only [Function.comp_def,mul_one] using hd
+
+theorem qar_a32_second_translate (F : ℂ → ℂ) (s : ℂ) (hF : ∀ z, AnalyticAt ℂ F z) :
+    deriv (deriv (fun z => F (z+s)))=fun z => deriv (deriv F) (z+s) := by
+  rw [qar_a32_deriv_translate F s hF]
+  exact qar_a32_deriv_translate (deriv F) s (fun z => (hF z).deriv)
+
+theorem qar_a32_logJet_translate (F : ℂ → ℂ) (s z : ℂ) (hF : ∀ w, AnalyticAt ℂ F w) :
+    actualLogJet (fun w => F (w+s)) z=actualLogJet F (z+s) := by
+  unfold actualLogJet
+  rw [qar_a32_second_translate F s hF,qar_a32_deriv_translate F s hF]
+
+theorem qar_a32_potential_translate (F : ℂ → ℂ) (C s z : ℂ) (hF : ∀ w, AnalyticAt ℂ F w) :
+    thetaPotential (fun w => F (w+s)) C z=thetaPotential F C (z+s) := by
+  unfold thetaPotential
+  rw [qar_a32_logJet_translate F s z hF]
+
+theorem qar_a32_line_potential_translate {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (C s z : ℂ) :
+    thetaPotential (qarA32ThetaLine P (Z+s • U) U) C z=
+      thetaPotential (qarA32ThetaLine P Z U) C (z+s) := by
+  rw [show qarA32ThetaLine P (Z+s • U) U = fun w => qarA32ThetaLine P Z U (w+s) from
+    funext (qar_a32_line_phase_shift P Z U s)]
+  exact qar_a32_potential_translate _ _ _ _ (qar_a32_theta_line_entire P Z U)
+
+theorem qar_a32_line_potential_integer_flow {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (C T : ℂ)
+    (k : Fin n → ℤ) (hk : T • U=qarA32CastVector k) :
+    Function.Periodic (thetaPotential (qarA32ThetaLine P Z U) C) T := by
+  intro z
+  rw [← qar_a32_line_potential_translate P Z U C T z,hk,qar_a32_line_integer_potential]
+
+theorem qar_a32_line_potential_B_flow {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n → ℂ) (C T z : ℂ)
+    (k : Fin n → ℤ) (hk : T • U=qarA32MatrixAct P.B k) (h0 : qarA32ThetaLine P Z U z≠0) :
+    thetaPotential (qarA32ThetaLine P Z U) C (z+T)=thetaPotential (qarA32ThetaLine P Z U) C z := by
+  rw [← qar_a32_line_potential_translate P Z U C T z,hk,qar_a32_line_B_potential P Z U k C z h0]
+
+/-- Actual odd half-periods are zeros of the multidimensional theta series,
+by parity and the two proved transformation laws. -/
+noncomputable def qarA32HalfPeriod {n : ℕ} (P : qarA32PeriodData n) (k l : Fin n → ℤ) : Fin n → ℂ :=
+  (1/2:ℂ) • (qarA32MatrixAct P.B k+qarA32CastVector l)
+
+theorem qar_a32_half_period_reflect {n : ℕ} (P : qarA32PeriodData n) (k l : Fin n → ℤ) :
+    -qarA32HalfPeriod P k l+qarA32MatrixAct P.B k+qarA32CastVector l=qarA32HalfPeriod P k l := by
+  funext i
+  change -((1/2:ℂ)*(qarA32MatrixAct P.B k i+qarA32CastVector l i))+qarA32MatrixAct P.B k i+qarA32CastVector l i=
+    (1/2:ℂ)*(qarA32MatrixAct P.B k i+qarA32CastVector l i)
+  ring
+
+theorem qar_a32_half_period_multiplier {n : ℕ} (P : qarA32PeriodData n) (k l : Fin n → ℤ) :
+    -qarA32Phase P.B k-qarA32Linear k (-qarA32HalfPeriod P k l)=
+      ((∑ i, k i*l i : ℤ):ℂ)*(Real.pi:ℂ)*Complex.I := by
+  rw [qar_a32_linear_neg_right,qarA32HalfPeriod,qar_a32_linear_smul,qar_a32_linear_add_right,qar_a32_linear_integer]
+  unfold qarA32Phase qarA32Linear
+  ring
+
+theorem qar_a32_exp_odd_pi (j : ℤ) (h : ∃ k : ℤ, j=2*k+1) :
+    Complex.exp ((j:ℂ)*(Real.pi:ℂ)*Complex.I) = -1 := by
+  obtain ⟨k,rfl⟩ := h
+  have he : (((2*k+1:ℤ):ℂ)*(Real.pi:ℂ)*Complex.I)=
+      (k:ℂ)*(2*(Real.pi:ℂ)*Complex.I)+(Real.pi:ℂ)*Complex.I := by push_cast; ring
+  rw [he,Complex.exp_add,Complex.exp_int_mul_two_pi_mul_I,Complex.exp_pi_mul_I,one_mul]
+
+theorem qar_a32_odd_half_period_zero {n : ℕ} (P : qarA32PeriodData n) (k l : Fin n → ℤ)
+    (hodd : ∃ j : ℤ, (∑ i, k i*l i : ℤ)=2*j+1) : qarA32Theta P (qarA32HalfPeriod P k l)=0 := by
+  have h := qar_a32_theta_combined_period P (-qarA32HalfPeriod P k l) k l
+  rw [qar_a32_half_period_reflect,qar_a32_half_period_multiplier,qar_a32_exp_odd_pi _ hodd,qar_a32_theta_even] at h
+  linear_combination (1/2:ℂ)*h
+
+theorem qar_a32_odd_half_period_shift_zero {n : ℕ} (P : qarA32PeriodData n) (k l a b : Fin n → ℤ)
+    (hodd : ∃ j : ℤ, (∑ i, k i*l i : ℤ)=2*j+1) :
+    qarA32Theta P (qarA32HalfPeriod P k l+qarA32MatrixAct P.B a+qarA32CastVector b)=0 :=
+  (qar_a32_theta_combined_zero_iff P _ a b).mpr (qar_a32_odd_half_period_zero P k l hodd)
+
+/-- Ordinary period data give precisely the A31 local bridge when the
+local cleared identity is established along the actual Abel direction. -/
+def qarA32PositivePeriodBridge : Prop :=
+  ∀ (L : ℝ) (_hL : 0<L) (d : SAP.HillS300AdmissibleData L), 0<d.m →
+    ∃ (P : qarA32PeriodData d.m) (Z U : Fin d.m → ℂ) (C : ℂ),
+      qarA32Theta P Z≠0 ∧ qarA31LocalIdentity (qarA32ThetaLine P Z U) C (SAP.hillS300DataPotential d)
+
+theorem qar_a32_period_bridge_local (h : qarA32PositivePeriodBridge) : qarA31PositiveGenusLocalBridge := by
+  intro L hL d hm
+  obtain ⟨P,Z,U,C,h0,hi⟩ := h L hL d hm
+  refine ⟨qarA32LineLattice P Z U,C,?_,?_⟩
+  · rw [qar_a32_theta_line,zero_smul,add_zero]; exact h0
+  · rw [qar_a32_line_lattice_eq]; exact hi
+
+theorem qar_a32_period_bridge_inverse (h : qarA32PositivePeriodBridge) : qarA30ItsMatveevBridge :=
+  qar_a31_local_bridge_global (qar_a32_period_bridge_local h)
+
+theorem qar_a32_period_bridge_theta (h : qarA32PositivePeriodBridge) (q : ℝ → ℝ) (hq : qarA6Tail q) : ThetaRealizable q :=
+  qar_a31_tail_theta (qar_a32_period_bridge_local h) q hq
+
+theorem qar_a32_period_bridge_three (h : qarA32PositivePeriodBridge) (q0 q1 : ℝ → ℝ)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ) (hi : NoIntRatio r)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 :=
+  qar_a31_three_via_local (qar_a32_period_bridge_local h) q0 q1 h0 h1 r hi hr
+
+theorem qar_a32_period_bridge_grid (h : qarA32PositivePeriodBridge) (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t)) (hg : ¬ ∀ t, g t=g 0) :
+    ∃ (s : ℝ) (m : ℕ), s≠0 ∧ ∀ x, qarA6Tail (fun t => f t+x*g t) →
+      ∃! k : ℕ, x=x0+(qarA27Tri k-(m:ℝ))/s :=
+  qar_a31_affine_grid_via_local (qar_a32_period_bridge_local h) f g x0 x1 hne h0 h1 hg
+
+end
+end A32ThetaGeometry
+
+
+/-! Algebraic part of the Riemann period normalization. This establishes
+symmetry of the normalized periods from the first raw bilinear relation;
+it does not supply the cycles or prove that relation on the actual curve. -/
+section A32PeriodNormalization
+open Matrix
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+abbrev qarA32Square (n : ℕ) := Matrix (Fin n) (Fin n) ℂ
+
+theorem qar_a32_transpose_inverse_left {n : ℕ} (A S : qarA32Square n) (h : A*S=1) :
+    S.transpose*A.transpose=1 := by
+  have hh := congrArg Matrix.transpose h
+  simpa only [Matrix.transpose_mul,Matrix.transpose_one] using hh
+
+theorem qar_a32_transpose_inverse_right {n : ℕ} (A S : qarA32Square n) (h : S*A=1) :
+    A.transpose*S.transpose=1 := by
+  exact qar_a32_transpose_inverse_left S A h
+
+theorem qar_a32_normalized_period_left {n : ℕ} (A B S : qarA32Square n) (h : A*S=1) :
+    A*(S*B)=B := by rw [← mul_assoc,h,one_mul]
+
+theorem qar_a32_normalized_period_unique {n : ℕ} (A B S Ω : qarA32Square n) (h : S*A=1) (he : A*Ω=B) :
+    Ω=S*B := by rw [← he,← mul_assoc,h,one_mul]
+
+theorem qar_a32_normalized_period_symmetry {n : ℕ} (A B S : qarA32Square n)
+    (h : S*A=1) (hb : A*B.transpose=B*A.transpose) : (S*B).transpose=S*B := by
+  have ht : A.transpose*S.transpose=1 := qar_a32_transpose_inverse_right A S h
+  calc
+    (S*B).transpose = B.transpose*S.transpose := Matrix.transpose_mul _ _
+    _ = (S*(A*B.transpose))*S.transpose := by rw [← mul_assoc,h,one_mul]
+    _ = (S*(B*A.transpose))*S.transpose := by rw [hb]
+    _ = (S*B)*(A.transpose*S.transpose) := by simp only [mul_assoc]
+    _ = S*B := by rw [ht,mul_one]
+
+theorem qar_a32_normalized_period_entry_symm {n : ℕ} (A B S : qarA32Square n)
+    (h : S*A=1) (hb : A*B.transpose=B*A.transpose) (i j : Fin n) : (S*B) i j=(S*B) j i := by
+  have hh := congrArg (fun M : qarA32Square n => M j i) (qar_a32_normalized_period_symmetry A B S h hb)
+  exact hh
+
+/-- Conversely, a symmetric normalized matrix implies the first bilinear
+relation for any invertible raw A-period matrix. -/
+theorem qar_a32_raw_bilinear_from_normalized {n : ℕ} (A B S : qarA32Square n) (h : A*S=1)
+    (hs : (S*B).transpose=S*B) : A*B.transpose=B*A.transpose := by
+  have he : B=A*(S*B) := (qar_a32_normalized_period_left A B S h).symm
+  conv_lhs => rw [he,Matrix.transpose_mul,hs]
+  conv_rhs => rw [he]
+  simp only [mul_assoc]
+
+theorem qar_a32_bilinear_equivalence {n : ℕ} (A B S : qarA32Square n) (hl : S*A=1) (hr : A*S=1) :
+    A*B.transpose=B*A.transpose ↔ (S*B).transpose=S*B :=
+  ⟨qar_a32_normalized_period_symmetry A B S hl,qar_a32_raw_bilinear_from_normalized A B S hr⟩
+
+/-- Once the geometric positivity of the normalized imaginary part is
+proved, no further quantitative bound or symmetry premise is needed. -/
+noncomputable def qarA32NormalizedPeriodData {n : ℕ} (A B S : qarA32Square n) (hl : S*A=1)
+    (hb : A*B.transpose=B*A.transpose) (hp : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm (S*B) x) : qarA32PeriodData n where
+  B := S*B
+  symmetric := qar_a32_normalized_period_entry_symm A B S hl hb
+  positive := hp
+
+theorem qar_a32_normalized_period_entire {n : ℕ} (A B S : qarA32Square n) (hl : S*A=1)
+    (hb : A*B.transpose=B*A.transpose) (hp : ∀ x : Fin n → ℝ, x≠0 → 0<qarA32ImagForm (S*B) x)
+    (Z U : Fin n → ℂ) : ∀ z, AnalyticAt ℂ (qarA32ThetaLine (qarA32NormalizedPeriodData A B S hl hb hp) Z U) z :=
+  qar_a32_theta_line_entire _ Z U
+
+end
+end A32PeriodNormalization
+
 end QAR
