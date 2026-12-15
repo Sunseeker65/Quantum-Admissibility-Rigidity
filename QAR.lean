@@ -46954,7 +46954,7 @@ theorem qar_a32_quadratic_shift (q : ℝ → ℝ) (s : ℝ) (h : qarA32Quadratic
   refine ⟨a+6*s,b-a*s-3*s^2,v,?_⟩
   intro t
   refine ⟨(hv t).1.add_const s,?_⟩
-  convert (hv t).2 using 1 <;> ring
+  convert (hv t).2 using 1; ring
 
 theorem qar_a32_quadratic_shift_iff (q : ℝ → ℝ) (s : ℝ) :
     qarA32QuadraticODE (fun t => q t+s) ↔ qarA32QuadraticODE q := by
@@ -47004,9 +47004,9 @@ theorem qar_a32_single_trace (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → �
     simp only [map_mul,map_neg,map_pow,map_ofNat]
     ring
   rw [he]
-  simp only [Polynomial.coeff_sub,Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,
+  simp only [Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,
     Polynomial.coeff_C_mul_X,Polynomial.coeff_X_pow]
-  norm_num; ring
+  norm_num
 
 theorem qar_a32_single_mu_derivative (c : SAP.HillS295Curve 1) (θ : ℝ → Fin 1 → ℝ)
     (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
@@ -47554,7 +47554,7 @@ theorem qar_a32_dot_bound {n : ℕ} (m : Fin n → ℤ) (z : Fin n → ℂ) :
         intro i _
         rw [norm_mul]
         congr 1
-        rw [show (m i:ℂ)=((m i:ℝ):ℂ) by push_cast,Complex.norm_real,Real.norm_eq_abs]
+        rw [← Complex.ofReal_intCast (m i),Complex.norm_real,Real.norm_eq_abs]
   have hcs := Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul (Finset.univ : Finset (Fin n))
     (r := fun i => |(m i:ℝ)| * ‖z i‖) (f := fun i => ‖z i‖^2) (g := fun i => (m i:ℝ)^2)
     (fun i _ => sq_nonneg ‖z i‖) (fun i _ => sq_nonneg (m i:ℝ))
@@ -47779,9 +47779,7 @@ theorem qar_a32_phase_real {n : ℕ} (B : Fin n → Fin n → ℂ) (m : Fin n �
     intro i _
     apply Finset.sum_congr rfl
     intro j _
-    rw [show (m i:ℂ)=((m i:ℝ):ℂ) by push_cast,
-      show (m j:ℂ)=((m j:ℝ):ℂ) by push_cast]
-    simp only [Complex.mul_im,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,
+    simp only [Complex.mul_im,Complex.mul_re,Complex.intCast_re,Complex.intCast_im,
       zero_mul,mul_zero,zero_add,add_zero,sub_zero]; ring
   unfold qarA32Phase
   simp [Complex.mul_re,Complex.mul_im,he]
@@ -48035,7 +48033,7 @@ theorem qar_a32_line_B_logJet {n : ℕ} (P : qarA32PeriodData n) (Z U : Fin n �
       fun w => qarA32ThetaLine P Z U w*Complex.exp ((-qarA32Linear k U)*w+(-qarA32Phase P.B k-qarA32Linear k Z)) := by
     funext w
     rw [qar_a32_line_B_shift,mul_comm]
-    congr 1 <;> congr 1 <;> ring
+    congr 1; congr 1; ring
   rw [he]
   exact qar_a32_logJet_affine_gauge _ _ _ _ (qar_a32_theta_line_entire P Z U z) h0
 
