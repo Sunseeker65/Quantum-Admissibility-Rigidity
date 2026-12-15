@@ -35298,6 +35298,7 @@ theorem ax107_reciprocal_second (a : ℝ → ℝ) (ha : ∀ t, DifferentiableAt 
   unfold jet2
   simp only [Pi.pow_apply, Pi.neg_apply, Nat.cast_ofNat, Nat.reduceSub, pow_one]
   field_simp [hn t]
+  ring
 
 theorem ax107_reciprocal_slice (a : ℝ → ℝ) (ha : ∀ t, DifferentiableAt ℝ a t)
     (haa : ∀ t, DifferentiableAt ℝ (deriv a) t) (hn : ∀ t, a t ≠ 0) :
@@ -35724,6 +35725,7 @@ theorem ax108_aux_affine_time_acceleration (a ap θ v τ : ℝ → ℝ) (k A l :
   simp only [Function.comp_apply, Pi.pow_apply, Nat.cast_ofNat, Nat.reduceSub]
   rw [← hI]
   field_simp [ha]
+  ring
 
 theorem ax108_aux_affine_spatial_acceleration (a ap θ v τ : ℝ → ℝ) (A p l : ℝ)
     (ha : a (θ (τ l))≠0) (hA : HasDerivAt a (ap (θ (τ l))) (θ (τ l)))
@@ -36182,6 +36184,7 @@ theorem ax108_endpoint_exact (x : ℝ) (p : PathParam) (u : PathPair) :
     extendPath (pathTime x p u) 1=x+p.2.1+p.2.2*endpointCorrection u := by
   change constPath x (pathClamp 1)+endEval (pathIntegralCLM (constPath p.2.1+p.2.2 • pathIntegralCLM (u.1*u.2)))=_
   simp only [map_add,map_smul,ax108_constPath_apply,ax108_const_integral_end,smul_eq_mul,endpointCorrection]
+  ring
 
 def endpointMap (a : ℝ → ℝ) (T : AuxState → ℝ) (z : AuxState) : AuxState :=
   ((z.1.1,z.1.2+z.2*T z),z.1.2^2-z.2*(a z.1.1)^2)
@@ -37154,6 +37157,7 @@ theorem ax110_null_block_det (d f fx fy fs : ℝ) :
     (nullBlockMatrix d f fx fy fs).det=nullMixedDet d f fx fy fs*(-f)^2 := by
   unfold nullBlockMatrix nullMixedDet
   simp [Matrix.det_succ_row_zero, Fin.sum_univ_succ, Matrix.submatrix, Fin.succAbove]
+  ring
 
 theorem ax110_actual_null_determinant (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrder F) (x y : ℝ) :
     let z : RadialChart := ((x,y),(y-x)^2)
@@ -38128,6 +38132,7 @@ theorem ax113_remainder_normal_jet (a : ℝ → ℝ) (F : RadialChart → ℝ)
   have hN' : ContDiff ℝ smOrder (chartNumerator a (world F) (extendedU a F)) := hN
   unfold chartRemainder
   rw [ax106_surface_value _ _ hN' ax106_cone_smooth, ax111_sigmaFactor F hF]
+  rfl
 
 end
 end A26Transfer113_6
@@ -38472,6 +38477,7 @@ theorem ax114_zero_log_hierarchy (V : ℕ → ℝ → E) (P : (ℝ → E) → (�
     apply ax114_zero_transport (n+1) _ (hd (n+1))
     intro r
     rw [hs,ih,hP]
+    rfl
 end ZeroTransport
 
 /-- Periodicity supplies the global multiplier hypotheses in the actual
@@ -39275,6 +39281,7 @@ theorem ax119_axis_det_deriv (F : RadialChart → ℝ) (hF : ContDiff ℝ smOrde
   have h4 := ax119_world_axis_sy F hF x 0
   simp [axis] at h0 h1 h2 h3 h4
   simp [Pi.pow_apply, Pi.mul_apply, Pi.add_apply, Pi.sub_apply, h0,h1,h2,h3,h4]
+  ring
 
 -- Coincidence of the actual smooth pole remainder. No independent assumed
 -- Taylor coefficient enters except the already proved transverse/mixed jets.
@@ -39332,6 +39339,7 @@ theorem ax119_remainder_axis_value (a : ℝ → ℝ) (F : RadialChart → ℝ) (
   rw [hf]
   simp [axis]
   field_simp [hx]
+  ring
 
 theorem ax119_actual_wick_value (a v w : ℝ → ℝ) (F : RadialChart → ℝ) (ha : ContDiff ℝ smOrder a) (hp : ∀ t, 0<a t)
     (hv : ContDiff ℝ smOrder v) (hF : ContDiff ℝ smOrder F) (hA : ∀ t, HasDerivAt a (v t) t)
