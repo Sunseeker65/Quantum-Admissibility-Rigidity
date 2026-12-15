@@ -11,17 +11,22 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - name: Prepare canonical audit
+        id: prepare
+        continue-on-error: true
         run: |
           mkdir -p qar-report
-          git rev-parse HEAD | tee qar-report/commit.txt
-          python3 verify.py --prepare-only
-          cp qar-report/source-manifest.json qar-report/original-source-manifest.json
-          sha256sum QAR.lean QARTransfer.lean SAP.lean verify.py verification-manifest.json lean-toolchain lakefile.toml lake-manifest.json QAR_checks.py > qar-report/original.sha256
+          git rev-parse HEAD > qar-report/commit.txt
+          { python3 verify.py --prepare-only && cp qar-report/source-manifest.json qar-report/original-source-manifest.json && sha256sum QAR.lean QARTransfer.lean SAP.lean verify.py verification-manifest.json lean-toolchain lakefile.toml lake-manifest.json QAR_checks.py .github/workflows/verify.yml > qar-report/original.sha256; } > qar-report/prepare.log 2>&1
       - name: Python exact regression checks
         id: python_checks
-        shell: bash
-        run: python3 QAR_checks.py --json qar-report/python-report.json | tee qar-report/python.log
-      - uses: leanprover/lean-action@v1
+        continue-on-error: true
+        if: steps.prepare.outcome == 'success'
+        run: python3 QAR_checks.py --json qar-report/python-report.json > qar-report/python.log 2>&1
+      - name: Set up Lean and Mathlib cache
+        id: lean_setup
+        if: steps.prepare.outcome == 'success'
+        continue-on-error: true
+        uses: leanprover/lean-action@v1
         with:
           auto-config: false
           build: false
@@ -30,53 +35,62 @@ jobs:
           use-mathlib-cache: true
       - name: Lean build and complete axiom audit
         id: lean_checks
-        shell: bash
+        if: steps.prepare.outcome == 'success' && steps.lean_setup.outcome == 'success'
+        continue-on-error: true
         run: |
-          lean --version | tee qar-report/lean-version.txt
+          lean --version > qar-report/lean-version.txt 2>&1
           rm -f qar-report/lean-report.json qar-report/axioms.log qar-report/build.log
-          echo 'Starting original verify.py (build and axiom audit)'
-          rc=0
-          python3 -u verify.py > qar-report/verification.log 2>&1 || rc=$?
-          echo "verify.py exit code: $rc"
-          if [ -s qar-report/lean-report.json ]; then head -c 8000 qar-report/lean-report.json; echo; fi
-          if [ "$rc" -ne 0 ]; then
-            echo 'Original verification errors (bounded excerpts):'
-            grep -m 30 -A 6 -E 'error:|Error:|failed|Traceback|Exception' qar-report/verification.log | head -c 24000 || true
-            echo; echo 'End of verification log:'
-            tail -n 25 qar-report/verification.log | cut -c1-1500
-            exit "$rc"
-          fi
-          sha256sum -c --quiet qar-report/original.sha256
-          cmp qar-report/original-source-manifest.json qar-report/source-manifest.json
-          python3 - <<'PY'
-          import json, pathlib, verify
-          r = pathlib.Path('qar-report')
-          for f in ('targets.txt', 'axioms.log', 'lean-report.json'):
-              if not (r/f).is_file() or not (r/f).stat().st_size:
-                  raise SystemExit(f'ERROR: Missing or empty audit file: {f}')
-          t = (r/'targets.txt').read_text().splitlines()
-          m = json.loads((r/'original-source-manifest.json').read_text())
-          a = json.loads((r/'lean-report.json').read_text())
-          p = json.loads(pathlib.Path('verification-manifest.json').read_text())
-          assert t and t == m['expected_reports'] and len(t) == len(set(t)), 'Target inventory mismatch'
-          b = verify.audit(r/'axioms.log', t, p['permitted_axioms'])
-          assert a.get('exit_code') == 0 and a.get('green') is True, 'Audit not green'
-          assert b['green'] and b['expected'] == b['accepted'] == len(t), 'Incomplete audit'
-          assert all(a.get(k) == v for k, v in b.items()), 'Audit log/report mismatch'
-          print(f'Full axiom audit accepted: {len(t)}/{len(t)}. Original source bytes unchanged.')
-          PY
-      - name: Compact diagnostics
+          python3 -u verify.py > qar-report/verification.log 2>&1
+      - name: Full dynamic axiom and diagnostics report
         if: always()
+        env:
+          PREPARE: ${{ steps.prepare.outcome }}
+          PYTHON_CHECKS: ${{ steps.python_checks.outcome }}
+          LEAN_SETUP: ${{ steps.lean_setup.outcome }}
+          LEAN_CHECKS: ${{ steps.lean_checks.outcome }}
         run: |
-          echo 'QAR compact diagnostics'
-          echo 'Lean outcome: ${{ steps.lean_checks.outcome }}'
-          echo 'Python outcome: ${{ steps.python_checks.outcome }}'
-          for f in commit.txt lean-version.txt lean-report.json; do if [ -f "qar-report/$f" ]; then head -c 8000 "qar-report/$f"; echo; fi; done
-          if [ -f qar-report/targets.txt ]; then echo "Registered: $(wc -l < qar-report/targets.txt)"; fi
-          if [ -f qar-report/python.log ]; then tail -n 1 qar-report/python.log; fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: qar-verification-${{ github.run_id }}-${{ github.run_attempt }}
-          path: qar-report/
-          if-no-files-found: warn
+          mkdir -p qar-report
+          python3 - <<'PY'
+          import json, os, pathlib, re, subprocess
+          r = pathlib.Path('qar-report')
+          lines, failures = [], []
+          def read(name):
+              p = r/name
+              return p.read_text(encoding='utf-8', errors='replace') if p.is_file() else ''
+          def emit(s): lines.append(str(s))
+          def require(condition, message):
+              if not condition: raise ValueError(message)
+          def fail(message): failures.append(message)
+          emit('QAR full dynamic axiom and diagnostics report')
+          for label, key in [('Preparation','PREPARE'),('Python','PYTHON_CHECKS'),('Lean setup','LEAN_SETUP'),('Lean','LEAN_CHECKS')]:
+              status = os.environ.get(key) or 'not run'
+              emit(f'{label} outcome: {status}')
+              if status != 'success': fail(f'{label}: {status}')
+          emit(read('commit.txt').strip() or 'Commit unavailable')
+          emit(read('lean-version.txt').strip() or 'Lean version unavailable')
+          targets = read('targets.txt').splitlines()
+          emit(f'Registered: {len(targets)}')
+          audit = None
+          try:
+              audit = json.loads(read('lean-report.json'))
+              emit(json.dumps(audit, indent=2, ensure_ascii=False))
+          except Exception:
+              fail('Missing or invalid Lean audit report')
+          if os.environ.get('PREPARE') == 'success':
+              try:
+                  check = subprocess.run(['sha256sum','-c','--quiet',str(r/'original.sha256')], capture_output=True, text=True)
+                  require(check.returncode == 0, 'Original source bytes changed or unavailable: '+check.stdout+check.stderr)
+                  require((r/'original-source-manifest.json').read_bytes() == (r/'source-manifest.json').read_bytes(), 'Source manifest changed')
+                  emit('Original source bytes and manifest unchanged.')
+              except Exception as exc: fail(str(exc))
+          if os.environ.get('LEAN_CHECKS') == 'success':
+              try:
+                  import verify
+                  for f in ('targets.txt','axioms.log','lean-report.json'):
+                      require((r/f).is_file() and (r/f).stat().st_size, f'Missing or empty audit file: {f}')
+                  m = json.loads(read('original-source-manifest.json'))
+                  p = json.loads(pathlib.Path('verification-manifest.json').read_text())
+                  require(targets and targets == m['expected_reports'] and len(targets) == len(set(targets)), 'Target inventory mismatch')
+                  require(audit and audit.get('green') is True and audit.get('exit_code') == 0, 'Audit not green')
+                  b = verify.audit(r/'axioms.log', targets, p['permitted_axioms'])
+                  require(b['green'] and b['expected'] == b['accepted'] == len(targets), 'Incomplete audit')
