@@ -94,3 +94,63 @@ jobs:
             .lake/build/ir/SAP.*
           key: ${{ steps.sap_cache.outputs.cache-primary-key }}
       - name: Save successful Core build even if Active fails
+        if: always() && !cancelled() && env.QAR_FULL != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.lean_checks.outputs.core_ready == 'true' && steps.core_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .lake/build/lib/lean/QARCore.*
+            .lake/build/ir/QARCore.*
+          key: ${{ steps.core_cache.outputs.cache-primary-key }}
+      - name: Compact copy-ready diagnostics report
+        if: always()
+        env:
+          LEAN_OUTCOME: ${{ steps.lean_checks.outcome }}
+          PYTHON_OUTCOME: ${{ steps.python_checks.outcome }}
+          SAP_CACHE_HIT: ${{ steps.sap_cache.outputs.cache-hit }}
+          CORE_CACHE_HIT: ${{ steps.core_cache.outputs.cache-hit }}
+        shell: bash
+        run: |
+          mkdir -p qar-report
+          {
+            echo 'QAR compact diagnostics'
+            echo "Lean outcome: $LEAN_OUTCOME"
+            echo "Python outcome: $PYTHON_OUTCOME"
+            echo "SAP cache hit: ${SAP_CACHE_HIT:-false}"
+            echo "Core cache hit: ${CORE_CACHE_HIT:-false}"
+            for f in commit.txt lean-version.txt; do
+              if [ -f "qar-report/$f" ]; then cat "qar-report/$f"; fi
+            done
+            if [ -f qar-report/targets.txt ]; then
+              echo "Registered: $(wc -l < qar-report/targets.txt)"
+            fi
+            if [ -f qar-report/lean-report.json ]; then
+              cat qar-report/lean-report.json
+            fi
+            if [ -f qar-report/python.log ]; then
+              tail -n 1 qar-report/python.log
+            fi
+            if [ -f qar-report/cache-report.json ]; then
+              cat qar-report/cache-report.json
+            fi
+            if [ "$LEAN_OUTCOME" != success ]; then
+              echo 'Lean failure details:'
+              if [ -f qar-report/verification.log ]; then
+                grep -vE 'depends on axioms:|does not depend on any axioms' qar-report/verification.log || true
+              else
+                echo 'Verification log unavailable; inspect the failed step.'
+              fi
+            fi
+            if [ "$PYTHON_OUTCOME" != success ] && [ -f qar-report/python.log ]; then
+              cat qar-report/python.log
+            fi
+          } | tee qar-report/compact-diagnostics-report.txt
+      - name: Upload diagnostic logs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qar-verification-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qar-report/
+            verification-manifest.json
+            lake-manifest.json
+          if-no-files-found: warn
