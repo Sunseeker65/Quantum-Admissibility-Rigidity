@@ -10,17 +10,21 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - name: Prepare canonical audit
+      - name: Check report script and prepare canonical audit
         id: prepare
         continue-on-error: true
         run: |
           mkdir -p qar-report
           git rev-parse HEAD > qar-report/commit.txt
-          { python3 verify.py --prepare-only && cp qar-report/source-manifest.json qar-report/original-source-manifest.json && sha256sum QAR.lean QARTransfer.lean SAP.lean verify.py verification-manifest.json lean-toolchain lakefile.toml lake-manifest.json QAR_checks.py .github/workflows/verify.yml > qar-report/original.sha256; } > qar-report/prepare.log 2>&1
+          python3 -c "import pathlib,hashlib; assert hashlib.sha256(pathlib.Path('qar_report.py').read_text().encode()).hexdigest() == '22e7d30c6711508059f6b064ffe6d5a2b6c4c62c88bba4671354959b1f82b2ee', 'Incomplete or changed qar_report.py'"
+          python3 -m py_compile qar_report.py
+          python3 verify.py --prepare-only > qar-report/prepare.log 2>&1
+          cp qar-report/source-manifest.json qar-report/original-source-manifest.json
+          sha256sum QAR.lean QARTransfer.lean SAP.lean verify.py verification-manifest.json lean-toolchain lakefile.toml lake-manifest.json QAR_checks.py qar_report.py .github/workflows/verify.yml > qar-report/original.sha256
       - name: Python exact regression checks
         id: python_checks
-        continue-on-error: true
         if: steps.prepare.outcome == 'success'
+        continue-on-error: true
         run: python3 QAR_checks.py --json qar-report/python-report.json > qar-report/python.log 2>&1
       - name: Set up Lean and Mathlib cache
         id: lean_setup
@@ -49,48 +53,12 @@ jobs:
           LEAN_SETUP: ${{ steps.lean_setup.outcome }}
           LEAN_CHECKS: ${{ steps.lean_checks.outcome }}
         run: |
-          mkdir -p qar-report
-          python3 - <<'PY'
-          import json, os, pathlib, re, subprocess
-          r = pathlib.Path('qar-report')
-          lines, failures = [], []
-          def read(name):
-              p = r/name
-              return p.read_text(encoding='utf-8', errors='replace') if p.is_file() else ''
-          def emit(s): lines.append(str(s))
-          def require(condition, message):
-              if not condition: raise ValueError(message)
-          def fail(message): failures.append(message)
-          emit('QAR full dynamic axiom and diagnostics report')
-          for label, key in [('Preparation','PREPARE'),('Python','PYTHON_CHECKS'),('Lean setup','LEAN_SETUP'),('Lean','LEAN_CHECKS')]:
-              status = os.environ.get(key) or 'not run'
-              emit(f'{label} outcome: {status}')
-              if status != 'success': fail(f'{label}: {status}')
-          emit(read('commit.txt').strip() or 'Commit unavailable')
-          emit(read('lean-version.txt').strip() or 'Lean version unavailable')
-          targets = read('targets.txt').splitlines()
-          emit(f'Registered: {len(targets)}')
-          audit = None
-          try:
-              audit = json.loads(read('lean-report.json'))
-              emit(json.dumps(audit, indent=2, ensure_ascii=False))
-          except Exception:
-              fail('Missing or invalid Lean audit report')
-          if os.environ.get('PREPARE') == 'success':
-              try:
-                  check = subprocess.run(['sha256sum','-c','--quiet',str(r/'original.sha256')], capture_output=True, text=True)
-                  require(check.returncode == 0, 'Original source bytes changed or unavailable: '+check.stdout+check.stderr)
-                  require((r/'original-source-manifest.json').read_bytes() == (r/'source-manifest.json').read_bytes(), 'Source manifest changed')
-                  emit('Original source bytes and manifest unchanged.')
-              except Exception as exc: fail(str(exc))
-          if os.environ.get('LEAN_CHECKS') == 'success':
-              try:
-                  import verify
-                  for f in ('targets.txt','axioms.log','lean-report.json'):
-                      require((r/f).is_file() and (r/f).stat().st_size, f'Missing or empty audit file: {f}')
-                  m = json.loads(read('original-source-manifest.json'))
-                  p = json.loads(pathlib.Path('verification-manifest.json').read_text())
-                  require(targets and targets == m['expected_reports'] and len(targets) == len(set(targets)), 'Target inventory mismatch')
-                  require(audit and audit.get('green') is True and audit.get('exit_code') == 0, 'Audit not green')
-                  b = verify.audit(r/'axioms.log', targets, p['permitted_axioms'])
-                  require(b['green'] and b['expected'] == b['accepted'] == len(targets), 'Incomplete audit')
+          python3 -c "import pathlib,hashlib; assert hashlib.sha256(pathlib.Path('qar_report.py').read_text().encode()).hexdigest() == '22e7d30c6711508059f6b064ffe6d5a2b6c4c62c88bba4671354959b1f82b2ee', 'Incomplete or changed qar_report.py'"
+          python3 -u qar_report.py
+          test -s qar-report/diagnostics.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qar-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: qar-report/
+          if-no-files-found: warn
