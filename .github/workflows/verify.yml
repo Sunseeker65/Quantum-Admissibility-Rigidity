@@ -1,54 +1,26 @@
 name: QAR Lean and Python verification
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-    inputs:
-      full_rebuild:
-        description: 'Verify the original monolithic QAR.lean without project caches'
-        type: boolean
-        default: false
-permissions:
-  contents: read
+on: [push, pull_request, workflow_dispatch]
+permissions: {contents: read}
 jobs:
   verification:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    env:
-      QAR_FULL: ${{ github.event_name == 'workflow_dispatch' && inputs.full_rebuild && 'true' || 'false' }}
-      LAKE_RESTORE_ARTIFACTS: 'true'
+    env: {LAKE_RESTORE_ARTIFACTS: 'true'}
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Check complete cache driver and pristine checkout
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m py_compile qar_cache.py verify.py
-          test "$(python3 qar_cache.py --self-check)" = QAR_CACHE_V3_READY || {
-            echo '::error::qar_cache.py is incomplete or not V3. Upload the entire file.'
-            exit 1
-          }
-          python3 qar_cache.py --check-checkout
-      - name: Check sources and prepare audit
+        with: {python-version: '3.12'}
+      - name: Prepare canonical source audit
         run: |
           mkdir -p qar-report
-          git rev-parse HEAD | tee qar-report/commit.txt
-          set -euo pipefail
+          git rev-parse HEAD > qar-report/commit.txt
+          sha256sum QAR.lean QARTransfer.lean SAP.lean lean-toolchain lakefile.toml lake-manifest.json verification-manifest.json verify.py QAR_checks.py .github/workflows/verify.yml > qar-report/original.sha256
           python3 verify.py --prepare-only
-          test -s qar-report/targets.txt
-          test -s qar-report/source-manifest.json
           cp qar-report/source-manifest.json qar-report/original-source-manifest.json
       - name: Python exact regression checks
         id: python_checks
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 QAR_checks.py --json qar-report/python-report.json | tee qar-report/python.log
+        run: python3 QAR_checks.py --json qar-report/python-report.json > qar-report/python.log 2>&1
       - uses: leanprover/lean-action@v1
         with:
           auto-config: false
@@ -56,41 +28,63 @@ jobs:
           test: false
           lint: false
           use-mathlib-cache: true
-      - name: Compute exact cache keys
-        id: cache_plan
-        shell: bash
-        run: |
-          set -euo pipefail
-          args=()
-          if [[ "$QAR_FULL" == true ]]; then args+=(--full); fi
-          python3 qar_cache.py --check-checkout
-          python3 qar_cache.py --plan "${args[@]}"
-          grep -Eq '^sap_key=[0-9a-f]{64}$' "$GITHUB_OUTPUT"
-          grep -Eq '^core_enabled=(true|false)$' "$GITHUB_OUTPUT"
-          if grep -Fxq 'core_enabled=true' "$GITHUB_OUTPUT"; then
-            grep -Eq '^core_key=[0-9a-f]{64}$' "$GITHUB_OUTPUT"
-          fi
-      - name: Restore SAP build cache
+      - name: Restore SAP cache
         id: sap_cache
-        if: env.QAR_FULL != 'true'
         uses: actions/cache/restore@v4
         with:
           path: |
             .lake/build/lib/lean/SAP.*
             .lake/build/ir/SAP.*
-          key: qar-sap-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.cache_plan.outputs.sap_key }}
-      - name: Restore QAR Core build cache
-        id: core_cache
-        if: env.QAR_FULL != 'true' && steps.cache_plan.outputs.core_enabled == 'true'
-        uses: actions/cache/restore@v4
+          key: qar-sap-compact-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('SAP.lean', 'lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'verification-manifest.json') }}
+      - name: Build SAP
+        run: lake build SAP > qar-report/sap-build.log 2>&1
+      - name: Save SAP cache
+        if: steps.sap_cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
         with:
           path: |
-            .lake/build/lib/lean/QARCore.*
-            .lake/build/ir/QARCore.*
-          key: qar-core-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.cache_plan.outputs.core_key }}
-      - name: Lean build and full QAR axiom audit
+            .lake/build/lib/lean/SAP.*
+            .lake/build/ir/SAP.*
+          key: ${{ steps.sap_cache.outputs.cache-primary-key }}
+      - name: Lean build and complete axiom audit
         id: lean_checks
-        shell: bash
         run: |
-          set -euo pipefail
-          lean --version | tee qar-report/lean-version.txt
+          lean --version > qar-report/lean-version.txt
+          grep -F 'version 4.36.0' qar-report/lean-version.txt
+          rm -f qar-report/lean-report.json qar-report/axioms.log
+          python3 verify.py > qar-report/verification.log 2>&1
+      - name: Verify original bytes and proof certificate
+        id: certificate
+        if: always()
+        run: |
+          sha256sum -c --quiet qar-report/original.sha256
+          cmp -s qar-report/original-source-manifest.json qar-report/source-manifest.json
+          python3 - <<'PY'
+          import json, pathlib, verify
+          r = pathlib.Path('qar-report')
+          m = json.loads((r/'original-source-manifest.json').read_text())
+          a = json.loads((r/'lean-report.json').read_text())
+          t = (r/'targets.txt').read_text().splitlines()
+          p = json.loads(pathlib.Path('verification-manifest.json').read_text())
+          b = verify.audit(r/'axioms.log', t, p['permitted_axioms'])
+          assert t and t == m['expected_reports'] and len(t) == len(set(t)), 'Target inventory mismatch'
+          assert a.get('green') is True and a.get('exit_code') == 0 and a.get('expected') == a.get('accepted') == len(t), 'Incomplete audit'
+          assert all(k in a and not a[k] for k in ('missing','duplicate','unexpected','forbidden_axioms','diagnostics')), 'Audit errors'
+          assert all(a.get(k) == v for k,v in b.items()), 'Audit log and certificate differ'
+          print(f'Full audit: {len(t)}/{len(t)}; source bytes unchanged.')
+          PY
+      - name: Compact diagnostics
+        if: always()
+        env:
+          STATUS: 'Lean=${{ steps.lean_checks.outcome }} Python=${{ steps.python_checks.outcome }} Certificate=${{ steps.certificate.outcome }} SAP-cache=${{ steps.sap_cache.outputs.cache-hit }}'
+        run: |
+          echo "$STATUS"
+          for f in commit.txt lean-version.txt lean-report.json; do if [ -f "qar-report/$f" ]; then head -c 12000 "qar-report/$f"; echo; fi; done
+          for f in sap-build.log verification.log python.log; do if [ -f "qar-report/$f" ]; then echo "$f (last 20 lines)"; tail -n 20 "qar-report/$f" | cut -c1-500; fi; done
+          if [ -f qar-report/verification.log ]; then grep -m 40 -E "error:|Error:|failed" qar-report/verification.log | cut -c1-500 || true; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qar-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: qar-report/
+          if-no-files-found: warn
