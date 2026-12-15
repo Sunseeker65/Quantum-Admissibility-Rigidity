@@ -39555,4 +39555,934 @@ theorem qar_a26_geometry_from_approx (M : QARModelA18)
 end
 end A26QARBridge
 
+
+
+/-! A27: two-reference spectral rigidity without a theta representation of
+any additional parameter. All-order stationary equations are continued by
+meromorphic identity; quantization is proved on translated real slices.
+The two reference theta representations are explicit hypotheses. The general
+inverse finite-gap existence theorem is NOT supplied by this block. -/
+section A27TwoReference
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+set_option synthInstance.maxHeartbeats 2000000
+
+noncomputable def qarA27CJet (V : ℂ → ℂ) : ℕ → ℂ → ℂ
+  | 0 => V
+  | j+1 => deriv (qarA27CJet V j)
+
+noncomputable def qarA27CMon (V : ℂ → ℂ) : List ℕ → ℂ → ℂ
+  | [] => fun _ => 1
+  | j::js => fun z => qarA27CJet V j z*qarA27CMon V js z
+
+noncomputable def qarA27CValue (V : ℂ → ℂ) : ajPoly → ℂ → ℂ
+  | [] => fun _ => 0
+  | a::as => fun z => a.1*qarA27CMon V a.2 z+qarA27CValue V as z
+
+def qarA27Slice (V : ℂ → ℂ) (p : ℂ) : ℝ → ℂ := fun t => V ((t:ℂ)+p)
+
+theorem qar_a27_cjet_meromorphic (V : ℂ → ℂ) (p : ℂ) (h : MeromorphicAt V p) (j : ℕ) :
+    MeromorphicAt (qarA27CJet V j) p := by
+  induction j with
+  | zero => exact h
+  | succ j ih => exact ih.deriv
+
+theorem qar_a27_cjet_analytic (V : ℂ → ℂ) (p : ℂ) (h : AnalyticAt ℂ V p) (j : ℕ) :
+    AnalyticAt ℂ (qarA27CJet V j) p := by
+  induction j with
+  | zero => exact h
+  | succ j ih => exact ih.deriv
+
+theorem qar_a27_cmon_meromorphic (V : ℂ → ℂ) (p : ℂ) (h : MeromorphicAt V p) (js : List ℕ) :
+    MeromorphicAt (qarA27CMon V js) p := by
+  induction js with
+  | nil => exact analyticAt_const.meromorphicAt
+  | cons j js ih => exact (qar_a27_cjet_meromorphic V p h j).mul ih
+
+theorem qar_a27_cmon_analytic (V : ℂ → ℂ) (p : ℂ) (h : AnalyticAt ℂ V p) (js : List ℕ) :
+    AnalyticAt ℂ (qarA27CMon V js) p := by
+  induction js with
+  | nil => exact analyticAt_const
+  | cons j js ih => exact (qar_a27_cjet_analytic V p h j).mul ih
+
+theorem qar_a27_cvalue_meromorphic (V : ℂ → ℂ) (p : ℂ) (h : MeromorphicAt V p) (P : ajPoly) :
+    MeromorphicAt (qarA27CValue V P) p := by
+  induction P with
+  | nil => exact analyticAt_const.meromorphicAt
+  | cons a as ih => exact (analyticAt_const.meromorphicAt.mul (qar_a27_cmon_meromorphic V p h a.2)).add ih
+
+theorem qar_a27_cvalue_analytic (V : ℂ → ℂ) (p : ℂ) (h : AnalyticAt ℂ V p) (P : ajPoly) :
+    AnalyticAt ℂ (qarA27CValue V P) p := by
+  induction P with
+  | nil => exact analyticAt_const
+  | cons a as ih => exact (analyticAt_const.mul (qar_a27_cmon_analytic V p h a.2)).add ih
+
+theorem qar_a27_slice_derivative (V : ℂ → ℂ) (p : ℂ) (t : ℝ)
+    (h : AnalyticAt ℂ V ((t:ℂ)+p)) :
+    HasDerivAt (qarA27Slice V p) (deriv V ((t:ℂ)+p)) t := by
+  have hd := (h.differentiableAt.hasDerivAt.comp (t:ℂ) ((hasDerivAt_id (t:ℂ)).add_const p)).comp_ofReal
+  simpa [qarA27Slice,Function.comp_def] using hd
+
+theorem qar_a27_slice_smoothAt (V : ℂ → ℂ) (p : ℂ) (t : ℝ)
+    (h : AnalyticAt ℂ V ((t:ℂ)+p)) : ContDiffAt ℝ smOrder (qarA27Slice V p) t := by
+  have hV : ContDiffAt ℂ smOrder V ((t:ℂ)+p) := h.contDiffAt
+  have ht : ContDiff ℝ smOrder (fun u : ℝ => (u:ℂ)+p) :=
+    Complex.ofRealCLM.contDiff.add contDiff_const
+  exact (hV.restrict_scalars ℝ).comp t ht.contDiffAt
+
+theorem qar_a27_slice_jets (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, AnalyticAt ℂ V ((t:ℂ)+p)) (j : ℕ) :
+    ∀ t∈U, agActual (qarA27Slice V p) j t=qarA27CJet V j ((t:ℂ)+p) := by
+  induction j with
+  | zero => intro t _; rfl
+  | succ j ih =>
+    intro t ht
+    have he : agActual (qarA27Slice V p) j =ᶠ[𝓝 t] qarA27Slice (qarA27CJet V j) p := by
+      filter_upwards [hU.mem_nhds ht] with u hu
+      exact ih u hu
+    have hd := qar_a27_slice_derivative (qarA27CJet V j) p t (qar_a27_cjet_analytic V _ (h t ht) j)
+    exact (hd.congr_of_eventuallyEq he).deriv
+
+theorem qar_a27_slice_monomial (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, AnalyticAt ℂ V ((t:ℂ)+p)) (js : List ℕ) (t : ℝ) (ht : t∈U) :
+    agActualMon (qarA27Slice V p) js t=qarA27CMon V js ((t:ℂ)+p) := by
+  induction js with
+  | nil => rfl
+  | cons j js ih =>
+    change agActual (qarA27Slice V p) j t*agActualMon (qarA27Slice V p) js t=_
+    rw [qar_a27_slice_jets V p U hU h j t ht,ih] <;> rfl
+
+theorem qar_a27_slice_value (V : ℂ → ℂ) (p : ℂ) (U : Set ℝ) (hU : IsOpen U)
+    (h : ∀ t∈U, AnalyticAt ℂ V ((t:ℂ)+p)) (P : ajPoly) (t : ℝ) (ht : t∈U) :
+    ajValue (qarA27Slice V p) P t=qarA27CValue V P ((t:ℂ)+p) := by
+  induction P with
+  | nil => rfl
+  | cons a as ih =>
+    rw [aj_value_cons,qar_a27_slice_monomial V p U hU h a.2 t ht,ih] <;> rfl
+
+theorem qar_a27_real_axis_value (V : ℂ → ℂ) (h : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
+    (P : ajPoly) (t : ℝ) : ajValue (fun u : ℝ => V (u:ℂ)) P t=qarA27CValue V P (t:ℂ) := by
+  have he : qarA27Slice V 0=(fun u : ℝ => V (u:ℂ)) := by funext u; simp [qarA27Slice]
+  have hh := qar_a27_slice_value V 0 Set.univ isOpen_univ (fun u _ => by simpa using h u) P t (Set.mem_univ t)
+  simpa only [he,add_zero] using hh
+
+-- The entire stationary equation, not just the potential itself, continues.
+theorem qar_a27_stationary_continue (V : ℂ → ℂ) (hm : ∀ p, MeromorphicAt V p)
+    (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ)) (n : ℕ) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    ∀ p : ℂ, qarA27CValue V (ajStationary n c) =ᶠ[𝓝[≠] p] (fun _ => (0:ℂ)) := by
+  apply LemScalar.h14_meromorphic_identity _ _ (fun p => qar_a27_cvalue_meromorphic V p (hm p) _) (fun _ => analyticAt_const.meromorphicAt) 1 one_pos
+  intro t _
+  rw [← qar_a27_real_axis_value V ha]
+  exact hs t
+
+theorem qar_a27_slice_punctured (p : ℂ) (P : ℂ → Prop)
+    (h : ∀ᶠ z in 𝓝[≠] p, P z) : ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ), P ((t:ℂ)+p) := by
+  rw [eventually_nhdsWithin_iff] at h
+  have hc : ContinuousAt (fun t : ℝ => (t:ℂ)+p) 0 :=
+    (Complex.ofRealCLM.contDiff.add contDiff_const : ContDiff ℝ smOrder (fun t : ℝ => (t:ℂ)+p)).continuous.continuousAt
+  have ht : Tendsto (fun t : ℝ => (t:ℂ)+p) (𝓝 (0:ℝ)) (𝓝 p) := by simpa using hc.tendsto
+  have hh := ht.eventually h
+  filter_upwards [hh.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t ht' hn
+  apply ht'
+  change (t:ℂ)+p≠p
+  intro he
+  have hz : (t:ℂ)=0 := add_right_cancel (he.trans (zero_add p).symm)
+  exact (show t≠0 from hn) (by exact_mod_cast hz)
+
+theorem qar_a27_punctured_open (P : ℝ → Prop) (h : ∀ᶠ t in 𝓝[≠] (0:ℝ), P t) :
+    ∃ U : Set ℝ, IsOpen U ∧ (∀ t∈U,t≠0) ∧ (∀ᶠ t in 𝓝[≠] (0:ℝ), t∈U) ∧ ∀ t∈U,P t := by
+  rw [eventually_nhdsWithin_iff] at h
+  obtain ⟨O,hsub,hO,h0⟩ := mem_nhds_iff.mp h
+  refine ⟨O ∩ ({0}:Set ℝ)ᶜ,hO.inter isClosed_singleton.isOpen_compl,?_,?_,?_⟩
+  · intro t ht; exact ht.2
+  · filter_upwards [(hO.mem_nhds h0).filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t ht hn
+    exact ⟨ht,hn⟩
+  · intro t ht; exact hsub ht.1 ht.2
+
+-- Smooth cutoff of a real slice, with no global extension assumption on the
+-- analytic regular part of a Laurent germ.
+theorem qar_a27_smooth_cutoff (F : ℝ → ℂ) (O : Set ℝ) (hO : IsOpen O)
+    (h0 : (0:ℝ)∈O) (hF : ∀ t∈O, ContDiffAt ℝ smOrder F t) :
+    ∃ G : ℝ → ℂ, atSmooth G ∧ G =ᶠ[𝓝 (0:ℝ)] F := by
+  obtain ⟨R,hR,hRU⟩ := Metric.isOpen_iff.mp hO 0 h0
+  let b : ContDiffBump (0:ℝ) := ⟨R/4,R/2,by positivity,by linarith⟩
+  let G := fun t : ℝ => (b t:ℂ)*F t
+  have hs : Function.support (fun t : ℝ => (b t:ℂ))⊆Metric.closedBall (0:ℝ) (R/2) := by
+    intro t ht
+    have ht' : t∈Function.support (b : ℝ → ℝ) := by
+      intro hz
+      exact ht (by change (b t:ℂ)=0; rw [hz]; norm_num)
+    rw [b.support_eq] at ht'
+    exact Metric.ball_subset_closedBall ht'
+  have hts : tsupport (fun t : ℝ => (b t:ℂ))⊆Metric.closedBall (0:ℝ) (R/2) :=
+    closure_minimal hs Metric.isClosed_closedBall
+  refine ⟨G,?_,?_⟩
+  · change ContDiff ℝ smOrder G
+    rw [contDiff_iff_contDiffAt]
+    intro t
+    by_cases ht : t∈tsupport (fun t : ℝ => (b t:ℂ))
+    · have htR : t∈Metric.ball (0:ℝ) R := by
+        have hh := hts ht
+        rw [Metric.mem_closedBall] at hh
+        rw [Metric.mem_ball]
+        linarith
+      exact (Complex.ofRealCLM.contDiff.comp b.contDiff).contDiffAt.mul (hF t (hRU htR))
+    · apply (contDiff_const (c := (0:ℂ))).contDiffAt.congr_of_eventuallyEq
+      filter_upwards [isClosed_closure.isOpen_compl.mem_nhds ht] with y hy
+      have hz : (b y:ℂ)=0 := image_eq_zero_of_notMem_tsupport (f := fun t : ℝ => (b t:ℂ)) hy
+      simp [G,hz]
+  · filter_upwards [Metric.ball_mem_nhds (0:ℝ) (show 0<R/4 by positivity)] with t ht
+    change (b t:ℂ)*F t=F t
+    rw [b.one_of_mem_closedBall (Metric.ball_subset_closedBall ht)]
+    simp
+
+theorem qar_a27_analytic_slice_cutoff (R : ℂ → ℂ) (p : ℂ) (hR : AnalyticAt ℂ R p) :
+    ∃ G : ℝ → ℂ, atSmooth G ∧ G =ᶠ[𝓝 (0:ℝ)] qarA27Slice R p := by
+  have hc : Tendsto (fun t : ℝ => (t:ℂ)+p) (𝓝 (0:ℝ)) (𝓝 p) := by
+    have h : ContinuousAt (fun t : ℝ => (t:ℂ)+p) 0 := by fun_prop
+    simpa using h.tendsto
+  have he : ∀ᶠ t : ℝ in 𝓝 (0:ℝ), AnalyticAt ℂ R ((t:ℂ)+p) := hc.eventually hR.eventually_analyticAt
+  obtain ⟨O,hsub,hO,h0⟩ := mem_nhds_iff.mp he
+  exact qar_a27_smooth_cutoff _ O hO h0 (fun t ht => qar_a27_slice_smoothAt R p t (hsub ht))
+
+-- The Laurent coefficient of any continued stationary equation is bounded
+-- by its actual differential order. This does not assume a tau function for V.
+theorem qar_a27_continued_double_quantization (V R : ℂ → ℂ) (p A : ℂ)
+    (hm : ∀ z, MeromorphicAt V z) (ha : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
+    (hR : AnalyticAt ℂ R p)
+    (hform : V =ᶠ[𝓝[≠] p] (fun z => A/(z-p)^2+R z))
+    (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t : ℝ, ajValue (fun u : ℝ => V (u:ℂ)) (ajStationary n c) t=0) :
+    ∃ k<n, A=(k:ℂ)*((k:ℂ)+1) := by
+  obtain ⟨G,hG,hGerm⟩ := qar_a27_analytic_slice_cutoff R p hR
+  let H : ℝ → ℂ := fun t => A+(t:ℂ)^2*G t
+  have hH : atSmooth H := contDiff_const.add ((qar_a7_realcast_smooth.pow 2).mul hG)
+  have hH0 : H 0=A := by simp [H]
+  have hE := qar_a27_slice_punctured p _ hform
+  have hA := qar_a27_slice_punctured p _ (hm p).eventually_analyticAt
+  have hZ := qar_a27_slice_punctured p _ (qar_a27_stationary_continue V hm ha n c hs p)
+  have hCombined : ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ),
+      AnalyticAt ℂ V ((t:ℂ)+p) ∧ qarA27CValue V (ajStationary n c) ((t:ℂ)+p)=0 ∧
+      qarA27Slice V p t=H t/(t:ℂ)^2 := by
+    filter_upwards [hA,hZ,hE,hGerm.filter_mono nhdsWithin_le_nhds,self_mem_nhdsWithin] with t h1 h2 h3 h4 ht
+    refine ⟨h1,h2,?_⟩
+    have htn : (t:ℂ)≠0 := by exact_mod_cast (show t≠0 from ht)
+    change V ((t:ℂ)+p)=_
+    rw [h3]
+    simp only [add_sub_cancel_right]
+    change A/(t:ℂ)^2+R ((t:ℂ)+p)=(A+(t:ℂ)^2*G t)/(t:ℂ)^2
+    change G t=R ((t:ℂ)+p) at h4
+    rw [h4]
+    field_simp [htn] <;> ring
+  obtain ⟨U,hU,hU0,hnear,hall⟩ := qar_a27_punctured_open _ hCombined
+  have hstation : ∀ t∈U, ajValue (qarA27Slice V p) (ajStationary n c) t=0 := by
+    intro t ht
+    rw [qar_a27_slice_value V p U hU (fun u hu => (hall u hu).1) _ t ht]
+    exact (hall t ht).2.1
+  obtain ⟨k,hk,hval⟩ := qar_a7_double_pole_quantized (qarA27Slice V p) H hH U hU hU0 hnear
+    (fun t ht => (hall t ht).2.2) n hn c hstation
+  rw [hH0] at hval
+  exact ⟨k,hk,hval⟩
+
+end
+end A27TwoReference
+
+
+/-! Two-reference classification. A third (or any further) admissible
+potential is used only through its actual SAP stationary equation. -/
+section A27Classification
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+structure qarA27Tau where
+  F : ℂ → ℂ
+  C : ℂ
+  entire : ∀ z, AnalyticAt ℂ F z
+  growth : QuadraticEntireGrowth F
+  realNonzero : ∀ t : ℝ, F (t:ℂ)≠0
+
+noncomputable def qarA27Tau.potential (T : qarA27Tau) : ℂ → ℂ := thetaPotential T.F T.C
+
+def qarA27Tau.rep (T : qarA27Tau) (q : ℝ → ℝ) : Prop := ∀ t : ℝ, T.potential (t:ℂ)=-(q t:ℂ)
+
+def qarA27Tau.order (T : qarA27Tau) (p : ℂ) : ℕ := analyticOrderNatAt T.F p
+
+theorem qar_a27_tau_exists (q : ℝ → ℝ) (h : ThetaRealizable q) : ∃ T : qarA27Tau, T.rep q := by
+  obtain ⟨F,C,hF,hg,hn,he⟩ := h
+  exact ⟨⟨F,C,hF,hg,hn⟩,he⟩
+
+theorem qar_a27_tau_realizable (q : ℝ → ℝ) (T : qarA27Tau) (h : T.rep q) : ThetaRealizable q :=
+  ⟨T.F,T.C,T.entire,T.growth,T.realNonzero,h⟩
+
+theorem qar_a27_tau_zero_nonzero (T : qarA27Tau) : T.F 0≠0 := by simpa using T.realNonzero 0
+
+theorem qar_a27_tau_meromorphic (T : qarA27Tau) (p : ℂ) : MeromorphicAt T.potential p :=
+  qar_theta_actual_meromorphic T.F T.C T.entire p
+
+theorem qar_a27_tau_real_analytic (T : qarA27Tau) (t : ℝ) : AnalyticAt ℂ T.potential (t:ℂ) := by
+  unfold qarA27Tau.potential thetaPotential
+  exact (analyticAt_const.mul (qar_actual_logJet_analytic T.F _ (T.entire _) (T.realNonzero t))).add analyticAt_const
+
+theorem qar_a27_tau_local_form (T : qarA27Tau) (p : ℂ) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R p ∧ T.potential =ᶠ[𝓝[≠] p]
+      (fun z => 2*(T.order p:ℂ)/(z-p)^2+R z) :=
+  qar_theta_actual_local_form T.F T.C p T.entire (qar_a27_tau_zero_nonzero T)
+
+noncomputable def qarA27Line (q0 q1 : ℝ → ℝ) (r : ℝ) : ℝ → ℝ := fun t => (1-r)*q0 t+r*q1 t
+noncomputable def qarA27ComplexLine (T0 T1 : qarA27Tau) (r b : ℝ) : ℂ → ℂ :=
+  fun z => (1-(r:ℂ))*T0.potential z+(r:ℂ)*T1.potential z-(b:ℂ)
+noncomputable def qarA27Multiplicity (T0 T1 : qarA27Tau) (p : ℂ) (r : ℝ) : ℝ :=
+  (1-r)*(T0.order p:ℝ)+r*(T1.order p:ℝ)
+noncomputable def qarA27Slope (T0 T1 : qarA27Tau) (p : ℂ) : ℝ := (T1.order p:ℝ)-(T0.order p:ℝ)
+noncomputable def qarA27Tri (k : ℕ) : ℝ := (k:ℝ)*((k:ℝ)+1)/2
+
+theorem qar_a27_complex_line_meromorphic (T0 T1 : qarA27Tau) (r b : ℝ) (p : ℂ) :
+    MeromorphicAt (qarA27ComplexLine T0 T1 r b) p := by
+  exact ((analyticAt_const.meromorphicAt.mul (qar_a27_tau_meromorphic T0 p)).add
+    (analyticAt_const.meromorphicAt.mul (qar_a27_tau_meromorphic T1 p))).sub analyticAt_const.meromorphicAt
+
+theorem qar_a27_complex_line_real_analytic (T0 T1 : qarA27Tau) (r b t : ℝ) :
+    AnalyticAt ℂ (qarA27ComplexLine T0 T1 r b) (t:ℂ) := by
+  exact ((analyticAt_const.mul (qar_a27_tau_real_analytic T0 t)).add
+    (analyticAt_const.mul (qar_a27_tau_real_analytic T1 t))).sub analyticAt_const
+
+theorem qar_a27_complex_line_real (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r b : ℝ) (t : ℝ) :
+    qarA27ComplexLine T0 T1 r b (t:ℂ)= -((qarA27Line q0 q1 r t+b:ℝ):ℂ) := by
+  unfold qarA27ComplexLine qarA27Line
+  rw [h0 t,h1 t]
+  push_cast
+  ring
+
+theorem qar_a27_complex_line_local_form (T0 T1 : qarA27Tau) (r b : ℝ) (p : ℂ) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R p ∧ qarA27ComplexLine T0 T1 r b =ᶠ[𝓝[≠] p]
+      (fun z => (2*(qarA27Multiplicity T0 T1 p r:ℂ))/(z-p)^2+R z) := by
+  obtain ⟨R0,hR0,h0⟩ := qar_a27_tau_local_form T0 p
+  obtain ⟨R1,hR1,h1⟩ := qar_a27_tau_local_form T1 p
+  refine ⟨fun z => (1-(r:ℂ))*R0 z+(r:ℂ)*R1 z-(b:ℂ),
+    ((analyticAt_const.mul hR0).add (analyticAt_const.mul hR1)).sub analyticAt_const,?_⟩
+  filter_upwards [h0,h1] with z hz0 hz1
+  unfold qarA27ComplexLine qarA27Multiplicity
+  rw [hz0,hz1]
+  push_cast
+  ring
+
+theorem qar_a27_complex_line_principal (T0 T1 : qarA27Tau) (r b : ℝ) (p : ℂ) :
+    PrincipalPart (qarA27ComplexLine T0 T1 r b) p (2*(qarA27Multiplicity T0 T1 p r:ℂ)) := by
+  obtain ⟨R,hR,h⟩ := qar_a27_complex_line_local_form T0 T1 r b p
+  exact principalPart_local_form hR.continuousAt h
+
+theorem qar_a27_multiplicity_affine (T0 T1 : qarA27Tau) (p : ℂ) (r : ℝ) :
+    qarA27Multiplicity T0 T1 p r=(T0.order p:ℝ)+r*qarA27Slope T0 T1 p := by
+  unfold qarA27Multiplicity qarA27Slope
+  ring
+
+theorem qar_a27_multiplicity_zero (T0 T1 : qarA27Tau) (p : ℂ) :
+    qarA27Multiplicity T0 T1 p 0=(T0.order p:ℝ) := by simp [qarA27Multiplicity]
+
+theorem qar_a27_multiplicity_one (T0 T1 : qarA27Tau) (p : ℂ) :
+    qarA27Multiplicity T0 T1 p 1=(T1.order p:ℝ) := by simp [qarA27Multiplicity]
+
+theorem qar_a27_slope_integral (T0 T1 : qarA27Tau) (p : ℂ) : Integral (qarA27Slope T0 T1 p) := by
+  apply integral_sub
+  · exact ⟨(T1.order p:ℤ),by norm_cast⟩
+  · exact ⟨(T0.order p:ℤ),by norm_cast⟩
+
+theorem qar_a27_tri_nonnegative (k : ℕ) : 0≤qarA27Tri k := by unfold qarA27Tri; positivity
+
+theorem qar_a27_tri_zero : qarA27Tri 0=0 := by norm_num [qarA27Tri]
+
+theorem qar_a27_tri_succ (k : ℕ) : qarA27Tri (k+1)=qarA27Tri k+(k:ℝ)+1 := by
+  unfold qarA27Tri
+  push_cast
+  ring
+
+theorem qar_a27_tri_integral (k : ℕ) : Integral (qarA27Tri k) := by
+  induction k with
+  | zero => rw [qar_a27_tri_zero]; exact integral_zero
+  | succ k ih =>
+    rw [qar_a27_tri_succ]
+    exact integral_add (integral_add ih ⟨(k:ℤ),by norm_cast⟩) ⟨1,by norm_num⟩
+
+theorem qar_a27_tri_strictMono : StrictMono qarA27Tri := by
+  apply strictMono_nat_of_lt_succ
+  intro k
+  rw [qar_a27_tri_succ]
+  have h : (0:ℝ)≤(k:ℝ) := by positivity
+  linarith
+
+theorem qar_a27_tri_injective : Function.Injective qarA27Tri := qar_a27_tri_strictMono.injective
+
+theorem qar_a27_tri_ge_nat (k : ℕ) : (k:ℝ)≤qarA27Tri k := by
+  induction k with
+  | zero => simp [qar_a27_tri_zero]
+  | succ k ih =>
+    rw [qar_a27_tri_succ]
+    push_cast
+    have h : (0:ℝ)≤(k:ℝ) := by positivity
+    linarith
+
+theorem qar_a27_tri_bound (k n : ℕ) (h : k<n) : qarA27Tri k≤qarA27Tri (n-1) :=
+  qar_a27_tri_strictMono.monotone (by omega)
+
+-- The spectral input is used only for a real stationary equation. All
+-- complex continuation and Laurent quantization are internal theorems.
+theorem qar_a27_line_stationary_quantized (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r b : ℝ) (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
+    (hs : ∀ t, ajValue (fun u => -((qarA27Line q0 q1 r u+b:ℝ):ℂ)) (ajStationary n c) t=0) :
+    ∀ p : ℂ, ∃ k<n, qarA27Multiplicity T0 T1 p r=qarA27Tri k := by
+  intro p
+  let V := qarA27ComplexLine T0 T1 r b
+  obtain ⟨R,hR,hform⟩ := qar_a27_complex_line_local_form T0 T1 r b p
+  have he : (fun t : ℝ => V (t:ℂ))=(fun t : ℝ => -((qarA27Line q0 q1 r t+b:ℝ):ℂ)) :=
+    funext (qar_a27_complex_line_real T0 T1 q0 q1 h0 h1 r b)
+  obtain ⟨k,hk,hval⟩ := qar_a27_continued_double_quantization V R p (2*(qarA27Multiplicity T0 T1 p r:ℂ))
+    (qar_a27_complex_line_meromorphic T0 T1 r b) (qar_a27_complex_line_real_analytic T0 T1 r b)
+    hR hform n hn c (fun t => by rw [he]; exact hs t)
+  refine ⟨k,hk,?_⟩
+  have hh : 2*qarA27Multiplicity T0 T1 p r=(k:ℝ)*((k:ℝ)+1) := by
+    simpa [Complex.mul_re,Complex.add_re,Complex.add_im] using congrArg Complex.re hval
+  unfold qarA27Tri
+  linarith
+
+theorem qar_a27_line_tail_uniform_order (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r : ℝ) (h : qarA6Tail (qarA27Line q0 q1 r)) :
+    ∃ n : ℕ, 0<n ∧ ∀ p : ℂ, ∃ k<n, qarA27Multiplicity T0 T1 p r=qarA27Tri k := by
+  obtain ⟨b,hb⟩ := h
+  obtain ⟨n,hn,c,hs⟩ := qar_a6_any_stationary _ hb
+  exact ⟨n,hn,qar_a27_line_stationary_quantized T0 T1 q0 q1 h0 h1 r b n hn c hs⟩
+
+theorem qar_a27_line_tail_quantized (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r : ℝ) (h : qarA6Tail (qarA27Line q0 q1 r)) (p : ℂ) :
+    ∃ k : ℕ, qarA27Multiplicity T0 T1 p r=qarA27Tri k := by
+  obtain ⟨n,_,hn⟩ := qar_a27_line_tail_uniform_order T0 T1 q0 q1 h0 h1 r h
+  obtain ⟨k,_,hk⟩ := hn p
+  exact ⟨k,hk⟩
+
+theorem qar_a27_line_tail_integral (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r : ℝ) (h : qarA6Tail (qarA27Line q0 q1 r)) (p : ℂ) :
+    Integral (qarA27Multiplicity T0 T1 p r) := by
+  obtain ⟨k,hk⟩ := qar_a27_line_tail_quantized T0 T1 q0 q1 h0 h1 r h p
+  rw [hk]
+  exact qar_a27_tri_integral k
+
+theorem qar_a27_line_tail_nonnegative (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r : ℝ) (h : qarA6Tail (qarA27Line q0 q1 r)) (p : ℂ) :
+    0≤qarA27Multiplicity T0 T1 p r := by
+  obtain ⟨k,hk⟩ := qar_a27_line_tail_quantized T0 T1 q0 q1 h0 h1 r h p
+  rw [hk]
+  exact qar_a27_tri_nonnegative k
+
+theorem qar_a27_line_tail_slope_product (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r : ℝ) (h : qarA6Tail (qarA27Line q0 q1 r)) (p : ℂ) :
+    Integral (r*qarA27Slope T0 T1 p) := by
+  have hi := qar_a27_line_tail_integral T0 T1 q0 q1 h0 h1 r h p
+  rw [qar_a27_multiplicity_affine] at hi
+  have hh := integral_sub hi (show Integral (T0.order p:ℝ) from ⟨(T0.order p:ℤ),by norm_cast⟩)
+  have he : (T0.order p:ℝ)+r*qarA27Slope T0 T1 p-(T0.order p:ℝ)=r*qarA27Slope T0 T1 p := by ring
+  rwa [he] at hh
+
+theorem qar_a27_line_irrational_equal_orders (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (r : ℝ) (hr : NoIntRatio r)
+    (h : qarA6Tail (qarA27Line q0 q1 r)) : ∀ p, T0.order p=T1.order p := by
+  intro p
+  have he := integral_irrational_product_zero hr (qar_a27_slope_integral T0 T1 p)
+    (qar_a27_line_tail_slope_product T0 T1 q0 q1 h0 h1 r h p)
+  unfold qarA27Slope at he
+  have hh : (T1.order p:ℝ)=(T0.order p:ℝ) := sub_eq_zero.mp he
+  exact_mod_cast hh.symm
+
+theorem qar_a27_equal_orders_constant_difference (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (h : ∀ p, T0.order p=T1.order p) :
+    ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨d,hd⟩ := qar_theta_common_order_difference T0.F T1.F T0.C T1.C T0.entire T1.entire
+    (qar_a27_tau_zero_nonzero T0) (qar_a27_tau_zero_nonzero T1) h T0.growth T1.growth
+  intro t
+  have ht := hd (t:ℂ) (T0.realNonzero t)
+  have hz := hd ((0:ℝ):ℂ) (T0.realNonzero 0)
+  change T1.potential (t:ℂ)-T0.potential (t:ℂ)=d at ht
+  change T1.potential ((0:ℝ):ℂ)-T0.potential ((0:ℝ):ℂ)=d at hz
+  rw [h1 t,h0 t] at ht
+  rw [h1 0,h0 0] at hz
+  have ht' := congrArg Complex.re ht
+  have hz' := congrArg Complex.re hz
+  simp only [Complex.sub_re,Complex.neg_re,Complex.ofReal_re] at ht' hz'
+  linarith
+
+-- G02: two reference tau functions suffice; the third potential need not
+-- be reconstructed by inverse spectral theory.
+theorem qar_a27_two_reference_rigidity (q0 q1 : ℝ → ℝ) (h0 : ThetaRealizable q0)
+    (h1 : ThetaRealizable q1) (r : ℝ) (hr : NoIntRatio r) (h : qarA6Tail (qarA27Line q0 q1 r)) :
+    ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨T0,hT0⟩ := qar_a27_tau_exists q0 h0
+  obtain ⟨T1,hT1⟩ := qar_a27_tau_exists q1 h1
+  exact qar_a27_equal_orders_constant_difference T0 T1 q0 q1 hT0 hT1
+    (qar_a27_line_irrational_equal_orders T0 T1 q0 q1 hT0 hT1 r hr h)
+
+theorem qar_a27_detecting_slope (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (h : ¬ ∀ t, q1 t-q0 t=q1 0-q0 0) :
+    ∃ p : ℂ, qarA27Slope T0 T1 p≠0 := by
+  classical
+  by_contra hn
+  apply h
+  apply qar_a27_equal_orders_constant_difference T0 T1 q0 q1 h0 h1
+  intro p
+  have he : qarA27Slope T0 T1 p=0 := by
+    by_contra hne
+    exact hn ⟨p,hne⟩
+  unfold qarA27Slope at he
+  have hh : (T1.order p:ℝ)=(T0.order p:ℝ) := sub_eq_zero.mp he
+  exact_mod_cast hh.symm
+
+-- G03: a necessary triangular-number lattice, stronger than the old
+-- integer grid. The same detector works for every additional parameter.
+theorem qar_a27_line_triangular_grid (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0)
+    (r : ℝ) (h : qarA6Tail (qarA27Line q0 q1 r)) :
+    ∃! k : ℕ, r=(qarA27Tri k-(T0.order p:ℝ))/qarA27Slope T0 T1 p := by
+  obtain ⟨k,hk⟩ := qar_a27_line_tail_quantized T0 T1 q0 q1 h0 h1 r h p
+  rw [qar_a27_multiplicity_affine] at hk
+  have he : r=(qarA27Tri k-(T0.order p:ℝ))/qarA27Slope T0 T1 p :=
+    (eq_div_iff hp).2 (by linarith)
+  refine ⟨k,he,?_⟩
+  intro l hl
+  apply qar_a27_tri_injective
+  have hl' := (eq_div_iff hp).1 hl
+  linarith
+
+theorem qar_a27_line_integer_grid (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0)
+    (r : ℝ) (h : qarA6Tail (qarA27Line q0 q1 r)) : ∃ j : ℤ, r=(j:ℝ)/qarA27Slope T0 T1 p := by
+  obtain ⟨j,hj⟩ := qar_a27_line_tail_slope_product T0 T1 q0 q1 h0 h1 r h p
+  exact ⟨j,(eq_div_iff hp).2 hj⟩
+
+theorem qar_a27_line_uniform_separation (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0)
+    (r s : ℝ) (hrs : r≠s) (hr : qarA6Tail (qarA27Line q0 q1 r)) (hs : qarA6Tail (qarA27Line q0 q1 s)) :
+    1/|qarA27Slope T0 T1 p|≤|r-s| := by
+  have hri := qar_a27_line_tail_integral T0 T1 q0 q1 h0 h1 r hr p
+  have hsi := qar_a27_line_tail_integral T0 T1 q0 q1 h0 h1 s hs p
+  rw [qar_a27_multiplicity_affine] at hri hsi
+  exact affine_integral_separation hp hrs hri hsi
+
+theorem qar_a27_line_lower_bound (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : 0<qarA27Slope T0 T1 p)
+    (r : ℝ) (hr : qarA6Tail (qarA27Line q0 q1 r)) :
+    -(T0.order p:ℝ)/qarA27Slope T0 T1 p≤r := by
+  have he := qar_a27_line_tail_nonnegative T0 T1 q0 q1 h0 h1 r hr p
+  rw [qar_a27_multiplicity_affine] at he
+  apply (div_le_iff₀ hp).2
+  linarith
+
+theorem qar_a27_line_upper_bound (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p<0)
+    (r : ℝ) (hr : qarA6Tail (qarA27Line q0 q1 r)) :
+    r≤-(T0.order p:ℝ)/qarA27Slope T0 T1 p := by
+  have he := qar_a27_line_tail_nonnegative T0 T1 q0 q1 h0 h1 r hr p
+  rw [qar_a27_multiplicity_affine] at he
+  apply (le_div_iff_of_neg hp).2
+  linarith
+
+-- Quantitative strengthening: at most N possible parameters if the
+-- actual normalized stationary order is at most N, regardless of genus
+-- changes elsewhere along the line. No exponential determinant budget.
+def qarA27BoundedLine (q0 q1 : ℝ → ℝ) (N : ℕ) (r : ℝ) : Prop :=
+  ∃ b : ℝ, ∃ n≤N, 0<n ∧ ∃ c : ℕ → ℂ,
+    ∀ t, ajValue (fun u => -((qarA27Line q0 q1 r u+b:ℝ):ℂ)) (ajStationary n c) t=0
+
+theorem qar_a27_line_bounded_order_cover (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0) (N : ℕ) :
+    ∃ F : Finset ℝ, F.card≤N ∧ ∀ r, qarA27BoundedLine q0 q1 N r → r∈F := by
+  classical
+  let e : ℕ → ℝ := fun k => (qarA27Tri k-(T0.order p:ℝ))/qarA27Slope T0 T1 p
+  refine ⟨(Finset.range N).image e,(Finset.card_image_le : ((Finset.range N).image e).card≤(Finset.range N).card).trans (by simp),?_⟩
+  intro r hr
+  obtain ⟨b,n,hn,hn0,c,hs⟩ := hr
+  obtain ⟨k,hk,he⟩ := qar_a27_line_stationary_quantized T0 T1 q0 q1 h0 h1 r b n hn0 c hs p
+  rw [qar_a27_multiplicity_affine] at he
+  apply Finset.mem_image.mpr
+  refine ⟨k,Finset.mem_range.mpr (lt_of_lt_of_le hk hn),?_⟩
+  change (qarA27Tri k-(T0.order p:ℝ))/qarA27Slope T0 T1 p=r
+  symm
+  exact (eq_div_iff hp).2 (by linarith)
+
+theorem qar_a27_line_bounded_order_card (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0) (N : ℕ)
+    (F : Finset ℝ) (hF : ∀ r∈F, qarA27BoundedLine q0 q1 N r) : F.card≤N := by
+  obtain ⟨G,hG,hc⟩ := qar_a27_line_bounded_order_cover T0 T1 q0 q1 h0 h1 p hp N
+  exact (Finset.card_le_card (fun r hr => hc r (hF r hr))).trans hG
+
+theorem qar_a27_line_bounded_order_multiplicity (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (N : ℕ) (r : ℝ) (hr : qarA27BoundedLine q0 q1 N r) (p : ℂ) :
+    qarA27Multiplicity T0 T1 p r≤qarA27Tri (N-1) := by
+  obtain ⟨b,n,hn,hn0,c,hs⟩ := hr
+  obtain ⟨k,hk,he⟩ := qar_a27_line_stationary_quantized T0 T1 q0 q1 h0 h1 r b n hn0 c hs p
+  rw [he]
+  exact qar_a27_tri_bound k N (lt_of_lt_of_le hk hn)
+
+-- Opposite signs of two detected slopes force a finite triangular set.
+theorem qar_a27_line_bounded_interval_cover (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0)
+    (B : ℝ) (N : ℕ) (hB : (T0.order p:ℝ)+B*|qarA27Slope T0 T1 p|<(N:ℝ)) :
+    ∃ F : Finset ℝ, F.card≤N ∧ ∀ r, |r|≤B → qarA6Tail (qarA27Line q0 q1 r) → r∈F := by
+  classical
+  let e : ℕ → ℝ := fun k => (qarA27Tri k-(T0.order p:ℝ))/qarA27Slope T0 T1 p
+  refine ⟨(Finset.range N).image e,(Finset.card_image_le : ((Finset.range N).image e).card≤(Finset.range N).card).trans (by simp),?_⟩
+  intro r hr htail
+  obtain ⟨k,hk⟩ := qar_a27_line_tail_quantized T0 T1 q0 q1 h0 h1 r htail p
+  rw [qar_a27_multiplicity_affine] at hk
+  have hm : r*qarA27Slope T0 T1 p≤B*|qarA27Slope T0 T1 p| := by
+    calc
+      _ ≤ |r*qarA27Slope T0 T1 p| := le_abs_self _
+      _ = |r|*|qarA27Slope T0 T1 p| := abs_mul _ _
+      _ ≤ _ := mul_le_mul_of_nonneg_right hr (abs_nonneg _)
+  have hlt : (k:ℝ)<(N:ℝ) := by linarith [qar_a27_tri_ge_nat k]
+  have hkn : k<N := by exact_mod_cast hlt
+  apply Finset.mem_image.mpr
+  refine ⟨k,Finset.mem_range.mpr hkn,?_⟩
+  change (qarA27Tri k-(T0.order p:ℝ))/qarA27Slope T0 T1 p=r
+  symm
+  exact (eq_div_iff hp).2 (by linarith)
+
+theorem qar_a27_line_opposite_slopes_finite (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p q : ℂ)
+    (hp : 0<qarA27Slope T0 T1 p) (hq : qarA27Slope T0 T1 q<0) :
+    {r : ℝ | qarA6Tail (qarA27Line q0 q1 r)}.Finite := by
+  let lo := -(T0.order p:ℝ)/qarA27Slope T0 T1 p
+  let hi := -(T0.order q:ℝ)/qarA27Slope T0 T1 q
+  let B := |lo|+|hi|
+  obtain ⟨N,hN⟩ := exists_nat_gt ((T0.order p:ℝ)+B*|qarA27Slope T0 T1 p|)
+  obtain ⟨F,_,hF⟩ := qar_a27_line_bounded_interval_cover T0 T1 q0 q1 h0 h1 p hp.ne' B N hN
+  apply F.finite_toSet.subset
+  intro r hr
+  have hl : lo≤r := qar_a27_line_lower_bound T0 T1 q0 q1 h0 h1 p hp r hr
+  have hu : r≤hi := qar_a27_line_upper_bound T0 T1 q0 q1 h0 h1 q hq r hr
+  apply hF r _ hr
+  have hl' := neg_abs_le lo
+  have hu' := le_abs_self hi
+  apply abs_le.mpr
+  constructor <;> dsimp [B] <;> linarith [abs_nonneg lo,abs_nonneg hi]
+
+end
+end A27Classification
+
+/-! A27: affine and physical consequences. The two-reference hypothesis is
+strictly separated from the actual stationary equation at any other parameter.
+No inverse theta theorem is declared or silently assumed. -/
+section A27Consequences
+open Set Filter Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+noncomputable def qarA27Parameter (x0 x1 x : ℝ) : ℝ := (x-x0)/(x1-x0)
+
+theorem qar_a27_parameter_mul (x0 x1 x : ℝ) (hne : x1≠x0) :
+    qarA27Parameter x0 x1 x*(x1-x0)=x-x0 :=
+  div_mul_cancel₀ _ (sub_ne_zero.mpr hne)
+
+theorem qar_a27_line_reparam (f g : ℝ → ℝ) (x0 x1 x : ℝ) (hne : x1≠x0) :
+    qarA27Line (fun t => f t+x0*g t) (fun t => f t+x1*g t) (qarA27Parameter x0 x1 x)=
+      (fun t => f t+x*g t) := by
+  funext t
+  have hr := qar_a27_parameter_mul x0 x1 x hne
+  unfold qarA27Line
+  linear_combination g t*hr
+
+theorem qar_a27_affine_endpoint_difference (f g : ℝ → ℝ) (x0 x1 t : ℝ) :
+    (f t+x1*g t)-(f t+x0*g t)=(x1-x0)*g t := by ring
+
+theorem qar_a27_affine_endpoint_rigidity (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h : ∀ t, (f t+x1*g t)-(f t+x0*g t)=(f 0+x1*g 0)-(f 0+x0*g 0)) :
+    ∀ t, g t=g 0 := by
+  intro t
+  have he := h t
+  rw [qar_a27_affine_endpoint_difference,qar_a27_affine_endpoint_difference] at he
+  have hz : (x1-x0)*(g t-g 0)=0 := by linear_combination he
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (sub_ne_zero.mpr hne))
+
+theorem qar_a27_affine_three_tail (f g : ℝ → ℝ) (x0 x1 x2 : ℝ) (hne : x1≠x0)
+    (hr : NoIntRatio (qarA27Parameter x0 x1 x2))
+    (h0 : ThetaRealizable (fun t => f t+x0*g t)) (h1 : ThetaRealizable (fun t => f t+x1*g t))
+    (h2 : qarA6Tail (fun t => f t+x2*g t)) : ∀ t, g t=g 0 := by
+  apply qar_a27_affine_endpoint_rigidity f g x0 x1 hne
+  apply qar_a27_two_reference_rigidity _ _ h0 h1 (qarA27Parameter x0 x1 x2) hr
+  rw [qar_a27_line_reparam f g x0 x1 x2 hne]
+  exact h2
+
+theorem qar_a27_affine_three_admissible (f g : ℝ → ℝ) (x0 x1 x2 : ℝ) (hne : x1≠x0)
+    (hr : NoIntRatio (qarA27Parameter x0 x1 x2))
+    (h0 : ThetaRealizable (fun t => f t+x0*g t)) (h1 : ThetaRealizable (fun t => f t+x1*g t))
+    (h2 : qarA6AnyPeriod (fun t => f t+x2*g t)) : ∀ t, g t=g 0 :=
+  qar_a27_affine_three_tail f g x0 x1 x2 hne hr h0 h1 (qar_a6_admissible_tail _ h2)
+
+theorem qar_a27_affine_detecting_slope (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (T0 T1 : qarA27Tau) (h0 : T0.rep (fun t => f t+x0*g t)) (h1 : T1.rep (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ p, qarA27Slope T0 T1 p≠0 := by
+  apply qar_a27_detecting_slope T0 T1 _ _ h0 h1
+  intro hc
+  exact hg (qar_a27_affine_endpoint_rigidity f g x0 x1 hne hc)
+
+theorem qar_a27_affine_quantized_multiplicity (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (T0 T1 : qarA27Tau) (h0 : T0.rep (fun t => f t+x0*g t)) (h1 : T1.rep (fun t => f t+x1*g t))
+    (p : ℂ) (x : ℝ) (hx : qarA6Tail (fun t => f t+x*g t)) :
+    ∃ k : ℕ, (T0.order p:ℝ)+(x-x0)*(qarA27Slope T0 T1 p/(x1-x0))=qarA27Tri k := by
+  have hl : qarA6Tail (qarA27Line (fun t => f t+x0*g t) (fun t => f t+x1*g t) (qarA27Parameter x0 x1 x)) := by
+    rw [qar_a27_line_reparam f g x0 x1 x hne]
+    exact hx
+  obtain ⟨k,hk⟩ := qar_a27_line_tail_quantized T0 T1 _ _ h0 h1 _ hl p
+  rw [qar_a27_multiplicity_affine] at hk
+  refine ⟨k,?_⟩
+  rw [← hk]
+  unfold qarA27Parameter
+  ring
+
+-- One detector is chosen once for the whole affine family.
+theorem qar_a27_affine_tail_triangular (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : ThetaRealizable (fun t => f t+x0*g t)) (h1 : ThetaRealizable (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ (s : ℝ) (m : ℕ), s≠0 ∧
+      ∀ x, qarA6Tail (fun t => f t+x*g t) → ∃! k : ℕ, x=x0+(qarA27Tri k-(m:ℝ))/s := by
+  obtain ⟨T0,hT0⟩ := qar_a27_tau_exists _ h0
+  obtain ⟨T1,hT1⟩ := qar_a27_tau_exists _ h1
+  obtain ⟨p,hp⟩ := qar_a27_affine_detecting_slope f g x0 x1 hne T0 T1 hT0 hT1 hg
+  let s := qarA27Slope T0 T1 p/(x1-x0)
+  have hs : s≠0 := div_ne_zero hp (sub_ne_zero.mpr hne)
+  refine ⟨s,T0.order p,hs,?_⟩
+  intro x hx
+  obtain ⟨k,hk⟩ := qar_a27_affine_quantized_multiplicity f g x0 x1 hne T0 T1 hT0 hT1 p x hx
+  change (T0.order p:ℝ)+(x-x0)*s=qarA27Tri k at hk
+  have he : x-x0=(qarA27Tri k-(T0.order p:ℝ))/s := (eq_div_iff hs).2 (by linarith)
+  refine ⟨k,by linarith,?_⟩
+  intro l hl
+  apply qar_a27_tri_injective
+  have hl' : x-x0=(qarA27Tri l-(T0.order p:ℝ))/s := by linarith
+  have hh := (eq_div_iff hs).1 hl'
+  linarith
+
+theorem qar_a27_affine_tail_integral_detector (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : ThetaRealizable (fun t => f t+x0*g t)) (h1 : ThetaRealizable (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ s : ℝ, s≠0 ∧ ∀ x,
+      qarA6Tail (fun t => f t+x*g t) → Integral ((x-x0)*s) := by
+  obtain ⟨s,m,hs,h⟩ := qar_a27_affine_tail_triangular f g x0 x1 hne h0 h1 hg
+  refine ⟨s,hs,?_⟩
+  intro x hx
+  obtain ⟨k,hk,_⟩ := h x hx
+  have he : x-x0=(qarA27Tri k-(m:ℝ))/s := by linarith
+  rw [(eq_div_iff hs).1 he]
+  exact integral_sub (qar_a27_tri_integral k) ⟨(m:ℤ),by norm_cast⟩
+
+theorem qar_a27_affine_tail_grid (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : ThetaRealizable (fun t => f t+x0*g t)) (h1 : ThetaRealizable (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ s : ℝ, s≠0 ∧ ∀ x,
+      qarA6Tail (fun t => f t+x*g t) → ∃ j : ℤ, x=x0+(j:ℝ)/s := by
+  obtain ⟨s,hs,h⟩ := qar_a27_affine_tail_integral_detector f g x0 x1 hne h0 h1 hg
+  refine ⟨s,hs,?_⟩
+  intro x hx
+  obtain ⟨j,hj⟩ := h x hx
+  have he := (eq_div_iff hs).2 hj
+  exact ⟨j,by linarith⟩
+
+theorem qar_a27_affine_tail_separation (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : ThetaRealizable (fun t => f t+x0*g t)) (h1 : ThetaRealizable (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ e : ℝ, 0<e ∧ ∀ x y : ℝ,
+      qarA6Tail (fun t => f t+x*g t) → qarA6Tail (fun t => f t+y*g t) → x≠y → e≤|x-y| := by
+  obtain ⟨s,hs,h⟩ := qar_a27_affine_tail_integral_detector f g x0 x1 hne h0 h1 hg
+  refine ⟨1/|s|,div_pos one_pos (abs_pos.mpr hs),?_⟩
+  intro x y hx hy hne'
+  have hi := integral_sub (h x hx) (h y hy)
+  have he : (x-x0)*s-(y-x0)*s=(x-y)*s := by ring
+  rw [he] at hi
+  have hn := integral_abs_ge_one hi (mul_ne_zero (sub_ne_zero.mpr hne') hs)
+  rw [abs_mul] at hn
+  exact (div_le_iff₀ (abs_pos.mpr hs)).2 hn
+
+theorem qar_a27_affine_offset_three (f g : ℝ → ℝ) (x0 x1 x2 b0 b1 b2 : ℝ) (hne : x1≠x0)
+    (hr : NoIntRatio (qarA27Parameter x0 x1 x2))
+    (h0 : ThetaRealizable (fun t => f t+x0*g t+b0))
+    (h1 : ThetaRealizable (fun t => f t+x1*g t+b1))
+    (h2 : qarA6Tail (fun t => f t+x2*g t+b2)) : ∀ t, g t=g 0 :=
+  qar_a27_affine_three_tail f g x0 x1 x2 hne hr
+    ((qar_a6_theta_shift_iff _ b0).mp h0) ((qar_a6_theta_shift_iff _ b1).mp h1)
+    ((qar_a6_tail_shift_iff _ b2).mp h2)
+
+-- The conventional external inverse-spectral bridge is used only at two
+-- reference parameters, never at the parameter being tested.
+theorem qar_a27_tail_three_from_bridge (bridge : ∀ L (hL : 0<L), SAPThetaRepresentation L hL)
+    (f g : ℝ → ℝ) (x0 x1 x2 : ℝ) (hne : x1≠x0) (hr : NoIntRatio (qarA27Parameter x0 x1 x2))
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (h2 : qarA6Tail (fun t => f t+x2*g t)) : ∀ t, g t=g 0 :=
+  qar_a27_affine_three_tail f g x0 x1 x2 hne hr
+    (qar_a6_tail_theta_bridge bridge _ h0) (qar_a6_tail_theta_bridge bridge _ h1) h2
+
+theorem qar_a27_tail_triangular_from_bridge (bridge : ∀ L (hL : 0<L), SAPThetaRepresentation L hL)
+    (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ (s : ℝ) (m : ℕ), s≠0 ∧ ∀ x,
+      qarA6Tail (fun t => f t+x*g t) → ∃! k : ℕ, x=x0+(qarA27Tri k-(m:ℝ))/s :=
+  qar_a27_affine_tail_triangular f g x0 x1 hne
+    (qar_a6_tail_theta_bridge bridge _ h0) (qar_a6_tail_theta_bridge bridge _ h1) hg
+
+theorem qar_a27_tail_separation_from_bridge (bridge : ∀ L (hL : 0<L), SAPThetaRepresentation L hL)
+    (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ e : ℝ, 0<e ∧ ∀ x y : ℝ,
+      qarA6Tail (fun t => f t+x*g t) → qarA6Tail (fun t => f t+y*g t) → x≠y → e≤|x-y| :=
+  qar_a27_affine_tail_separation f g x0 x1 hne
+    (qar_a6_tail_theta_bridge bridge _ h0) (qar_a6_tail_theta_bridge bridge _ h1) hg
+
+-- Physical specializations retain the actual reduced scalar convention.
+theorem qar_a27_scalar_three_tail (a curv : ℝ → ℝ) (ha : ∀ t, 0<a t)
+    (x0 x1 x2 : ℝ) (hne : x1≠x0) (hr : NoIntRatio (qarA27Parameter x0 x1 x2))
+    (h0 : ThetaRealizable (scalarMode a curv x0)) (h1 : ThetaRealizable (scalarMode a curv x1))
+    (h2 : qarA6Tail (scalarMode a curv x2)) : ∀ s t, a s=a t := by
+  apply positive_square_constant a ha (c := a 0^2)
+  exact qar_a27_affine_three_tail curv (fun t => a t^2) x0 x1 x2 hne hr h0 h1 h2
+
+theorem qar_a27_scalar_tail_triangular (a curv : ℝ → ℝ) (ha : ∀ t, 0<a t)
+    (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : ThetaRealizable (scalarMode a curv x0)) (h1 : ThetaRealizable (scalarMode a curv x1))
+    (hg : ¬ ∀ s t, a s=a t) : ∃ (s : ℝ) (m : ℕ), s≠0 ∧ ∀ x,
+      qarA6Tail (scalarMode a curv x) → ∃! k : ℕ, x=x0+(qarA27Tri k-(m:ℝ))/s := by
+  apply qar_a27_affine_tail_triangular curv (fun t => a t^2) x0 x1 hne h0 h1
+  intro hc
+  exact hg (positive_square_constant a ha hc)
+
+theorem qar_a27_scalar_tail_separation (a curv : ℝ → ℝ) (ha : ∀ t, 0<a t)
+    (x0 x1 : ℝ) (hne : x1≠x0)
+    (h0 : ThetaRealizable (scalarMode a curv x0)) (h1 : ThetaRealizable (scalarMode a curv x1))
+    (hg : ¬ ∀ s t, a s=a t) : ∃ e : ℝ, 0<e ∧ ∀ x y : ℝ,
+      qarA6Tail (scalarMode a curv x) → qarA6Tail (scalarMode a curv y) → x≠y → e≤|x-y| := by
+  apply qar_a27_affine_tail_separation curv (fun t => a t^2) x0 x1 hne h0 h1
+  intro hc
+  exact hg (positive_square_constant a ha hc)
+
+end
+end A27Consequences
+
+/-! A27: sharper finite interval bounds from the endpoint pole indices.
+Unlike a mere discreteness statement, these bounds do not depend on the
+stationary order of any intervening admissible potential. -/
+section A27Interval
+open Set Filter Topology
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 8000000
+
+theorem qar_a27_line_zero (q0 q1 : ℝ → ℝ) : qarA27Line q0 q1 0=q0 := by
+  funext t; simp [qarA27Line]
+
+theorem qar_a27_line_one (q0 q1 : ℝ → ℝ) : qarA27Line q0 q1 1=q1 := by
+  funext t; simp [qarA27Line]
+
+theorem qar_a27_endpoint_order_triangular (T : qarA27Tau) (q : ℝ → ℝ)
+    (hT : T.rep q) (hq : qarA6Tail q) (p : ℂ) : ∃ k : ℕ, (T.order p:ℝ)=qarA27Tri k := by
+  have h : qarA6Tail (qarA27Line q q 0) := by rwa [qar_a27_line_zero]
+  obtain ⟨k,hk⟩ := qar_a27_line_tail_quantized T T q q hT hT 0 h p
+  exact ⟨k,(qar_a27_multiplicity_zero T T p).symm.trans hk⟩
+
+theorem qar_a27_endpoint_order_bound (T : qarA27Tau) (q : ℝ → ℝ)
+    (hT : T.rep q) (hq : qarA6Tail q) : ∃ n : ℕ, 0<n ∧ ∀ p, ∃ k<n, (T.order p:ℝ)=qarA27Tri k := by
+  have h : qarA6Tail (qarA27Line q q 0) := by rwa [qar_a27_line_zero]
+  obtain ⟨n,hn,hall⟩ := qar_a27_line_tail_uniform_order T T q q hT hT 0 h
+  refine ⟨n,hn,?_⟩
+  intro p
+  obtain ⟨k,hk,he⟩ := hall p
+  exact ⟨k,hk,(qar_a27_multiplicity_zero T T p).symm.trans he⟩
+
+theorem qar_a27_tri_le_iff (k l : ℕ) : qarA27Tri k≤qarA27Tri l ↔ k≤l := by
+  constructor
+  · intro h
+    by_contra! h'
+    exact (not_lt_of_ge h) (qar_a27_tri_strictMono h')
+  · exact qar_a27_tri_strictMono.monotone
+
+theorem qar_a27_multiplicity_between (T0 T1 : qarA27Tau) (p : ℂ) (r : ℝ)
+    (h0 : 0≤r) (h1 : r≤1) :
+    min (T0.order p:ℝ) (T1.order p:ℝ)≤qarA27Multiplicity T0 T1 p r ∧
+    qarA27Multiplicity T0 T1 p r≤max (T0.order p:ℝ) (T1.order p:ℝ) := by
+  unfold qarA27Multiplicity
+  constructor
+  · have hl := mul_le_mul_of_nonneg_left (min_le_left (T0.order p:ℝ) (T1.order p:ℝ)) (sub_nonneg.mpr h1)
+    have hr := mul_le_mul_of_nonneg_left (min_le_right (T0.order p:ℝ) (T1.order p:ℝ)) h0
+    linarith
+  · have hl := mul_le_mul_of_nonneg_left (le_max_left (T0.order p:ℝ) (T1.order p:ℝ)) (sub_nonneg.mpr h1)
+    have hr := mul_le_mul_of_nonneg_left (le_max_right (T0.order p:ℝ) (T1.order p:ℝ)) h0
+    linarith
+
+theorem qar_a27_interval_pole_index (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (k0 k1 : ℕ)
+    (hm0 : (T0.order p:ℝ)=qarA27Tri k0) (hm1 : (T1.order p:ℝ)=qarA27Tri k1)
+    (r : ℝ) (hr0 : 0≤r) (hr1 : r≤1) (hr : qarA6Tail (qarA27Line q0 q1 r)) :
+    ∃ k : ℕ, min k0 k1≤k ∧ k≤max k0 k1 ∧ qarA27Multiplicity T0 T1 p r=qarA27Tri k := by
+  obtain ⟨k,hk⟩ := qar_a27_line_tail_quantized T0 T1 q0 q1 h0 h1 r hr p
+  have hb := qar_a27_multiplicity_between T0 T1 p r hr0 hr1
+  rw [hm0,hm1,hk] at hb
+  refine ⟨k,?_,?_,hk⟩
+  · rcases le_total k0 k1 with h | h
+    · rw [min_eq_left h]
+      exact (qar_a27_tri_le_iff _ _).mp (by simpa only [min_eq_left (qar_a27_tri_strictMono.monotone h)] using hb.1)
+    · rw [min_eq_right h]
+      exact (qar_a27_tri_le_iff _ _).mp (by simpa only [min_eq_right (qar_a27_tri_strictMono.monotone h)] using hb.1)
+  · rcases le_total k0 k1 with h | h
+    · rw [max_eq_right h]
+      exact (qar_a27_tri_le_iff _ _).mp (by simpa only [max_eq_right (qar_a27_tri_strictMono.monotone h)] using hb.2)
+    · rw [max_eq_left h]
+      exact (qar_a27_tri_le_iff _ _).mp (by simpa only [max_eq_left (qar_a27_tri_strictMono.monotone h)] using hb.2)
+
+theorem qar_a27_interval_index_cover (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0)
+    (k0 k1 : ℕ) (hm0 : (T0.order p:ℝ)=qarA27Tri k0) (hm1 : (T1.order p:ℝ)=qarA27Tri k1) :
+    ∃ F : Finset ℝ, F.card≤max k0 k1-min k0 k1+1 ∧
+      ∀ r, 0≤r → r≤1 → qarA6Tail (qarA27Line q0 q1 r) → r∈F := by
+  classical
+  let e : ℕ → ℝ := fun k => (qarA27Tri k-(T0.order p:ℝ))/qarA27Slope T0 T1 p
+  let N := max k0 k1-min k0 k1+1
+  let I := Finset.range N
+  let F := I.image (fun j => e (min k0 k1+j))
+  refine ⟨F,?_,?_⟩
+  · calc
+      F.card≤I.card := Finset.card_image_le
+      _=N := Finset.card_range N
+  · intro r hr0 hr1 hr
+    obtain ⟨k,hkl,hku,hk⟩ := qar_a27_interval_pole_index T0 T1 q0 q1 h0 h1 p k0 k1 hm0 hm1 r hr0 hr1 hr
+    rw [qar_a27_multiplicity_affine] at hk
+    have he : r=e k := (eq_div_iff hp).2 (by linarith)
+    apply Finset.mem_image.mpr
+    refine ⟨k-min k0 k1,Finset.mem_range.mpr (by dsimp [N]; omega),?_⟩
+    rw [show min k0 k1+(k-min k0 k1)=k by omega]
+    exact he.symm
+
+theorem qar_a27_interval_adjacent_exclusion (T0 T1 : qarA27Tau) (q0 q1 : ℝ → ℝ)
+    (h0 : T0.rep q0) (h1 : T1.rep q1) (p : ℂ) (hp : qarA27Slope T0 T1 p≠0)
+    (k0 k1 : ℕ) (hm0 : (T0.order p:ℝ)=qarA27Tri k0) (hm1 : (T1.order p:ℝ)=qarA27Tri k1)
+    (hadj : max k0 k1=min k0 k1+1) (r : ℝ) (hr0 : 0≤r) (hr1 : r≤1)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) : r=0 ∨ r=1 := by
+  obtain ⟨k,hkl,hku,hk⟩ := qar_a27_interval_pole_index T0 T1 q0 q1 h0 h1 p k0 k1 hm0 hm1 r hr0 hr1 hr
+  have h : k=k0 ∨ k=k1 := by
+    rcases le_total k0 k1 with hh | hh
+    · rw [min_eq_left hh,max_eq_right hh] at hkl hku hadj
+      omega
+    · rw [min_eq_right hh,max_eq_left hh] at hkl hku hadj
+      omega
+  rw [qar_a27_multiplicity_affine] at hk
+  rcases h with h | h
+  · left
+    rw [h,← hm0] at hk
+    have hz : r*qarA27Slope T0 T1 p=0 := by linarith
+    exact (mul_eq_zero.mp hz).resolve_right hp
+  · right
+    rw [h,← hm1] at hk
+    have hz : (r-1)*qarA27Slope T0 T1 p=0 := by
+      have hs : qarA27Slope T0 T1 p=(T1.order p:ℝ)-(T0.order p:ℝ) := rfl
+      linear_combination hk - hs
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right hp)
+
+end
+end A27Interval
+
 end QAR
