@@ -45740,4 +45740,631 @@ theorem qar_a29_affine_tail_grid (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1≠x
 end
 end A29AffineApplication
 
+
+/-! A30. Global analytic bridge and inverse-spectral foundation.
+The classical inverse theorem is an explicit premise, not a Lean axiom:
+Its–Matveev, Theoret. Math. Phys. 23 (1975), 343–355.
+We construct the entire theta slice and its growth from a Gaussian lattice,
+remove the real-zero premise using the reconstruction identity, and separately
+prove global rigidity for any finite polynomial growth of the cancelled germ.
+The inverse construction of the spectral curve, divisor and periods from SAP
+is still an external obligation. -/
+section A30PolynomialGrowth
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- Only a one-sided real tail bound is needed for the entire difference. -/
+def qarA30RealTailBound (F : ℂ → ℂ) : Prop :=
+  ∃ B : ℝ, 0 ≤ B ∧ ∀ t : ℝ, 1 ≤ t → ‖F (t:ℂ)‖ ≤ B
+
+def qarA30CofinalGrowth (F : ℂ → ℂ) (n : ℕ) (C : ℝ) : Prop :=
+  ∀ M : ℝ, ∃ R : ℝ, max 1 M ≤ R ∧ ∀ z : ℂ, ‖z‖ = R → ‖F z‖ ≤ C * R^n
+
+theorem qar_a30_dslope_real_tail (F : ℂ → ℂ) (h : qarA30RealTailBound F) :
+    qarA30RealTailBound (dslope F 0) := by
+  obtain ⟨B,hB,hb⟩ := h
+  refine ⟨B+‖F 0‖,by positivity,?_⟩
+  intro t ht
+  have he : F (t:ℂ)-F 0=(t:ℂ)*dslope F 0 (t:ℂ) := by
+    simpa [smul_eq_mul] using (sub_smul_dslope F 0 (t:ℂ)).symm
+  have hh := norm_sub_le (F (t:ℂ)) (F 0)
+  rw [he,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (by linarith : 0 ≤ t)] at hh
+  calc
+    _ ≤ t*‖dslope F 0 (t:ℂ)‖ := by nlinarith [norm_nonneg (dslope F 0 (t:ℂ))]
+    _ ≤ ‖F (t:ℂ)‖+‖F 0‖ := hh
+    _ ≤ B+‖F 0‖ := add_le_add (hb t ht) le_rfl
+
+theorem qar_a30_affine_entire_tail_constant (F : ℂ → ℂ) (a : ℂ)
+    (he : ∀ z, F z=F 0+z*a) (hb : qarA30RealTailBound F) : a=0 := by
+  obtain ⟨B,hB,hbound⟩ := hb
+  by_contra hn
+  have ha : 0 < ‖a‖ := norm_pos_iff.mpr hn
+  let t : ℝ := (B+‖F 0‖+1)/‖a‖+1
+  have ht : 1 ≤ t := by dsimp [t]; linarith [show 0 ≤ (B+‖F 0‖+1)/‖a‖ by positivity]
+  have hh := norm_sub_le (F (t:ℂ)) (F 0)
+  have hdiff : F (t:ℂ)-F 0=(t:ℂ)*a := by rw [he (t:ℂ)]; ring
+  rw [hdiff,norm_mul,Complex.norm_real,Real.norm_eq_abs,
+    abs_of_nonneg (by linarith : 0 ≤ t)] at hh
+  have ht' : t*‖a‖=B+‖F 0‖+1+‖a‖ := by
+    dsimp [t]
+    rw [add_mul,div_mul_cancel₀ _ ha.ne',one_mul]
+  rw [ht'] at hh
+  linarith [hbound t ht]
+
+/-- Entire functions of any finite polynomial growth along cofinal circles
+are constant if bounded on the positive real tail. No theta assumption. -/
+theorem qar_a30_entire_polynomial_growth_rigidity (n : ℕ) (F : ℂ → ℂ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (C : ℝ) (hg : qarA30CofinalGrowth F n C)
+    (hb : qarA30RealTailBound F) : ∀ z, F z=F 0 := by
+  induction n generalizing F C with
+  | zero =>
+    exact qar_entire_cofinal_constant F hF C (by simpa [qarA30CofinalGrowth] using hg)
+  | succ n ih =>
+    let G := dslope F 0
+    have hG : ∀ z, AnalyticAt ℂ G z := SAP.hill_entire_dslope F hF 0
+    have hgG : qarA30CofinalGrowth G n (C+‖F 0‖) := qar_dslope_cofinal_growth n F C hg
+    have hgc : ∀ z, G z=G 0 := ih G hG _ hgG (qar_a30_dslope_real_tail F hb)
+    have he (z : ℂ) : F z=F 0+z*G 0 := by
+      have hh : F z-F 0=z*G z := by simpa [G,smul_eq_mul] using (sub_smul_dslope F 0 z).symm
+      rw [hgc z] at hh
+      linear_combination hh
+    have hz := qar_a30_affine_entire_tail_constant F (G 0) he hb
+    intro z
+    rw [he z,hz,mul_zero,add_zero]
+
+/-- The two reference potentials need not admit a common real period. -/
+theorem qar_a30_difference_real_tail (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (D : ℂ → ℂ) (hD : ∀ t : ℝ, D (t:ℂ)=T1.V (t:ℂ)-T0.V (t:ℂ)) :
+    qarA30RealTailBound D := by
+  obtain ⟨B0,hB0,hb0⟩ := qar_a29_tail_real_bound q0 h0
+  obtain ⟨B1,hB1,hb1⟩ := qar_a29_tail_real_bound q1 h1
+  refine ⟨B0+B1,by positivity,?_⟩
+  intro t _
+  rw [hD t,T0.realValue,T1.realValue]
+  calc
+    _ ≤ ‖-(q1 t:ℂ)‖+‖-(q0 t:ℂ)‖ := norm_sub_le _ _
+    _ = |q1 t|+|q0 t| := by simp only [norm_neg,Complex.norm_real,Real.norm_eq_abs]
+    _ ≤ B0+B1 := by linarith [hb0 t,hb1 t]
+
+/-- Global growth is needed only on the common-coefficient branch. -/
+def qarA30CancelGrowth (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) : Prop :=
+  (∀ p, qarA29Obs T1.V p=qarA29Obs T0.V p) →
+    ∃ (n : ℕ) (C : ℝ), ∀ M : ℝ, ∃ R : ℝ, max 1 M ≤ R ∧
+      ∀ z : ℂ, ‖z‖=R → AnalyticAt ℂ T0.V z ∧ AnalyticAt ℂ T1.V z ∧
+        ‖T1.V z-T0.V z‖ ≤ C*R^n
+
+theorem qar_a30_quadratic_cancel_growth (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h : qarA29QuadraticCofinal T0.V T1.V) :
+    qarA30CancelGrowth q0 q1 T0 T1 := by
+  intro _
+  obtain ⟨C,hC⟩ := h
+  exact ⟨2,C,hC⟩
+
+theorem qar_a30_constant_cancel_growth (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h : qarA29CofinalBound T0.V T1.V) :
+    qarA30CancelGrowth q0 q1 T0 T1 := by
+  intro _
+  obtain ⟨C,hC⟩ := h
+  exact ⟨0,C,by simpa using hC⟩
+
+theorem qar_a30_equal_obs_rigidity (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA30CancelGrowth q0 q1 T0 T1) (he : ∀ p, qarA29Obs T1.V p=qarA29Obs T0.V p) :
+    ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨D,hD,_,ha⟩ := qar_a29_equal_obs_entire_difference q0 q1 T0 T1 h0 h1 he
+  obtain ⟨n,C,hC⟩ := hg he
+  have hb : qarA30CofinalGrowth D n C := by
+    intro M
+    obtain ⟨R,hR,hB⟩ := hC M
+    refine ⟨R,hR,?_⟩
+    intro z hz
+    obtain ⟨ha0,ha1,hb⟩ := hB z hz
+    rw [ha z ha0 ha1]
+    exact hb
+  have hr := qar_a30_difference_real_tail q0 q1 T0 T1 h0 h1 D
+    (fun t => ha _ (T0.realAnalytic t) (T1.realAnalytic t))
+  have hc := qar_a30_entire_polynomial_growth_rigidity n D hD C hb hr
+  intro t
+  have ht := hc (t:ℂ)
+  have hz := ha ((0:ℝ):ℂ) (T0.realAnalytic 0) (T1.realAnalytic 0)
+  rw [ha _ (T0.realAnalytic t) (T1.realAnalytic t),T0.realValue,T1.realValue] at ht
+  rw [T0.realValue,T1.realValue] at hz
+  have hz' : D 0= -(q1 0:ℂ) - -(q0 0:ℂ) := by simpa only [Complex.ofReal_zero] using hz
+  rw [hz'] at ht
+  have hh := congrArg Complex.re ht
+  simp at hh
+  linarith
+
+theorem qar_a30_meromorphic_three_rigidity (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA30CancelGrowth q0 q1 T0 T1) (r : ℝ) (hi : NoIntRatio r)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 :=
+  qar_a30_equal_obs_rigidity q0 q1 T0 T1 h0 h1 hg
+    (qar_a29_irrational_equal_obs q0 q1 T0 T1 h0 h1 r hi hr)
+
+theorem qar_a30_detecting_slope (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA30CancelGrowth q0 q1 T0 T1) (hn : ¬ ∀ t, q1 t-q0 t=q1 0-q0 0) :
+    ∃ p, qarA29Slope T0.V T1.V p ≠ 0 := by
+  by_contra h
+  apply hn
+  apply qar_a30_equal_obs_rigidity q0 q1 T0 T1 h0 h1 hg
+  intro p
+  have he : qarA29Slope T0.V T1.V p=0 := by by_contra hh; exact h ⟨p,hh⟩
+  exact sub_eq_zero.mp he
+
+theorem qar_a30_meromorphic_grid (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA30CancelGrowth q0 q1 T0 T1) (hn : ¬ ∀ t, q1 t-q0 t=q1 0-q0 0) :
+    ∃ p, qarA29Slope T0.V T1.V p ≠ 0 ∧ ∀ r, qarA6Tail (qarA27Line q0 q1 r) →
+      ∃! k : ℕ, r=(qarA27Tri k-qarA29Obs T0.V p)/qarA29Slope T0.V T1.V p := by
+  obtain ⟨p,hp⟩ := qar_a30_detecting_slope q0 q1 T0 T1 h0 h1 hg hn
+  refine ⟨p,hp,?_⟩
+  intro r hr
+  obtain ⟨k,hk⟩ := qar_a29_triangular_grid q0 q1 T0 T1 h0 h1 p hp r hr
+  refine ⟨k,hk,?_⟩
+  intro j hj
+  apply qar_a27_tri_injective
+  have h1' := (eq_div_iff hp).1 hk
+  have h2' := (eq_div_iff hp).1 hj
+  linarith
+
+end
+end A30PolynomialGrowth
+
+/-! Analytic inverse-spectral foundation. The index type is an arbitrary
+finite integer lattice, encoded recursively rather than via a choice of
+an enumeration. Convergence and holomorphicity are proved, not assumed. -/
+section A30ThetaSeries
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- Local uniform majorant on every disk. -/
+theorem qar_a30_gaussian_disk_bound {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (R : ℝ) (i : I) (z : ℂ) (hz : ‖z‖ ≤ R) :
+    ‖c i*Complex.exp (u i*z)‖ ≤ A i*Real.exp (R^2/(4*a)) := by
+  have hAi : 0 ≤ A i := (mul_nonneg (norm_nonneg _) (Real.exp_pos _).le).trans (hA i)
+  apply (qar_a28_gaussian_term_bound c u A a ha hA i z).trans
+  apply mul_le_mul_of_nonneg_left _ hAi
+  apply Real.exp_le_exp.mpr
+  exact div_le_div_of_nonneg_right (pow_le_pow_left₀ (norm_nonneg z) hz 2) (by positivity)
+
+/-- The exponential sum is genuinely holomorphic everywhere. -/
+theorem qar_a30_gaussian_entire {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (hs : Summable A) : ∀ z, AnalyticAt ℂ (fun w => ∑' i, c i*Complex.exp (u i*w)) z := by
+  apply Differentiable.analyticAt
+  intro z
+  let R := ‖z‖+1
+  let U := Metric.ball (0:ℂ) R
+  have hz : z ∈ U := by simp [U,R,Metric.mem_ball,dist_zero_right]
+  have hU : IsOpen U := Metric.isOpen_ball
+  have hD : DifferentiableOn ℂ (fun w => ∑' i, c i*Complex.exp (u i*w)) U := by
+    apply Complex.differentiableOn_tsum_of_summable_norm (u:=fun i => A i*Real.exp (R^2/(4*a)))
+      (hs.mul_right _) _ hU
+    · intro i
+      exact (differentiable_const.mul (Complex.differentiable_exp.comp (differentiable_const.mul differentiable_id))).differentiableOn
+    · intro i w hw
+      exact qar_a30_gaussian_disk_bound c u A a ha hA R i w
+        (by simpa [U,Metric.mem_ball,dist_zero_right] using (show dist w (0:ℂ) < R from hw).le)
+  exact (hD z hz).differentiableAt (hU.mem_nhds hz)
+
+/-- Exact termwise first derivative; no assumed derivative convergence. -/
+theorem qar_a30_gaussian_derivative {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (hs : Summable A) (z : ℂ) :
+    HasSum (fun i => c i*u i*Complex.exp (u i*z))
+      (deriv (fun w => ∑' i, c i*Complex.exp (u i*w)) z) := by
+  let R := ‖z‖+1
+  let U := Metric.ball (0:ℂ) R
+  have hz : z ∈ U := by simp [U,R,Metric.mem_ball,dist_zero_right]
+  have hD (i : I) : DifferentiableOn ℂ (fun w => c i*Complex.exp (u i*w)) U :=
+    (differentiable_const.mul (Complex.differentiable_exp.comp (differentiable_const.mul differentiable_id))).differentiableOn
+  have hb (i : I) (w : ℂ) (hw : w ∈ U) : ‖c i*Complex.exp (u i*w)‖ ≤ A i*Real.exp (R^2/(4*a)) := by
+    apply qar_a30_gaussian_disk_bound c u A a ha hA R i w
+    have hh : dist w (0:ℂ) < R := hw
+    simpa [dist_zero_right] using hh.le
+  have H := Complex.hasSum_deriv_of_summable_norm (hs.mul_right (Real.exp (R^2/(4*a)))) hD Metric.isOpen_ball hb hz
+  have he (i : I) : deriv (fun w : ℂ => c i*Complex.exp (u i*w)) z = c i*u i*Complex.exp (u i*z) := by
+    have hd := (((Complex.hasDerivAt_exp (u i*z)).comp z ((hasDerivAt_id z).const_mul (u i))).const_mul (c i)).deriv
+    calc
+      _ = c i*(Complex.exp (u i*z)*(u i*1)) := hd
+      _ = _ := by ring
+  simpa only [he] using H
+
+theorem qar_a30_gaussian_derivative_tsum {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (hs : Summable A) :
+    deriv (fun w => ∑' i, c i*Complex.exp (u i*w)) = fun z => ∑' i, c i*u i*Complex.exp (u i*z) :=
+  funext fun z => (qar_a30_gaussian_derivative c u A a ha hA hs z).tsum_eq.symm
+
+/-- A derivative spends only half of the Gaussian margin. -/
+theorem qar_a30_gaussian_derivative_margin {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i) (i : I) :
+    ‖c i*u i‖*Real.exp ((a/2)*‖u i‖^2) ≤ A i*Real.exp (1/(2*a)) := by
+  have h := qar_a28_gaussian_young (a/2) ‖u i‖ 1 (by positivity)
+  have hu : ‖u i‖ ≤ Real.exp ((a/2)*‖u i‖^2+1/(2*a)) := by
+    have h1 : ‖u i‖ ≤ Real.exp ‖u i‖ := by linarith [Real.add_one_le_exp ‖u i‖]
+    apply h1.trans
+    apply Real.exp_le_exp.mpr
+    have he : (1:ℝ)^2/(4*(a/2))=1/(2*a) := by field_simp [ha.ne']; ring
+    rw [mul_one,he] at h
+    exact h
+  rw [norm_mul]
+  calc
+    _ ≤ ‖c i‖*Real.exp ((a/2)*‖u i‖^2+1/(2*a))*Real.exp ((a/2)*‖u i‖^2) :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hu (norm_nonneg _)) (Real.exp_pos _).le
+    _ = (‖c i‖*Real.exp (a*‖u i‖^2))*Real.exp (1/(2*a)) := by
+      rw [Real.exp_add]
+      rw [show a*‖u i‖^2=(a/2)*‖u i‖^2+(a/2)*‖u i‖^2 by ring,Real.exp_add]
+      ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right (hA i) (Real.exp_pos _).le
+
+theorem qar_a30_gaussian_second_derivative {I : Type*} (c u : I → ℂ) (A : I → ℝ)
+    (a : ℝ) (ha : 0 < a) (hA : ∀ i, ‖c i‖*Real.exp (a*‖u i‖^2) ≤ A i)
+    (hs : Summable A) :
+    deriv (deriv (fun w => ∑' i, c i*Complex.exp (u i*w))) =
+      fun z => ∑' i, (c i*u i)*u i*Complex.exp (u i*z) := by
+  rw [qar_a30_gaussian_derivative_tsum c u A a ha hA hs]
+  exact qar_a30_gaussian_derivative_tsum (fun i => c i*u i) u
+    (fun i => A i*Real.exp (1/(2*a))) (a/2) (by positivity)
+    (qar_a30_gaussian_derivative_margin c u A a ha hA) (hs.mul_right _)
+
+/-- Entire theta slice from lattice exponent data. -/
+def qarA30Lattice : ℕ → Type
+  | 0 => Unit
+  | n+1 => ℤ × qarA30Lattice n
+
+def qarA30RadiusSq : (n : ℕ) → qarA30Lattice n → ℝ
+  | 0, _ => 0
+  | n+1, m => (m.1:ℝ)^2+qarA30RadiusSq n m.2
+
+theorem qar_a30_radius_nonnegative (n : ℕ) (m : qarA30Lattice n) : 0 ≤ qarA30RadiusSq n m := by
+  induction n with
+  | zero => simp [qarA30RadiusSq]
+  | succ n ih => exact add_nonneg (sq_nonneg _) (ih m.2)
+
+theorem qar_a30_gaussian_nat_summable (a : ℝ) (ha : 0 < a) :
+    Summable (fun k : ℕ => Real.exp (-a*(k:ℝ)^2)) := by
+  apply Real.summable_exp_nat_mul_of_ge (neg_lt_zero.mpr ha)
+  intro k
+  cases k with
+  | zero => norm_num
+  | succ k => push_cast; nlinarith [sq_nonneg (k:ℝ), Nat.cast_nonneg (α:=ℝ) k]
+
+theorem qar_a30_gaussian_int_summable (a : ℝ) (ha : 0 < a) :
+    Summable (fun k : ℤ => Real.exp (-a*(k:ℝ)^2)) := by
+  apply summable_int_iff_summable_nat_and_neg.mpr
+  constructor
+  · simpa using qar_a30_gaussian_nat_summable a ha
+  · simpa using qar_a30_gaussian_nat_summable a ha
+
+theorem qar_a30_gaussian_product_summable {I J : Type*} (f : I → ℝ) (g : J → ℝ)
+    (hf : Summable f) (hg : Summable g) (hf0 : ∀ i, 0 ≤ f i) (hg0 : ∀ j, 0 ≤ g j) :
+    Summable (fun x : I × J => f x.1*g x.2) := by
+  apply (summable_prod_of_nonneg (fun x : I × J => mul_nonneg (hf0 x.1) (hg0 x.2))).mpr
+  refine ⟨fun i => hg.mul_left (f i),?_⟩
+  simpa only [tsum_mul_left] using hf.mul_right (∑' j, g j)
+
+/-- No summability premise remains for the finite-dimensional Gaussian. -/
+theorem qar_a30_gaussian_lattice_summable (n : ℕ) (a : ℝ) (ha : 0 < a) :
+    Summable (fun m : qarA30Lattice n => Real.exp (-a*qarA30RadiusSq n m)) := by
+  induction n with
+  | zero =>
+    change Summable (fun _ : Unit => Real.exp (-a*0))
+    exact summable_of_finite _
+  | succ n ih =>
+    change Summable (fun m : ℤ × qarA30Lattice n => Real.exp (-a*((m.1:ℝ)^2+qarA30RadiusSq n m.2)))
+    have he : (fun m : ℤ × qarA30Lattice n => Real.exp (-a*((m.1:ℝ)^2+qarA30RadiusSq n m.2))) =
+        fun m => Real.exp (-a*(m.1:ℝ)^2)*Real.exp (-a*qarA30RadiusSq n m.2) := by
+      funext m
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    rw [he]
+    exact qar_a30_gaussian_product_summable _ _ (qar_a30_gaussian_int_summable a ha) ih
+      (fun _ => (Real.exp_pos _).le) (fun _ => (Real.exp_pos _).le)
+
+/-- Coercive quadratic phase and linearly growing affine phases are enough
+for a genuine entire theta series. The phase data from the spectral curve
+are still to be reconstructed by the inverse theorem. -/
+structure qarA30LatticeData where
+  genus : ℕ
+  phase : qarA30Lattice genus → ℂ
+  linear : qarA30Lattice genus → ℂ
+  velocity : qarA30Lattice genus → ℂ
+  delta : ℝ
+  velBound : ℝ
+  linBound : ℝ
+  delta_pos : 0 < delta
+  vel_nonneg : 0 ≤ velBound
+  lin_nonneg : 0 ≤ linBound
+  phase_coercive : ∀ m, (phase m).re ≤ -delta*qarA30RadiusSq genus m
+  velocity_bound : ∀ m, ‖velocity m‖^2 ≤ velBound*qarA30RadiusSq genus m
+  linear_bound : ∀ m, ‖linear m‖^2 ≤ linBound*qarA30RadiusSq genus m
+
+noncomputable def qarA30LatticeData.coeff (D : qarA30LatticeData) (m : qarA30Lattice D.genus) : ℂ :=
+  Complex.exp (D.phase m+D.linear m)
+
+noncomputable def qarA30LatticeData.tau (D : qarA30LatticeData) (z : ℂ) : ℂ :=
+  ∑' m, D.coeff m*Complex.exp (D.velocity m*z)
+
+noncomputable def qarA30LatticeData.margin (D : qarA30LatticeData) : ℝ := D.delta/(4*(D.velBound+1))
+noncomputable def qarA30LatticeData.linearMargin (D : qarA30LatticeData) : ℝ := D.delta/(4*(D.linBound+1))
+noncomputable def qarA30LatticeData.majorant (D : qarA30LatticeData) (m : qarA30Lattice D.genus) : ℝ :=
+  Real.exp (1/(4*D.linearMargin))*Real.exp (-(D.delta/2)*qarA30RadiusSq D.genus m)
+
+theorem qar_a30_lattice_margin_pos (D : qarA30LatticeData) : 0 < D.margin := by
+  unfold qarA30LatticeData.margin
+  have hd := D.delta_pos
+  have hb := D.vel_nonneg
+  positivity
+
+theorem qar_a30_lattice_linear_margin_pos (D : qarA30LatticeData) : 0 < D.linearMargin := by
+  unfold qarA30LatticeData.linearMargin
+  have hd := D.delta_pos
+  have hb := D.lin_nonneg
+  positivity
+
+theorem qar_a30_lattice_velocity_margin (D : qarA30LatticeData) (m : qarA30Lattice D.genus) :
+    D.margin*‖D.velocity m‖^2 ≤ D.delta/4*qarA30RadiusSq D.genus m := by
+  have hm := qar_a30_lattice_margin_pos D
+  have h := mul_le_mul_of_nonneg_left (D.velocity_bound m) hm.le
+  have he : D.margin*D.velBound ≤ D.delta/4 := by
+    unfold qarA30LatticeData.margin
+    rw [div_mul_eq_mul_div]
+    apply (div_le_iff₀ (show 0 < 4*(D.velBound+1) by linarith [D.vel_nonneg])).2
+    nlinarith [D.delta_pos]
+  calc
+    _ ≤ D.margin*(D.velBound*qarA30RadiusSq D.genus m) := h
+    _ = (D.margin*D.velBound)*qarA30RadiusSq D.genus m := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right he (qar_a30_radius_nonnegative _ _)
+
+theorem qar_a30_lattice_linear_margin (D : qarA30LatticeData) (m : qarA30Lattice D.genus) :
+    D.linearMargin*‖D.linear m‖^2 ≤ D.delta/4*qarA30RadiusSq D.genus m := by
+  have hm := qar_a30_lattice_linear_margin_pos D
+  have h := mul_le_mul_of_nonneg_left (D.linear_bound m) hm.le
+  have he : D.linearMargin*D.linBound ≤ D.delta/4 := by
+    unfold qarA30LatticeData.linearMargin
+    rw [div_mul_eq_mul_div]
+    apply (div_le_iff₀ (show 0 < 4*(D.linBound+1) by linarith [D.lin_nonneg])).2
+    nlinarith [D.delta_pos]
+  calc
+    _ ≤ D.linearMargin*(D.linBound*qarA30RadiusSq D.genus m) := h
+    _ = (D.linearMargin*D.linBound)*qarA30RadiusSq D.genus m := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right he (qar_a30_radius_nonnegative _ _)
+
+theorem qar_a30_lattice_linear_re (D : qarA30LatticeData) (m : qarA30Lattice D.genus) :
+    (D.linear m).re ≤ D.delta/4*qarA30RadiusSq D.genus m+1/(4*D.linearMargin) := by
+  have h := qar_a28_gaussian_young D.linearMargin ‖D.linear m‖ 1 (qar_a30_lattice_linear_margin_pos D)
+  rw [mul_one,one_pow] at h
+  exact (Complex.re_le_norm _).trans (h.trans (add_le_add (qar_a30_lattice_linear_margin D m) le_rfl))
+
+theorem qar_a30_lattice_weighted_bound (D : qarA30LatticeData) (m : qarA30Lattice D.genus) :
+    ‖D.coeff m‖*Real.exp (D.margin*‖D.velocity m‖^2) ≤ D.majorant m := by
+  unfold qarA30LatticeData.coeff qarA30LatticeData.majorant
+  rw [Complex.norm_exp,← Real.exp_add,← Real.exp_add,Complex.add_re]
+  apply Real.exp_le_exp.mpr
+  linarith [D.phase_coercive m,qar_a30_lattice_linear_re D m,qar_a30_lattice_velocity_margin D m]
+
+theorem qar_a30_lattice_majorant_summable (D : qarA30LatticeData) : Summable D.majorant := by
+  have hd := D.delta_pos
+  exact (qar_a30_gaussian_lattice_summable D.genus (D.delta/2) (by positivity)).mul_left _
+
+theorem qar_a30_lattice_tau_entire (D : qarA30LatticeData) : ∀ z, AnalyticAt ℂ D.tau z :=
+  qar_a30_gaussian_entire D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D)
+
+theorem qar_a30_lattice_tau_growth (D : qarA30LatticeData) : QuadraticEntireGrowth D.tau :=
+  qar_a28_gaussian_quadratic_growth D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D)
+
+theorem qar_a30_lattice_tau_first (D : qarA30LatticeData) :
+    deriv D.tau = fun z => ∑' m, D.coeff m*D.velocity m*Complex.exp (D.velocity m*z) :=
+  qar_a30_gaussian_derivative_tsum D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D)
+
+theorem qar_a30_lattice_tau_second (D : qarA30LatticeData) :
+    deriv (deriv D.tau) = fun z => ∑' m, (D.coeff m*D.velocity m)*D.velocity m*Complex.exp (D.velocity m*z) :=
+  qar_a30_gaussian_second_derivative D.coeff D.velocity D.majorant D.margin
+    (qar_a30_lattice_margin_pos D) (qar_a30_lattice_weighted_bound D) (qar_a30_lattice_majorant_summable D)
+
+end
+end A30ThetaSeries
+
+/-! A30. Reconstruction identity, real regularity, and explicit inverse bridge. -/
+section A30Reconstruction
+open Filter Topology Set
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- The inverse-spectral identity with denominators cleared. -/
+def qarA30ClearedReconstruction (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ) : Prop :=
+  ∀ t : ℝ, (C+(q t:ℂ))*F (t:ℂ)^2 =
+    2*(F (t:ℂ)*deriv (deriv F) (t:ℂ)-(deriv F (t:ℂ))^2)
+
+theorem qar_a30_logjet_cleared (F : ℂ → ℂ) (p : ℂ) (hn : F p ≠ 0) :
+    actualLogJet F p * F p^2 = F p * deriv (deriv F) p - (deriv F p)^2 := by
+  unfold actualLogJet logJet
+  field_simp [hn] <;> ring
+
+theorem qar_a30_cleared_real_eq (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (h : qarA30ClearedReconstruction F C q) (t : ℝ) (hn : F (t:ℂ) ≠ 0) :
+    thetaPotential F C (t:ℂ) = -(q t:ℂ) := by
+  have hj := qar_a30_logjet_cleared F (t:ℂ) hn
+  have he := h t
+  have hz : (thetaPotential F C (t:ℂ)+(q t:ℂ))*F (t:ℂ)^2=0 := by
+    unfold thetaPotential
+    linear_combination he - 2*hj
+  have hh := (mul_eq_zero.mp hz).resolve_right (pow_ne_zero 2 hn)
+  linear_combination hh
+
+/-- Real zeros would produce a double pole, incompatible with continuity
+of the real reconstructed potential. Only a single nonzero base value is used. -/
+theorem qar_a30_theta_real_zero_exclusion (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (h0 : F 0 ≠ 0) (hq : Continuous q)
+    (hreal : ∀ t : ℝ, F (t:ℂ) ≠ 0 → thetaPotential F C (t:ℂ)=-(q t:ℂ)) :
+    ∀ x : ℝ, F (x:ℂ) ≠ 0 := by
+  intro x
+  obtain ⟨R,hR,he⟩ := qar_theta_actual_local_form F C (x:ℂ) hF h0
+  have hform := qar_a27_slice_punctured (x:ℂ) _ he
+  have hne := qar_a27_slice_punctured (x:ℂ) _ (qar_entire_punctured_nonzero F hF h0 (x:ℂ))
+  let H : ℝ → ℂ := fun t => (t:ℂ)^2 * (-(q (t+x):ℂ)-R ((t:ℂ)+(x:ℂ)))
+  have hc : ContinuousAt (fun t : ℝ => (t:ℂ)+(x:ℂ)) 0 :=
+    (Complex.ofRealCLM.continuous.add continuous_const).continuousAt
+  have hR0 : ContinuousAt R ((fun t : ℝ => (t:ℂ)+(x:ℂ)) 0) := by
+    simpa using hR.continuousAt
+  have hRc : ContinuousAt (fun t : ℝ => R ((t:ℂ)+(x:ℂ))) 0 := hR0.comp 0 hc
+  have hqc : Continuous (fun t : ℝ => -(q (t+x):ℂ)) :=
+    (Complex.ofRealCLM.continuous.comp (hq.comp (continuous_id.add continuous_const))).neg
+  have hH : ContinuousAt H 0 :=
+    (Complex.ofRealCLM.continuous.continuousAt.pow 2).mul (hqc.continuousAt.sub hRc)
+  have hh : H =ᶠ[𝓝[≠] (0:ℝ)] (fun _ => 2*(analyticOrderNatAt F (x:ℂ):ℂ)) := by
+    filter_upwards [hform,hne,self_mem_nhdsWithin] with t hf hn ht
+    have ht' : (t:ℂ) ≠ 0 := by exact_mod_cast (show t ≠ 0 from ht)
+    have he' := hreal (t+x) (by simpa only [Complex.ofReal_add] using hn)
+    rw [Complex.ofReal_add] at he'
+    change thetaPotential F C ((t:ℂ)+(x:ℂ)) =
+      2*(analyticOrderNatAt F (x:ℂ):ℂ)/((t:ℂ)+(x:ℂ)-(x:ℂ))^2+R ((t:ℂ)+(x:ℂ)) at hf
+    rw [add_sub_cancel_right,he'] at hf
+    change (t:ℂ)^2 * (-(q (t+x):ℂ)-R ((t:ℂ)+(x:ℂ)))=2*(analyticOrderNatAt F (x:ℂ):ℂ)
+    field_simp [ht'] at hf
+    linear_combination hf
+  have hz := qar_a7_punctured_eq_zero H (fun _ => 2*(analyticOrderNatAt F (x:ℂ):ℂ)) hH continuousAt_const hh
+  have hz' : (2:ℂ)*(analyticOrderNatAt F (x:ℂ):ℂ)=0 := by simpa [H] using hz.symm
+  have hnat : analyticOrderNatAt F (x:ℂ)=0 := by
+    have h := (mul_eq_zero.mp hz').resolve_left (by norm_num)
+    exact_mod_cast h
+  exact (qar_entire_order_zero_iff F hF h0 (x:ℂ)).mp hnat
+
+theorem qar_a30_cleared_nonzero (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (h0 : F 0 ≠ 0) (hq : Continuous q)
+    (h : qarA30ClearedReconstruction F C q) : ∀ t : ℝ, F (t:ℂ) ≠ 0 :=
+  qar_a30_theta_real_zero_exclusion F C q hF h0 hq (qar_a30_cleared_real_eq F C q h)
+
+theorem qar_a30_lattice_reconstruct_theta (D : qarA30LatticeData) (C : ℂ) (q : ℝ → ℝ)
+    (h0 : D.tau 0 ≠ 0) (hq : Continuous q) (h : qarA30ClearedReconstruction D.tau C q) :
+    ThetaRealizable q := by
+  have he := qar_a30_lattice_tau_entire D
+  have hn := qar_a30_cleared_nonzero D.tau C q he h0 hq h
+  exact ⟨D.tau,C,he,qar_a30_lattice_tau_growth D,hn,fun t => qar_a30_cleared_real_eq D.tau C q h t (hn t)⟩
+
+/-- The sole remaining inverse construction: obtain coercive lattice data,
+a nonzero base value and the cleared identity from the spectral predicate. -/
+def qarA30LatticeReconstruct (q : ℝ → ℝ) : Prop :=
+  ∃ (D : qarA30LatticeData) (C : ℂ), D.tau 0 ≠ 0 ∧ qarA30ClearedReconstruction D.tau C q
+
+def qarA30ItsMatveevBridge : Prop :=
+  ∀ (L : ℝ) (hL : 0 < L) (q : ℝ → ℝ) (hc : Continuous q) (hp : Function.Periodic q L),
+    SAP.HillSAPCanonicalPure hL hc hp → qarA30LatticeReconstruct q
+
+theorem qar_a30_its_matveev_theta_bridge (bridge : qarA30ItsMatveevBridge) :
+    ∀ L (hL : 0 < L), SAPThetaRepresentation L hL := by
+  intro L hL q hc hp h
+  obtain ⟨D,C,h0,he⟩ := bridge L hL q hc hp h
+  exact qar_a30_lattice_reconstruct_theta D C q h0 hc he
+
+theorem qar_a30_tail_theta (bridge : qarA30ItsMatveevBridge) (q : ℝ → ℝ) (h : qarA6Tail q) :
+    ThetaRealizable q := qar_a6_tail_theta_bridge (qar_a30_its_matveev_theta_bridge bridge) q h
+
+noncomputable def qarA30TauRef (q : ℝ → ℝ) (T : qarA27Tau) (h : T.rep q) : qarA29MeromorphicRef q :=
+  ⟨T.potential,qar_a27_tau_meromorphic T,qar_a27_tau_real_analytic T,h⟩
+
+theorem qar_a30_tau_obs (T : qarA27Tau) (p : ℂ) : qarA29Obs T.potential p=(T.order p:ℝ) := by
+  unfold qarA27Tau.potential qarA27Tau.order
+  rw [qar_a29_obs_of_principal _ _ _ (qar_theta_actual_principalPart T.F T.C p T.entire (qar_a27_tau_zero_nonzero T))]
+  simp [Complex.mul_re]
+
+theorem qar_a30_tail_meromorphic (bridge : qarA30ItsMatveevBridge) (q : ℝ → ℝ) (h : qarA6Tail q) :
+    Nonempty (qarA29MeromorphicRef q) := by
+  obtain ⟨T,hT⟩ := qar_a27_tau_exists q (qar_a30_tail_theta bridge q h)
+  exact ⟨qarA30TauRef q T hT⟩
+
+/-- Equal meromorphic observations give a constant difference on cofinal
+regular circles for the reconstructed theta class. -/
+theorem qar_a30_tau_equal_obs_cofinal (T0 T1 : qarA27Tau)
+    (he : ∀ p, qarA29Obs T1.potential p=qarA29Obs T0.potential p) :
+    qarA29CofinalBound T0.potential T1.potential := by
+  have ho : ∀ p, T0.order p=T1.order p := by
+    intro p
+    have hh := he p
+    simp only [qar_a30_tau_obs] at hh
+    exact_mod_cast hh.symm
+  have hn0 := qar_a27_tau_zero_nonzero T0
+  have hn1 := qar_a27_tau_zero_nonzero T1
+  obtain ⟨d,hd⟩ := qar_theta_common_order_difference T0.F T1.F T0.C T1.C
+    T0.entire T1.entire hn0 hn1 ho T0.growth T1.growth
+  refine ⟨‖d‖,?_⟩
+  intro M
+  obtain ⟨R,hR,hn⟩ := qar_entire_zero_free_circles T0.F T0.entire hn0 M
+  refine ⟨R,hR,?_⟩
+  intro z hz
+  have h0 := hn z hz
+  have h1 : T1.F z ≠ 0 := (qar_entire_order_zero_iff T1.F T1.entire hn1 z).mp
+    ((ho z).symm.trans ((qar_entire_order_zero_iff T0.F T0.entire hn0 z).mpr h0))
+  refine ⟨?_,?_,?_⟩
+  · unfold qarA27Tau.potential thetaPotential
+    exact (analyticAt_const.mul (qar_actual_logJet_analytic T0.F z (T0.entire z) h0)).add analyticAt_const
+  · unfold qarA27Tau.potential thetaPotential
+    exact (analyticAt_const.mul (qar_actual_logJet_analytic T1.F z (T1.entire z) h1)).add analyticAt_const
+  · change ‖thetaPotential T1.F T1.C z-thetaPotential T0.F T0.C z‖ ≤ ‖d‖
+    rw [hd z h0]
+
+theorem qar_a30_tau_cancel_growth (q0 q1 : ℝ → ℝ) (T0 T1 : qarA27Tau) (h0 : T0.rep q0) (h1 : T1.rep q1) :
+    qarA30CancelGrowth q0 q1 (qarA30TauRef q0 T0 h0) (qarA30TauRef q1 T1 h1) := by
+  intro he
+  obtain ⟨C,hC⟩ := qar_a30_tau_equal_obs_cofinal T0 T1 he
+  exact ⟨0,C,by simpa only [pow_zero,mul_one] using hC⟩
+
+theorem qar_a30_meromorphic_bridge (bridge : qarA30ItsMatveevBridge) (q0 q1 : ℝ → ℝ)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) :
+    ∃ (T0 : qarA29MeromorphicRef q0) (T1 : qarA29MeromorphicRef q1), qarA30CancelGrowth q0 q1 T0 T1 := by
+  obtain ⟨S0,hs0⟩ := qar_a27_tau_exists q0 (qar_a30_tail_theta bridge q0 h0)
+  obtain ⟨S1,hs1⟩ := qar_a27_tau_exists q1 (qar_a30_tail_theta bridge q1 h1)
+  exact ⟨qarA30TauRef q0 S0 hs0,qarA30TauRef q1 S1 hs1,qar_a30_tau_cancel_growth q0 q1 S0 S1 hs0 hs1⟩
+
+/-- The direct meromorphic route with an explicitly isolated inverse obligation. -/
+theorem qar_a30_three_via_inverse (bridge : qarA30ItsMatveevBridge) (q0 q1 : ℝ → ℝ)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ) (hi : NoIntRatio r)
+    (hr : qarA6Tail (qarA27Line q0 q1 r)) : ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨T0,T1,hg⟩ := qar_a30_meromorphic_bridge bridge q0 q1 h0 h1
+  exact qar_a30_meromorphic_three_rigidity q0 q1 T0 T1 h0 h1 hg r hi hr
+
+theorem qar_a30_grid_via_inverse (bridge : qarA30ItsMatveevBridge) (q0 q1 : ℝ → ℝ)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (hn : ¬ ∀ t, q1 t-q0 t=q1 0-q0 0) :
+    ∃ (T0 : qarA29MeromorphicRef q0) (T1 : qarA29MeromorphicRef q1) (p : ℂ),
+      qarA29Slope T0.V T1.V p ≠ 0 ∧ ∀ r, qarA6Tail (qarA27Line q0 q1 r) →
+      ∃! k : ℕ, r=(qarA27Tri k-qarA29Obs T0.V p)/qarA29Slope T0.V T1.V p := by
+  obtain ⟨T0,T1,hg⟩ := qar_a30_meromorphic_bridge bridge q0 q1 h0 h1
+  obtain ⟨p,hp,hgrid⟩ := qar_a30_meromorphic_grid q0 q1 T0 T1 h0 h1 hg hn
+  exact ⟨T0,T1,p,hp,hgrid⟩
+
+/-- Independent theta route, for comparison with the direct Laurent route. -/
+theorem qar_a30_affine_three_via_inverse (bridge : qarA30ItsMatveevBridge)
+    (f g : ℝ → ℝ) (x0 x1 x2 : ℝ) (hne : x1 ≠ x0) (hr : NoIntRatio (qarA27Parameter x0 x1 x2))
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (h2 : qarA6Tail (fun t => f t+x2*g t)) : ∀ t, g t=g 0 :=
+  qar_a27_tail_three_from_bridge (qar_a30_its_matveev_theta_bridge bridge) f g x0 x1 x2 hne hr h0 h1 h2
+
+theorem qar_a30_affine_grid_via_inverse (bridge : qarA30ItsMatveevBridge)
+    (f g : ℝ → ℝ) (x0 x1 : ℝ) (hne : x1 ≠ x0)
+    (h0 : qarA6Tail (fun t => f t+x0*g t)) (h1 : qarA6Tail (fun t => f t+x1*g t))
+    (hg : ¬ ∀ t, g t=g 0) : ∃ (s : ℝ) (m : ℕ), s ≠ 0 ∧ ∀ x,
+      qarA6Tail (fun t => f t+x*g t) → ∃! k : ℕ, x=x0+(qarA27Tri k-(m:ℝ))/s :=
+  qar_a27_tail_triangular_from_bridge (qar_a30_its_matveev_theta_bridge bridge) f g x0 x1 hne h0 h1 hg
+
+end
+end A30Reconstruction
+
 end QAR
