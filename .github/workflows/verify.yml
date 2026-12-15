@@ -55,21 +55,23 @@ jobs:
           python3 verify.py > qar-report/verification.log 2>&1
       - name: Verify original bytes and proof certificate
         id: certificate
-        if: always()
+        if: success() && steps.lean_checks.outcome == 'success'
         run: |
           sha256sum -c --quiet qar-report/original.sha256
           cmp -s qar-report/original-source-manifest.json qar-report/source-manifest.json
           python3 - <<'PY'
           import json, pathlib, verify
           r = pathlib.Path('qar-report')
+          for f in ('lean-report.json','axioms.log','targets.txt','original-source-manifest.json'):
+              if not (r/f).is_file() or not (r/f).stat().st_size: raise SystemExit(f'::error::Missing or empty proof certificate file: {f}')
           m = json.loads((r/'original-source-manifest.json').read_text())
           a = json.loads((r/'lean-report.json').read_text())
           t = (r/'targets.txt').read_text().splitlines()
           p = json.loads(pathlib.Path('verification-manifest.json').read_text())
-          b = verify.audit(r/'axioms.log', t, p['permitted_axioms'])
           assert t and t == m['expected_reports'] and len(t) == len(set(t)), 'Target inventory mismatch'
           assert a.get('green') is True and a.get('exit_code') == 0 and a.get('expected') == a.get('accepted') == len(t), 'Incomplete audit'
           assert all(k in a and not a[k] for k in ('missing','duplicate','unexpected','forbidden_axioms','diagnostics')), 'Audit errors'
+          b = verify.audit(r/'axioms.log', t, p['permitted_axioms'])
           assert all(a.get(k) == v for k,v in b.items()), 'Audit log and certificate differ'
           print(f'Full audit: {len(t)}/{len(t)}; source bytes unchanged.')
           PY
@@ -79,9 +81,12 @@ jobs:
           STATUS: 'Lean=${{ steps.lean_checks.outcome }} Python=${{ steps.python_checks.outcome }} Certificate=${{ steps.certificate.outcome }} SAP-cache=${{ steps.sap_cache.outputs.cache-hit }}'
         run: |
           echo "$STATUS"
+          if [ -f qar-report/targets.txt ]; then echo "Registered: $(wc -l < qar-report/targets.txt)"; fi
           for f in commit.txt lean-version.txt lean-report.json; do if [ -f "qar-report/$f" ]; then head -c 12000 "qar-report/$f"; echo; fi; done
           for f in sap-build.log verification.log python.log; do if [ -f "qar-report/$f" ]; then echo "$f (last 20 lines)"; tail -n 20 "qar-report/$f" | cut -c1-500; fi; done
-          if [ -f qar-report/verification.log ]; then grep -m 40 -E "error:|Error:|failed" qar-report/verification.log | cut -c1-500 || true; fi
+          if [ "${{ steps.lean_checks.outcome }}" != success ]; then
+            for f in sap-build.log build.log axioms.log verification.log; do if [ -s "qar-report/$f" ]; then echo "$f (error excerpts)"; grep -m 30 -A 8 -E 'error:|Error:|failed|Traceback' "qar-report/$f" | head -n 200 | cut -c1-1200 || true; fi; done
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
