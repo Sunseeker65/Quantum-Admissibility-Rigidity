@@ -46230,7 +46230,8 @@ theorem qar_a30_theta_real_zero_exclusion (F : ℂ → ℂ) (C : ℂ) (q : ℝ �
     (Complex.ofRealCLM.continuous.add continuous_const).continuousAt
   have hR0 : ContinuousAt R ((fun t : ℝ => (t:ℂ)+(x:ℂ)) 0) := by
     simpa using hR.continuousAt
-  have hRc : ContinuousAt (fun t : ℝ => R ((t:ℂ)+(x:ℂ))) 0 := hR0.comp hc
+  have hRc : ContinuousAt (fun t : ℝ => R ((t:ℂ)+(x:ℂ))) 0 :=
+    ContinuousAt.comp (f := fun t : ℝ => (t:ℂ)+(x:ℂ)) (x := (0:ℝ)) (g := R) hR0 hc
   have hqc : Continuous (fun t : ℝ => -(q (t+x):ℂ)) :=
     (Complex.ofRealCLM.continuous.comp (hq.comp (continuous_id.add continuous_const))).neg
   have hH : ContinuousAt H 0 :=
