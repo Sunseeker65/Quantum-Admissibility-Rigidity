@@ -43929,7 +43929,7 @@ theorem canonical_next_coincidence (h : NormalData a v w G x C J B U) (n : ℕ) 
   rw [Function.comp_apply,h.c0]
   change (-curvedField a v w (canonicalCoeff a v w G C J B U n) (coincidence x)/((n:ℝ)+1)) /
     (2*((↑(n+1):ℝ)+1)) = _
-  have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast <;> ring
+  have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast; ring
   rw [div_div,hn]
   rw [show ((n:ℝ)+1)*(2*((n:ℝ)+2))=2*((n:ℝ)+1)*((n:ℝ)+2) by ring]
   rfl
@@ -44277,7 +44277,7 @@ theorem qar_a28_canonical_next_coincidence (q : ℝ → ℝ) (hq : ContDiff ℝ 
   rw [Function.comp_apply,h.c0]
   change (-qarA28ScalarField a v w q (qarA28CanonicalCoeff a v w q G C J B U n) (coincidence x)/((n:ℝ)+1)) /
     (2*((↑(n+1):ℝ)+1)) = _
-  have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast <;> ring
+  have hn : (↑(n+1):ℝ)+1=(n:ℝ)+2 := by push_cast; ring
   rw [div_div,hn]
   rw [show ((n:ℝ)+1)*(2*((n:ℝ)+2))=2*((n:ℝ)+1)*((n:ℝ)+2) by ring]
   rfl
@@ -44602,7 +44602,7 @@ theorem qar_a29_ref_line (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
 
 /-- A stationary equation on the real axis controls every meromorphic pole,
 including poles whose order was not prescribed in advance. -/
-theorem qar_a29_finite_pole (V F : ℂ → ℂ) (p : ℂ) (m : ℕ) (hm : 0<m)
+theorem qar_a29_finite_pole (V F : ℂ → ℂ) (p : ℂ) (m : ℕ) (hm : 0 < m)
     (hV : ∀ z, MeromorphicAt V z) (hreal : ∀ t : ℝ, AnalyticAt ℂ V (t:ℂ))
     (hF : qarA29Cleared V p m F) (hF0 : F p≠0)
     (n : ℕ) (hn : 0<n) (c : ℕ → ℂ)
@@ -44638,7 +44638,7 @@ theorem qar_a29_finite_pole (V F : ℂ → ℂ) (p : ℂ) (m : ℕ) (hm : 0<m)
 This is an actual use of Mathlib's meromorphic order, not a pole assumption. -/
 theorem qar_a29_negative_order_factor (V : ℂ → ℂ) (p : ℂ) (hm : MeromorphicAt V p)
     (ho : meromorphicOrderAt V p < 0) :
-    ∃ (m : ℕ) (F : ℂ → ℂ), 0<m ∧ F p≠0 ∧ qarA29Cleared V p m F := by
+    ∃ (m : ℕ) (F : ℂ → ℂ), 0 < m ∧ F p≠0 ∧ qarA29Cleared V p m F := by
   have hfinite : meromorphicOrderAt V p≠⊤ := by
     intro he
     rw [he] at ho
@@ -44649,11 +44649,12 @@ theorem qar_a29_negative_order_factor (V : ℂ → ℂ) (p : ℂ) (hm : Meromorp
     exact_mod_cast ho
   let m := (-i).toNat
   have hmi : (m:ℤ)=-i := Int.toNat_of_nonneg (by omega)
-  have hm0 : 0<m := by omega
+  have hm0 : 0 < m := by omega
   obtain ⟨F,hF,hF0,hform⟩ := (meromorphicOrderAt_eq_int_iff (n := i) hm).mp hi.symm
   refine ⟨m,F,hm0,hF0,hF,?_⟩
   filter_upwards [hform] with z hz
-  rw [hz,show i=-(m:ℤ) by omega,zpow_neg,zpow_natCast,smul_eq_mul,div_eq_mul_inv] <;> ring
+  rw [hz,show i=-(m:ℤ) by omega,zpow_neg,zpow_natCast,smul_eq_mul,div_eq_mul_inv]
+  ring
 
 /-- At every point the stationary meromorphic potential has an analytic
 cleared double-pole numerator, and its coefficient is quantized. -/
@@ -44703,7 +44704,7 @@ theorem qar_a29_obs_of_principal (V : ℂ → ℂ) (p a : ℂ) (h : PrincipalPar
   classical
   unfold qarA29Obs
   have he : ∃ b : ℂ, PrincipalPart V p b := ⟨a,h⟩
-  rw [dif_pos he,principalPart_unique (Classical.choose_spec he) h]
+  rw [dite_eq_left he,principalPart_unique (Classical.choose_spec he) h]
 
 theorem qar_a29_constant_principal (b p : ℂ) : PrincipalPart (fun _ => b) p 0 :=
   principalPart_regular continuousAt_const
@@ -44769,6 +44770,7 @@ set_option synthInstance.maxHeartbeats 2000000
 theorem qar_a29_punctured_eq_nhds (f g : ℝ → ℂ) (hf : ContinuousAt f 0)
     (hg : ContinuousAt g 0) (he : f =ᶠ[𝓝[≠] (0:ℝ)] g) : f =ᶠ[𝓝 (0:ℝ)] g := by
   have h0 := qar_a7_punctured_eq_zero f g hf hg he
+  change ∀ᶠ t : ℝ in 𝓝[≠] (0:ℝ), f t = g t at he
   rw [eventually_nhdsWithin_iff] at he
   filter_upwards [he] with t ht
   by_cases hz : t=0
@@ -44788,7 +44790,14 @@ theorem qar_a29_regjet_first_derivative (H : ℝ → ℂ) (hH : atSmooth H) :
   have he := qar_a29_smooth_hasDeriv (deriv H) (at_smooth_deriv H hH) 0
   have h := ((qar_a7_realcast_derivative 0).mul he).sub (hd.const_mul (2:ℂ))
   have h' : HasDerivAt (qarA7RegJet 2 H 1) (-deriv H 0) 0 := by
-    convert h using 1 <;> simp [qarA7RegJet] <;> ring
+    have hfun : qarA7RegJet 2 H 1 = (fun r : ℝ => (r:ℂ)) * deriv H - (fun y : ℝ => 2 * H y) := by
+      funext t
+      change (t:ℂ)*deriv H t-((2+0:ℕ):ℂ)*H t = (t:ℂ)*deriv H t-2*H t
+      norm_num
+    rw [hfun]
+    convert h using 1
+    simp
+    ring
   exact h'.deriv
 
 /-- The actual weighted derivative of the regularized homogeneous flow. -/
@@ -44843,7 +44852,9 @@ theorem qar_a29_flow_first_step (V H : ℝ → ℂ) (hH : atSmooth H)
   have hd := ((qar_a7_realcast_derivative 0).mul (qar_a29_smooth_hasDeriv (deriv F) (at_smooth_deriv _ hF) 0)).sub
     ((qar_a29_smooth_hasDeriv F hF 0).const_mul ((2*n+j:ℕ):ℂ))
   have hd' : HasDerivAt G ((1-((2*n+j:ℕ):ℂ))*deriv F 0) 0 := by
-    convert hd using 1 <;> simp [G] <;> ring
+    convert hd using 1
+    simp
+    ring
   exact hd'.deriv
 
 /-- The next Laurent coefficient satisfies a second triangular recurrence. -/
@@ -44879,10 +44890,15 @@ theorem qar_a29_lenard_first_derivative (V H : ℝ → ℂ) (hH : atSmooth H)
   simp only [qarA7RegJet,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat,Nat.cast_one,add_zero] at hd
   linear_combination hd
 
-theorem qar_a29_pow_zero_derivative (m : ℕ) (hm : 2≤m) :
+theorem qar_a29_pow_zero_derivative (m : ℕ) (hm : 2 ≤ m) :
     HasDerivAt (fun t : ℝ => (t:ℂ)^m) 0 0 := by
   have hd := (qar_a7_realcast_derivative 0).pow m
-  convert hd using 1 <;> simp [show m-1≠0 by omega]
+  have hfun : (fun t : ℝ => (t:ℂ)^m) = (fun t : ℝ => (t:ℂ))^m := by
+    funext t
+    simp only [Pi.pow_apply]
+  rw [hfun]
+  apply hd.congr_deriv
+  simp [show m-1≠0 by omega]
 
 /-- All the lower stationary orders vanish to order at least two after
 clearing the highest Laurent denominator. Their first derivatives vanish. -/
@@ -44899,13 +44915,13 @@ theorem qar_a29_stationary_first_zero (V H : ℝ → ℂ) (hH : atSmooth H)
       have hlt := Finset.mem_range.mp hi
       have hm : 2≤2*(n-(i+1)) := by omega
       have he := ((qar_a29_pow_zero_derivative _ hm).mul (qar_a29_smooth_hasDeriv _ (hF (i+1)) 0)).const_mul (c (i+1))
-      convert he using 1 <;> simp [show 2*(n-(i+1))≠0 by omega]
+      simpa [Pi.mul_apply,show 2*(n-(i+1))≠0 by omega] using he
     have hsum : HasDerivAt (fun t : ℝ => ∑ i ∈ Finset.range (n-1), c (i+1)*((t:ℂ)^(2*(n-(i+1)))*F (i+1) t)) (∑ _i ∈ Finset.range (n-1), (0:ℂ)) 0 := by
       apply HasDerivAt.fun_sum
       exact hd
     simpa using hsum
   have hdL : HasDerivAt L (deriv (F n) 0) 0 := by
-    simpa [L] using (qar_a29_smooth_hasDeriv _ (hF n) 0).add hdS
+    simpa only [L,add_zero] using (qar_a29_smooth_hasDeriv _ (hF n) 0).fun_add hdS
   have he : L =ᶠ[𝓝[≠] (0:ℝ)] (fun _ => (0:ℂ)) := by
     filter_upwards [hnear] with t ht
     have hscale (i : ℕ) : F i t=(t:ℂ)^(2*i+1)*aoF V 1 i t :=
@@ -45030,7 +45046,11 @@ theorem qar_a29_subleading_recursion_obstruction (A B : ℂ) (k n : ℕ) (hn : 0
       rw [ha]
       field_simp [hj,neg_ne_zero.mp hj] <;> ring
   rw [hD' n] at hz
-  have hdn : (qarA29Subleading a n:ℂ)≠0 := by exact_mod_cast (qar_a29_subleading_nonzero k n hn)
+  have hdnR : qarA29Subleading a n ≠ 0 := by
+    simpa only [a] using qar_a29_subleading_nonzero k n hn
+  have hdn : (qarA29Subleading a n:ℂ) ≠ 0 := by
+    rw [Complex.ofReal_eq_zero]
+    exact hdnR
   exact (mul_eq_zero.mp hz).resolve_left (mul_ne_zero (pow_ne_zero _ (by norm_num)) hdn)
 
 /-- Actual first derivative of the cleared numerator vanishes at every
@@ -45094,7 +45114,7 @@ theorem qar_a29_cleared_residue (V F : ℂ → ℂ) (p : ℂ)
 
 theorem qar_a29_dslope_analytic (F : ℂ → ℂ) (p : ℂ) (hF : AnalyticAt ℂ F p) :
     AnalyticAt ℂ (dslope F p) p := by
-  first | exact hF.dslope p | exact hF.dslope
+  exact hF.dslope p
 
 theorem qar_a29_analytic_double_division (F : ℂ → ℂ) (p : ℂ)
     (hF : AnalyticAt ℂ F p) (hd : deriv F p=0) :
@@ -45154,7 +45174,7 @@ theorem qar_a29_tail_normal_form (q : ℝ → ℝ) (T : qarA29MeromorphicRef q) 
   refine ⟨k,fun z => R z+(b:ℂ),hk,hR.add analyticAt_const,?_⟩
   filter_upwards [hform] with z hz
   change T.V z-(b:ℂ)=_ at hz
-  dsimp only
+  change T.V z = (k:ℂ)*((k:ℂ)+1)/(z-p)^2+ (R z+(b:ℂ))
   linear_combination hz
 
 theorem qar_a29_normal_principal (V R : ℂ → ℂ) (p A : ℂ) (hR : AnalyticAt ℂ R p)
@@ -45188,7 +45208,7 @@ theorem qar_a29_line_obs_affine (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef
   rw [qar_a29_obs_of_principal _ _ _ hp,qar_a29_obs_of_principal _ _ _ hp0]
   unfold qarA29Slope
   rw [qar_a29_obs_of_principal _ _ _ hp0,qar_a29_obs_of_principal _ _ _ hp1]
-  simp [Complex.add_re,Complex.sub_re,Complex.mul_re,Complex.add_im,Complex.sub_im] <;> ring
+  simp [Complex.add_re,Complex.sub_re,Complex.mul_re,Complex.add_im,Complex.sub_im]; ring
 
 theorem qar_a29_line_tail_uniform (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
     (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (r : ℝ)
@@ -45243,7 +45263,7 @@ theorem qar_a29_line_separation (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef
     (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (p : ℂ)
     (hp : qarA29Slope T0.V T1.V p≠0) (r s : ℝ) (hne : r≠s)
     (hr : qarA6Tail (qarA27Line q0 q1 r)) (hs : qarA6Tail (qarA27Line q0 q1 s)) :
-    1/|qarA29Slope T0.V T1.V p|≤|r-s| := by
+    1/|qarA29Slope T0.V T1.V p| ≤ |r-s| := by
   obtain ⟨k,hk⟩ := qar_a29_line_tail_tri q0 q1 T0 T1 h0 h1 r hr p
   obtain ⟨l,hl⟩ := qar_a29_line_tail_tri q0 q1 T0 T1 h0 h1 s hs p
   have hri : Integral (qarA29Obs T0.V p+r*qarA29Slope T0.V T1.V p) := by rw [hk]; exact qar_a27_tri_integral k
@@ -45339,8 +45359,11 @@ theorem qar_a29_equal_obs_constant_difference (q0 q1 : ℝ → ℝ) (T0 : qarA29
   rw [hagree _ (T0.realAnalytic t) (T1.realAnalytic t)] at ht
   have hz := hagree ((0:ℝ):ℂ) (T0.realAnalytic 0) (T1.realAnalytic 0)
   rw [T0.realValue,T1.realValue] at ht hz
-  have hh := congrArg Complex.re (ht.trans (by simpa using hz))
-  simp only [Complex.sub_re,Complex.neg_re,Complex.ofReal_re] at hh
+  have hz' : D 0 = -(q1 0:ℂ) - -(q0 0:ℂ) := by
+    simpa only [Complex.ofReal_zero] using hz
+  rw [hz'] at ht
+  have hh := congrArg Complex.re ht
+  simp at hh
   linarith
 
 theorem qar_a29_meromorphic_three_parameter_rigidity (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0)
@@ -45546,12 +45569,12 @@ theorem qar_a29_tail_real_bound (q : ℝ → ℝ) (h : qarA6Tail q) :
   calc
     |q t|=|q t+b-b| := by rw [add_sub_cancel_right]
     _ ≤ |q t+b|+|b| := abs_sub _ _
-    _ ≤ _ := add_le_add_right (hbound t) _
+    _ ≤ _ := add_le_add (hbound t) le_rfl
 
 theorem qar_a29_bounded_linear_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t|≤B) : a=0 := by
   by_contra ha
   have hB : 0≤B := (abs_nonneg _).trans (h 0)
-  have hp : 0<|a| := abs_pos.mpr ha
+  have hp : 0 < |a| := abs_pos.mpr ha
   let t := (B+1)/|a|
   have ht : 0≤t := by dsimp [t]; positivity
   have he : |a|*t=B+1 := by dsimp [t]; field_simp [hp.ne']
@@ -45562,7 +45585,7 @@ theorem qar_a29_bounded_linear_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t|≤B) : a
 theorem qar_a29_bounded_square_zero (a B : ℝ) (h : ∀ t : ℝ, |a*t^2|≤B) : a=0 := by
   by_contra ha
   have hB : 0≤B := (abs_nonneg _).trans (h 0)
-  have hp : 0<|a| := abs_pos.mpr ha
+  have hp : 0 < |a| := abs_pos.mpr ha
   let t := (B+1)/|a|+1
   have ht : 1≤t := by dsimp [t]; linarith [show 0≤(B+1)/|a| by positivity]
   have he : |a|*t=B+1+|a| := by dsimp [t]; field_simp [hp.ne'] <;> ring
@@ -45615,7 +45638,7 @@ theorem qar_a29_equal_obs_quadratic_rigidity (q0 q1 : ℝ → ℝ) (T0 : qarA29M
     have hh := hpoly (t:ℂ)
     rw [hagree _ (T0.realAnalytic t) (T1.realAnalytic t),T0.realValue,T1.realValue] at hh
     have hr := congrArg Complex.re hh
-    simp [pow_two,Complex.mul_re,Complex.mul_im,Complex.add_re,Complex.sub_re] at hr
+    simp [pow_two,Complex.mul_re,Complex.mul_im,Complex.add_re] at hr
     nlinarith only [hr]
   obtain ⟨B0,_,hb0⟩ := qar_a29_tail_real_bound q0 h0
   obtain ⟨B1,_,hb1⟩ := qar_a29_tail_real_bound q1 h1
