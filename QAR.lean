@@ -77471,7 +77471,7 @@ def qarA40RawCut (D : QARA40LocalData q L hL hq hp) (n k : ℕ) : ℝ :=
 theorem qar_a40_cut_subtraction (D : QARA40LocalData q L hL hq hp) (n k : ℕ) :
     qarA40CutExcess D n k=qarA40RawCut D n k-∫ E in qarA40Cut k,qarA15Floor D.K E := by
   unfold qarA40CutExcess qarA40RawCut qarA15Relative qarA40Cut
-  exact integral_sub (D.local_raw n _ _ (by positivity)) (D.local_floor _ _ (by positivity))
+  exact MeasureTheory.integral_sub (D.local_raw n _ _ (by positivity)) (D.local_floor _ _ (by positivity))
 
 theorem qar_a40_cut_cycle_difference (D : QARA40LocalData q L hL hq hp) (n m k : ℕ) :
     qarA40CutExcess D n k-qarA40CutExcess D m k=qarA40RawCut D n k-qarA40RawCut D m k := by
@@ -77548,6 +77548,7 @@ theorem qar_a40_common_subtraction_spectrum (D : QARA40LocalData q L hL hq hp)
   · intro n
     apply ((qar_a40_common_subtraction_limit D J R hlim n).add h0).congr'
     exact Eventually.of_forall (fun k => by
+      change qarA40RawCut D n k - qarA40RawCut D 0 k + qarA40CutExcess D 0 k = qarA40CutExcess D n k
       rw [← qar_a40_cut_cycle_difference D n 0 k]
       ring)
   · exact qar_a40_returns_const_add _ P0 (qar_a40_returns_const_sub R (R 0) hR)
