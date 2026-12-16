@@ -77220,7 +77220,7 @@ theorem qar_a39_observed_return_spectral {q : ℝ → ℝ} {L : ℝ} {hL : 0<L}
   refine ⟨B+J,?_⟩
   intro N
   obtain ⟨n,hn,hB,hJ⟩ := h N
-  exact ⟨n,hn,hJ.trans (add_le_add_right hB J)⟩
+  exact ⟨n,hn,hJ.trans (by linarith only [hB])⟩
 
 /-- Even growing observation errors are allowed if the joint upper envelope
 has subexponential returns. -/
@@ -77304,7 +77304,7 @@ theorem qar_a39_recurrent_genus (q : ℝ → ℝ) (h : qarA39Tail q) :
 
 theorem qar_a39_recurrent_affine_countable (f g : ℝ → ℝ) (hn : ∃ s t,g s≠g t) :
     {x : ℝ | qarA39Tail (fun t => f t+x*g t)}.Countable :=
-  (qar_a6_tail_affine_countable f g hn).mono (fun x hx => qar_a39_recurrent_tail _ hx)
+  (qar_a6_tail_affine_countable f g hn).mono (fun _ hx => qar_a39_recurrent_tail _ hx)
 
 theorem qar_a39_recurrent_affine_rigidity (f g : ℝ → ℝ) (S : Set ℝ)
     (hS : ¬ S.Countable) (h : ∀ x∈S,qarA39Tail (fun t => f t+x*g t)) :
