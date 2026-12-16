@@ -53802,6 +53802,7 @@ noncomputable def xTensorTail (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   simp only [Pi.mul_apply, zero_mul, zero_add, id_eq]
   field_simp [hr]
+  ring
 
 /-! Package Y: scale covariance, the Ward identity for the mixed tensor
 and common anomaly coefficients. -/
@@ -53860,6 +53861,7 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet2
   norm_num
+  field_simp [hr] <;> ring
 
  theorem x_kernel_jet2_derivative (k r : ℝ) (hr : r ≠ 0) :
     HasDerivAt (xKernelJet2 k) (xKernelJet3 k r) r := by
@@ -53872,6 +53874,7 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet3
   norm_num
+  field_simp [hr] <;> ring
 
  theorem x_kernel_jet3_derivative (k r : ℝ) (hr : r ≠ 0) :
     HasDerivAt (xKernelJet3 k) (xKernelJet4 k r) r := by
@@ -53885,6 +53888,7 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet4
   norm_num
+  field_simp [hr] <;> ring
 
 /-- Identify the first jet with the genuine derivative on the punctured line. -/
  theorem x_kernel_first_jet (k r : ℝ) (hr : r ≠ 0) :
@@ -53905,6 +53909,7 @@ extension is asserted here. -/
     x_kernel_jet2_derivative k r hr,x_kernel_jet3_derivative k r hr,?_⟩
   unfold xKernelJet4 xKernelJet2 xBareKernel xTensorTail
   field_simp [hr]
+  ring
 
 /-- Actual off-diagonal tail, restricted to separated time intervals.
 No distributional extension at r=0 is used. -/
@@ -54417,6 +54422,7 @@ noncomputable def avDecay {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
  theorem av_decay_eq_rpow {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     avDecay n x=(1+‖x‖)^(-(n:ℝ)) := by
   rw [Real.rpow_neg (by positivity : 0≤1+‖x‖),Real.rpow_natCast]
+  rfl
 
  theorem av_decay_positive {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     0<avDecay n x := by unfold avDecay; positivity
@@ -54457,6 +54463,7 @@ noncomputable def avDecay {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
  theorem av_massless_weight_eq (p : avSpatial) :
     avShellWeight 0 p=(4*Real.pi)⁻¹*‖p‖⁻¹ := by
   rw [avShellWeight,av_massless_energy,one_div,mul_inv_rev]
+  ring
 
  theorem av_massive_weight_bound (m : ℝ) (hm : m≠0) (p : avSpatial) :
     avShellWeight m p≤(4*Real.pi*|m|)⁻¹ := by
@@ -54798,6 +54805,7 @@ The polynomial is the square of the transverse momentum fraction. -/
     ((hasDerivAt_pow 5 u).div_const 5)
   apply h.congr_deriv
   norm_num
+  ring
 
  theorem aw_spin2_polar_integral : (∫ u in (-1:ℝ)..1, (1-u^2)^2)=(16:ℝ)/15 := by
   have hc : Continuous (fun u : ℝ => (1-u^2)^2) := by fun_prop
@@ -54814,6 +54822,7 @@ The polynomial is the square of the transverse momentum fraction. -/
   have he := Real.cos_two_mul (2*u)
   rw [show 2*(2*u)=4*u by ring] at he
   norm_num
+  linarith only [he]
 
  theorem aw_spin2_azimuth_integral : (∫ u in (0:ℝ)..(2*Real.pi), Real.cos (2*u)^2)=Real.pi := by
   have hc : Continuous (fun u : ℝ => Real.cos (2*u)^2) := by fun_prop
@@ -54832,6 +54841,7 @@ The overall phase-space convention is separate from this angular proof. -/
     ((∫ u in (-1:ℝ)..1, (1-u^2)^2)*(∫ v in (0:ℝ)..(2*Real.pi), Real.cos (2*v)^2))/(4*Real.pi)=4/15 := by
   rw [aw_spin2_polar_integral,aw_spin2_azimuth_integral]
   field_simp [Real.pi_ne_zero]
+  norm_num
 
 /-- Connect the independently evaluated angular integral to the previous
 scalar spectral normalization. The overall factor 1/(16*pi^2) remains
@@ -54841,6 +54851,7 @@ an explicit convention, not a derivation of the QFT phase-space measure. -/
       *(s/4)^2/(16*Real.pi^2)=2*ySpin2Coefficient*s^2 := by
   rw [aw_spin2_angular_average,← aw_scalar_spectral_normalization]
   field_simp [Real.pi_ne_zero]
+  ring
 
 end SpinTwoAngular
 
@@ -57577,6 +57588,7 @@ set_option linter.unnecessarySimpa false in
  theorem ax83_sphere_area : (volume : Measure avSpatial).toSphere.real Set.univ = 4*Real.pi := by
   rw [Measure.toSphere_real_apply_univ, ax83_dim, ax83_unit_ball_real]
   norm_num [nsmul_eq_mul]
+  ring
 
  theorem ax83_radial_integrable (f : ℝ → ℂ) :
     Integrable (fun p : avSpatial => f ‖p‖) ↔
@@ -58210,6 +58222,7 @@ open scoped SchwartzMap InnerProductSpace ENNReal
       (1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency r ‖(0:avSpatial)‖*(u:ℂ)) := by
   rw [ax85b_angular_zero_space]
   simp [angularFrequency]
+  norm_num
 
 -- Exact conversion of the already constructed positive-radius measure.
 -- This is the missing radial Jacobian in the conditional spherical formula.
@@ -58755,6 +58768,7 @@ noncomputable def axialSection (c z : ℝ) : ℝ := min (1-z^2) ((z/c)^2-z^2)
         norm_num
   rw [← intervalIntegral.integral_add_adjacent_intervals (H.intervalIntegrable 0 c) (H.intervalIntegrable c 1),ha,hb]
   field_simp [hc.ne']
+  ring
 
 -- The cap area is computed rather than introduced as a hypothesis.
  theorem ax86_positive_cap_area (p : UnitSphere) (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
@@ -58914,6 +58928,7 @@ noncomputable def antipode (p : UnitSphere) : UnitSphere :=
   have hpi : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_pos.ne'
   have hcoef : (4*(Real.pi:ℂ))⁻¹ * (2*(Real.pi:ℂ)) = (1:ℂ)/2 := by
     field_simp [hpi]
+    norm_num
   rw [← mul_assoc,hcoef]
 
  theorem ax86_exact_pair_kernel (e : ℝ) (he : 0 < e) (x : avPairSpace) :
@@ -62641,9 +62656,11 @@ def spin2Boundary (z : ℂ) (k : ℝ) : ℂ :=
   have h3' : 8*(k:ℂ)^2/(spectralZ 0 r)^3=(8*(k:ℂ)^2/(r:ℂ)^3)*Complex.I := by
     rw [h3]
     field_simp [hrc,Complex.I_ne_zero]
+    simp [Complex.I_sq]
   have h5' : (24:ℂ)/(spectralZ 0 r)^5= -(24/(r:ℂ)^5)*Complex.I := by
     rw [h5]
     field_simp [hrc,Complex.I_ne_zero]
+    simp [Complex.I_sq]
   rw [h3',h4,h5']
   push_cast
   ring
@@ -62657,6 +62674,7 @@ def spin2Boundary (z : ℂ) (k : ℝ) : ℂ :=
   unfold xTensorTail
   rw [mul_comm r k]
   field_simp [hr]
+  ring
 
 def regulatedTail (e r k : ℝ) : ℝ := 2*(spin2Boundary (spectralZ e r) k).im
 
@@ -62779,6 +62797,7 @@ def angularVertex (p q u : ℝ) : ℝ := p*Real.cos (2*u)+q*Real.sin (2*u)
   have h : HasDerivAt (fun t : ℝ => 2*t) 2 u := by simpa using (hasDerivAt_id u).const_mul (2:ℝ)
   apply ((h.sin.pow 2).div_const 4).congr_deriv
   norm_num
+  ring
 
  theorem ax118_angular_cross_integral :
     (∫ u in (0:ℝ)..(2*Real.pi), Real.cos (2*u)*Real.sin (2*u))=0 := by
@@ -62796,6 +62815,7 @@ def angularVertex (p q u : ℝ) : ℝ := p*Real.cos (2*u)+q*Real.sin (2*u)
     linarith [Real.sin_sq_add_cos_sq (2*u)]
   rw [h,intervalIntegral.integral_sub,aw_spin2_azimuth_integral,intervalIntegral.integral_const]
   · simp
+    ring
   · exact continuous_const.intervalIntegrable _ _
   · exact (show Continuous (fun u : ℝ => Real.cos (2*u)^2) by fun_prop).intervalIntegrable _ _
 
