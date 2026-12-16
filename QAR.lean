@@ -78002,6 +78002,7 @@ theorem qar_a41_cycle_sample_adjoint (M : QARModelA18)
       rw [add_comm s t,show M.b (t+s)=M.b t from qar_a15_periodic_nat hb n t]
       rw [show qarA15FrameCovariance F C (t+s)=qarA15FrameCovariance F (qarA15FrameCovariance F C s) t from
         qar_a41_frame_cycle_composition F M.hp C n t]
+      rfl
 
 /-- The evolved pure minimizing covariance is itself the pure minimizer
 for the backward-shifted sampling window. This discharges the state
@@ -78086,7 +78087,8 @@ theorem qar_a41_state_density_mode (M : QARModelA18) (n : ℕ) (a t : ℝ) (p : 
         (qarA18C (qarA41CycleModel M n) ‖p‖) t)-
       qarA8ModeEnergy a (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18C M ‖p‖) t) := by
   simp only [qarA41StateDensity,qarA20RelativeDensity,ite_eq_right hp]
-  change (_-qarA8ModeEnergy a (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖)
+  change (qarA8ModeEnergy a (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖)
+    (qarA18C (qarA41CycleModel M n) ‖p‖) t)-qarA8ModeEnergy a (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖)
     (qarA18ReferenceC M ‖p‖) t))-(_-qarA8ModeEnergy a (M.b t) (‖p‖^2)
     (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18ReferenceC M ‖p‖) t))=_
   ring
@@ -78099,6 +78101,7 @@ theorem qar_a41_state_density_cycle (M : QARModelA18) (hb : Function.Periodic M.
       qarA8ModeEnergy (a t) (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18C M ‖p‖) t) := by
   rw [qar_a41_state_density_mode M n _ _ p hp,qar_a15_periodic_nat ha n t,qar_a15_periodic_nat hb n t]
   rw [← qar_a41_cycle_frame_covariance M hb n ‖p‖ (norm_pos_iff.mpr hp) t]
+  rfl
 
 theorem qar_a41_state_density_integrable (M : QARModelA18) (n : ℕ) (a t : ℝ) :
     Integrable (qarA41StateDensity M n a t) volume :=
@@ -78118,7 +78121,7 @@ no positivity is used in the algebraic identity. -/
 theorem qar_a41_relative_density_scale (M : QARModelA18) (a t : ℝ) (ha : a≠0) (p : avSpatial) :
     a^4*qarA20RelativeDensity M a t p=qarA20RelativeDensity M 1 t p := by
   rw [qar_a20_relative_density_eq,qar_a20_relative_density_eq]
-  field_simp [ha] <;> ring
+  field_simp [ha]
 
 theorem qar_a41_state_density_scale (M : QARModelA18) (n : ℕ) (a t : ℝ) (ha : a≠0) (p : avSpatial) :
     a^4*qarA41StateDensity M n a t p=qarA41StateDensity M n 1 t p := by
@@ -78184,8 +78187,8 @@ theorem qar_a41_diag_continuous : Continuous qarA20Diag := by
   let f : ℝ→avSpaceTime := fun t => WithLp.toLp 2 (t,(0:avSpatial))
   have hf : Continuous f := (WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial).symm.continuous.comp
     (continuous_id.prodMk continuous_const)
-  change Continuous (fun t => (WithLp.prodContinuousLinearEquiv 2 avSpaceTime avSpaceTime).symm (f t,f t))
-  exact (WithLp.prodContinuousLinearEquiv 2 avSpaceTime avSpaceTime).symm.continuous.comp (hf.prodMk hf)
+  change Continuous (fun t => (WithLp.prodContinuousLinearEquiv 2 ℝ avSpaceTime avSpaceTime).symm (f t,f t))
+  exact (WithLp.prodContinuousLinearEquiv 2 ℝ avSpaceTime avSpaceTime).symm.continuous.comp (hf.prodMk hf)
 
 theorem qar_a41_diag_in_slab (T t : ℝ) (ht : t∈Icc (-T) T) : qarA20Diag t∈qarA18Slab T := by
   change qarA18LeftTime (qarA20Diag t)∈Icc (-T) T ∧ qarA18RightTime (qarA20Diag t)∈Icc (-T) T
@@ -78285,6 +78288,7 @@ theorem qar_a41_state_joint_integrable (M : QARModelA18) (n : ℕ) :
   apply Eventually.of_forall
   intro z
   unfold qarA41StateDensity
+  simp only [Pi.sub_apply]
   ring
 
 theorem qar_a41_sample_density_integrable (M : QARModelA18) (n : ℕ) :
@@ -78566,6 +78570,8 @@ theorem qar_a41_periodic_stress_return (M : QARModelA18) (a R : ℝ→ℝ)
         filter_upwards with t
         rw [qar_a15_periodic_nat hp N t,sub_self,mul_zero]
       _ = 0 := by simp only [MeasureTheory.integral_zero]
+  change (∫ t : ℝ,(M.w t*a t^4)*
+    (qarA41RenormalizedDensity M a R (t+(N:ℝ)*M.L)-qarA41RenormalizedDensity M a R t))≤ε*ρ^N
   rw [hz]
   positivity
 
