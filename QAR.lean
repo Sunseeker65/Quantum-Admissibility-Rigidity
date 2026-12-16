@@ -53861,7 +53861,8 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet2
   norm_num
-  field_simp [hr] <;> ring
+  field_simp [hr]
+  ring
 
  theorem x_kernel_jet2_derivative (k r : ℝ) (hr : r ≠ 0) :
     HasDerivAt (xKernelJet2 k) (xKernelJet3 k r) r := by
@@ -53874,7 +53875,8 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet3
   norm_num
-  field_simp [hr] <;> ring
+  field_simp [hr]
+  ring
 
  theorem x_kernel_jet3_derivative (k r : ℝ) (hr : r ≠ 0) :
     HasDerivAt (xKernelJet3 k) (xKernelJet4 k r) r := by
@@ -53888,7 +53890,8 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet4
   norm_num
-  field_simp [hr] <;> ring
+  field_simp [hr]
+  ring
 
 /-- Identify the first jet with the genuine derivative on the punctured line. -/
  theorem x_kernel_first_jet (k r : ℝ) (hr : r ≠ 0) :
@@ -75219,5 +75222,1889 @@ theorem EBPTransfer.AX135.geometric_diagonal_uniform : type_of% @_root_.EBP.AX13
 theorem EBPTransfer.AX135.geometry_leading_lower : type_of% @_root_.EBP.AX135.geometry_leading_lower := @_root_.EBP.AX135.geometry_leading_lower
 
 theorem EBPTransfer.AX135.geometry_leading_positive : type_of% @_root_.EBP.AX135.geometry_leading_positive := @_root_.EBP.AX135.geometry_leading_positive
+
+
+section A38FivePoint
+set_option maxRecDepth 20000
+set_option maxHeartbeats 12000000
+
+/-- A common ordered five-point pole certificate. -/
+def qarA38FiveWitness (N p r s q : ℕ) : Prop :=
+  ∃ e<N+1, ∃ d<e, ∃ c<d, ∃ b<c, ∃ a<b,
+    q*(qarA35TriNat b-qarA35TriNat a)=p*(qarA35TriNat e-qarA35TriNat a) ∧
+    q*(qarA35TriNat c-qarA35TriNat a)=r*(qarA35TriNat e-qarA35TriNat a) ∧
+    q*(qarA35TriNat d-qarA35TriNat a)=s*(qarA35TriNat e-qarA35TriNat a)
+
+def qarA38FiveCheck (N p r s q : ℕ) : Bool :=
+  (List.range (N+1)).any fun e => (List.range e).any fun d =>
+    (List.range d).any fun c => (List.range c).any fun b => (List.range b).any fun a =>
+      decide (q*(qarA35TriNat b-qarA35TriNat a)=p*(qarA35TriNat e-qarA35TriNat a) ∧
+        q*(qarA35TriNat c-qarA35TriNat a)=r*(qarA35TriNat e-qarA35TriNat a) ∧
+        q*(qarA35TriNat d-qarA35TriNat a)=s*(qarA35TriNat e-qarA35TriNat a))
+
+theorem qar_a38_five_check_iff (N p r s q : ℕ) :
+    qarA38FiveCheck N p r s q=true ↔ qarA38FiveWitness N p r s q := by
+  simp [qarA38FiveCheck,qarA38FiveWitness,List.any_eq_true,List.mem_range]
+
+def qarA38FiveEither (N p r s q : ℕ) : Prop :=
+  qarA38FiveWitness N p r s q ∨ qarA38FiveWitness N (q-s) (q-r) (q-p) q
+
+def qarA38FiveEitherCheck (N p r s q : ℕ) : Bool :=
+  qarA38FiveCheck N p r s q || qarA38FiveCheck N (q-s) (q-r) (q-p) q
+
+theorem qar_a38_five_either_iff (N p r s q : ℕ) :
+    qarA38FiveEitherCheck N p r s q=true ↔ qarA38FiveEither N p r s q := by
+  simp [qarA38FiveEitherCheck,qarA38FiveEither,qar_a38_five_check_iff]
+
+theorem qar_a38_five_mono (N M p r s q : ℕ) (hNM : N≤M)
+    (h : qarA38FiveWitness N p r s q) : qarA38FiveWitness M p r s q := by
+  obtain ⟨e,he,d,hd,c,hc,b,hb,a,ha,h1,h2,h3⟩ := h
+  exact ⟨e,by omega,d,hd,c,hc,b,hb,a,ha,h1,h2,h3⟩
+
+theorem qar_a38_five_either_mono (N M p r s q : ℕ) (hNM : N≤M)
+    (h : qarA38FiveEither N p r s q) : qarA38FiveEither M p r s q := by
+  rcases h with h|h
+  · exact Or.inl (qar_a38_five_mono N M p r s q hNM h)
+  · exact Or.inr (qar_a38_five_mono N M (q-s) (q-r) (q-p) q hNM h)
+
+theorem qar_a38_five_minimal (N p r s q : ℕ)
+    (hN : qarA38FiveEitherCheck N p r s q=true)
+    (hprev : qarA38FiveEitherCheck (N-1) p r s q=false) (M : ℕ) :
+    qarA38FiveEither M p r s q ↔ N≤M := by
+  constructor
+  · intro h
+    by_contra hn
+    have hh := qar_a38_five_either_mono M (N-1) p r s q (by omega) h
+    have he := (qar_a38_five_either_iff (N-1) p r s q).mpr hh
+    simp [hprev] at he
+  · intro h
+    exact qar_a38_five_either_mono N M p r s q h ((qar_a38_five_either_iff N p r s q).mp hN)
+
+theorem qar_a38_five_witness_real (N p r s q a b c d e : ℕ)
+    (ha : a<b) (hb : b<c) (hc : c<d) (hd : d<e) (he : e≤N)
+    (h1 : (q:ℝ)*(qarA27Tri b-qarA27Tri a)=(p:ℝ)*(qarA27Tri e-qarA27Tri a))
+    (h2 : (q:ℝ)*(qarA27Tri c-qarA27Tri a)=(r:ℝ)*(qarA27Tri e-qarA27Tri a))
+    (h3 : (q:ℝ)*(qarA27Tri d-qarA27Tri a)=(s:ℝ)*(qarA27Tri e-qarA27Tri a)) :
+    qarA38FiveWitness N p r s q := by
+  refine ⟨e,by omega,d,hd,c,hc,b,hb,a,ha,?_,?_,?_⟩
+  · have hav := (qar_a35_tri_nat_mono (ha)).le
+    have hae := (qar_a35_tri_nat_mono (ha.trans (hb.trans (hc.trans hd)))).le
+    have hh : ((q*(qarA35TriNat b-qarA35TriNat a):ℕ):ℝ)=
+        ((p*(qarA35TriNat e-qarA35TriNat a):ℕ):ℝ) := by
+      simpa only [Nat.cast_mul,Nat.cast_sub hav,Nat.cast_sub hae,qar_a35_tri_cast] using h1
+    exact_mod_cast hh
+  · have hav := (qar_a35_tri_nat_mono (ha.trans hb)).le
+    have hae := (qar_a35_tri_nat_mono (ha.trans (hb.trans (hc.trans hd)))).le
+    have hh : ((q*(qarA35TriNat c-qarA35TriNat a):ℕ):ℝ)=
+        ((r*(qarA35TriNat e-qarA35TriNat a):ℕ):ℝ) := by
+      simpa only [Nat.cast_mul,Nat.cast_sub hav,Nat.cast_sub hae,qar_a35_tri_cast] using h2
+    exact_mod_cast hh
+  · have hav := (qar_a35_tri_nat_mono (ha.trans (hb.trans hc))).le
+    have hae := (qar_a35_tri_nat_mono (ha.trans (hb.trans (hc.trans hd)))).le
+    have hh : ((q*(qarA35TriNat d-qarA35TriNat a):ℕ):ℝ)=
+        ((s*(qarA35TriNat e-qarA35TriNat a):ℕ):ℝ) := by
+      simpa only [Nat.cast_mul,Nat.cast_sub hav,Nat.cast_sub hae,qar_a35_tri_cast] using h3
+    exact_mod_cast hh
+
+theorem qar_a38_five_observations (N p r s q : ℕ) (hpq : p≤q) (hrq : r≤q) (hsq : s≤q)
+    (A B v w x y z : ℝ) (hB : B≠0) (hvw : v<w) (hwx : w<x) (hxy : x<y) (hyz : y<z)
+    (hp : (q:ℝ)*(w-v)=(p:ℝ)*(z-v)) (hr : (q:ℝ)*(x-v)=(r:ℝ)*(z-v))
+    (hs : (q:ℝ)*(y-v)=(s:ℝ)*(z-v))
+    (a b c d e : ℕ) (ha : a≤N) (he : e≤N)
+    (h0 : A+v*B=qarA27Tri a) (h1 : A+w*B=qarA27Tri b)
+    (h2 : A+x*B=qarA27Tri c) (h3 : A+y*B=qarA27Tri d)
+    (h4 : A+z*B=qarA27Tri e) : qarA38FiveEither N p r s q := by
+  have H1 : (q:ℝ)*(qarA27Tri b-qarA27Tri a)=(p:ℝ)*(qarA27Tri e-qarA27Tri a) := by
+    rw [← h0,← h1,← h4]
+    linear_combination B*hp
+  have H2 : (q:ℝ)*(qarA27Tri c-qarA27Tri a)=(r:ℝ)*(qarA27Tri e-qarA27Tri a) := by
+    rw [← h0,← h2,← h4]
+    linear_combination B*hr
+  have H3 : (q:ℝ)*(qarA27Tri d-qarA27Tri a)=(s:ℝ)*(qarA27Tri e-qarA27Tri a) := by
+    rw [← h0,← h3,← h4]
+    linear_combination B*hs
+  rcases lt_or_gt_of_ne hB with hn|hpos
+  · have hba : b<a := (qar_a35_tri_lt_iff b a).mp (by
+      nlinarith [mul_neg_of_pos_of_neg (sub_pos.mpr hvw) hn])
+    have hcb : c<b := (qar_a35_tri_lt_iff c b).mp (by
+      nlinarith [mul_neg_of_pos_of_neg (sub_pos.mpr hwx) hn])
+    have hdc : d<c := (qar_a35_tri_lt_iff d c).mp (by
+      nlinarith [mul_neg_of_pos_of_neg (sub_pos.mpr hxy) hn])
+    have hed : e<d := (qar_a35_tri_lt_iff e d).mp (by
+      nlinarith [mul_neg_of_pos_of_neg (sub_pos.mpr hyz) hn])
+    apply Or.inr
+    apply qar_a38_five_witness_real N (q-s) (q-r) (q-p) q e d c b a hed hdc hcb hba ha
+    · rw [Nat.cast_sub hsq]
+      linear_combination H3
+    · rw [Nat.cast_sub hrq]
+      linear_combination H2
+    · rw [Nat.cast_sub hpq]
+      linear_combination H1
+  · have hab : a<b := (qar_a35_tri_lt_iff a b).mp (by
+      nlinarith [mul_pos (sub_pos.mpr hvw) hpos])
+    have hbc : b<c := (qar_a35_tri_lt_iff b c).mp (by
+      nlinarith [mul_pos (sub_pos.mpr hwx) hpos])
+    have hcd : c<d := (qar_a35_tri_lt_iff c d).mp (by
+      nlinarith [mul_pos (sub_pos.mpr hxy) hpos])
+    have hde : d<e := (qar_a35_tri_lt_iff d e).mp (by
+      nlinarith [mul_pos (sub_pos.mpr hyz) hpos])
+    exact Or.inl (qar_a38_five_witness_real N p r s q a b c d e hab hbc hcd hde he H1 H2 H3)
+
+theorem qar_a38_genus_five_necessary (N p r s q : ℕ) (hpq : p≤q) (hrq : r≤q) (hsq : s≤q)
+    (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0) (T1 : qarA29MeromorphicRef q1)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (P : ℂ)
+    (hP : qarA29Slope T0.V T1.V P≠0) (v w x y z : ℝ)
+    (hvw : v<w) (hwx : w<x) (hxy : x<y) (hyz : y<z)
+    (hp : (q:ℝ)*(w-v)=(p:ℝ)*(z-v)) (hr : (q:ℝ)*(x-v)=(r:ℝ)*(z-v))
+    (hs : (q:ℝ)*(y-v)=(s:ℝ)*(z-v))
+    (hv : qarA33GenusTail N (qarA27Line q0 q1 v))
+    (hw : qarA33GenusTail N (qarA27Line q0 q1 w))
+    (hx : qarA33GenusTail N (qarA27Line q0 q1 x))
+    (hy : qarA33GenusTail N (qarA27Line q0 q1 y))
+    (hz : qarA33GenusTail N (qarA27Line q0 q1 z)) : qarA38FiveEither N p r s q := by
+  obtain ⟨a,ha,hea⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 v hv P
+  obtain ⟨b,_,heb⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 w hw P
+  obtain ⟨c,_,hec⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 x hx P
+  obtain ⟨d,_,hed⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 y hy P
+  obtain ⟨e,he,hee⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 z hz P
+  exact qar_a38_five_observations N p r s q hpq hrq hsq _ _ v w x y z hP hvw hwx hxy hyz hp hr hs a b c d e ha he hea heb hec hed hee
+
+theorem qar_a38_genus_five_rigidity (N p r s q : ℕ) (hpq : p≤q) (hrq : r≤q) (hsq : s≤q)
+    (hcheck : qarA38FiveEitherCheck N p r s q=false)
+    (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0) (T1 : qarA29MeromorphicRef q1)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (hg : qarA30CancelGrowth q0 q1 T0 T1)
+    (v w x y z : ℝ) (hvw : v<w) (hwx : w<x) (hxy : x<y) (hyz : y<z)
+    (hp : (q:ℝ)*(w-v)=(p:ℝ)*(z-v)) (hr : (q:ℝ)*(x-v)=(r:ℝ)*(z-v))
+    (hs : (q:ℝ)*(y-v)=(s:ℝ)*(z-v))
+    (hv : qarA33GenusTail N (qarA27Line q0 q1 v))
+    (hw : qarA33GenusTail N (qarA27Line q0 q1 w))
+    (hx : qarA33GenusTail N (qarA27Line q0 q1 x))
+    (hy : qarA33GenusTail N (qarA27Line q0 q1 y))
+    (hz : qarA33GenusTail N (qarA27Line q0 q1 z)) : ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  by_contra hn
+  obtain ⟨P,hP⟩ := qar_a30_detecting_slope q0 q1 T0 T1 h0 h1 hg hn
+  have he := (qar_a38_five_either_iff N p r s q).mpr
+    (qar_a38_genus_five_necessary N p r s q hpq hrq hsq q0 q1 T0 T1 h0 h1 P hP v w x y z hvw hwx hxy hyz hp hr hs hv hw hx hy hz)
+  simp [hcheck] at he
+
+theorem qar_a38_five_1_3_6_10_min (M : ℕ) :
+    qarA38FiveEither M 1 3 6 10 ↔ 4≤M :=
+  qar_a38_five_minimal 4 1 3 6 10 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_6_15_min (M : ℕ) :
+    qarA38FiveEither M 1 3 6 15 ↔ 5≤M :=
+  qar_a38_five_minimal 5 1 3 6 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_10_15_min (M : ℕ) :
+    qarA38FiveEither M 1 3 10 15 ↔ 5≤M :=
+  qar_a38_five_minimal 5 1 3 10 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_10_15_min (M : ℕ) :
+    qarA38FiveEither M 1 6 10 15 ↔ 5≤M :=
+  qar_a38_five_minimal 5 1 6 10 15 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_9_14_min (M : ℕ) :
+    qarA38FiveEither M 2 5 9 14 ↔ 5≤M :=
+  qar_a38_five_minimal 5 2 5 9 14 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_10_15_min (M : ℕ) :
+    qarA38FiveEither M 3 6 10 15 ↔ 5≤M :=
+  qar_a38_five_minimal 5 3 6 10 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_2_5_7_min (M : ℕ) :
+    qarA38FiveEither M 1 2 5 7 ↔ 6≤M :=
+  qar_a38_five_minimal 6 1 2 5 7 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_6_21_min (M : ℕ) :
+    qarA38FiveEither M 1 3 6 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 1 3 6 21 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_10_21_min (M : ℕ) :
+    qarA38FiveEither M 1 3 10 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 1 3 10 21 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_15_21_min (M : ℕ) :
+    qarA38FiveEither M 1 3 15 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 1 3 15 21 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_10_21_min (M : ℕ) :
+    qarA38FiveEither M 1 6 10 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 1 6 10 21 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_15_21_min (M : ℕ) :
+    qarA38FiveEither M 1 6 15 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 1 6 15 21 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_15_21_min (M : ℕ) :
+    qarA38FiveEither M 1 10 15 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 1 10 15 21 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_9_20_min (M : ℕ) :
+    qarA38FiveEither M 2 5 9 20 ↔ 6≤M :=
+  qar_a38_five_minimal 6 2 5 9 20 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_14_20_min (M : ℕ) :
+    qarA38FiveEither M 2 5 14 20 ↔ 6≤M :=
+  qar_a38_five_minimal 6 2 5 14 20 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_14_20_min (M : ℕ) :
+    qarA38FiveEither M 2 9 14 20 ↔ 6≤M :=
+  qar_a38_five_minimal 6 2 9 14 20 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_10_21_min (M : ℕ) :
+    qarA38FiveEither M 3 6 10 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 3 6 10 21 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_12_18_min (M : ℕ) :
+    qarA38FiveEither M 3 7 12 18 ↔ 6≤M :=
+  qar_a38_five_minimal 6 3 7 12 18 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_15_21_min (M : ℕ) :
+    qarA38FiveEither M 3 10 15 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 3 10 15 21 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_14_20_min (M : ℕ) :
+    qarA38FiveEither M 5 9 14 20 ↔ 6≤M :=
+  qar_a38_five_minimal 6 5 9 14 20 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_15_21_min (M : ℕ) :
+    qarA38FiveEither M 6 10 15 21 ↔ 6≤M :=
+  qar_a38_five_minimal 6 6 10 15 21 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_6_28_min (M : ℕ) :
+    qarA38FiveEither M 1 3 6 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 3 6 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_10_28_min (M : ℕ) :
+    qarA38FiveEither M 1 3 10 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 3 10 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_15_28_min (M : ℕ) :
+    qarA38FiveEither M 1 3 15 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 3 15 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_21_28_min (M : ℕ) :
+    qarA38FiveEither M 1 3 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 3 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_10_28_min (M : ℕ) :
+    qarA38FiveEither M 1 6 10 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 6 10 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_15_28_min (M : ℕ) :
+    qarA38FiveEither M 1 6 15 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 6 15 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_21_28_min (M : ℕ) :
+    qarA38FiveEither M 1 6 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 6 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_15_28_min (M : ℕ) :
+    qarA38FiveEither M 1 10 15 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 10 15 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_21_28_min (M : ℕ) :
+    qarA38FiveEither M 1 10 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 10 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_15_21_28_min (M : ℕ) :
+    qarA38FiveEither M 1 15 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 1 15 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_9_27_min (M : ℕ) :
+    qarA38FiveEither M 2 5 9 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 2 5 9 27 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_14_27_min (M : ℕ) :
+    qarA38FiveEither M 2 5 14 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 2 5 14 27 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_20_27_min (M : ℕ) :
+    qarA38FiveEither M 2 5 20 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 2 5 20 27 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_14_27_min (M : ℕ) :
+    qarA38FiveEither M 2 9 14 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 2 9 14 27 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_20_27_min (M : ℕ) :
+    qarA38FiveEither M 2 9 20 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 2 9 20 27 (by decide) (by decide) M
+
+theorem qar_a38_five_2_14_20_27_min (M : ℕ) :
+    qarA38FiveEither M 2 14 20 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 2 14 20 27 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_10_28_min (M : ℕ) :
+    qarA38FiveEither M 3 6 10 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 6 10 28 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_15_28_min (M : ℕ) :
+    qarA38FiveEither M 3 6 15 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 6 15 28 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_21_28_min (M : ℕ) :
+    qarA38FiveEither M 3 6 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 6 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_12_25_min (M : ℕ) :
+    qarA38FiveEither M 3 7 12 25 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 7 12 25 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_18_25_min (M : ℕ) :
+    qarA38FiveEither M 3 7 18 25 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 7 18 25 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_15_28_min (M : ℕ) :
+    qarA38FiveEither M 3 10 15 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 10 15 28 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_21_28_min (M : ℕ) :
+    qarA38FiveEither M 3 10 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 10 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_3_12_18_25_min (M : ℕ) :
+    qarA38FiveEither M 3 12 18 25 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 12 18 25 (by decide) (by decide) M
+
+theorem qar_a38_five_3_15_21_28_min (M : ℕ) :
+    qarA38FiveEither M 3 15 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 3 15 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_4_9_15_22_min (M : ℕ) :
+    qarA38FiveEither M 4 9 15 22 ↔ 7≤M :=
+  qar_a38_five_minimal 7 4 9 15 22 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_14_27_min (M : ℕ) :
+    qarA38FiveEither M 5 9 14 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 5 9 14 27 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_20_27_min (M : ℕ) :
+    qarA38FiveEither M 5 9 20 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 5 9 20 27 (by decide) (by decide) M
+
+theorem qar_a38_five_5_14_20_27_min (M : ℕ) :
+    qarA38FiveEither M 5 14 20 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 5 14 20 27 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_15_28_min (M : ℕ) :
+    qarA38FiveEither M 6 10 15 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 6 10 15 28 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_21_28_min (M : ℕ) :
+    qarA38FiveEither M 6 10 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 6 10 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_6_15_21_28_min (M : ℕ) :
+    qarA38FiveEither M 6 15 21 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 6 15 21 28 (by decide) (by decide) M
+
+theorem qar_a38_five_7_12_18_25_min (M : ℕ) :
+    qarA38FiveEither M 7 12 18 25 ↔ 7≤M :=
+  qar_a38_five_minimal 7 7 12 18 25 (by decide) (by decide) M
+
+theorem qar_a38_five_7_13_18_27_min (M : ℕ) :
+    qarA38FiveEither M 7 13 18 27 ↔ 7≤M :=
+  qar_a38_five_minimal 7 7 13 18 27 (by decide) (by decide) M
+
+theorem qar_a38_five_7_13_18_28_min (M : ℕ) :
+    qarA38FiveEither M 7 13 18 28 ↔ 7≤M :=
+  qar_a38_five_minimal 7 7 13 18 28 (by decide) (by decide) M
+
+theorem qar_a38_five_1_2_5_12_min (M : ℕ) :
+    qarA38FiveEither M 1 2 5 12 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 2 5 12 (by decide) (by decide) M
+
+theorem qar_a38_five_1_2_7_12_min (M : ℕ) :
+    qarA38FiveEither M 1 2 7 12 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 2 7 12 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_6_36_min (M : ℕ) :
+    qarA38FiveEither M 1 3 6 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 3 6 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_10_36_min (M : ℕ) :
+    qarA38FiveEither M 1 3 10 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 3 10 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_15_36_min (M : ℕ) :
+    qarA38FiveEither M 1 3 15 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 3 15 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_21_36_min (M : ℕ) :
+    qarA38FiveEither M 1 3 21 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 3 21 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_28_36_min (M : ℕ) :
+    qarA38FiveEither M 1 3 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 3 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_4_6_11_min (M : ℕ) :
+    qarA38FiveEither M 1 4 6 11 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 4 6 11 (by decide) (by decide) M
+
+theorem qar_a38_five_1_5_7_12_min (M : ℕ) :
+    qarA38FiveEither M 1 5 7 12 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 5 7 12 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_10_36_min (M : ℕ) :
+    qarA38FiveEither M 1 6 10 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 6 10 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_15_36_min (M : ℕ) :
+    qarA38FiveEither M 1 6 15 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 6 15 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_21_36_min (M : ℕ) :
+    qarA38FiveEither M 1 6 21 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 6 21 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_28_36_min (M : ℕ) :
+    qarA38FiveEither M 1 6 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 6 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_15_36_min (M : ℕ) :
+    qarA38FiveEither M 1 10 15 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 10 15 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_21_36_min (M : ℕ) :
+    qarA38FiveEither M 1 10 21 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 10 21 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_28_36_min (M : ℕ) :
+    qarA38FiveEither M 1 10 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 10 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_15_21_36_min (M : ℕ) :
+    qarA38FiveEither M 1 15 21 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 15 21 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_15_28_36_min (M : ℕ) :
+    qarA38FiveEither M 1 15 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 15 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_21_28_36_min (M : ℕ) :
+    qarA38FiveEither M 1 21 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 1 21 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_7_12_min (M : ℕ) :
+    qarA38FiveEither M 2 5 7 12 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 5 7 12 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_9_35_min (M : ℕ) :
+    qarA38FiveEither M 2 5 9 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 5 9 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_14_35_min (M : ℕ) :
+    qarA38FiveEither M 2 5 14 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 5 14 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_20_35_min (M : ℕ) :
+    qarA38FiveEither M 2 5 20 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 5 20 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_27_35_min (M : ℕ) :
+    qarA38FiveEither M 2 5 27 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 5 27 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_14_35_min (M : ℕ) :
+    qarA38FiveEither M 2 9 14 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 9 14 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_20_35_min (M : ℕ) :
+    qarA38FiveEither M 2 9 20 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 9 20 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_27_35_min (M : ℕ) :
+    qarA38FiveEither M 2 9 27 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 9 27 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_14_20_35_min (M : ℕ) :
+    qarA38FiveEither M 2 14 20 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 14 20 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_14_27_35_min (M : ℕ) :
+    qarA38FiveEither M 2 14 27 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 14 27 35 (by decide) (by decide) M
+
+theorem qar_a38_five_2_20_27_35_min (M : ℕ) :
+    qarA38FiveEither M 2 20 27 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 2 20 27 35 (by decide) (by decide) M
+
+theorem qar_a38_five_3_5_14_18_min (M : ℕ) :
+    qarA38FiveEither M 3 5 14 18 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 5 14 18 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_10_36_min (M : ℕ) :
+    qarA38FiveEither M 3 6 10 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 6 10 36 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_28_36_min (M : ℕ) :
+    qarA38FiveEither M 3 6 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 6 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_12_33_min (M : ℕ) :
+    qarA38FiveEither M 3 7 12 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 7 12 33 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_18_33_min (M : ℕ) :
+    qarA38FiveEither M 3 7 18 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 7 18 33 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_25_33_min (M : ℕ) :
+    qarA38FiveEither M 3 7 25 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 7 25 33 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_15_36_min (M : ℕ) :
+    qarA38FiveEither M 3 10 15 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 10 15 36 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_21_36_min (M : ℕ) :
+    qarA38FiveEither M 3 10 21 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 10 21 36 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_28_36_min (M : ℕ) :
+    qarA38FiveEither M 3 10 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 10 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_3_12_25_33_min (M : ℕ) :
+    qarA38FiveEither M 3 12 25 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 12 25 33 (by decide) (by decide) M
+
+theorem qar_a38_five_3_15_28_36_min (M : ℕ) :
+    qarA38FiveEither M 3 15 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 15 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_3_18_25_33_min (M : ℕ) :
+    qarA38FiveEither M 3 18 25 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 18 25 33 (by decide) (by decide) M
+
+theorem qar_a38_five_3_21_28_36_min (M : ℕ) :
+    qarA38FiveEither M 3 21 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 3 21 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_4_9_15_30_min (M : ℕ) :
+    qarA38FiveEither M 4 9 15 30 ↔ 8≤M :=
+  qar_a38_five_minimal 8 4 9 15 30 (by decide) (by decide) M
+
+theorem qar_a38_five_4_9_22_30_min (M : ℕ) :
+    qarA38FiveEither M 4 9 22 30 ↔ 8≤M :=
+  qar_a38_five_minimal 8 4 9 22 30 (by decide) (by decide) M
+
+theorem qar_a38_five_4_15_22_30_min (M : ℕ) :
+    qarA38FiveEither M 4 15 22 30 ↔ 8≤M :=
+  qar_a38_five_minimal 8 4 15 22 30 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_14_35_min (M : ℕ) :
+    qarA38FiveEither M 5 9 14 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 5 9 14 35 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_20_35_min (M : ℕ) :
+    qarA38FiveEither M 5 9 20 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 5 9 20 35 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_27_35_min (M : ℕ) :
+    qarA38FiveEither M 5 9 27 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 5 9 27 35 (by decide) (by decide) M
+
+theorem qar_a38_five_5_11_18_26_min (M : ℕ) :
+    qarA38FiveEither M 5 11 18 26 ↔ 8≤M :=
+  qar_a38_five_minimal 8 5 11 18 26 (by decide) (by decide) M
+
+theorem qar_a38_five_5_14_20_35_min (M : ℕ) :
+    qarA38FiveEither M 5 14 20 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 5 14 20 35 (by decide) (by decide) M
+
+theorem qar_a38_five_5_14_27_35_min (M : ℕ) :
+    qarA38FiveEither M 5 14 27 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 5 14 27 35 (by decide) (by decide) M
+
+theorem qar_a38_five_5_20_27_35_min (M : ℕ) :
+    qarA38FiveEither M 5 20 27 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 5 20 27 35 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_15_36_min (M : ℕ) :
+    qarA38FiveEither M 6 10 15 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 6 10 15 36 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_21_36_min (M : ℕ) :
+    qarA38FiveEither M 6 10 21 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 6 10 21 36 (by decide) (by decide) M
+
+theorem qar_a38_five_6_15_28_36_min (M : ℕ) :
+    qarA38FiveEither M 6 15 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 6 15 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_6_21_28_36_min (M : ℕ) :
+    qarA38FiveEither M 6 21 28 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 6 21 28 36 (by decide) (by decide) M
+
+theorem qar_a38_five_7_12_18_33_min (M : ℕ) :
+    qarA38FiveEither M 7 12 18 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 7 12 18 33 (by decide) (by decide) M
+
+theorem qar_a38_five_7_12_25_33_min (M : ℕ) :
+    qarA38FiveEither M 7 12 25 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 7 12 25 33 (by decide) (by decide) M
+
+theorem qar_a38_five_7_18_25_33_min (M : ℕ) :
+    qarA38FiveEither M 7 18 25 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 7 18 25 33 (by decide) (by decide) M
+
+theorem qar_a38_five_8_15_21_30_min (M : ℕ) :
+    qarA38FiveEither M 8 15 21 30 ↔ 8≤M :=
+  qar_a38_five_minimal 8 8 15 21 30 (by decide) (by decide) M
+
+theorem qar_a38_five_8_15_21_33_min (M : ℕ) :
+    qarA38FiveEither M 8 15 21 33 ↔ 8≤M :=
+  qar_a38_five_minimal 8 8 15 21 33 (by decide) (by decide) M
+
+theorem qar_a38_five_8_15_21_35_min (M : ℕ) :
+    qarA38FiveEither M 8 15 21 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 8 15 21 35 (by decide) (by decide) M
+
+theorem qar_a38_five_8_15_21_36_min (M : ℕ) :
+    qarA38FiveEither M 8 15 21 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 8 15 21 36 (by decide) (by decide) M
+
+theorem qar_a38_five_8_15_26_35_min (M : ℕ) :
+    qarA38FiveEither M 8 15 26 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 8 15 26 35 (by decide) (by decide) M
+
+theorem qar_a38_five_8_15_26_36_min (M : ℕ) :
+    qarA38FiveEither M 8 15 26 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 8 15 26 36 (by decide) (by decide) M
+
+theorem qar_a38_five_8_21_26_35_min (M : ℕ) :
+    qarA38FiveEither M 8 21 26 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 8 21 26 35 (by decide) (by decide) M
+
+theorem qar_a38_five_8_21_26_36_min (M : ℕ) :
+    qarA38FiveEither M 8 21 26 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 8 21 26 36 (by decide) (by decide) M
+
+theorem qar_a38_five_9_14_20_35_min (M : ℕ) :
+    qarA38FiveEither M 9 14 20 35 ↔ 8≤M :=
+  qar_a38_five_minimal 8 9 14 20 35 (by decide) (by decide) M
+
+theorem qar_a38_five_10_15_21_36_min (M : ℕ) :
+    qarA38FiveEither M 10 15 21 36 ↔ 8≤M :=
+  qar_a38_five_minimal 8 10 15 21 36 (by decide) (by decide) M
+
+theorem qar_a38_five_1_2_5_15_min (M : ℕ) :
+    qarA38FiveEither M 1 2 5 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 2 5 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_2_7_15_min (M : ℕ) :
+    qarA38FiveEither M 1 2 7 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 2 7 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_2_12_15_min (M : ℕ) :
+    qarA38FiveEither M 1 2 12 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 2 12 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_6_45_min (M : ℕ) :
+    qarA38FiveEither M 1 3 6 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 3 6 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_10_45_min (M : ℕ) :
+    qarA38FiveEither M 1 3 10 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 3 10 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_15_45_min (M : ℕ) :
+    qarA38FiveEither M 1 3 15 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 3 15 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_21_45_min (M : ℕ) :
+    qarA38FiveEither M 1 3 21 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 3 21 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_28_45_min (M : ℕ) :
+    qarA38FiveEither M 1 3 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 3 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_3_36_45_min (M : ℕ) :
+    qarA38FiveEither M 1 3 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 3 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_4_6_14_min (M : ℕ) :
+    qarA38FiveEither M 1 4 6 14 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 4 6 14 (by decide) (by decide) M
+
+theorem qar_a38_five_1_4_11_14_min (M : ℕ) :
+    qarA38FiveEither M 1 4 11 14 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 4 11 14 (by decide) (by decide) M
+
+theorem qar_a38_five_1_5_7_15_min (M : ℕ) :
+    qarA38FiveEither M 1 5 7 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 5 7 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_5_12_15_min (M : ℕ) :
+    qarA38FiveEither M 1 5 12 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 5 12 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_10_45_min (M : ℕ) :
+    qarA38FiveEither M 1 6 10 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 6 10 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_11_14_min (M : ℕ) :
+    qarA38FiveEither M 1 6 11 14 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 6 11 14 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_15_45_min (M : ℕ) :
+    qarA38FiveEither M 1 6 15 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 6 15 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_21_45_min (M : ℕ) :
+    qarA38FiveEither M 1 6 21 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 6 21 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_28_45_min (M : ℕ) :
+    qarA38FiveEither M 1 6 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 6 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_6_36_45_min (M : ℕ) :
+    qarA38FiveEither M 1 6 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 6 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_7_10_22_min (M : ℕ) :
+    qarA38FiveEither M 1 7 10 22 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 7 10 22 (by decide) (by decide) M
+
+theorem qar_a38_five_1_7_12_15_min (M : ℕ) :
+    qarA38FiveEither M 1 7 12 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 7 12 15 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_15_45_min (M : ℕ) :
+    qarA38FiveEither M 1 10 15 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 10 15 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_21_45_min (M : ℕ) :
+    qarA38FiveEither M 1 10 21 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 10 21 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_28_45_min (M : ℕ) :
+    qarA38FiveEither M 1 10 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 10 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_10_36_45_min (M : ℕ) :
+    qarA38FiveEither M 1 10 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 10 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_15_21_45_min (M : ℕ) :
+    qarA38FiveEither M 1 15 21 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 15 21 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_15_28_45_min (M : ℕ) :
+    qarA38FiveEither M 1 15 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 15 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_15_36_45_min (M : ℕ) :
+    qarA38FiveEither M 1 15 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 15 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_21_28_45_min (M : ℕ) :
+    qarA38FiveEither M 1 21 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 21 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_21_36_45_min (M : ℕ) :
+    qarA38FiveEither M 1 21 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 21 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_1_28_36_45_min (M : ℕ) :
+    qarA38FiveEither M 1 28 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 1 28 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_7_15_min (M : ℕ) :
+    qarA38FiveEither M 2 5 7 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 5 7 15 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_9_44_min (M : ℕ) :
+    qarA38FiveEither M 2 5 9 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 5 9 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_12_15_min (M : ℕ) :
+    qarA38FiveEither M 2 5 12 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 5 12 15 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_14_44_min (M : ℕ) :
+    qarA38FiveEither M 2 5 14 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 5 14 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_20_44_min (M : ℕ) :
+    qarA38FiveEither M 2 5 20 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 5 20 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_27_44_min (M : ℕ) :
+    qarA38FiveEither M 2 5 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 5 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_5_35_44_min (M : ℕ) :
+    qarA38FiveEither M 2 5 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 5 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_7_12_15_min (M : ℕ) :
+    qarA38FiveEither M 2 7 12 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 7 12 15 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_14_44_min (M : ℕ) :
+    qarA38FiveEither M 2 9 14 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 9 14 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_20_44_min (M : ℕ) :
+    qarA38FiveEither M 2 9 20 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 9 20 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_27_44_min (M : ℕ) :
+    qarA38FiveEither M 2 9 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 9 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_9_35_44_min (M : ℕ) :
+    qarA38FiveEither M 2 9 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 9 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_14_27_44_min (M : ℕ) :
+    qarA38FiveEither M 2 14 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 14 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_14_35_44_min (M : ℕ) :
+    qarA38FiveEither M 2 14 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 14 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_20_27_44_min (M : ℕ) :
+    qarA38FiveEither M 2 20 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 20 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_20_35_44_min (M : ℕ) :
+    qarA38FiveEither M 2 20 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 20 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_2_27_35_44_min (M : ℕ) :
+    qarA38FiveEither M 2 27 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 2 27 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_3_5_10_13_min (M : ℕ) :
+    qarA38FiveEither M 3 5 10 13 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 5 10 13 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_10_45_min (M : ℕ) :
+    qarA38FiveEither M 3 6 10 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 6 10 45 (by decide) (by decide) M
+
+theorem qar_a38_five_3_6_28_45_min (M : ℕ) :
+    qarA38FiveEither M 3 6 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 6 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_12_42_min (M : ℕ) :
+    qarA38FiveEither M 3 7 12 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 7 12 42 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_18_42_min (M : ℕ) :
+    qarA38FiveEither M 3 7 18 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 7 18 42 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_25_42_min (M : ℕ) :
+    qarA38FiveEither M 3 7 25 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 7 25 42 (by decide) (by decide) M
+
+theorem qar_a38_five_3_7_33_42_min (M : ℕ) :
+    qarA38FiveEither M 3 7 33 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 7 33 42 (by decide) (by decide) M
+
+theorem qar_a38_five_3_8_10_14_min (M : ℕ) :
+    qarA38FiveEither M 3 8 10 14 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 8 10 14 (by decide) (by decide) M
+
+theorem qar_a38_five_3_8_10_15_min (M : ℕ) :
+    qarA38FiveEither M 3 8 10 15 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 8 10 15 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_15_45_min (M : ℕ) :
+    qarA38FiveEither M 3 10 15 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 10 15 45 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_21_45_min (M : ℕ) :
+    qarA38FiveEither M 3 10 21 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 10 21 45 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_28_45_min (M : ℕ) :
+    qarA38FiveEither M 3 10 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 10 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_3_10_36_45_min (M : ℕ) :
+    qarA38FiveEither M 3 10 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 10 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_3_12_25_42_min (M : ℕ) :
+    qarA38FiveEither M 3 12 25 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 12 25 42 (by decide) (by decide) M
+
+theorem qar_a38_five_3_15_28_45_min (M : ℕ) :
+    qarA38FiveEither M 3 15 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 15 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_3_18_25_42_min (M : ℕ) :
+    qarA38FiveEither M 3 18 25 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 18 25 42 (by decide) (by decide) M
+
+theorem qar_a38_five_3_21_28_45_min (M : ℕ) :
+    qarA38FiveEither M 3 21 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 21 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_3_25_33_42_min (M : ℕ) :
+    qarA38FiveEither M 3 25 33 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 25 33 42 (by decide) (by decide) M
+
+theorem qar_a38_five_3_28_36_45_min (M : ℕ) :
+    qarA38FiveEither M 3 28 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 3 28 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_4_9_15_39_min (M : ℕ) :
+    qarA38FiveEither M 4 9 15 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 4 9 15 39 (by decide) (by decide) M
+
+theorem qar_a38_five_4_9_22_39_min (M : ℕ) :
+    qarA38FiveEither M 4 9 22 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 4 9 22 39 (by decide) (by decide) M
+
+theorem qar_a38_five_4_9_30_39_min (M : ℕ) :
+    qarA38FiveEither M 4 9 30 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 4 9 30 39 (by decide) (by decide) M
+
+theorem qar_a38_five_4_15_22_39_min (M : ℕ) :
+    qarA38FiveEither M 4 15 22 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 4 15 22 39 (by decide) (by decide) M
+
+theorem qar_a38_five_4_15_30_39_min (M : ℕ) :
+    qarA38FiveEither M 4 15 30 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 4 15 30 39 (by decide) (by decide) M
+
+theorem qar_a38_five_4_22_30_39_min (M : ℕ) :
+    qarA38FiveEither M 4 22 30 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 4 22 30 39 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_14_44_min (M : ℕ) :
+    qarA38FiveEither M 5 9 14 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 9 14 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_20_44_min (M : ℕ) :
+    qarA38FiveEither M 5 9 20 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 9 20 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_27_44_min (M : ℕ) :
+    qarA38FiveEither M 5 9 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 9 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_9_35_44_min (M : ℕ) :
+    qarA38FiveEither M 5 9 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 9 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_11_18_35_min (M : ℕ) :
+    qarA38FiveEither M 5 11 18 35 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 11 18 35 (by decide) (by decide) M
+
+theorem qar_a38_five_5_11_26_35_min (M : ℕ) :
+    qarA38FiveEither M 5 11 26 35 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 11 26 35 (by decide) (by decide) M
+
+theorem qar_a38_five_5_14_20_44_min (M : ℕ) :
+    qarA38FiveEither M 5 14 20 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 14 20 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_14_27_44_min (M : ℕ) :
+    qarA38FiveEither M 5 14 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 14 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_14_35_44_min (M : ℕ) :
+    qarA38FiveEither M 5 14 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 14 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_18_26_35_min (M : ℕ) :
+    qarA38FiveEither M 5 18 26 35 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 18 26 35 (by decide) (by decide) M
+
+theorem qar_a38_five_5_20_27_44_min (M : ℕ) :
+    qarA38FiveEither M 5 20 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 20 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_20_35_44_min (M : ℕ) :
+    qarA38FiveEither M 5 20 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 20 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_5_27_35_44_min (M : ℕ) :
+    qarA38FiveEither M 5 27 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 5 27 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_15_45_min (M : ℕ) :
+    qarA38FiveEither M 6 10 15 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 6 10 15 45 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_21_45_min (M : ℕ) :
+    qarA38FiveEither M 6 10 21 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 6 10 21 45 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_28_45_min (M : ℕ) :
+    qarA38FiveEither M 6 10 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 6 10 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_6_10_36_45_min (M : ℕ) :
+    qarA38FiveEither M 6 10 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 6 10 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_6_13_21_30_min (M : ℕ) :
+    qarA38FiveEither M 6 13 21 30 ↔ 9≤M :=
+  qar_a38_five_minimal 9 6 13 21 30 (by decide) (by decide) M
+
+theorem qar_a38_five_6_15_28_45_min (M : ℕ) :
+    qarA38FiveEither M 6 15 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 6 15 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_6_21_28_45_min (M : ℕ) :
+    qarA38FiveEither M 6 21 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 6 21 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_6_28_36_45_min (M : ℕ) :
+    qarA38FiveEither M 6 28 36 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 6 28 36 45 (by decide) (by decide) M
+
+theorem qar_a38_five_7_12_18_42_min (M : ℕ) :
+    qarA38FiveEither M 7 12 18 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 7 12 18 42 (by decide) (by decide) M
+
+theorem qar_a38_five_7_12_25_42_min (M : ℕ) :
+    qarA38FiveEither M 7 12 25 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 7 12 25 42 (by decide) (by decide) M
+
+theorem qar_a38_five_7_12_33_42_min (M : ℕ) :
+    qarA38FiveEither M 7 12 33 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 7 12 33 42 (by decide) (by decide) M
+
+theorem qar_a38_five_7_18_25_42_min (M : ℕ) :
+    qarA38FiveEither M 7 18 25 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 7 18 25 42 (by decide) (by decide) M
+
+theorem qar_a38_five_7_18_33_42_min (M : ℕ) :
+    qarA38FiveEither M 7 18 33 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 7 18 33 42 (by decide) (by decide) M
+
+theorem qar_a38_five_7_25_33_42_min (M : ℕ) :
+    qarA38FiveEither M 7 25 33 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 7 25 33 42 (by decide) (by decide) M
+
+theorem qar_a38_five_9_14_20_44_min (M : ℕ) :
+    qarA38FiveEither M 9 14 20 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 14 20 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_14_27_44_min (M : ℕ) :
+    qarA38FiveEither M 9 14 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 14 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_14_35_44_min (M : ℕ) :
+    qarA38FiveEither M 9 14 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 14 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_15_22_39_min (M : ℕ) :
+    qarA38FiveEither M 9 15 22 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 15 22 39 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_24_35_min (M : ℕ) :
+    qarA38FiveEither M 9 17 24 35 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 24 35 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_24_39_min (M : ℕ) :
+    qarA38FiveEither M 9 17 24 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 24 39 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_24_42_min (M : ℕ) :
+    qarA38FiveEither M 9 17 24 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 24 42 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_24_44_min (M : ℕ) :
+    qarA38FiveEither M 9 17 24 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 24 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_24_45_min (M : ℕ) :
+    qarA38FiveEither M 9 17 24 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 24 45 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_30_39_min (M : ℕ) :
+    qarA38FiveEither M 9 17 30 39 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 30 39 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_30_42_min (M : ℕ) :
+    qarA38FiveEither M 9 17 30 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 30 42 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_30_44_min (M : ℕ) :
+    qarA38FiveEither M 9 17 30 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 30 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_30_45_min (M : ℕ) :
+    qarA38FiveEither M 9 17 30 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 30 45 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_35_44_min (M : ℕ) :
+    qarA38FiveEither M 9 17 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_17_35_45_min (M : ℕ) :
+    qarA38FiveEither M 9 17 35 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 17 35 45 (by decide) (by decide) M
+
+theorem qar_a38_five_9_20_27_44_min (M : ℕ) :
+    qarA38FiveEither M 9 20 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 20 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_20_35_44_min (M : ℕ) :
+    qarA38FiveEither M 9 20 35 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 20 35 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_24_30_44_min (M : ℕ) :
+    qarA38FiveEither M 9 24 30 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 24 30 44 (by decide) (by decide) M
+
+theorem qar_a38_five_9_24_35_45_min (M : ℕ) :
+    qarA38FiveEither M 9 24 35 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 24 35 45 (by decide) (by decide) M
+
+theorem qar_a38_five_9_30_35_45_min (M : ℕ) :
+    qarA38FiveEither M 9 30 35 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 9 30 35 45 (by decide) (by decide) M
+
+theorem qar_a38_five_10_15_21_45_min (M : ℕ) :
+    qarA38FiveEither M 10 15 21 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 10 15 21 45 (by decide) (by decide) M
+
+theorem qar_a38_five_10_15_28_45_min (M : ℕ) :
+    qarA38FiveEither M 10 15 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 10 15 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_10_21_28_45_min (M : ℕ) :
+    qarA38FiveEither M 10 21 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 10 21 28 45 (by decide) (by decide) M
+
+theorem qar_a38_five_12_18_25_42_min (M : ℕ) :
+    qarA38FiveEither M 12 18 25 42 ↔ 9≤M :=
+  qar_a38_five_minimal 9 12 18 25 42 (by decide) (by decide) M
+
+theorem qar_a38_five_14_20_27_44_min (M : ℕ) :
+    qarA38FiveEither M 14 20 27 44 ↔ 9≤M :=
+  qar_a38_five_minimal 9 14 20 27 44 (by decide) (by decide) M
+
+theorem qar_a38_five_15_21_28_45_min (M : ℕ) :
+    qarA38FiveEither M 15 21 28 45 ↔ 9≤M :=
+  qar_a38_five_minimal 9 15 21 28 45 (by decide) (by decide) M
+
+end A38FivePoint
+
+section A38FourExtension
+set_option maxRecDepth 20000
+set_option maxHeartbeats 12000000
+
+theorem qar_a38_four_1_2_4_min (M : ℕ) :
+    qarA36FourEither M 1 2 4 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 2 4 (by decide) (by decide) M
+
+theorem qar_a38_four_1_2_22_min (M : ℕ) :
+    qarA36FourEither M 1 2 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 2 22 (by decide) (by decide) M
+
+theorem qar_a38_four_1_3_66_min (M : ℕ) :
+    qarA36FourEither M 1 3 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 3 66 (by decide) (by decide) M
+
+theorem qar_a38_four_1_4_13_min (M : ℕ) :
+    qarA36FourEither M 1 4 13 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 4 13 (by decide) (by decide) M
+
+theorem qar_a38_four_1_4_21_min (M : ℕ) :
+    qarA36FourEither M 1 4 21 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 4 21 (by decide) (by decide) M
+
+theorem qar_a38_four_1_5_22_min (M : ℕ) :
+    qarA36FourEither M 1 5 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 5 22 (by decide) (by decide) M
+
+theorem qar_a38_four_1_6_9_min (M : ℕ) :
+    qarA36FourEither M 1 6 9 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 6 9 (by decide) (by decide) M
+
+theorem qar_a38_four_1_6_66_min (M : ℕ) :
+    qarA36FourEither M 1 6 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 6 66 (by decide) (by decide) M
+
+theorem qar_a38_four_1_7_13_min (M : ℕ) :
+    qarA36FourEither M 1 7 13 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 7 13 (by decide) (by decide) M
+
+theorem qar_a38_four_1_10_66_min (M : ℕ) :
+    qarA36FourEither M 1 10 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 10 66 (by decide) (by decide) M
+
+theorem qar_a38_four_1_11_21_min (M : ℕ) :
+    qarA36FourEither M 1 11 21 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 11 21 (by decide) (by decide) M
+
+theorem qar_a38_four_1_12_22_min (M : ℕ) :
+    qarA36FourEither M 1 12 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 12 22 (by decide) (by decide) M
+
+theorem qar_a38_four_1_14_21_min (M : ℕ) :
+    qarA36FourEither M 1 14 21 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 14 21 (by decide) (by decide) M
+
+theorem qar_a38_four_1_15_22_min (M : ℕ) :
+    qarA36FourEither M 1 15 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 15 22 (by decide) (by decide) M
+
+theorem qar_a38_four_1_15_66_min (M : ℕ) :
+    qarA36FourEither M 1 15 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 15 66 (by decide) (by decide) M
+
+theorem qar_a38_four_1_21_66_min (M : ℕ) :
+    qarA36FourEither M 1 21 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 21 66 (by decide) (by decide) M
+
+theorem qar_a38_four_1_28_66_min (M : ℕ) :
+    qarA36FourEither M 1 28 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 28 66 (by decide) (by decide) M
+
+theorem qar_a38_four_1_36_66_min (M : ℕ) :
+    qarA36FourEither M 1 36 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 36 66 (by decide) (by decide) M
+
+theorem qar_a38_four_1_45_66_min (M : ℕ) :
+    qarA36FourEither M 1 45 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 45 66 (by decide) (by decide) M
+
+theorem qar_a38_four_1_55_66_min (M : ℕ) :
+    qarA36FourEither M 1 55 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 1 55 66 (by decide) (by decide) M
+
+theorem qar_a38_four_2_5_22_min (M : ℕ) :
+    qarA36FourEither M 2 5 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 5 22 (by decide) (by decide) M
+
+theorem qar_a38_four_2_5_65_min (M : ℕ) :
+    qarA36FourEither M 2 5 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 5 65 (by decide) (by decide) M
+
+theorem qar_a38_four_2_7_17_min (M : ℕ) :
+    qarA36FourEither M 2 7 17 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 7 17 (by decide) (by decide) M
+
+theorem qar_a38_four_2_7_22_min (M : ℕ) :
+    qarA36FourEither M 2 7 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 7 22 (by decide) (by decide) M
+
+theorem qar_a38_four_2_9_65_min (M : ℕ) :
+    qarA36FourEither M 2 9 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 9 65 (by decide) (by decide) M
+
+theorem qar_a38_four_2_10_17_min (M : ℕ) :
+    qarA36FourEither M 2 10 17 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 10 17 (by decide) (by decide) M
+
+theorem qar_a38_four_2_11_30_min (M : ℕ) :
+    qarA36FourEither M 2 11 30 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 11 30 (by decide) (by decide) M
+
+theorem qar_a38_four_2_14_65_min (M : ℕ) :
+    qarA36FourEither M 2 14 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 14 65 (by decide) (by decide) M
+
+theorem qar_a38_four_2_15_22_min (M : ℕ) :
+    qarA36FourEither M 2 15 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 15 22 (by decide) (by decide) M
+
+theorem qar_a38_four_2_15_30_min (M : ℕ) :
+    qarA36FourEither M 2 15 30 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 15 30 (by decide) (by decide) M
+
+theorem qar_a38_four_2_20_65_min (M : ℕ) :
+    qarA36FourEither M 2 20 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 20 65 (by decide) (by decide) M
+
+theorem qar_a38_four_2_27_65_min (M : ℕ) :
+    qarA36FourEither M 2 27 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 27 65 (by decide) (by decide) M
+
+theorem qar_a38_four_2_35_65_min (M : ℕ) :
+    qarA36FourEither M 2 35 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 35 65 (by decide) (by decide) M
+
+theorem qar_a38_four_2_44_65_min (M : ℕ) :
+    qarA36FourEither M 2 44 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 44 65 (by decide) (by decide) M
+
+theorem qar_a38_four_2_54_65_min (M : ℕ) :
+    qarA36FourEither M 2 54 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 2 54 65 (by decide) (by decide) M
+
+theorem qar_a38_four_3_5_20_min (M : ℕ) :
+    qarA36FourEither M 3 5 20 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 5 20 (by decide) (by decide) M
+
+theorem qar_a38_four_3_5_33_min (M : ℕ) :
+    qarA36FourEither M 3 5 33 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 5 33 (by decide) (by decide) M
+
+theorem qar_a38_four_3_7_63_min (M : ℕ) :
+    qarA36FourEither M 3 7 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 7 63 (by decide) (by decide) M
+
+theorem qar_a38_four_3_10_20_min (M : ℕ) :
+    qarA36FourEither M 3 10 20 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 10 20 (by decide) (by decide) M
+
+theorem qar_a38_four_3_10_66_min (M : ℕ) :
+    qarA36FourEither M 3 10 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 10 66 (by decide) (by decide) M
+
+theorem qar_a38_four_3_13_20_min (M : ℕ) :
+    qarA36FourEither M 3 13 20 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 13 20 (by decide) (by decide) M
+
+theorem qar_a38_four_3_14_33_min (M : ℕ) :
+    qarA36FourEither M 3 14 33 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 14 33 (by decide) (by decide) M
+
+theorem qar_a38_four_3_25_63_min (M : ℕ) :
+    qarA36FourEither M 3 25 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 25 63 (by decide) (by decide) M
+
+theorem qar_a38_four_3_28_66_min (M : ℕ) :
+    qarA36FourEither M 3 28 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 28 66 (by decide) (by decide) M
+
+theorem qar_a38_four_3_52_63_min (M : ℕ) :
+    qarA36FourEither M 3 52 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 52 63 (by decide) (by decide) M
+
+theorem qar_a38_four_3_55_66_min (M : ℕ) :
+    qarA36FourEither M 3 55 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 3 55 66 (by decide) (by decide) M
+
+theorem qar_a38_four_4_6_21_min (M : ℕ) :
+    qarA36FourEither M 4 6 21 ↔ 11≤M :=
+  qar_a36_four_minimal 11 4 6 21 (by decide) (by decide) M
+
+theorem qar_a38_four_4_7_13_min (M : ℕ) :
+    qarA36FourEither M 4 7 13 ↔ 11≤M :=
+  qar_a36_four_minimal 11 4 7 13 (by decide) (by decide) M
+
+theorem qar_a38_four_4_9_60_min (M : ℕ) :
+    qarA36FourEither M 4 9 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 4 9 60 (by decide) (by decide) M
+
+theorem qar_a38_four_4_11_21_min (M : ℕ) :
+    qarA36FourEither M 4 11 21 ↔ 11≤M :=
+  qar_a36_four_minimal 11 4 11 21 (by decide) (by decide) M
+
+theorem qar_a38_four_4_14_21_min (M : ℕ) :
+    qarA36FourEither M 4 14 21 ↔ 11≤M :=
+  qar_a36_four_minimal 11 4 14 21 (by decide) (by decide) M
+
+theorem qar_a38_four_4_15_60_min (M : ℕ) :
+    qarA36FourEither M 4 15 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 4 15 60 (by decide) (by decide) M
+
+theorem qar_a38_four_4_39_60_min (M : ℕ) :
+    qarA36FourEither M 4 39 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 4 39 60 (by decide) (by decide) M
+
+theorem qar_a38_four_4_49_60_min (M : ℕ) :
+    qarA36FourEither M 4 49 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 4 49 60 (by decide) (by decide) M
+
+theorem qar_a38_four_5_7_22_min (M : ℕ) :
+    qarA36FourEither M 5 7 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 7 22 (by decide) (by decide) M
+
+theorem qar_a38_four_5_8_15_min (M : ℕ) :
+    qarA36FourEither M 5 8 15 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 8 15 (by decide) (by decide) M
+
+theorem qar_a38_four_5_9_65_min (M : ℕ) :
+    qarA36FourEither M 5 9 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 9 65 (by decide) (by decide) M
+
+theorem qar_a38_four_5_11_56_min (M : ℕ) :
+    qarA36FourEither M 5 11 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 11 56 (by decide) (by decide) M
+
+theorem qar_a38_four_5_12_22_min (M : ℕ) :
+    qarA36FourEither M 5 12 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 12 22 (by decide) (by decide) M
+
+theorem qar_a38_four_5_13_20_min (M : ℕ) :
+    qarA36FourEither M 5 13 20 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 13 20 (by decide) (by decide) M
+
+theorem qar_a38_four_5_14_33_min (M : ℕ) :
+    qarA36FourEither M 5 14 33 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 14 33 (by decide) (by decide) M
+
+theorem qar_a38_four_5_14_65_min (M : ℕ) :
+    qarA36FourEither M 5 14 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 14 65 (by decide) (by decide) M
+
+theorem qar_a38_four_5_15_22_min (M : ℕ) :
+    qarA36FourEither M 5 15 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 15 22 (by decide) (by decide) M
+
+theorem qar_a38_four_5_18_33_min (M : ℕ) :
+    qarA36FourEither M 5 18 33 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 18 33 (by decide) (by decide) M
+
+theorem qar_a38_four_5_18_56_min (M : ℕ) :
+    qarA36FourEither M 5 18 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 18 56 (by decide) (by decide) M
+
+theorem qar_a38_four_5_26_56_min (M : ℕ) :
+    qarA36FourEither M 5 26 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 26 56 (by decide) (by decide) M
+
+theorem qar_a38_four_5_27_65_min (M : ℕ) :
+    qarA36FourEither M 5 27 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 27 65 (by decide) (by decide) M
+
+theorem qar_a38_four_5_35_56_min (M : ℕ) :
+    qarA36FourEither M 5 35 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 35 56 (by decide) (by decide) M
+
+theorem qar_a38_four_5_44_65_min (M : ℕ) :
+    qarA36FourEither M 5 44 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 44 65 (by decide) (by decide) M
+
+theorem qar_a38_four_5_45_56_min (M : ℕ) :
+    qarA36FourEither M 5 45 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 45 56 (by decide) (by decide) M
+
+theorem qar_a38_four_5_54_65_min (M : ℕ) :
+    qarA36FourEither M 5 54 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 5 54 65 (by decide) (by decide) M
+
+theorem qar_a38_four_6_13_51_min (M : ℕ) :
+    qarA36FourEither M 6 13 51 ↔ 11≤M :=
+  qar_a36_four_minimal 11 6 13 51 (by decide) (by decide) M
+
+theorem qar_a38_four_6_14_21_min (M : ℕ) :
+    qarA36FourEither M 6 14 21 ↔ 11≤M :=
+  qar_a36_four_minimal 11 6 14 21 (by decide) (by decide) M
+
+theorem qar_a38_four_6_40_51_min (M : ℕ) :
+    qarA36FourEither M 6 40 51 ↔ 11≤M :=
+  qar_a36_four_minimal 11 6 40 51 (by decide) (by decide) M
+
+theorem qar_a38_four_6_55_66_min (M : ℕ) :
+    qarA36FourEither M 6 55 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 6 55 66 (by decide) (by decide) M
+
+theorem qar_a38_four_7_10_17_min (M : ℕ) :
+    qarA36FourEither M 7 10 17 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 10 17 (by decide) (by decide) M
+
+theorem qar_a38_four_7_10_20_min (M : ℕ) :
+    qarA36FourEither M 7 10 20 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 10 20 (by decide) (by decide) M
+
+theorem qar_a38_four_7_10_21_min (M : ℕ) :
+    qarA36FourEither M 7 10 21 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 10 21 (by decide) (by decide) M
+
+theorem qar_a38_four_7_12_22_min (M : ℕ) :
+    qarA36FourEither M 7 12 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 12 22 (by decide) (by decide) M
+
+theorem qar_a38_four_7_12_63_min (M : ℕ) :
+    qarA36FourEither M 7 12 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 12 63 (by decide) (by decide) M
+
+theorem qar_a38_four_7_15_22_min (M : ℕ) :
+    qarA36FourEither M 7 15 22 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 15 22 (by decide) (by decide) M
+
+theorem qar_a38_four_7_15_45_min (M : ℕ) :
+    qarA36FourEither M 7 15 45 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 15 45 (by decide) (by decide) M
+
+theorem qar_a38_four_7_18_63_min (M : ℕ) :
+    qarA36FourEither M 7 18 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 18 63 (by decide) (by decide) M
+
+theorem qar_a38_four_7_24_45_min (M : ℕ) :
+    qarA36FourEither M 7 24 45 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 24 45 (by decide) (by decide) M
+
+theorem qar_a38_four_7_25_63_min (M : ℕ) :
+    qarA36FourEither M 7 25 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 25 63 (by decide) (by decide) M
+
+theorem qar_a38_four_7_33_63_min (M : ℕ) :
+    qarA36FourEither M 7 33 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 33 63 (by decide) (by decide) M
+
+theorem qar_a38_four_7_34_45_min (M : ℕ) :
+    qarA36FourEither M 7 34 45 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 34 45 (by decide) (by decide) M
+
+theorem qar_a38_four_7_52_63_min (M : ℕ) :
+    qarA36FourEither M 7 52 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 7 52 63 (by decide) (by decide) M
+
+theorem qar_a38_four_8_17_38_min (M : ℕ) :
+    qarA36FourEither M 8 17 38 ↔ 11≤M :=
+  qar_a36_four_minimal 11 8 17 38 (by decide) (by decide) M
+
+theorem qar_a38_four_8_27_38_min (M : ℕ) :
+    qarA36FourEither M 8 27 38 ↔ 11≤M :=
+  qar_a36_four_minimal 11 8 27 38 (by decide) (by decide) M
+
+theorem qar_a38_four_9_13_28_min (M : ℕ) :
+    qarA36FourEither M 9 13 28 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 13 28 (by decide) (by decide) M
+
+theorem qar_a38_four_9_14_65_min (M : ℕ) :
+    qarA36FourEither M 9 14 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 14 65 (by decide) (by decide) M
+
+theorem qar_a38_four_9_19_30_min (M : ℕ) :
+    qarA36FourEither M 9 19 30 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 19 30 (by decide) (by decide) M
+
+theorem qar_a38_four_9_20_65_min (M : ℕ) :
+    qarA36FourEither M 9 20 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 20 65 (by decide) (by decide) M
+
+theorem qar_a38_four_9_22_60_min (M : ℕ) :
+    qarA36FourEither M 9 22 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 22 60 (by decide) (by decide) M
+
+theorem qar_a38_four_9_27_65_min (M : ℕ) :
+    qarA36FourEither M 9 27 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 27 65 (by decide) (by decide) M
+
+theorem qar_a38_four_9_35_65_min (M : ℕ) :
+    qarA36FourEither M 9 35 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 35 65 (by decide) (by decide) M
+
+theorem qar_a38_four_9_44_65_min (M : ℕ) :
+    qarA36FourEither M 9 44 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 44 65 (by decide) (by decide) M
+
+theorem qar_a38_four_9_49_60_min (M : ℕ) :
+    qarA36FourEither M 9 49 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 49 60 (by decide) (by decide) M
+
+theorem qar_a38_four_9_54_65_min (M : ℕ) :
+    qarA36FourEither M 9 54 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 9 54 65 (by decide) (by decide) M
+
+theorem qar_a38_four_10_15_66_min (M : ℕ) :
+    qarA36FourEither M 10 15 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 10 15 66 (by decide) (by decide) M
+
+theorem qar_a38_four_10_21_66_min (M : ℕ) :
+    qarA36FourEither M 10 21 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 10 21 66 (by decide) (by decide) M
+
+theorem qar_a38_four_10_45_66_min (M : ℕ) :
+    qarA36FourEither M 10 45 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 10 45 66 (by decide) (by decide) M
+
+theorem qar_a38_four_10_55_66_min (M : ℕ) :
+    qarA36FourEither M 10 55 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 10 55 66 (by decide) (by decide) M
+
+theorem qar_a38_four_11_15_30_min (M : ℕ) :
+    qarA36FourEither M 11 15 30 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 15 30 (by decide) (by decide) M
+
+theorem qar_a38_four_11_18_56_min (M : ℕ) :
+    qarA36FourEither M 11 18 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 18 56 (by decide) (by decide) M
+
+theorem qar_a38_four_11_21_38_min (M : ℕ) :
+    qarA36FourEither M 11 21 38 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 21 38 (by decide) (by decide) M
+
+theorem qar_a38_four_11_21_45_min (M : ℕ) :
+    qarA36FourEither M 11 21 45 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 21 45 (by decide) (by decide) M
+
+theorem qar_a38_four_11_21_51_min (M : ℕ) :
+    qarA36FourEither M 11 21 51 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 21 51 (by decide) (by decide) M
+
+theorem qar_a38_four_11_21_56_min (M : ℕ) :
+    qarA36FourEither M 11 21 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 21 56 (by decide) (by decide) M
+
+theorem qar_a38_four_11_21_60_min (M : ℕ) :
+    qarA36FourEither M 11 21 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 21 60 (by decide) (by decide) M
+
+theorem qar_a38_four_11_21_63_min (M : ℕ) :
+    qarA36FourEither M 11 21 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 21 63 (by decide) (by decide) M
+
+theorem qar_a38_four_11_21_65_min (M : ℕ) :
+    qarA36FourEither M 11 21 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 21 65 (by decide) (by decide) M
+
+theorem qar_a38_four_11_21_66_min (M : ℕ) :
+    qarA36FourEither M 11 21 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 21 66 (by decide) (by decide) M
+
+theorem qar_a38_four_11_26_56_min (M : ℕ) :
+    qarA36FourEither M 11 26 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 26 56 (by decide) (by decide) M
+
+theorem qar_a38_four_11_30_45_min (M : ℕ) :
+    qarA36FourEither M 11 30 45 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 30 45 (by decide) (by decide) M
+
+theorem qar_a38_four_11_30_51_min (M : ℕ) :
+    qarA36FourEither M 11 30 51 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 30 51 (by decide) (by decide) M
+
+theorem qar_a38_four_11_30_56_min (M : ℕ) :
+    qarA36FourEither M 11 30 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 30 56 (by decide) (by decide) M
+
+theorem qar_a38_four_11_30_60_min (M : ℕ) :
+    qarA36FourEither M 11 30 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 30 60 (by decide) (by decide) M
+
+theorem qar_a38_four_11_30_63_min (M : ℕ) :
+    qarA36FourEither M 11 30 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 30 63 (by decide) (by decide) M
+
+theorem qar_a38_four_11_30_65_min (M : ℕ) :
+    qarA36FourEither M 11 30 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 30 65 (by decide) (by decide) M
+
+theorem qar_a38_four_11_30_66_min (M : ℕ) :
+    qarA36FourEither M 11 30 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 30 66 (by decide) (by decide) M
+
+theorem qar_a38_four_11_35_56_min (M : ℕ) :
+    qarA36FourEither M 11 35 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 35 56 (by decide) (by decide) M
+
+theorem qar_a38_four_11_38_51_min (M : ℕ) :
+    qarA36FourEither M 11 38 51 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 38 51 (by decide) (by decide) M
+
+theorem qar_a38_four_11_38_56_min (M : ℕ) :
+    qarA36FourEither M 11 38 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 38 56 (by decide) (by decide) M
+
+theorem qar_a38_four_11_38_60_min (M : ℕ) :
+    qarA36FourEither M 11 38 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 38 60 (by decide) (by decide) M
+
+theorem qar_a38_four_11_38_63_min (M : ℕ) :
+    qarA36FourEither M 11 38 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 38 63 (by decide) (by decide) M
+
+theorem qar_a38_four_11_38_65_min (M : ℕ) :
+    qarA36FourEither M 11 38 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 38 65 (by decide) (by decide) M
+
+theorem qar_a38_four_11_38_66_min (M : ℕ) :
+    qarA36FourEither M 11 38 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 38 66 (by decide) (by decide) M
+
+theorem qar_a38_four_11_45_56_min (M : ℕ) :
+    qarA36FourEither M 11 45 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 45 56 (by decide) (by decide) M
+
+theorem qar_a38_four_11_45_60_min (M : ℕ) :
+    qarA36FourEither M 11 45 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 45 60 (by decide) (by decide) M
+
+theorem qar_a38_four_11_45_63_min (M : ℕ) :
+    qarA36FourEither M 11 45 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 45 63 (by decide) (by decide) M
+
+theorem qar_a38_four_11_45_65_min (M : ℕ) :
+    qarA36FourEither M 11 45 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 45 65 (by decide) (by decide) M
+
+theorem qar_a38_four_11_45_66_min (M : ℕ) :
+    qarA36FourEither M 11 45 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 45 66 (by decide) (by decide) M
+
+theorem qar_a38_four_11_51_63_min (M : ℕ) :
+    qarA36FourEither M 11 51 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 51 63 (by decide) (by decide) M
+
+theorem qar_a38_four_11_51_65_min (M : ℕ) :
+    qarA36FourEither M 11 51 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 51 65 (by decide) (by decide) M
+
+theorem qar_a38_four_11_51_66_min (M : ℕ) :
+    qarA36FourEither M 11 51 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 11 51 66 (by decide) (by decide) M
+
+theorem qar_a38_four_12_25_63_min (M : ℕ) :
+    qarA36FourEither M 12 25 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 12 25 63 (by decide) (by decide) M
+
+theorem qar_a38_four_13_21_51_min (M : ℕ) :
+    qarA36FourEither M 13 21 51 ↔ 11≤M :=
+  qar_a36_four_minimal 11 13 21 51 (by decide) (by decide) M
+
+theorem qar_a38_four_13_30_51_min (M : ℕ) :
+    qarA36FourEither M 13 30 51 ↔ 11≤M :=
+  qar_a36_four_minimal 11 13 30 51 (by decide) (by decide) M
+
+theorem qar_a38_four_14_18_33_min (M : ℕ) :
+    qarA36FourEither M 14 18 33 ↔ 11≤M :=
+  qar_a36_four_minimal 11 14 18 33 (by decide) (by decide) M
+
+theorem qar_a38_four_14_20_65_min (M : ℕ) :
+    qarA36FourEither M 14 20 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 14 20 65 (by decide) (by decide) M
+
+theorem qar_a38_four_14_27_65_min (M : ℕ) :
+    qarA36FourEither M 14 27 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 14 27 65 (by decide) (by decide) M
+
+theorem qar_a38_four_14_35_65_min (M : ℕ) :
+    qarA36FourEither M 14 35 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 14 35 65 (by decide) (by decide) M
+
+theorem qar_a38_four_14_44_65_min (M : ℕ) :
+    qarA36FourEither M 14 44 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 14 44 65 (by decide) (by decide) M
+
+theorem qar_a38_four_15_22_60_min (M : ℕ) :
+    qarA36FourEither M 15 22 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 15 22 60 (by decide) (by decide) M
+
+theorem qar_a38_four_15_28_66_min (M : ℕ) :
+    qarA36FourEither M 15 28 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 15 28 66 (by decide) (by decide) M
+
+theorem qar_a38_four_18_25_63_min (M : ℕ) :
+    qarA36FourEither M 18 25 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 18 25 63 (by decide) (by decide) M
+
+theorem qar_a38_four_18_35_56_min (M : ℕ) :
+    qarA36FourEither M 18 35 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 18 35 56 (by decide) (by decide) M
+
+theorem qar_a38_four_20_27_65_min (M : ℕ) :
+    qarA36FourEither M 20 27 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 20 27 65 (by decide) (by decide) M
+
+theorem qar_a38_four_20_44_65_min (M : ℕ) :
+    qarA36FourEither M 20 44 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 20 44 65 (by decide) (by decide) M
+
+theorem qar_a38_four_21_28_66_min (M : ℕ) :
+    qarA36FourEither M 21 28 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 21 28 66 (by decide) (by decide) M
+
+theorem qar_a38_four_21_30_56_min (M : ℕ) :
+    qarA36FourEither M 21 30 56 ↔ 11≤M :=
+  qar_a36_four_minimal 11 21 30 56 (by decide) (by decide) M
+
+theorem qar_a38_four_21_30_65_min (M : ℕ) :
+    qarA36FourEither M 21 30 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 21 30 65 (by decide) (by decide) M
+
+theorem qar_a38_four_21_38_60_min (M : ℕ) :
+    qarA36FourEither M 21 38 60 ↔ 11≤M :=
+  qar_a36_four_minimal 11 21 38 60 (by decide) (by decide) M
+
+theorem qar_a38_four_21_38_63_min (M : ℕ) :
+    qarA36FourEither M 21 38 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 21 38 63 (by decide) (by decide) M
+
+theorem qar_a38_four_21_38_65_min (M : ℕ) :
+    qarA36FourEither M 21 38 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 21 38 65 (by decide) (by decide) M
+
+theorem qar_a38_four_21_38_66_min (M : ℕ) :
+    qarA36FourEither M 21 38 66 ↔ 11≤M :=
+  qar_a36_four_minimal 11 21 38 66 (by decide) (by decide) M
+
+theorem qar_a38_four_25_33_63_min (M : ℕ) :
+    qarA36FourEither M 25 33 63 ↔ 11≤M :=
+  qar_a36_four_minimal 11 25 33 63 (by decide) (by decide) M
+
+theorem qar_a38_four_27_35_65_min (M : ℕ) :
+    qarA36FourEither M 27 35 65 ↔ 11≤M :=
+  qar_a36_four_minimal 11 27 35 65 (by decide) (by decide) M
+
+end A38FourExtension
+
+section A38CommonLattice
+set_option maxRecDepth 20000
+set_option maxHeartbeats 12000000
+
+/-- Every admissible parameter on one detecting affine line belongs to the
+same translated and rescaled triangular lattice, with no fixed genus needed. -/
+theorem qar_a38_common_triangular_lattice (q0 q1 : ℝ → ℝ)
+    (T0 : qarA29MeromorphicRef q0) (T1 : qarA29MeromorphicRef q1)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (hg : qarA30CancelGrowth q0 q1 T0 T1)
+    (hn : ¬ ∀ t, q1 t-q0 t=q1 0-q0 0) :
+    ∃ A B : ℝ, B≠0 ∧ ∀ (r : ℝ) (N : ℕ),
+      qarA33GenusTail N (qarA27Line q0 q1 r) →
+      ∃ k≤N, A+r*B=(qarA35TriNat k:ℝ) := by
+  obtain ⟨P,hP⟩ := qar_a30_detecting_slope q0 q1 T0 T1 h0 h1 hg hn
+  refine ⟨qarA29Obs T0.V P,qarA29Slope T0.V T1.V P,hP,?_⟩
+  intro r N hr
+  obtain ⟨k,hk,he⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 r hr P
+  exact ⟨k,hk,he.trans (qar_a35_tri_cast k).symm⟩
+
+/-- Two distinct anchors determine a common nonzero integer denominator
+for all normalized parameter coordinates, even across different genera. -/
+theorem qar_a38_common_integer_denominator (A B x y : ℝ) (hB : B≠0) (hxy : x≠y)
+    (a b : ℕ) (ha : A+x*B=(qarA35TriNat a:ℝ))
+    (hb : A+y*B=(qarA35TriNat b:ℝ)) :
+    ∃ D : ℤ, D≠0 ∧ ∀ (z : ℝ) (c : ℕ),
+      A+z*B=(qarA35TriNat c:ℝ) →
+      (D:ℝ)*(z-x)=(((qarA35TriNat c:ℤ)-(qarA35TriNat a:ℤ):ℤ):ℝ)*(y-x) := by
+  let D : ℤ := (qarA35TriNat b:ℤ)-(qarA35TriNat a:ℤ)
+  have hD : (D:ℝ)=(y-x)*B := by
+    dsimp [D]
+    push_cast
+    linarith [ha,hb]
+  have hDn : D≠0 := by
+    intro hz
+    rw [hz,Int.cast_zero] at hD
+    exact (mul_ne_zero (sub_ne_zero.mpr (Ne.symm hxy)) hB) hD.symm
+  refine ⟨D,hDn,?_⟩
+  intro z c hc
+  have hc' : (((qarA35TriNat c:ℤ)-(qarA35TriNat a:ℤ):ℤ):ℝ)=(z-x)*B := by
+    push_cast
+    linarith [ha,hc]
+  rw [hD,hc']
+  ring
+
+/-- Five equally spaced admissible parameters at genus at most nine force
+constant direction under the meromorphic cancellation hypotheses. -/
+theorem qar_a38_genus_nine_equidistant_rigidity (q0 q1 : ℝ → ℝ)
+    (T0 : qarA29MeromorphicRef q0) (T1 : qarA29MeromorphicRef q1)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (hg : qarA30CancelGrowth q0 q1 T0 T1)
+    (w e : ℝ) (he : 0<e)
+    (hA : qarA33GenusTail 9 (qarA27Line q0 q1 w))
+    (hB : qarA33GenusTail 9 (qarA27Line q0 q1 (w+e)))
+    (hC : qarA33GenusTail 9 (qarA27Line q0 q1 (w+2*e)))
+    (hD : qarA33GenusTail 9 (qarA27Line q0 q1 (w+3*e)))
+    (hE : qarA33GenusTail 9 (qarA27Line q0 q1 (w+4*e))) :
+    ∀ t, q1 t-q0 t=q1 0-q0 0 := by
+  exact qar_a38_genus_five_rigidity 9 1 2 3 4 (by decide) (by decide) (by decide) (by decide)
+    q0 q1 T0 T1 h0 h1 hg w (w+e) (w+2*e) (w+3*e) (w+4*e)
+    (by linarith) (by linarith) (by linarith) (by linarith)
+    (by push_cast; ring) (by push_cast; ring) (by push_cast; ring) hA hB hC hD hE
+
+end A38CommonLattice
 
 end QAR
