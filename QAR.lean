@@ -79323,3 +79323,191 @@ theorem qar_a43_one_split_selection (M : QARModelA18) (hb : Function.Periodic M.
 end
 end A43ExactVariationalRigidity
 end QAR
+
+namespace QAR
+section A44ParallelClosure
+open Set Filter MeasureTheory
+open scoped Topology BigOperators ENNReal InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- A nonzero constant coupling transfers periodicity of the geometric
+side of a scalar semiclassical equation to the source. -/
+theorem qar_a44_source_periodic (G S : ℝ→ℝ) (L κ : ℝ) (hκ : κ≠0)
+    (hG : Function.Periodic G L) (he : ∀ t,G t=κ*S t) :
+    Function.Periodic S L := by
+  intro t
+  apply mul_left_cancel₀ hκ
+  rw [← he (t+L),← he t]
+  exact hG t
+
+/-- A periodic additional source does not obstruct the transfer. -/
+theorem qar_a44_source_periodic_with_matter (G S T : ℝ→ℝ) (L κ : ℝ) (hκ : κ≠0)
+    (hG : Function.Periodic G L) (hT : Function.Periodic T L)
+    (he : ∀ t,G t=κ*S t+T t) : Function.Periodic S L := by
+  apply qar_a44_source_periodic (fun t => G t-T t) S L κ hκ
+  · intro t
+    change G (t+L)-T (t+L)=G t-T t
+    rw [hG t,hT t]
+  · intro t
+    change G t-T t=κ*S t
+    rw [he t]
+    ring
+
+/-- An equation in differences suffices, without an absolute stress value. -/
+theorem qar_a44_relative_field_zero (G T D : ℝ→ℝ) (L κ : ℝ) (hκ : κ≠0)
+    (hG : Function.Periodic G L) (hT : Function.Periodic T L)
+    (he : ∀ t,G (t+L)-G t=κ*D t+(T (t+L)-T t)) : ∀ t,D t=0 := by
+  intro t
+  have h := he t
+  rw [hG t,hT t,sub_self,sub_self,add_zero] at h
+  exact (mul_eq_zero.mp h.symm).resolve_left hκ
+
+theorem qar_a44_relative_field_energy_zero (M : QARModelA18) (a G T : ℝ→ℝ)
+    (ha : ∀ t,a t≠0) (κ : ℝ) (hκ : κ≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=κ*qarA41SplitDifference M 1 (a t) t+(T (t+M.L)-T t)) :
+    qarA41SampleEnergy M 1=0 := by
+  have hz := qar_a44_relative_field_zero G T (fun t => qarA41SplitDifference M 1 (a t) t) M.L κ hκ hG hT he
+  rw [qar_a41_sample_energy_physical M 1 a ha]
+  calc
+    _ = ∫ _t : ℝ,(0:ℝ) := by
+      apply integral_congr_ae
+      filter_upwards with t
+      rw [hz t,mul_zero]
+    _ = 0 := by simp
+
+theorem qar_a44_relative_field_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a G T : ℝ→ℝ) (ha : ∀ t,a t≠0) (κ : ℝ) (hκ : κ≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=κ*qarA41SplitDifference M 1 (a t) t+(T (t+M.L)-T t)) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
+  qar_a43_one_cycle_stationary M hb (qar_a44_relative_field_energy_zero M a G T ha κ hκ hG hT he)
+
+theorem qar_a44_relative_field_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a G T : ℝ→ℝ) (ha : ∀ t,a t≠0) (κ : ℝ) (hκ : κ≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=κ*qarA41SplitDifference M 1 (a t) t+(T (t+M.L)-T t)) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a43_one_cycle_actual_data M hb (qar_a44_relative_field_energy_zero M a G T ha κ hκ hG hT he)
+
+theorem qar_a44_relative_field_minimal_static (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a da dda G T : ℝ→ℝ) (ha : ∀ t,0<a t) (hap : Function.Periodic a M.L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : M.q=qarA8Minimal a dda) (κ : ℝ) (hκ : κ≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=κ*qarA41SplitDifference M 1 (a t) t+(T (t+M.L)-T t)) : ∀ t,a t=a 0 :=
+  qar_a43_one_cycle_minimal_static M hb a da dda ha hap hd hdd hq
+    (qar_a44_relative_field_energy_zero M a G T (fun t => (ha t).ne') κ hκ hG hT he)
+
+/-- The absolute subtraction route derives source periodicity from the
+scalar field equation; the physical subtraction limit is still a premise. -/
+theorem qar_a44_absolute_field_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a S G T : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0)
+    (J : ℕ→ℝ→ℝ) (hJ : ∀ j,Function.Periodic (J j) M.L)
+    (h : ∀ t,Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 (S t)))
+    (κ : ℝ) (hκ : κ≠0) (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G t=κ*S t+T t) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
+  qar_a42_absolute_limit_stationary M hb a S ha ha0 J hJ h
+    (qar_a44_source_periodic_with_matter G S T M.L κ hκ hG hT he)
+
+/-- In the natural relative-stress route the absolute cutoff limit is
+unnecessary, but local covariance/naturality remains explicit. -/
+theorem qar_a44_natural_field_energy_zero (M : QARModelA18) (a R G T : ℝ→ℝ)
+    (ha : ∀ t,a t≠0) (hN : qarA41StressNaturality M a R)
+    (κ : ℝ) (hκ : κ≠0) (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G t=κ*qarA41RenormalizedDensity M a R t+T t) (n : ℕ) :
+    qarA41SampleEnergy M n=0 :=
+  qar_a43_periodic_stress_energy_zero M a R ha hN
+    (qar_a44_source_periodic_with_matter G _ T M.L κ hκ hG hT he) n
+
+theorem qar_a44_natural_field_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R G T : ℝ→ℝ) (ha : ∀ t,a t≠0) (hN : qarA41StressNaturality M a R)
+    (κ : ℝ) (hκ : κ≠0) (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G t=κ*qarA41RenormalizedDensity M a R t+T t) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
+  qar_a43_one_cycle_stationary M hb (qar_a44_natural_field_energy_zero M a R G T ha hN κ hκ hG hT he 1)
+
+/-- The invariant covariance equation reduces to three linear relations
+in the entries of the monodromy, by multiplication by its inverse. -/
+theorem qar_a44_fixed_linear (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
+    (hd : a*d-b*c=1) (h : qarA8Step a b c d C=C) :
+    (a-d)*C.1+2*b*C.2.1=0 ∧ c*C.1+b*C.2.2=0 ∧
+      2*c*C.2.1+(d-a)*C.2.2=0 := by
+  have h1 := congrArg Prod.fst h
+  have h2 := congrArg (fun X : ℝ×ℝ×ℝ => X.2.1) h
+  have h3 := congrArg (fun X : ℝ×ℝ×ℝ => X.2.2) h
+  change a^2*C.1+2*a*b*C.2.1+b^2*C.2.2=C.1 at h1
+  change a*c*C.1+(a*d+b*c)*C.2.1+b*d*C.2.2=C.2.1 at h2
+  change c^2*C.1+2*c*d*C.2.1+d^2*C.2.2=C.2.2 at h3
+  refine ⟨?_,?_,?_⟩
+  · linear_combination d*h1-b*h2-(a*C.1+b*C.2.1)*hd
+  · linear_combination d*h2-b*h3-(c*C.1+d*C.2.1)*hd
+  · linear_combination a*h3-c*h2-(c*C.2.1+d*C.2.2)*hd
+
+/-- Exact trace defect identity, stronger than the closed-band bound. -/
+theorem qar_a44_fixed_trace_defect (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
+    (hd : a*d-b*c=1) (h : qarA8Step a b c d C=C) :
+    C.1^2*((a+d)^2-4)= -4*b^2*qarA8Det C := by
+  obtain ⟨h1,h2,_⟩ := qar_a44_fixed_linear a b c d C hd h
+  unfold qarA8Det
+  linear_combination ((a-d)*C.1-2*b*C.2.1)*h1+4*b*C.1*h2+4*C.1^2*hd
+
+theorem qar_a44_fixed_trace_bound (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
+    (hd : a*d-b*c=1) (hC : qarA8Positive C) (h : qarA8Step a b c d C=C) : (a+d)^2≤4 := by
+  have hu : 0<C.1 := hC.1
+  have hdet : 0<qarA8Det C := hC.2
+  have he := qar_a44_fixed_trace_defect a b c d C hd h
+  have hn : 0≤4*b^2*qarA8Det C := by positivity
+  by_contra! hg
+  have hp : 0<C.1^2*((a+d)^2-4) := mul_pos (by positivity) (sub_pos.mpr hg)
+  linarith only [he,hn,hp]
+
+theorem qar_a44_fixed_boundary_scalar (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
+    (hd : a*d-b*c=1) (hC : qarA8Positive C) (h : qarA8Step a b c d C=C)
+    (ht : (a+d)^2=4) : b=0 ∧ c=0 ∧ a=d ∧ (a=1 ∨ a= -1) := by
+  have hu : 0<C.1 := hC.1
+  have hdet : 0<qarA8Det C := hC.2
+  have he := qar_a44_fixed_trace_defect a b c d C hd h
+  rw [ht,sub_self,mul_zero] at he
+  have hb : b=0 := by
+    by_contra hn
+    have hpos : 0<4*b^2*qarA8Det C := mul_pos (mul_pos (by norm_num) (sq_pos_of_ne_zero hn)) hdet
+    linarith only [he,hpos]
+  obtain ⟨h1,h2,_⟩ := qar_a44_fixed_linear a b c d C hd h
+  simp only [hb,mul_zero,zero_mul,add_zero] at h1
+  simp only [hb,zero_mul,add_zero] at h2
+  have hc : c=0 := (mul_eq_zero.mp h2).resolve_right hu.ne'
+  have had : a=d := sub_eq_zero.mp ((mul_eq_zero.mp h1).resolve_right hu.ne')
+  have hsq : a*a=1 := by simpa [hb,had] using hd
+  have hz : (a-1)*(a+1)=0 := by nlinarith only [hsq]
+  refine ⟨hb,hc,had,?_⟩
+  rcases mul_eq_zero.mp hz with h | h
+  · left; linarith only [h]
+  · right; linarith only [h]
+
+/-- A nonscalar parabolic monodromy cannot fix any positive covariance. -/
+theorem qar_a44_parabolic_no_positive_fixed (a b c d : ℝ) (hd : a*d-b*c=1)
+    (ht : (a+d)^2=4) (hn : b≠0 ∨ c≠0 ∨ a≠d) (C : ℝ×ℝ×ℝ)
+    (hC : qarA8Positive C) : qarA8Step a b c d C≠C := by
+  intro h
+  obtain ⟨hb,hc,had,_⟩ := qar_a44_fixed_boundary_scalar a b c d C hd hC h ht
+  rcases hn with hn | hn | hn
+  · exact hn hb
+  · exact hn hc
+  · exact hn had
+
+/-- The fixed covariance gives strict ellipticity whenever the upper
+right monodromy entry is nonzero. -/
+theorem qar_a44_fixed_strict_band (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
+    (hd : a*d-b*c=1) (hC : qarA8Positive C) (h : qarA8Step a b c d C=C)
+    (hb : b≠0) : (a+d)^2<4 := by
+  apply lt_of_le_of_ne (qar_a44_fixed_trace_bound a b c d C hd hC h)
+  intro he
+  exact hb (qar_a44_fixed_boundary_scalar a b c d C hd hC h he).1
+
+end
+end A44ParallelClosure
+end QAR
