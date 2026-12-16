@@ -78693,7 +78693,7 @@ theorem qar_a42_cut_eventually (p : avSpatial) (hp : p≠0) : ∀ᶠ j : ℕ in 
   have hl : ‖p‖⁻¹≤(j:ℝ)+1 := by linarith only [le_max_right ‖p‖ (‖p‖⁻¹),hN,hj']
   change ((j:ℝ)+1)⁻¹≤‖p‖ ∧ ‖p‖≤(j:ℝ)+1
   refine ⟨?_,hu⟩
-  have h := (inv_le_inv₀ (inv_pos.mpr hn) (show 0<(j:ℝ)+1 by positivity)).2 hl
+  have h := (inv_le_inv₀ (show 0<(j:ℝ)+1 by positivity) (inv_pos.mpr hn)).2 hl
   rwa [inv_inv] at h
 
 /-- Dominated convergence is applied only to an integrable relative
@@ -78930,7 +78930,7 @@ finite limiting drift is included in the observed stress change. -/
 theorem qar_a42_drift_corrected_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
     (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
     (h : qarA42ReferenceLimit M a R J) (d : ℕ→ℝ→ℝ)
-    (hd : ∀ n t,Tendsto (fun j => J j (t+(n:ℝ)*M.L)-J j t) atTop (𝓝 (d n t)))
+    (hd : ∀ (n : ℕ) (t : ℝ),Tendsto (fun j => J j (t+(n:ℝ)*M.L)-J j t) atTop (𝓝 (d n t)))
     (hR : qarA39SubexpReturns (fun n => ∫ t : ℝ,(M.w t*a t^4)*
       (qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)+d n t-qarA41RenormalizedDensity M a R t))) :
     Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
@@ -78970,6 +78970,8 @@ theorem qar_a42_reference_stress_equivalence (M : QARModelA18) (a R : ℝ→ℝ)
     have he : qarA41RenormalizedDensity M a R t-qarA20PointSplitEnergy M (a t) t=R t := by
       unfold qarA41RenormalizedDensity
       ring
+    change Tendsto (fun j => qarA42RefCut M (a t) t j-J j t) atTop
+      (𝓝 (qarA41RenormalizedDensity M a R t-qarA20PointSplitEnergy M (a t) t)) at hr
     rw [he] at hr
     exact hr
 
@@ -79103,8 +79105,13 @@ theorem qar_a42_absolute_limit_minimal_static (M : QARModelA18) (hb : Function.P
   have hs := qar_a42_absolute_limit_periodic M hb a S hap (fun t => (ha t).ne') J hJ h hS
   have hc := M.hq.continuous
   have hp := M.hp
-  rw [hq] at hc hp hs
-  exact qar_a8_minimal_gapless_rigidity a da dda M.L M.hL ha hap hd hdd hc hp hs
+  have htransport (q : ℝ → ℝ) (hqcont : Continuous q) (he : M.q=q) :
+      Ici (0:ℝ)⊆SAP.hillRealSpectrum hqcont := by
+    subst q
+    exact hs
+  rw [hq] at hc hp
+  exact qar_a8_minimal_gapless_rigidity a da dda M.L M.hL ha hap hd hdd hc hp
+    (htransport _ hc hq)
 
 end
 end A42ReferenceLimitClosure
@@ -79137,7 +79144,10 @@ theorem qar_a43_pair_equality_coordinates (K C : ℝ×ℝ×ℝ) (hK : qarA8Posit
   have hz1 : (K.2.2*qarA9Pair K C-2*qarA8Det K*C.1)^2=0 := by linarith
   have hz2 : 4*qarA8Det K*(K.2.2*C.2.1+K.2.1*C.1)^2=0 := by linarith
   have hz3 : (K.2.2*C.2.1+K.2.1*C.1)^2=0 := (mul_eq_zero.mp hz2).resolve_left (by positivity)
-  exact ⟨sub_eq_zero.mp (pow_eq_zero hz1),pow_eq_zero hz3⟩
+  have hzero (x : ℝ) (hx : x^2=0) : x=0 := by
+    by_contra hne
+    exact (pow_ne_zero 2 hne) hx
+  exact ⟨sub_eq_zero.mp (hzero _ hz1),hzero _ hz3⟩
 
 /-- Two pure minimizers with the same positive quadratic observable coincide. -/
 theorem qar_a43_pure_minimizer_unique (K C D : ℝ×ℝ×ℝ) (hK : qarA8Positive K)
@@ -79200,11 +79210,13 @@ theorem qar_a43_sample_zero_iff (M : QARModelA18) (n : ℕ) (p : avSpatial) (hp 
 
 theorem qar_a43_sample_positive_iff (M : QARModelA18) (n : ℕ) (p : avSpatial) (hp : p≠0) :
     0<qarA41SampleDensity M n p ↔ qarA18C (qarA41CycleModel M n) ‖p‖≠qarA18C M ‖p‖ := by
-  rw [← qar_a43_sample_zero_iff M n p hp]
   constructor
-  · exact ne_of_gt
+  · intro h he
+    exact (ne_of_gt h) ((qar_a43_sample_zero_iff M n p hp).mpr he)
   · intro h
-    exact lt_of_le_of_ne (qar_a41_sample_density_nonnegative M n p) (Ne.symm h)
+    apply lt_of_le_of_ne (qar_a41_sample_density_nonnegative M n p)
+    intro he
+    exact h ((qar_a43_sample_zero_iff M n p hp).mp he.symm)
 
 theorem qar_a43_energy_zero_ae (M : QARModelA18) (n : ℕ) (h : qarA41SampleEnergy M n=0) :
     ∀ᵐ p ∂(volume : Measure avSpatial), qarA41SampleDensity M n p=0 := by
@@ -79264,7 +79276,7 @@ theorem qar_a43_one_cycle_all_energies (M : QARModelA18) (hb : Function.Periodic
       by_cases hz : p=0
       · rw [hz,qar_a41_sample_density_zero]
       · exact (qar_a43_sample_zero_iff M n p hz).mpr (hp hz n)
-    _ = 0 := MeasureTheory.integral_zero
+    _ = 0 := by simp
 
 theorem qar_a43_one_cycle_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
     (h : qarA41SampleEnergy M 1=0) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
@@ -79291,8 +79303,13 @@ theorem qar_a43_one_cycle_minimal_static (M : QARModelA18) (hb : Function.Period
   have hs := qar_a43_one_cycle_selection M hb h
   have hc := M.hq.continuous
   have hp := M.hp
-  rw [hq] at hc hp hs
-  exact qar_a8_minimal_gapless_rigidity a da dda M.L M.hL ha hap hd hdd hc hp hs
+  have htransport (q : ℝ → ℝ) (hqcont : Continuous q) (he : M.q=q) :
+      Ici (0:ℝ)⊆SAP.hillRealSpectrum hqcont := by
+    subst q
+    exact hs
+  rw [hq] at hc hp
+  exact qar_a8_minimal_gapless_rigidity a da dda M.L M.hL ha hap hd hdd hc hp
+    (htransport _ hc hq)
 
 /-- One vanishing relative smeared observable suffices; no absolute reference limit. -/
 theorem qar_a43_one_split_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
