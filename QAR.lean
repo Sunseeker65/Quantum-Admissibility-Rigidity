@@ -49322,14 +49322,15 @@ noncomputable def qarA34ReducedThree (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
 
 theorem qar_a34_reduced_one_degree (g : ℝ → ℂ) (t : ℝ) :
     (qarA34ReducedOne g t).natDegree≤0 := by
-  simp [qarA34ReducedOne]
+  unfold qarA34ReducedOne
+  simp only [Polynomial.natDegree_C, Nat.zero_le]
 
 theorem qar_a34_reduced_two_degree (g : ℝ → ℂ) (t : ℝ) :
     (qarA34ReducedTwo g t).natDegree≤1 := by
   unfold qarA34ReducedTwo
   apply (Polynomial.natDegree_add_le _ _).trans
   apply max_le
-  · simp
+  · simp only [Polynomial.natDegree_C, Nat.zero_le]
   · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
 
 theorem qar_a34_reduced_three_degree (g : ℝ → ℂ) (t : ℝ) :
@@ -49339,7 +49340,7 @@ theorem qar_a34_reduced_three_degree (g : ℝ → ℂ) (t : ℝ) :
   apply max_le
   · apply (Polynomial.natDegree_add_le _ _).trans
     apply max_le
-    · simp
+    · simp only [Polynomial.natDegree_C, Nat.zero_le]
     · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
   · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
 
@@ -49360,32 +49361,33 @@ theorem qar_a34_reduced_one_top (g : ℝ → ℂ) (t : ℝ) :
 
 theorem qar_a34_reduced_two_top (g : ℝ → ℂ) (t : ℝ) :
     (qarA34ReducedTwo g t).coeff 1=qarA5Leading g 1 t := by
-  simp [qarA34ReducedTwo,qarA5Leading,qar_a34_pure_coefficients.2.1,Polynomial.coeff_C_mul_X]
-  <;> ring
+  simp only [qarA34ReducedTwo,Polynomial.coeff_add,Polynomial.coeff_C,Polynomial.coeff_C_mul_X]
+  norm_num [qarA5Leading,qar_a34_pure_coefficients.2.1] <;> ring
 
 theorem qar_a34_reduced_three_top (g : ℝ → ℂ) (t : ℝ) :
     (qarA34ReducedThree g t).coeff 2=qarA5Leading g 2 t := by
-  simp [qarA34ReducedThree,qarA5Leading,qar_a34_pure_coefficients.2.2,Polynomial.coeff_C_mul_X,Polynomial.coeff_C_mul_X_pow]
-  <;> ring
+  simp only [qarA34ReducedThree,Polynomial.coeff_add,Polynomial.coeff_C,
+    Polynomial.coeff_C_mul_X,Polynomial.coeff_C_mul_X_pow]
+  norm_num [qarA5Leading,qar_a34_pure_coefficients.2.2] <;> ring
 
 theorem qar_a34_reduced_one_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
     aoF (fun s => x*g s) 1 1 t=x*(qarA34ReducedOne g t).eval x := by
   rw [qar_a33_flow_one,qar_a33_jet_scale g hg x 1]
   simp [qarA34ReducedOne]
-  <;> ring
+  ring
 
 theorem qar_a34_reduced_two_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
     aoF (fun s => x*g s) 1 2 t=x*(qarA34ReducedTwo g t).eval x := by
   rw [qar_a33_flow_two,qar_a33_jet_scale g hg x 3,qar_a33_jet_scale g hg x 1]
   simp [qarA34ReducedTwo]
-  <;> ring
+  ring
 
 theorem qar_a34_reduced_three_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
     aoF (fun s => x*g s) 1 3 t=x*(qarA34ReducedThree g t).eval x := by
   rw [qar_a33_flow_three,qar_a33_jet_scale g hg x 5,qar_a33_jet_scale g hg x 3,
     qar_a33_jet_scale g hg x 1,qar_a33_jet_scale g hg x 2]
   simp [qarA34ReducedThree]
-  <;> ring
+  ring
 
 noncomputable def qarA34ReducedCertificate (g : ℝ → ℂ) (u t s : ℝ) : ℂ[X] :=
   qarA33Det (qarA34ReducedOne g u) (qarA34ReducedTwo g u) (qarA34ReducedThree g u)
@@ -49489,7 +49491,10 @@ theorem qar_a34_constant_member_five_rigidity (f g : ℝ → ℝ) (x0 : ℝ)
       linear_combination -(hc t)
     rw [he]
     exact hS x hx
-  let e : ℝ ↪ ℝ := ⟨fun x => x-x0,fun a b hab => sub_right_cancel hab⟩
+  let e : ℝ ↪ ℝ := ⟨fun x => x-x0,by
+    intro a b hab
+    change a-x0=b-x0 at hab
+    linarith⟩
   have hsub : S.map e ⊆ F := by
     intro z hz
     obtain ⟨x,hx,rfl⟩ := Finset.mem_map.mp hz
@@ -49641,8 +49646,8 @@ theorem qar_a34_quintic_eval (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (x
 theorem qar_a34_quintic_derivative_eval (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (x : ℝ) :
     R.derivative.eval x=5*x^4+4*R.coeff 4*x^3+3*R.coeff 3*x^2+2*R.coeff 2*x+R.coeff 1 := by
   conv_lhs => rw [qar_a34_monic_quintic R hm hd]
-  simp [Polynomial.coeff_X_pow,Polynomial.coeff_X]
-  <;> ring
+  simp
+  ring
 
 theorem qar_a34_quintic_divided_difference (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (a b : ℝ) :
     (R.derivative.eval a+R.derivative.eval b)*(a-b)-2*(R.eval a-R.eval b)=
@@ -49666,8 +49671,9 @@ theorem qar_a34_two_trace_acceleration_polynomial (c : SAP.HillS295Curve 2) (θ 
     deriv (deriv (SAP.hillS295Potential c θ)) t=
       -4*(3*(qarA33Sum c θ t)^2-2*qarA33Product c θ t+2*c.R.coeff 4*qarA33Sum c θ t+c.R.coeff 3) := by
   rw [qar_a33_two_trace_second_spectral c θ hθ t]
-  exact qar_a34_quintic_acceleration c.R c.monic (by simpa using c.degree)
-    (qarA33Mu c θ 0 t) (qarA33Mu c θ 1 t) (qar_a33_delta_ne c θ t)
+  simpa only [qarA33Delta,qarA33Sum,qarA33Product] using
+    (qar_a34_quintic_acceleration c.R c.monic (by simpa using c.degree)
+      (qarA33Mu c θ 0 t) (qarA33Mu c θ 1 t) (qar_a33_delta_ne c θ t))
 
 theorem qar_a34_two_inverse_sum (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ) (t : ℝ) :
     qarA33Sum c θ t=(SAP.hillS295Potential c θ t-c.R.coeff 4)/2 := by
