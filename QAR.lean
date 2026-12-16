@@ -50024,29 +50024,17 @@ theorem qar_a35_curve_shift_stationary {m : ℕ} (c : SAP.HillS295Curve m)
     apply SAP.hill_polynomial_coeff_time_derivative P G hP hG
     intro E t
     simp only [P,G,qar_a35_translate_eval]
-    first
-    | exact SAP.hill_s295_P_jet c θ hθ (E+b) t
-    | exact SAP.hill_s295_P_jet c θ hθ t (E+b)
-    | exact SAP.hill_s295_P_jet c θ hθ E (t+b)
-    | exact SAP.hill_s295_P_jet c θ hθ (t+b) E
+    exact SAP.hill_s295_P_jet c θ hθ (E+b) t
   have h2 : ∀ j t, HasDerivAt (fun s => (G s).coeff j) ((J t).coeff j) t := by
     apply SAP.hill_polynomial_coeff_time_derivative G J hG hJ
     intro E t
     simp only [G,J,qar_a35_translate_eval]
-    first
-    | exact SAP.hill_s295_G_jet c θ hθ (E+b) t
-    | exact SAP.hill_s295_G_jet c θ hθ t (E+b)
-    | exact SAP.hill_s295_G_jet c θ hθ E (t+b)
-    | exact SAP.hill_s295_G_jet c θ hθ (t+b) E
+    exact SAP.hill_s295_G_jet c θ hθ (E+b) t
   have h3 : ∀ j t, HasDerivAt (fun s => (J s).coeff j) ((K t).coeff j) t := by
     apply SAP.hill_polynomial_coeff_time_derivative J K hJ hK
     intro E t
     simp only [J,K,qar_a35_translate_eval]
-    first
-    | exact SAP.hill_s295_J_jet c θ hθ (E+b) t
-    | exact SAP.hill_s295_J_jet c θ hθ t (E+b)
-    | exact SAP.hill_s295_J_jet c θ hθ E (t+b)
-    | exact SAP.hill_s295_J_jet c θ hθ (t+b) E
+    exact SAP.hill_s295_J_jet c θ hθ (E+b) t
   have hq : ∀ t, HasDerivAt q (dq t) t := fun t => (SAP.hill_s295_potential_jet c θ hθ t).add_const b
   have hV : atSmooth (fun t => -(q t:ℂ)) :=
     (Complex.ofRealCLM.contDiff.comp ((SAP.hill_s295_potential_smooth c θ hθ).add contDiff_const)).neg
@@ -50180,7 +50168,8 @@ noncomputable def qarA35Reduced (g : ℝ → ℂ) (i : ℕ) (t : ℝ) : ℂ[X] :
 theorem qar_a35_pure_zero_coeff (g : ℝ → ℂ) (hg : atSmooth g) (i : ℕ) (t : ℝ) :
     (qarA4ParamFlow (fun _ => 0) g 1 (i+1) t).coeff 0=0 := by
   calc
-    _ = (qarA4ParamFlow (fun _ => 0) g 1 (i+1) t).eval 0 := by rw [Polynomial.eval_zero]
+    _ = (qarA4ParamFlow (fun _ => 0) g 1 (i+1) t).eval 0 :=
+      Polynomial.coeff_zero_eq_eval_zero _
     _ = aoF (fun _ => (0:ℂ)) 1 (i+1) t := by
       rw [qar_a4_param_flow_eval (fun _ : ℝ => (0:ℂ)) g contDiff_const hg]
       simp only [zero_mul,zero_add]
