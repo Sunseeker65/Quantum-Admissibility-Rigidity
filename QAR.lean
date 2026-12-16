@@ -77107,4 +77107,218 @@ theorem qar_a38_genus_nine_equidistant_rigidity (q0 q1 : ℝ → ℝ)
 
 end A38CommonLattice
 
+
+/-! A39: direct recurrent-stress selection, without uniform boundedness.
+The stress-to-spectral comparison remains an explicit physical hypothesis.
+No theta reconstruction, meromorphic extension or genus bound is used. -/
+section A39RecurrentSelection
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+set_option maxHeartbeats 8000000
+
+/-- A single finite upper bound is attained at arbitrarily late cycles. -/
+def qarA39Returns (R : ℕ → ℝ) : Prop :=
+  ∃ B : ℝ, ∀ N : ℕ, ∃ n : ℕ, N ≤ n ∧ R n ≤ B
+
+/-- Subexponential upper returns; different rates may use different subsequences. -/
+def qarA39SubexpReturns (R : ℕ → ℝ) : Prop :=
+  ∀ ρ : ℝ, 1 < ρ → ∀ ε : ℝ, 0 < ε → ∀ N : ℕ,
+    ∃ n : ℕ, N ≤ n ∧ R n ≤ ε * ρ^n
+
+/-- No exponential lower envelope is compatible with subexponential returns. -/
+theorem qar_a39_exponential_excludes_returns (R : ℕ → ℝ) (A ρ D : ℝ)
+    (hA : 0 < A) (hρ : 1 < ρ) (h : ∀ n, A*ρ^n-D ≤ R n) :
+    ¬ qarA39SubexpReturns R := by
+  intro hs
+  have ht : Tendsto (fun n : ℕ => ρ^n) atTop atTop := tendsto_pow_atTop_atTop_of_one_lt hρ
+  have he : ∀ᶠ n : ℕ in atTop, (D+1)/(A/2) ≤ ρ^n := ht (eventually_ge_atTop _)
+  obtain ⟨N,hN⟩ := eventually_atTop.1 he
+  obtain ⟨n,hn,hr⟩ := hs ρ hρ (A/2) (by positivity) N
+  have hh := mul_le_mul_of_nonneg_left (hN n hn) (show 0 ≤ A/2 by positivity)
+  have hcancel : A/2*((D+1)/(A/2))=D+1 := by field_simp
+  rw [hcancel] at hh
+  linarith [h n]
+
+theorem qar_a39_bounded_returns_subexp (R : ℕ → ℝ) (h : qarA39Returns R) :
+    qarA39SubexpReturns R := by
+  obtain ⟨B,hB⟩ := h
+  intro ρ hρ ε hε N
+  have ht : Tendsto (fun n : ℕ => ρ^n) atTop atTop := tendsto_pow_atTop_atTop_of_one_lt hρ
+  have he : ∀ᶠ n : ℕ in atTop, B/ε ≤ ρ^n := ht (eventually_ge_atTop _)
+  obtain ⟨M,hM⟩ := eventually_atTop.1 he
+  obtain ⟨n,hn,hr⟩ := hB (max N M)
+  have hh := mul_le_mul_of_nonneg_left (hM n ((le_max_right N M).trans hn)) hε.le
+  have hc : ε*(B/ε)=B := by field_simp
+  rw [hc] at hh
+  exact ⟨n,(le_max_left N M).trans hn,hr.trans hh⟩
+
+/-- Exponential lower growth implies divergence, not merely unboundedness. -/
+theorem qar_a39_exponential_diverges (R : ℕ → ℝ) (A ρ D : ℝ)
+    (hA : 0 < A) (hρ : 1 < ρ) (h : ∀ n, A*ρ^n-D ≤ R n) :
+    Tendsto R atTop atTop := by
+  apply tendsto_atTop.2
+  intro B
+  have ht : Tendsto (fun n : ℕ => ρ^n) atTop atTop := tendsto_pow_atTop_atTop_of_one_lt hρ
+  have he : ∀ᶠ n : ℕ in atTop, (B+D)/A ≤ ρ^n := ht (eventually_ge_atTop _)
+  filter_upwards [he] with n hn
+  have hh := mul_le_mul_of_nonneg_left hn hA.le
+  have hc : A*((B+D)/A)=B+D := by field_simp
+  rw [hc] at hh
+  linarith [h n]
+
+/-- The analytic spectral data without a global cycle bound. -/
+structure QARA39SpectralData (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L) where
+  K : ℝ → ℝ × ℝ × ℝ
+  C : ℝ → ℝ × ℝ × ℝ
+  observable_positive : ∀ E,0<E → qarA8Positive (K E)
+  covariance_positive : ∀ E,0<E → qarA8Positive (C E)
+  uncertainty : ∀ E,0<E → 1/4≤qarA8Det (C E)
+  raw_measurable : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n)
+  raw_local : ∀ n l r,0<l → l<r → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume
+  floor_local : ∀ l r,0<l → l<r → IntegrableOn (qarA15Floor K) (Ioo l r) volume
+  relative_integrable : ∀ n,IntegrableOn (qarA15Relative q L hL hq hp K C n) (Ioi 0) volume
+
+noncomputable def qarA39Excess {q : ℝ → ℝ} {L : ℝ} {hL : 0<L}
+    {hq : Continuous q} {hp : Function.Periodic q L}
+    (D : QARA39SpectralData q L hL hq hp) (n : ℕ) : ℝ :=
+  ∫ E in Ioi 0, qarA15Relative q L hL hq hp D.K D.C n E
+
+theorem qar_a39_gap_exponential {q : ℝ → ℝ} {L : ℝ} {hL : 0<L}
+    {hq : Continuous q} {hp : Function.Periodic q L}
+    (D : QARA39SpectralData q L hL hq hp)
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace q L hL hq hp E)^2) :
+    ∃ A ρ B : ℝ,0<A ∧ 1<ρ ∧ ∀ n,A*ρ^n-B≤qarA39Excess D n := by
+  obtain ⟨E,hE,hg'⟩ := hg
+  obtain ⟨l,r,hl,hlE,hEr,hband⟩ := qar_a8_open_positive_gap q L hL hq hp E hE hg'
+  have hlr := hlE.trans hEr
+  exact qar_a15_relative_band_growth q L hL hq hp D.K D.C l r hl hlr
+    D.observable_positive D.covariance_positive D.uncertainty D.raw_measurable
+    (fun n => D.raw_local n l r hl hlr) (D.floor_local l r hl hlr) D.relative_integrable hband
+
+/-- Subexponential returns of the exact spectral excess select SAP, without
+requiring a bounded orbit or a periodic state. -/
+theorem qar_a39_subexp_spectral {q : ℝ → ℝ} {L : ℝ} {hL : 0<L}
+    {hq : Continuous q} {hp : Function.Periodic q L}
+    (D : QARA39SpectralData q L hL hq hp) (h : qarA39SubexpReturns (qarA39Excess D)) :
+    Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a8_positive_trace_halfline q L hL hq hp
+  intro E hE
+  by_contra! hg
+  obtain ⟨A,ρ,B,hA,hρ,hg'⟩ := qar_a39_gap_exponential D ⟨E,hE,hg⟩
+  exact qar_a39_exponential_excludes_returns _ A ρ B hA hρ hg' h
+
+/-- A physical upper comparison is required only on the returning cycles.
+The error need not have a sign, and no equality on other cycles is needed. -/
+theorem qar_a39_observed_return_spectral {q : ℝ → ℝ} {L : ℝ} {hL : 0<L}
+    {hq : Continuous q} {hp : Function.Periodic q L}
+    (D : QARA39SpectralData q L hL hq hp) (R : ℕ → ℝ) (B J : ℝ)
+    (h : ∀ N : ℕ, ∃ n : ℕ, N≤n ∧ R n≤B ∧ qarA39Excess D n≤R n+J) :
+    Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a39_subexp_spectral D
+  apply qar_a39_bounded_returns_subexp
+  refine ⟨B+J,?_⟩
+  intro N
+  obtain ⟨n,hn,hB,hJ⟩ := h N
+  exact ⟨n,hn,hJ.trans (add_le_add_right hB J)⟩
+
+/-- Even growing observation errors are allowed if the joint upper envelope
+has subexponential returns. -/
+theorem qar_a39_observed_subexp_spectral {q : ℝ → ℝ} {L : ℝ} {hL : 0<L}
+    {hq : Continuous q} {hp : Function.Periodic q L}
+    (D : QARA39SpectralData q L hL hq hp) (R err : ℕ → ℝ)
+    (h : ∀ ρ : ℝ,1<ρ → ∀ ε : ℝ,0<ε → ∀ N : ℕ,
+      ∃ n : ℕ,N≤n ∧ R n+err n≤ε*ρ^n ∧ qarA39Excess D n≤R n+err n) :
+    Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a39_subexp_spectral D
+  intro ρ hρ ε hε N
+  obtain ⟨n,hn,hr,he⟩ := h ρ hρ ε hε N
+  exact ⟨n,hn,he.trans hr⟩
+
+/-- Direct G11 candidate in the explicit recurrent-excess sector: obtain
+actual SAP data without theta, a pole model, or a uniform genus cap. -/
+theorem qar_a39_recurrent_actual_data {q : ℝ → ℝ} {L : ℝ} {hL : 0<L}
+    {hq : Continuous q} {hp : Function.Periodic q L}
+    (D : QARA39SpectralData q L hL hq hp) (h : qarA39SubexpReturns (qarA39Excess D)) :
+    ∃! d : SAP.HillS300AdmissibleData L, SAP.hillS300DataPotential d=q :=
+  qar_a31_actual_data q L hL hq hp
+    ((SAP.hill_sap_canonical_iff hL hq hp).mpr (qar_a39_subexp_spectral D h))
+
+/-- The reconstructed stationary hierarchy holds for the original potential,
+not merely a translated spectral representative. -/
+theorem qar_a39_recurrent_stationary {q : ℝ → ℝ} {L : ℝ} {hL : 0<L}
+    {hq : Continuous q} {hp : Function.Periodic q L}
+    (D : QARA39SpectralData q L hL hq hp) (h : qarA39SubexpReturns (qarA39Excess D)) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ → ℂ,
+      ∀ t,ajValue (fun s => -(q s:ℂ)) (ajStationary n c) t=0 := by
+  obtain ⟨d,hd,_⟩ := qar_a39_recurrent_actual_data D h
+  obtain ⟨c,hc⟩ := qar_a33_data_stationary d
+  rw [hd] at hc
+  exact ⟨d.m+1,by omega,c,hc⟩
+
+/-- In the minimally coupled periodic scalar sector, recurrent spectral
+excess already forces static geometry. -/
+theorem qar_a39_minimal_recurrent_static (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t,0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (D : QARA39SpectralData (qarA8Minimal a dda) L hL hq hpq)
+    (h : qarA39SubexpReturns (qarA39Excess D)) : ∀ t,a t=a 0 :=
+  qar_a8_minimal_gapless_rigidity a da dda L hL ha hp hd hdd hq hpq (qar_a39_subexp_spectral D h)
+
+/-- A nonconstant minimal geometry gives divergence of the spectral excess
+for every supplied positive covariance/observable data set. -/
+theorem qar_a39_minimal_nonstatic_diverges (a da dda : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (ha : ∀ t,0<a t) (hp : Function.Periodic a L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) L)
+    (D : QARA39SpectralData (qarA8Minimal a dda) L hL hq hpq)
+    (hn : ¬ ∀ t,a t=a 0) : Tendsto (qarA39Excess D) atTop atTop := by
+  have hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace (qarA8Minimal a dda) L hL hq hpq E)^2 := by
+    by_contra h
+    apply hn
+    apply qar_a8_minimal_gapless_rigidity a da dda L hL ha hp hd hdd hq hpq
+    apply qar_a8_positive_trace_halfline (qarA8Minimal a dda) L hL hq hpq
+    intro E hE
+    by_contra! he
+    exact h ⟨E,hE,he⟩
+  obtain ⟨A,ρ,B,hA,hρ,h⟩ := qar_a39_gap_exponential D hg
+  exact qar_a39_exponential_diverges _ A ρ B hA hρ h
+
+/-- Parameter-dependent periods, covariance data and energy translations
+are permitted, without any shared bound or shared recurrence subsequence. -/
+def qarA39Tail (q : ℝ → ℝ) : Prop :=
+  ∃ (b L : ℝ) (hL : 0<L) (hq : Continuous (fun t => q t+b))
+    (hp : Function.Periodic (fun t => q t+b) L)
+    (D : QARA39SpectralData (fun t => q t+b) L hL hq hp),
+      qarA39SubexpReturns (qarA39Excess D)
+
+theorem qar_a39_recurrent_tail (q : ℝ → ℝ) (h : qarA39Tail q) : qarA6Tail q := by
+  obtain ⟨b,L,hL,hq,hp,D,hD⟩ := h
+  exact ⟨b,L,hL,hq,hp,(SAP.hill_sap_canonical_iff hL hq hp).mpr (qar_a39_subexp_spectral D hD)⟩
+
+theorem qar_a39_recurrent_genus (q : ℝ → ℝ) (h : qarA39Tail q) :
+    ∃ N : ℕ,qarA33GenusTail N q := by
+  obtain ⟨b,L,hL,d,hd⟩ := qar_a31_tail_data q (qar_a39_recurrent_tail q h)
+  exact ⟨d.m,b,L,hL,d,le_rfl,hd⟩
+
+theorem qar_a39_recurrent_affine_countable (f g : ℝ → ℝ) (hn : ∃ s t,g s≠g t) :
+    {x : ℝ | qarA39Tail (fun t => f t+x*g t)}.Countable :=
+  (qar_a6_tail_affine_countable f g hn).mono (fun x hx => qar_a39_recurrent_tail _ hx)
+
+theorem qar_a39_recurrent_affine_rigidity (f g : ℝ → ℝ) (S : Set ℝ)
+    (hS : ¬ S.Countable) (h : ∀ x∈S,qarA39Tail (fun t => f t+x*g t)) :
+    ∀ t,g t=g 0 :=
+  qar_a6_tail_affine_rigidity f g S hS (fun x hx => qar_a39_recurrent_tail _ (h x hx))
+
+theorem qar_a39_recurrent_mass_rigidity (f a : ℝ → ℝ) (ha : ∀ t,0<a t)
+    (S : Set ℝ) (hS : ¬ S.Countable) (h : ∀ x∈S,qarA39Tail (fun t => f t+x*a t^2)) :
+    ∀ t,a t=a 0 := by
+  have hsq := qar_a39_recurrent_affine_rigidity f (fun t => a t^2) S hS h
+  intro t
+  have hz : (a t-a 0)*(a t+a 0)=0 := by nlinarith [hsq t]
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_right (ne_of_gt (add_pos (ha t) (ha 0))))
+
+end A39RecurrentSelection
+
 end QAR
