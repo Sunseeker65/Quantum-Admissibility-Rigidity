@@ -78653,3 +78653,656 @@ theorem qar_a41_comparison_error_stationary (M : QARModelA18) (hb : Function.Per
 end
 end A41LocalStressClosure
 end QAR
+
+namespace QAR
+section A42ReferenceLimitClosure
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- A genuine momentum exhaustion, excluding the single zero mode. -/
+def qarA42Cut (j : ℕ) : Set avSpatial :=
+  {p | ‖p‖ ∈ Icc ((j:ℝ)+1)⁻¹ ((j:ℝ)+1)}
+
+theorem qar_a42_cut_closed (j : ℕ) : IsClosed (qarA42Cut j) :=
+  isClosed_Icc.preimage continuous_norm
+
+theorem qar_a42_cut_measurable (j : ℕ) : MeasurableSet (qarA42Cut j) :=
+  (qar_a42_cut_closed j).measurableSet
+
+theorem qar_a42_cut_positive (j : ℕ) (p : avSpatial) (hp : p∈qarA42Cut j) : 0<‖p‖ := by
+  have h : ((j:ℝ)+1)⁻¹≤‖p‖ := hp.1
+  exact (show 0<((j:ℝ)+1)⁻¹ by positivity).trans_le h
+
+theorem qar_a42_cut_compact (j : ℕ) : IsCompact (qarA42Cut j) := by
+  apply (isCompact_closedBall (0:avSpatial) ((j:ℝ)+1)).of_isClosed_subset (qar_a42_cut_closed j)
+  intro p hp
+  rw [Metric.mem_closedBall,dist_zero_right]
+  exact hp.2
+
+theorem qar_a42_cut_eventually (p : avSpatial) (hp : p≠0) : ∀ᶠ j : ℕ in atTop,p∈qarA42Cut j := by
+  have hn : 0<‖p‖ := norm_pos_iff.mpr hp
+  obtain ⟨N,hN⟩ := exists_nat_gt (max ‖p‖ (‖p‖⁻¹))
+  apply eventually_atTop.2
+  refine ⟨N,?_⟩
+  intro j hj
+  have hj' : (N:ℝ)≤(j:ℝ) := by exact_mod_cast hj
+  have hu : ‖p‖≤(j:ℝ)+1 := by linarith only [le_max_left ‖p‖ (‖p‖⁻¹),hN,hj']
+  have hl : ‖p‖⁻¹≤(j:ℝ)+1 := by linarith only [le_max_right ‖p‖ (‖p‖⁻¹),hN,hj']
+  change ((j:ℝ)+1)⁻¹≤‖p‖ ∧ ‖p‖≤(j:ℝ)+1
+  refine ⟨?_,hu⟩
+  have h := (inv_le_inv₀ (inv_pos.mpr hn) (show 0<(j:ℝ)+1 by positivity)).2 hl
+  rwa [inv_inv] at h
+
+/-- Dominated convergence is applied only to an integrable relative
+observable, never to an absolute vacuum integral. -/
+theorem qar_a42_cut_integral_limit (f : avSpatial→ℝ) (hf : Integrable f volume) (h0 : f 0=0) :
+    Tendsto (fun j => ∫ p in qarA42Cut j,f p) atTop (𝓝 (∫ p,f p)) := by
+  have h : Tendsto (fun j => ∫ p, (qarA42Cut j).indicator f p) atTop (𝓝 (∫ p,f p)) := by
+    apply tendsto_integral_of_dominated_convergence (fun p => ‖f p‖)
+    · intro j
+      exact ((integrable_indicator_iff (qar_a42_cut_measurable j)).2 hf.integrableOn).aestronglyMeasurable
+    · exact hf.norm
+    · intro j
+      apply Eventually.of_forall
+      intro p
+      by_cases hp : p∈qarA42Cut j
+      · rw [Set.indicator_of_mem hp]
+      · rw [Set.indicator_of_notMem hp,norm_zero]
+        exact norm_nonneg _
+    · apply Eventually.of_forall
+      intro p
+      by_cases hp : p=0
+      · subst p
+        have he : (fun j => (qarA42Cut j).indicator f 0)=fun _ : ℕ => f 0 := by
+          funext j
+          by_cases hj : (0:avSpatial)∈qarA42Cut j
+          · rw [Set.indicator_of_mem hj]
+          · rw [Set.indicator_of_notMem hj,h0]
+        rw [he]
+        exact tendsto_const_nhds
+      · apply tendsto_const_nhds.congr'
+        filter_upwards [qar_a42_cut_eventually p hp] with j hj
+        rw [Set.indicator_of_mem hj]
+  apply h.congr'
+  exact Eventually.of_forall (fun j => integral_indicator (qar_a42_cut_measurable j))
+
+/-- Unsubtracted state and reference mode densities. Their values at
+zero are immaterial, and no global integrability is asserted. -/
+def qarA42Raw (M : QARModelA18) (a t : ℝ) (p : avSpatial) : ℝ :=
+  if p=0 then 0 else qarA8ModeEnergy a (M.b t) (‖p‖^2)
+    (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18C M ‖p‖) t)
+
+def qarA42Ref (M : QARModelA18) (a t : ℝ) (p : avSpatial) : ℝ :=
+  if p=0 then 0 else qarA8ModeEnergy a (M.b t) (‖p‖^2)
+    (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18ReferenceC M ‖p‖) t)
+
+theorem qar_a42_relative_raw (M : QARModelA18) (a t : ℝ) (p : avSpatial) :
+    qarA20RelativeDensity M a t p=qarA42Raw M a t p-qarA42Ref M a t p := by
+  by_cases hp : p=0 <;> simp [qarA20RelativeDensity,qarA42Raw,qarA42Ref,hp]
+
+theorem qar_a42_ref_cycle_same (M : QARModelA18) (n : ℕ) (a t : ℝ) (p : avSpatial) :
+    qarA42Ref (qarA41CycleModel M n) a t p=qarA42Ref M a t p := rfl
+
+theorem qar_a42_raw_cycle (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (n : ℕ) (t : ℝ) (p : avSpatial) :
+    qarA42Raw (qarA41CycleModel M n) (a t) t p=
+      qarA42Raw M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) p := by
+  by_cases hp : p=0
+  · simp [qarA42Raw,hp]
+  · simp only [qarA42Raw,ite_eq_right hp,qar_a15_periodic_nat ha n t,qar_a15_periodic_nat hb n t]
+    change qarA8ModeEnergy (a t) (M.b t) (‖p‖^2)
+      (qarA15FrameCovariance (qarA18F (qarA41CycleModel M n) ‖p‖) (qarA18C (qarA41CycleModel M n) ‖p‖) t)=_
+    rw [qar_a41_cycle_frame_covariance M hb n ‖p‖ (norm_pos_iff.mpr hp) t]
+
+theorem qar_a42_relative_zero (M : QARModelA18) (a t : ℝ) : qarA20RelativeDensity M a t 0=0 := by
+  simp [qarA20RelativeDensity]
+
+theorem qar_a42_relative_cut_limit (M : QARModelA18) (a t : ℝ) :
+    Tendsto (fun j => ∫ p in qarA42Cut j,qarA20RelativeDensity M a t p) atTop
+      (𝓝 (qarA20PointSplitEnergy M a t)) := by
+  rw [← qar_a20_integrated_relative_energy]
+  exact qar_a42_cut_integral_limit _ (qar_a20_relative_density_integrable M a t) (qar_a42_relative_zero M a t)
+
+theorem qar_a42_cov_continuousOn (M : QARModelA18) (t : ℝ) :
+    ContinuousOn (fun k => qarA15FrameCovariance (qarA18F M k) (qarA18C M k) t) (Ioi 0) := by
+  obtain ⟨hy,hp,hz,hr⟩ := qar_a18_real_frame_joint M
+  have h : Continuous (fun k : ℝ => (k,t)) := continuous_id.prodMk continuous_const
+  unfold qarA15FrameCovariance
+  exact qar_a15_step_continuousOn _ _ _ _ _ _ (hy.comp h).continuousOn (hz.comp h).continuousOn
+    (hp.comp h).continuousOn (hr.comp h).continuousOn (qar_a18_C_continuousOn M)
+
+theorem qar_a42_raw_cut_integrable (M : QARModelA18) (a t : ℝ) (j : ℕ) :
+    IntegrableOn (qarA42Raw M a t) (qarA42Cut j) volume := by
+  let C := fun p : avSpatial => qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18C M ‖p‖) t
+  have hc : ContinuousOn C (qarA42Cut j) :=
+    (qar_a42_cov_continuousOn M t).comp continuous_norm.continuousOn (fun p hp => qar_a42_cut_positive j p hp)
+  have he : ContinuousOn (fun p : avSpatial => qarA8ModeEnergy a (M.b t) (‖p‖^2) (C p)) (qarA42Cut j) := by
+    have h1 := hc.fst
+    have h2 := hc.snd.fst
+    have h3 := hc.snd.snd
+    simp only [qarA8ModeEnergy,qar_a8_energy_numerator_formula]
+    fun_prop
+  apply (he.integrableOn_compact (qar_a42_cut_compact j)).congr
+  filter_upwards [ae_restrict_mem (qar_a42_cut_measurable j)] with p hp
+  have hn : p≠0 := norm_pos_iff.mp (qar_a42_cut_positive j p hp)
+  simp only [qarA42Raw,ite_eq_right hn,C]
+
+theorem qar_a42_ref_cut_integrable (M : QARModelA18) (a t : ℝ) (j : ℕ) :
+    IntegrableOn (qarA42Ref M a t) (qarA42Cut j) volume := by
+  apply ((qar_a42_raw_cut_integrable M a t j).sub (qar_a20_relative_density_integrable M a t).integrableOn).congr
+  apply Eventually.of_forall
+  intro p
+  change qarA42Raw M a t p-qarA20RelativeDensity M a t p=qarA42Ref M a t p
+  rw [qar_a42_relative_raw]
+  ring
+
+def qarA42RawCut (M : QARModelA18) (a t : ℝ) (j : ℕ) : ℝ := ∫ p in qarA42Cut j,qarA42Raw M a t p
+
+def qarA42RefCut (M : QARModelA18) (a t : ℝ) (j : ℕ) : ℝ := ∫ p in qarA42Cut j,qarA42Ref M a t p
+
+theorem qar_a42_cut_relative_identity (M : QARModelA18) (a t : ℝ) (j : ℕ) :
+    (∫ p in qarA42Cut j,qarA20RelativeDensity M a t p)=qarA42RawCut M a t j-qarA42RefCut M a t j := by
+  unfold qarA42RawCut qarA42RefCut
+  rw [← MeasureTheory.integral_sub (qar_a42_raw_cut_integrable M a t j) (qar_a42_ref_cut_integrable M a t j)]
+  apply setIntegral_congr_fun (qar_a42_cut_measurable j)
+  intro p _
+  exact qar_a42_relative_raw M a t p
+
+theorem qar_a42_raw_cut_cycle (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (n : ℕ) (t : ℝ) (j : ℕ) :
+    qarA42RawCut (qarA41CycleModel M n) (a t) t j=
+      qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j := by
+  unfold qarA42RawCut
+  apply setIntegral_congr_fun (qar_a42_cut_measurable j)
+  intro p _
+  exact qar_a42_raw_cycle M hb a ha n t p
+
+theorem qar_a42_ref_cut_cycle_same (M : QARModelA18) (n : ℕ) (a t : ℝ) (j : ℕ) :
+    qarA42RefCut (qarA41CycleModel M n) a t j=qarA42RefCut M a t j := rfl
+
+/-- Only the reference requires an absolute subtraction limit. -/
+def qarA42ReferenceLimit (M : QARModelA18) (a R : ℝ→ℝ) (J : ℕ→ℝ→ℝ) : Prop :=
+  ∀ t,Tendsto (fun j => qarA42RefCut M (a t) t j-J j t) atTop (𝓝 (R t))
+
+theorem qar_a42_reference_limit_cycle (M : QARModelA18) (a R : ℝ→ℝ) (J : ℕ→ℝ→ℝ)
+    (h : qarA42ReferenceLimit M a R J) (n : ℕ) : qarA42ReferenceLimit (qarA41CycleModel M n) a R J := by
+  intro t
+  exact h t
+
+/-- Construct the affine point-split stress as the limit of the actual
+subtracted mode integrals, using the proved relative integrability. -/
+theorem qar_a42_stress_limit (M : QARModelA18) (a R : ℝ→ℝ) (J : ℕ→ℝ→ℝ)
+    (h : qarA42ReferenceLimit M a R J) (t : ℝ) :
+    Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 (qarA41RenormalizedDensity M a R t)) := by
+  have hsum := (h t).add (qar_a42_relative_cut_limit M (a t) t)
+  change Tendsto _ atTop (𝓝 (qarA41RenormalizedDensity M a R t)) at hsum
+  apply hsum.congr'
+  apply Eventually.of_forall
+  intro j
+  change qarA42RefCut M (a t) t j-J j t+(∫ p in qarA42Cut j,qarA20RelativeDensity M (a t) t p)=_
+  rw [qar_a42_cut_relative_identity]
+  ring
+
+theorem qar_a42_stress_limit_unique (M : QARModelA18) (a R : ℝ→ℝ) (J : ℕ→ℝ→ℝ)
+    (h : qarA42ReferenceLimit M a R J) (t S : ℝ)
+    (hS : Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 S)) :
+    S=qarA41RenormalizedDensity M a R t := tendsto_nhds_unique hS (qar_a42_stress_limit M a R J h t)
+
+/-- The counterterm may diverge. Only its time translation at each
+cutoff is required, not a periodic reference state. -/
+theorem qar_a42_stress_naturality (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L) (h : qarA42ReferenceLimit M a R J) :
+    qarA41StressNaturality M a R := by
+  intro n t
+  apply tendsto_nhds_unique (qar_a42_stress_limit (qarA41CycleModel M n) a R J (qar_a42_reference_limit_cycle M a R J h n) t)
+  apply (qar_a42_stress_limit M a R J h (t+(n:ℝ)*M.L)).congr'
+  apply Eventually.of_forall
+  intro j
+  change qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-J j (t+(n:ℝ)*M.L)=_
+  rw [← qar_a42_raw_cut_cycle M hb a ha n t j,qar_a15_periodic_nat (hJ j) n t]
+
+/-- The analytic obstruction survives all reference counterterms having
+vanishing cycle drift in the regulator limit. -/
+theorem qar_a42_stress_naturality_asymptotic (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ n : ℕ,∀ t,Tendsto (fun j => J j (t+(n:ℝ)*M.L)-J j t) atTop (𝓝 0))
+    (h : qarA42ReferenceLimit M a R J) : qarA41StressNaturality M a R := by
+  intro n t
+  have hlim := (qar_a42_stress_limit M a R J h (t+(n:ℝ)*M.L)).add (hJ n t)
+  rw [add_zero] at hlim
+  apply tendsto_nhds_unique (qar_a42_stress_limit (qarA41CycleModel M n) a R J (qar_a42_reference_limit_cycle M a R J h n) t)
+  apply hlim.congr'
+  apply Eventually.of_forall
+  intro j
+  change qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-J j (t+(n:ℝ)*M.L)+
+    (J j (t+(n:ℝ)*M.L)-J j t)=_
+  rw [← qar_a42_raw_cut_cycle M hb a ha n t j]
+  ring
+
+/-- An explicit drift identity, not an assumption of stress covariance. -/
+theorem qar_a42_stress_drift (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (J : ℕ→ℝ→ℝ)
+    (h : qarA42ReferenceLimit M a R J) (n : ℕ) (t d : ℝ)
+    (hd : Tendsto (fun j => J j (t+(n:ℝ)*M.L)-J j t) atTop (𝓝 d)) :
+    qarA41RenormalizedDensity (qarA41CycleModel M n) a R t=
+      qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)+d := by
+  apply tendsto_nhds_unique (qar_a42_stress_limit (qarA41CycleModel M n) a R J (qar_a42_reference_limit_cycle M a R J h n) t)
+  apply ((qar_a42_stress_limit M a R J h (t+(n:ℝ)*M.L)).add hd).congr'
+  apply Eventually.of_forall
+  intro j
+  change qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-J j (t+(n:ℝ)*M.L)+
+    (J j (t+(n:ℝ)*M.L)-J j t)=_
+  rw [← qar_a42_raw_cut_cycle M hb a ha n t j]
+  ring
+
+theorem qar_a42_reference_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L) (h : qarA42ReferenceLimit M a R J)
+    (hR : qarA41StressReturn M a R) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous :=
+  qar_a41_natural_stress_selection M hb a R ha0 (qar_a42_stress_naturality M hb a R ha J hJ h) hR
+
+theorem qar_a42_reference_periodic_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L) (h : qarA42ReferenceLimit M a R J)
+    (hR : Function.Periodic (qarA41RenormalizedDensity M a R) M.L) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous :=
+  qar_a42_reference_selection M hb a R ha ha0 J hJ h (qar_a41_periodic_stress_return M a R hR)
+
+theorem qar_a42_reference_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L) (h : qarA42ReferenceLimit M a R J)
+    (hR : qarA41StressReturn M a R) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
+  qar_a41_spectrum_stationary M (qar_a42_reference_selection M hb a R ha ha0 J hJ h hR)
+
+theorem qar_a42_reference_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L) (h : qarA42ReferenceLimit M a R J)
+    (hR : qarA41StressReturn M a R) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a41_spectrum_actual_data M (qar_a42_reference_selection M hb a R ha ha0 J hJ h hR)
+
+/-- No periodicity premise on the counterterms is needed if their
+finite limiting drift is included in the observed stress change. -/
+theorem qar_a42_drift_corrected_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (h : qarA42ReferenceLimit M a R J) (d : ℕ→ℝ→ℝ)
+    (hd : ∀ n t,Tendsto (fun j => J j (t+(n:ℝ)*M.L)-J j t) atTop (𝓝 (d n t)))
+    (hR : qarA39SubexpReturns (fun n => ∫ t : ℝ,(M.w t*a t^4)*
+      (qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)+d n t-qarA41RenormalizedDensity M a R t))) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a41_momentum_selection M hb
+  have he (n : ℕ) : qarA41SampleEnergy M n=∫ t : ℝ,(M.w t*a t^4)*
+      (qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)+d n t-qarA41RenormalizedDensity M a R t) := by
+    rw [qar_a41_stress_sample M n a R ha0]
+    apply integral_congr_ae
+    filter_upwards with t
+    rw [qar_a42_stress_drift M hb a R ha J h n t (d n t) (hd n t)]
+  intro ρ hρ ε hε N
+  obtain ⟨n,hn,hr⟩ := hR ρ hρ ε hε N
+  exact ⟨n,hn,by rw [he n]; exact hr⟩
+
+/-- Conversely, existence of the absolute limit for the original state
+implies existence of the reference limit. No extra analytic premise is
+needed for the reference in the final selection theorem. -/
+theorem qar_a42_reference_from_stress (M : QARModelA18) (a S : ℝ→ℝ) (J : ℕ→ℝ→ℝ)
+    (h : ∀ t,Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 (S t))) :
+    qarA42ReferenceLimit M a (fun t => S t-qarA20PointSplitEnergy M (a t) t) J := by
+  intro t
+  apply ((h t).sub (qar_a42_relative_cut_limit M (a t) t)).congr'
+  apply Eventually.of_forall
+  intro j
+  change qarA42RawCut M (a t) t j-J j t-(∫ p in qarA42Cut j,qarA20RelativeDensity M (a t) t p)=_
+  rw [qar_a42_cut_relative_identity]
+  ring
+
+theorem qar_a42_reference_stress_equivalence (M : QARModelA18) (a R : ℝ→ℝ) (J : ℕ→ℝ→ℝ) :
+    qarA42ReferenceLimit M a R J ↔ ∀ t,Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop
+      (𝓝 (qarA41RenormalizedDensity M a R t)) := by
+  constructor
+  · intro h t
+    exact qar_a42_stress_limit M a R J h t
+  · intro h t
+    have hr := qar_a42_reference_from_stress M a (qarA41RenormalizedDensity M a R) J h t
+    have he : qarA41RenormalizedDensity M a R t-qarA20PointSplitEnergy M (a t) t=R t := by
+      unfold qarA41RenormalizedDensity
+      ring
+    rw [he] at hr
+    exact hr
+
+theorem qar_a42_reference_unique (M : QARModelA18) (a R S : ℝ→ℝ) (J : ℕ→ℝ→ℝ)
+    (hR : qarA42ReferenceLimit M a R J) (hS : qarA42ReferenceLimit M a S J) : R=S := by
+  funext t
+  exact tendsto_nhds_unique (hR t) (hS t)
+
+theorem qar_a42_reference_finite_shift (M : QARModelA18) (a R F : ℝ→ℝ) (J : ℕ→ℝ→ℝ)
+    (h : qarA42ReferenceLimit M a R J) :
+    qarA42ReferenceLimit M a (fun t => R t-F t) (fun j t => J j t+F t) := by
+  intro t
+  apply ((h t).sub_const (F t)).congr'
+  apply Eventually.of_forall
+  intro j
+  change qarA42RefCut M (a t) t j-J j t-F t=qarA42RefCut M (a t) t j-(J j t+F t)
+  ring
+
+theorem qar_a42_reference_vanishing_shift (M : QARModelA18) (a R : ℝ→ℝ) (J D : ℕ→ℝ→ℝ)
+    (h : qarA42ReferenceLimit M a R J) (hD : ∀ t,Tendsto (fun j => D j t) atTop (𝓝 0)) :
+    qarA42ReferenceLimit M a R (fun j t => J j t+D j t) := by
+  intro t
+  have hh := (h t).sub (hD t)
+  rw [sub_zero] at hh
+  apply hh.congr'
+  apply Eventually.of_forall
+  intro j
+  change qarA42RefCut M (a t) t j-J j t-D j t=qarA42RefCut M (a t) t j-(J j t+D j t)
+  ring
+
+theorem qar_a42_stress_shift_identity (M : QARModelA18) (a R F : ℝ→ℝ) (t : ℝ) :
+    qarA41RenormalizedDensity M a (fun s => R s-F s) t=qarA41RenormalizedDensity M a R t-F t := by
+  unfold qarA41RenormalizedDensity
+  ring
+
+theorem qar_a42_periodic_finite_shift (M : QARModelA18) (a R F : ℝ→ℝ) (hF : Function.Periodic F M.L) :
+    qarA41StressNaturality M a R → qarA41StressNaturality M a (fun t => R t-F t) := by
+  intro h n t
+  rw [qar_a42_stress_shift_identity,qar_a42_stress_shift_identity,h n t,qar_a15_periodic_nat hF n t]
+
+theorem qar_a42_periodic_shift_return (M : QARModelA18) (a R F : ℝ→ℝ) (hF : Function.Periodic F M.L)
+    (h : qarA41StressReturn M a R) : qarA41StressReturn M a (fun t => R t-F t) := by
+  have he (n : ℕ) : (∫ t : ℝ,(M.w t*a t^4)*
+      (qarA41RenormalizedDensity M a (fun s => R s-F s) (t+(n:ℝ)*M.L)-
+        qarA41RenormalizedDensity M a (fun s => R s-F s) t))=
+      ∫ t : ℝ,(M.w t*a t^4)*(qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)-qarA41RenormalizedDensity M a R t) := by
+    apply integral_congr_ae
+    filter_upwards with t
+    rw [qar_a42_stress_shift_identity,qar_a42_stress_shift_identity,qar_a15_periodic_nat hF n t]
+    ring
+  intro ρ hρ ε hε N
+  obtain ⟨n,hn,hr⟩ := h ρ hρ ε hε N
+  refine ⟨n,hn,?_⟩
+  change (∫ t : ℝ,(M.w t*a t^4)*(qarA41RenormalizedDensity M a (fun s => R s-F s) (t+(n:ℝ)*M.L)-
+    qarA41RenormalizedDensity M a (fun s => R s-F s) t))≤ε*ρ^n
+  rw [he n]
+  exact hr
+
+/-- The previously certified local curvature counterterms are admissible
+finite shifts, with arbitrary coefficients at every cutoff. -/
+theorem qar_a42_curvature_counterterms_periodic (M : QARModelA18) (H : ℝ→ℝ) (hH : SmoothR H)
+    (hp : Function.Periodic H M.L) (c0 c1 c2 : ℕ→ℝ) :
+    ∀ j,Function.Periodic (qarA22FiniteRho H (c0 j) (c1 j) (c2 j)) M.L := by
+  intro j
+  exact qar_a40_finite_rho_periodic H hH M.L hp (c0 j) (c1 j) (c2 j)
+
+theorem qar_a42_curvature_shift_return (M : QARModelA18) (a R H : ℝ→ℝ) (hH : SmoothR H)
+    (hp : Function.Periodic H M.L) (c0 c1 c2 : ℝ) (h : qarA41StressReturn M a R) :
+    qarA41StressReturn M a (fun t => R t-qarA22FiniteRho H c0 c1 c2 t) :=
+  qar_a42_periodic_shift_return M a R _ (qar_a40_finite_rho_periodic H hH M.L hp c0 c1 c2) h
+
+/-- Main closure interface: only an absolute renormalized limit for the
+original state and its recurrence are required. The reference and
+translation conditions are derived, not separately postulated. -/
+theorem qar_a42_absolute_limit_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a S : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L)
+    (h : ∀ t,Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 (S t)))
+    (hS : qarA39SubexpReturns (fun n => ∫ t : ℝ,(M.w t*a t^4)*(S (t+(n:ℝ)*M.L)-S t))) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  let R : ℝ→ℝ := fun t => S t-qarA20PointSplitEnergy M (a t) t
+  have hR : qarA42ReferenceLimit M a R J := qar_a42_reference_from_stress M a S J h
+  have he : qarA41RenormalizedDensity M a R=S := by
+    funext t
+    unfold qarA41RenormalizedDensity R
+    ring
+  apply qar_a42_reference_selection M hb a R ha ha0 J hJ hR
+  unfold qarA41StressReturn
+  rw [he]
+  exact hS
+
+theorem qar_a42_absolute_limit_periodic (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a S : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L)
+    (h : ∀ t,Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 (S t)))
+    (hS : Function.Periodic S M.L) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a42_absolute_limit_selection M hb a S ha ha0 J hJ h
+  apply qar_a39_bounded_returns_subexp
+  refine ⟨0,fun N => ⟨N,le_rfl,?_⟩⟩
+  change (∫ t : ℝ,(M.w t*a t^4)*(S (t+(N:ℝ)*M.L)-S t))≤0
+  have hz : (fun t : ℝ => (M.w t*a t^4)*(S (t+(N:ℝ)*M.L)-S t))=fun _ => (0:ℝ) := by
+    funext t
+    rw [qar_a15_periodic_nat hS N t,sub_self,mul_zero]
+  rw [hz,MeasureTheory.integral_zero]
+
+theorem qar_a42_absolute_limit_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a S : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L)
+    (h : ∀ t,Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 (S t)))
+    (hS : Function.Periodic S M.L) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
+  qar_a41_spectrum_stationary M (qar_a42_absolute_limit_periodic M hb a S ha ha0 J hJ h hS)
+
+theorem qar_a42_absolute_limit_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a S : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ)
+    (hJ : ∀ j,Function.Periodic (J j) M.L)
+    (h : ∀ t,Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 (S t)))
+    (hS : Function.Periodic S M.L) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a41_spectrum_actual_data M (qar_a42_absolute_limit_periodic M hb a S ha ha0 J hJ h hS)
+
+/-- In the minimally coupled massless scalar sector, the same actual
+momentum subtraction interface yields staticity of a positive periodic
+scale factor, with no inverse theta premise. -/
+theorem qar_a42_absolute_limit_minimal_static (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a da dda S : ℝ→ℝ) (ha : ∀ t,0<a t) (hap : Function.Periodic a M.L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : M.q=qarA8Minimal a dda) (J : ℕ→ℝ→ℝ) (hJ : ∀ j,Function.Periodic (J j) M.L)
+    (h : ∀ t,Tendsto (fun j => qarA42RawCut M (a t) t j-J j t) atTop (𝓝 (S t)))
+    (hS : Function.Periodic S M.L) : ∀ t,a t=a 0 := by
+  have hs := qar_a42_absolute_limit_periodic M hb a S hap (fun t => (ha t).ne') J hJ h hS
+  have hc := M.hq.continuous
+  have hp := M.hp
+  rw [hq] at hc hp hs
+  exact qar_a8_minimal_gapless_rigidity a da dda M.L M.hL ha hap hd hdd hc hp hs
+
+end
+end A42ReferenceLimitClosure
+end QAR
+
+namespace QAR
+section A43ExactVariationalRigidity
+open Set Filter MeasureTheory
+open scoped Topology BigOperators ENNReal InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- The exact sum-of-squares remainder in the covariance uncertainty bound. -/
+theorem qar_a43_pair_defect_squares (K C : ℝ×ℝ×ℝ) :
+    K.2.2^2*((qarA9Pair K C)^2-4*qarA8Det K*qarA8Det C)=
+      (K.2.2*qarA9Pair K C-2*qarA8Det K*C.1)^2+
+      4*qarA8Det K*(K.2.2*C.2.1+K.2.1*C.1)^2 := by
+  unfold qarA9Pair qarA8Det
+  ring
+
+theorem qar_a43_pair_equality_coordinates (K C : ℝ×ℝ×ℝ) (hK : qarA8Positive K)
+    (h : (qarA9Pair K C)^2=4*qarA8Det K*qarA8Det C) :
+    K.2.2*qarA9Pair K C=2*qarA8Det K*C.1 ∧ K.2.2*C.2.1+K.2.1*C.1=0 := by
+  have he := qar_a43_pair_defect_squares K C
+  rw [h,sub_self,mul_zero] at he
+  have hd : 0<qarA8Det K := hK.2
+  have h1 := sq_nonneg (K.2.2*qarA9Pair K C-2*qarA8Det K*C.1)
+  have h2 : 0≤4*qarA8Det K*(K.2.2*C.2.1+K.2.1*C.1)^2 := by positivity
+  have hz1 : (K.2.2*qarA9Pair K C-2*qarA8Det K*C.1)^2=0 := by linarith
+  have hz2 : 4*qarA8Det K*(K.2.2*C.2.1+K.2.1*C.1)^2=0 := by linarith
+  have hz3 : (K.2.2*C.2.1+K.2.1*C.1)^2=0 := (mul_eq_zero.mp hz2).resolve_left (by positivity)
+  exact ⟨sub_eq_zero.mp (pow_eq_zero hz1),pow_eq_zero hz3⟩
+
+/-- Two pure minimizers with the same positive quadratic observable coincide. -/
+theorem qar_a43_pure_minimizer_unique (K C D : ℝ×ℝ×ℝ) (hK : qarA8Positive K)
+    (hC : qarA8Det C=1/4) (hD : qarA8Det D=1/4)
+    (hc : qarA9Pair K C=Real.sqrt (qarA8Det K))
+    (hd : qarA9Pair K D=Real.sqrt (qarA8Det K)) : C=D := by
+  have hs := Real.sq_sqrt (show 0≤qarA8Det K from hK.2.le)
+  have hsc : (qarA9Pair K C)^2=4*qarA8Det K*qarA8Det C := by rw [hc,hC,hs]; ring
+  have hsd : (qarA9Pair K D)^2=4*qarA8Det K*qarA8Det D := by rw [hd,hD,hs]; ring
+  obtain ⟨hc1,hc2⟩ := qar_a43_pair_equality_coordinates K C hK hsc
+  obtain ⟨hd1,hd2⟩ := qar_a43_pair_equality_coordinates K D hK hsd
+  rw [hc] at hc1
+  rw [hd] at hd1
+  have hw : K.2.2≠0 := ne_of_gt (SAP.positive_second hK)
+  have h1 : C.1=D.1 := by
+    apply mul_left_cancel₀ (show 2*qarA8Det K≠0 from ne_of_gt (mul_pos (by norm_num) hK.2))
+    rw [← hc1,← hd1]
+  have h2 : C.2.1=D.2.1 := by
+    apply mul_left_cancel₀ hw
+    rw [h1] at hc2
+    linarith only [hc2,hd2]
+  have he : qarA9Pair K C=qarA9Pair K D := hc.trans hd.symm
+  unfold qarA9Pair at he
+  rw [h1,h2] at he
+  have h3 : C.2.2=D.2.2 := by
+    apply mul_left_cancel₀ hw
+    linarith only [he]
+  exact Prod.ext h1 (Prod.ext h2 h3)
+
+/-- Exact equality case for the uncertainty minimum. -/
+theorem qar_a43_optimal_iff (K C : ℝ×ℝ×ℝ) (hK : qarA8Positive K) (hC : qarA8Det C=1/4) :
+    qarA9Pair K C=Real.sqrt (qarA8Det K) ↔ C=qarA10OptimalCovariance K := by
+  constructor
+  · intro h
+    exact qar_a43_pure_minimizer_unique K C _ hK hC (qar_a10_optimal_det K hK) h (qar_a10_optimal_attainment K hK)
+  · intro h
+    rw [h,qar_a10_optimal_attainment K hK]
+
+theorem qar_a43_strict_excess (K C : ℝ×ℝ×ℝ) (hK : qarA8Positive K) (hC : qarA8Positive C)
+    (hd : qarA8Det C=1/4) (hne : C≠qarA10OptimalCovariance K) :
+    Real.sqrt (qarA8Det K)<qarA9Pair K C := by
+  apply lt_of_le_of_ne (qar_a9_pair_uncertainty_floor K C hK hC (le_of_eq hd.symm))
+  intro he
+  exact hne ((qar_a43_optimal_iff K C hK hd).mp he.symm)
+
+theorem qar_a43_sample_zero_iff (M : QARModelA18) (n : ℕ) (p : avSpatial) (hp : p≠0) :
+    qarA41SampleDensity M n p=0 ↔ qarA18C (qarA41CycleModel M n) ‖p‖=qarA18C M ‖p‖ := by
+  rw [qar_a41_sample_density_pair M n p hp,sub_eq_zero]
+  have hk : 0<‖p‖ := norm_pos_iff.mpr hp
+  have hK := qar_a18_K_positive M ‖p‖ hk
+  have hc := (qar_a18_C_pure (qarA41CycleModel M n) ‖p‖ hk).2
+  have hd := (qar_a18_C_pure M ‖p‖ hk).2
+  have hm : qarA9Pair (qarA18K M ‖p‖) (qarA18C M ‖p‖)=Real.sqrt (qarA8Det (qarA18K M ‖p‖)) :=
+    qar_a10_optimal_attainment _ hK
+  constructor
+  · intro h
+    exact qar_a43_pure_minimizer_unique _ _ _ hK hc hd (h.trans hm) hm
+  · intro h
+    rw [h]
+
+theorem qar_a43_sample_positive_iff (M : QARModelA18) (n : ℕ) (p : avSpatial) (hp : p≠0) :
+    0<qarA41SampleDensity M n p ↔ qarA18C (qarA41CycleModel M n) ‖p‖≠qarA18C M ‖p‖ := by
+  rw [← qar_a43_sample_zero_iff M n p hp]
+  constructor
+  · exact ne_of_gt
+  · intro h
+    exact lt_of_le_of_ne (qar_a41_sample_density_nonnegative M n p) (Ne.symm h)
+
+theorem qar_a43_energy_zero_ae (M : QARModelA18) (n : ℕ) (h : qarA41SampleEnergy M n=0) :
+    ∀ᵐ p ∂(volume : Measure avSpatial), qarA41SampleDensity M n p=0 := by
+  have hn : 0 ≤ᵐ[(volume : Measure avSpatial)] qarA41SampleDensity M n :=
+    Eventually.of_forall (qar_a41_sample_density_nonnegative M n)
+  exact (integral_eq_zero_iff_of_nonneg_ae hn (qar_a41_sample_density_integrable M n)).mp h
+
+theorem qar_a43_energy_zero_covariance_ae (M : QARModelA18) (n : ℕ) (h : qarA41SampleEnergy M n=0) :
+    ∀ᵐ p ∂(volume : Measure avSpatial), p≠0 → qarA18C (qarA41CycleModel M n) ‖p‖=qarA18C M ‖p‖ := by
+  filter_upwards [qar_a43_energy_zero_ae M n h] with p hz hp
+  exact (qar_a43_sample_zero_iff M n p hp).mp hz
+
+theorem qar_a43_periodic_stress_energy_zero (M : QARModelA18) (a R : ℝ→ℝ) (ha : ∀ t,a t≠0)
+    (hN : qarA41StressNaturality M a R) (hp : Function.Periodic (qarA41RenormalizedDensity M a R) M.L) (n : ℕ) :
+    qarA41SampleEnergy M n=0 := by
+  rw [qar_a41_natural_stress_sample M n a R ha hN]
+  have hz : (fun t : ℝ => (M.w t*a t^4)*(qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)-qarA41RenormalizedDensity M a R t))=fun _ => (0:ℝ) := by
+    funext t
+    rw [qar_a15_periodic_nat hp n t,sub_self,mul_zero]
+  rw [hz,MeasureTheory.integral_zero]
+
+theorem qar_a43_periodic_stress_covariance_ae (M : QARModelA18) (a R : ℝ→ℝ) (ha : ∀ t,a t≠0)
+    (hN : qarA41StressNaturality M a R) (hp : Function.Periodic (qarA41RenormalizedDensity M a R) M.L) (n : ℕ) :
+    ∀ᵐ p ∂(volume : Measure avSpatial), p≠0 → qarA18C (qarA41CycleModel M n) ‖p‖=qarA18C M ‖p‖ :=
+  qar_a43_energy_zero_covariance_ae M n (qar_a43_periodic_stress_energy_zero M a R ha hN hp n)
+
+/-- A fixed covariance propagates unchanged under every power of the monodromy. -/
+theorem qar_a43_fixed_orbit (a b c d : ℝ) (C : ℝ×ℝ×ℝ) (h : qarA8Step a b c d C=C) (n : ℕ) :
+    qarA8Orbit a b c d C n=C := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [qarA8Orbit,ih,h]
+
+theorem qar_a43_one_cycle_fixed_ae (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) : ∀ᵐ p ∂(volume : Measure avSpatial), p≠0 →
+      qarA8Step ((qarA18F M ‖p‖).y M.L) ((qarA18F M ‖p‖).z M.L)
+        ((qarA18F M ‖p‖).p M.L) ((qarA18F M ‖p‖).r M.L) (qarA18C M ‖p‖)=qarA18C M ‖p‖ := by
+  filter_upwards [qar_a43_energy_zero_covariance_ae M 1 h] with p hz hp
+  have he := hz hp
+  rw [qar_a41_cycle_covariance M hb 1 ‖p‖ (norm_pos_iff.mpr hp)] at he
+  exact he
+
+theorem qar_a43_one_cycle_all_covariances_ae (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) : ∀ᵐ p ∂(volume : Measure avSpatial), p≠0 → ∀ n : ℕ,
+      qarA18C (qarA41CycleModel M n) ‖p‖=qarA18C M ‖p‖ := by
+  filter_upwards [qar_a43_one_cycle_fixed_ae M hb h] with p hz hp n
+  rw [qar_a41_cycle_covariance M hb n ‖p‖ (norm_pos_iff.mpr hp)]
+  exact qar_a43_fixed_orbit _ _ _ _ _ (hz hp) n
+
+theorem qar_a43_one_cycle_all_energies (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) (n : ℕ) : qarA41SampleEnergy M n=0 := by
+  unfold qarA41SampleEnergy
+  calc
+    _ = ∫ _p : avSpatial,(0:ℝ) := by
+      apply integral_congr_ae
+      filter_upwards [qar_a43_one_cycle_all_covariances_ae M hb h] with p hp
+      by_cases hz : p=0
+      · rw [hz,qar_a41_sample_density_zero]
+      · exact (qar_a43_sample_zero_iff M n p hz).mpr (hp hz n)
+    _ = 0 := MeasureTheory.integral_zero
+
+theorem qar_a43_one_cycle_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a41_momentum_selection M hb
+  intro ρ hρ ε hε N
+  refine ⟨N,le_rfl,?_⟩
+  rw [qar_a43_one_cycle_all_energies M hb h N]
+  positivity
+
+theorem qar_a43_one_cycle_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
+  qar_a41_spectrum_stationary M (qar_a43_one_cycle_selection M hb h)
+
+theorem qar_a43_one_cycle_actual_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a41_spectrum_actual_data M (qar_a43_one_cycle_selection M hb h)
+
+theorem qar_a43_one_cycle_minimal_static (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a da dda : ℝ→ℝ) (ha : ∀ t,0<a t) (hap : Function.Periodic a M.L)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hq : M.q=qarA8Minimal a dda) (h : qarA41SampleEnergy M 1=0) : ∀ t,a t=a 0 := by
+  have hs := qar_a43_one_cycle_selection M hb h
+  have hc := M.hq.continuous
+  have hp := M.hp
+  rw [hq] at hc hp hs
+  exact qar_a8_minimal_gapless_rigidity a da dda M.L M.hL ha hap hd hdd hc hp hs
+
+/-- One vanishing relative smeared observable suffices; no absolute reference limit. -/
+theorem qar_a43_one_split_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : ∀ t,a t≠0)
+    (h : (∫ t : ℝ,(M.w t*a t^4)*qarA41SplitDifference M 1 (a t) t)=0) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a43_one_cycle_selection M hb
+  rw [qar_a41_sample_energy_physical M 1 a ha]
+  exact h
+
+end
+end A43ExactVariationalRigidity
+end QAR
