@@ -48342,7 +48342,7 @@ theorem qar_a33_flow_three (V : ℝ → ℂ) (t : ℝ) :
       40*agActual V 1 t*agActual V 2 t-60*(V t)^2*agActual V 1 t := by
   have hRange : List.range 2 = [0,1] := by decide
   norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual,hRange]
-  <;> ring
+  ring
 
 theorem qar_a33_primitive_one (V : ℝ → ℂ) (t : ℝ) : aoF V 0 1 t= -2*V t := (ao_f_initial V t).2.2.2.2
 
@@ -48356,7 +48356,7 @@ theorem qar_a33_primitive_three (V : ℝ → ℂ) (t : ℝ) :
       10*(agActual V 1 t)^2-20*(V t)^3 := by
   have hRange : List.range 2 = [0,1] := by decide
   norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual,hRange]
-  <;> ring
+  ring
 
 theorem qar_a33_shift_jet (V : ℝ → ℂ) (hV : atSmooth V) (b : ℂ) (j : ℕ) :
     agActual (fun t => V t+b) (j+1)=agActual V (j+1) := by
@@ -48786,7 +48786,6 @@ theorem qar_a33_trajectory_three_independent (w : ℝ → ℂ) (hw : atSmooth w)
     have h2 := (h.pow 2).const_mul (B/2)
     have h3 := (h.pow 3).const_mul (C/3)
     apply ((h1.add h2).add h3).congr_deriv
-    change _=0
     have hh := he t
     simp only [agActual] at hh ⊢
     linear_combination hh
@@ -48803,7 +48802,7 @@ theorem qar_a33_trajectory_three_independent (w : ℝ → ℂ) (hw : atSmooth w)
   have h2 := congrArg (fun p : ℂ[X] => p.coeff 2) hp
   have h3 := congrArg (fun p : ℂ[X] => p.coeff 3) hp
   norm_num [P,Polynomial.coeff_add,Polynomial.coeff_sub,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] at h1 h2 h3
-  exact ⟨h1,by first | exact h2 | linear_combination 2*h2,by first | exact h3 | linear_combination 3*h3⟩
+  exact ⟨h1,h2,h3⟩
 
 theorem qar_a33_lame_rank_necessary (w : ℝ → ℂ) (hw : atSmooth w) (hi : (Set.range w).Infinite)
     (G a : ℂ) (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2)
@@ -49153,7 +49152,7 @@ theorem qar_a33_two_nu1_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → �
   have h := (qar_a31_dubrovin_pair c θ hθ t 1).2
   rw [qar_a33_two_denominator_one] at h
   apply h.congr_deriv
-  simp only [qarA33Delta,qarA33Mu,qarA33Nu]
+  simp only [qarA33Delta,qarA33Mu]
   rw [show SAP.hillS295Mu c (θ t) 1-SAP.hillS295Mu c (θ t) 0=
     -(SAP.hillS295Mu c (θ t) 0-SAP.hillS295Mu c (θ t) 1) by ring,div_neg,neg_div]
 
@@ -49300,5 +49299,415 @@ theorem qar_a33_lame_shift_rank_iff (w : ℝ → ℂ) (hw : atSmooth w) (hi : (S
 
 end
 end A33Consequences
+
+
+/-! A34. Removing the forced zero-scale factors from the genus-two
+stationary determinant, and transferring the exact Lame obstruction to
+actual one-gap SAP potentials. No inverse theta premise is used. -/
+section A34Scaling
+open Polynomial Set
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+noncomputable def qarA34ReducedOne (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
+  C (-2*agActual g 1 t)
+
+noncomputable def qarA34ReducedTwo (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
+  C (-2*agActual g 3 t)+C (12*g t*agActual g 1 t)*X
+
+noncomputable def qarA34ReducedThree (g : ℝ → ℂ) (t : ℝ) : ℂ[X] :=
+  C (-2*agActual g 5 t)+C (20*g t*agActual g 3 t+40*agActual g 1 t*agActual g 2 t)*X+
+    C (-60*(g t)^2*agActual g 1 t)*X^2
+
+theorem qar_a34_reduced_one_degree (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedOne g t).natDegree≤0 := by
+  simp [qarA34ReducedOne]
+
+theorem qar_a34_reduced_two_degree (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedTwo g t).natDegree≤1 := by
+  unfold qarA34ReducedTwo
+  apply (Polynomial.natDegree_add_le _ _).trans
+  apply max_le
+  · simp
+  · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+
+theorem qar_a34_reduced_three_degree (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedThree g t).natDegree≤2 := by
+  unfold qarA34ReducedThree
+  apply (Polynomial.natDegree_add_le _ _).trans
+  apply max_le
+  · apply (Polynomial.natDegree_add_le _ _).trans
+    apply max_le
+    · simp
+    · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+  · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+
+theorem qar_a34_pure_coefficients :
+    qarA4PureCoefficient 1= -2 ∧ qarA4PureCoefficient 2=6 ∧ qarA4PureCoefficient 3= -20 := by
+  have h1 := qar_a4_pure_coefficient_recurrence 0
+  norm_num [qar_a4_pure_coefficient_initial] at h1
+  have h2 := qar_a4_pure_coefficient_recurrence 1
+  norm_num [h1] at h2
+  have h2' : qarA4PureCoefficient 2=6 := by linear_combination h2 / 2
+  have h3 := qar_a4_pure_coefficient_recurrence 2
+  norm_num [h2'] at h3
+  exact ⟨h1,h2',by linear_combination h3 / 3⟩
+
+theorem qar_a34_reduced_one_top (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedOne g t).coeff 0=qarA5Leading g 0 t := by
+  simp [qarA34ReducedOne,qarA5Leading,qar_a34_pure_coefficients.1]
+
+theorem qar_a34_reduced_two_top (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedTwo g t).coeff 1=qarA5Leading g 1 t := by
+  simp [qarA34ReducedTwo,qarA5Leading,qar_a34_pure_coefficients.2.1,Polynomial.coeff_C_mul_X]
+  <;> ring
+
+theorem qar_a34_reduced_three_top (g : ℝ → ℂ) (t : ℝ) :
+    (qarA34ReducedThree g t).coeff 2=qarA5Leading g 2 t := by
+  simp [qarA34ReducedThree,qarA5Leading,qar_a34_pure_coefficients.2.2,Polynomial.coeff_C_mul_X,Polynomial.coeff_C_mul_X_pow]
+  <;> ring
+
+theorem qar_a34_reduced_one_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
+    aoF (fun s => x*g s) 1 1 t=x*(qarA34ReducedOne g t).eval x := by
+  rw [qar_a33_flow_one,qar_a33_jet_scale g hg x 1]
+  simp [qarA34ReducedOne]
+  <;> ring
+
+theorem qar_a34_reduced_two_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
+    aoF (fun s => x*g s) 1 2 t=x*(qarA34ReducedTwo g t).eval x := by
+  rw [qar_a33_flow_two,qar_a33_jet_scale g hg x 3,qar_a33_jet_scale g hg x 1]
+  simp [qarA34ReducedTwo]
+  <;> ring
+
+theorem qar_a34_reduced_three_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
+    aoF (fun s => x*g s) 1 3 t=x*(qarA34ReducedThree g t).eval x := by
+  rw [qar_a33_flow_three,qar_a33_jet_scale g hg x 5,qar_a33_jet_scale g hg x 3,
+    qar_a33_jet_scale g hg x 1,qar_a33_jet_scale g hg x 2]
+  simp [qarA34ReducedThree]
+  <;> ring
+
+noncomputable def qarA34ReducedCertificate (g : ℝ → ℂ) (u t s : ℝ) : ℂ[X] :=
+  qarA33Det (qarA34ReducedOne g u) (qarA34ReducedTwo g u) (qarA34ReducedThree g u)
+    (qarA34ReducedOne g t) (qarA34ReducedTwo g t) (qarA34ReducedThree g t)
+    (qarA34ReducedOne g s) (qarA34ReducedTwo g s) (qarA34ReducedThree g s)
+
+theorem qar_a34_reduced_certificate_degree (g : ℝ → ℂ) (u t s : ℝ) :
+    (qarA34ReducedCertificate g u t s).natDegree≤3 := by
+  unfold qarA34ReducedCertificate
+  exact qar_a33_det_degree _ _ _ _ _ _ _ _ _ 0 1 2
+    (qar_a34_reduced_one_degree g u) (qar_a34_reduced_two_degree g u) (qar_a34_reduced_three_degree g u)
+    (qar_a34_reduced_one_degree g t) (qar_a34_reduced_two_degree g t) (qar_a34_reduced_three_degree g t)
+    (qar_a34_reduced_one_degree g s) (qar_a34_reduced_two_degree g s) (qar_a34_reduced_three_degree g s)
+
+theorem qar_a34_reduced_certificate_top (g : ℝ → ℂ) (u t s : ℝ) :
+    (qarA34ReducedCertificate g u t s).coeff 3=
+      qarA33Det (qarA5Leading g 0 u) (qarA5Leading g 1 u) (qarA5Leading g 2 u)
+        (qarA5Leading g 0 t) (qarA5Leading g 1 t) (qarA5Leading g 2 t)
+        (qarA5Leading g 0 s) (qarA5Leading g 1 s) (qarA5Leading g 2 s) := by
+  unfold qarA34ReducedCertificate
+  have h := qar_a33_det_top (qarA34ReducedOne g u) (qarA34ReducedTwo g u) (qarA34ReducedThree g u)
+    (qarA34ReducedOne g t) (qarA34ReducedTwo g t) (qarA34ReducedThree g t)
+    (qarA34ReducedOne g s) (qarA34ReducedTwo g s) (qarA34ReducedThree g s) 0 1 2
+    (qar_a34_reduced_one_degree g u) (qar_a34_reduced_two_degree g u) (qar_a34_reduced_three_degree g u)
+    (qar_a34_reduced_one_degree g t) (qar_a34_reduced_two_degree g t) (qar_a34_reduced_three_degree g t)
+    (qar_a34_reduced_one_degree g s) (qar_a34_reduced_two_degree g s) (qar_a34_reduced_three_degree g s)
+  simpa only [qar_a34_reduced_one_top,qar_a34_reduced_two_top,qar_a34_reduced_three_top] using h
+
+theorem qar_a34_reduced_certificate_root (g : ℝ → ℂ) (hg : atSmooth g)
+    (u t s : ℝ) (x : ℂ) (hx : x≠0) (h : qarA33RankDrop (fun v => x*g v)) :
+    (qarA34ReducedCertificate g u t s).eval x=0 := by
+  obtain ⟨a,b,c,hn,he⟩ := h
+  have hh (v : ℝ) : a*(qarA34ReducedOne g v).eval x+b*(qarA34ReducedTwo g v).eval x+
+      c*(qarA34ReducedThree g v).eval x=0 := by
+    have hv := he v
+    rw [qar_a34_reduced_one_eval g hg x v,qar_a34_reduced_two_eval g hg x v,
+      qar_a34_reduced_three_eval g hg x v] at hv
+    have hz : x*(a*(qarA34ReducedOne g v).eval x+b*(qarA34ReducedTwo g v).eval x+
+        c*(qarA34ReducedThree g v).eval x)=0 := by linear_combination hv
+    exact (mul_eq_zero.mp hz).resolve_left hx
+  unfold qarA34ReducedCertificate
+  rw [qar_a33_det_eval]
+  exact qar_a33_det_relation _ _ _ _ _ _ _ _ _ a b c (hh u) (hh t) (hh s) hn
+
+theorem qar_a34_nonzero_scale_cover (g : ℝ → ℂ) (hg : atSmooth g) (hi : (Set.range g).Infinite) :
+    ∃ F : Finset ℂ, F.card≤3 ∧ ∀ x, x≠0 → qarA33RankDrop (fun t => x*g t) → x∈F := by
+  obtain ⟨u,t,s,h⟩ := qar_a33_three_samples (qarA5Leading g) (qar_a5_leading_independent g hg hi 3)
+  have hn : qarA34ReducedCertificate g u t s≠0 := by
+    intro hz
+    apply h
+    rw [← qar_a34_reduced_certificate_top,hz]
+    simp
+  obtain ⟨F,hF,hc⟩ := qar_a6_root_cover _ hn
+  exact ⟨F,hF.trans (qar_a34_reduced_certificate_degree g u t s),
+    fun x hx hr => hc x (qar_a34_reduced_certificate_root g hg u t s x hx hr)⟩
+
+theorem qar_a34_real_nonzero_scale_cover (g : ℝ → ℝ) (hg : SAP.HillSmooth g) (hn : ∃ s t, g s≠g t) :
+    ∃ F : Finset ℝ, F.card≤3 ∧ ∀ x b : ℝ, x≠0 →
+      qarA33GenusTail 2 (fun t => x*g t+b) → x∈F := by
+  classical
+  have hg' : atSmooth (fun t => -(g t:ℂ)) := (Complex.ofRealCLM.contDiff.comp hg).neg
+  have hi := qar_a5_negcast_range_infinite g (qar_a5_real_range_infinite g hg.continuous hn)
+  obtain ⟨F,hF,hc⟩ := qar_a34_nonzero_scale_cover _ hg' hi
+  refine ⟨F.image Complex.re,Finset.card_image_le.trans hF,?_⟩
+  intro x b hx h
+  have hr := qar_a33_genus_two_rank _ ((qar_a33_genus_shift_iff 2 (fun t => x*g t) b).mp h)
+  have he : (fun t : ℝ => -((x*g t:ℝ):ℂ))=fun t => (x:ℂ)*(-(g t:ℂ)) := by
+    funext t; push_cast; ring
+  rw [he] at hr
+  have hx' : (x:ℂ)≠0 := by exact_mod_cast hx
+  exact Finset.mem_image.mpr ⟨(x:ℂ),hc _ hx' hr,by simp⟩
+
+theorem qar_a34_real_scale_cover (g : ℝ → ℝ) (hg : SAP.HillSmooth g) (hn : ∃ s t, g s≠g t) :
+    ∃ F : Finset ℝ, F.card≤4 ∧ ∀ x b : ℝ, qarA33GenusTail 2 (fun t => x*g t+b) → x∈F := by
+  classical
+  obtain ⟨F,hF,hc⟩ := qar_a34_real_nonzero_scale_cover g hg hn
+  refine ⟨insert 0 F,?_,?_⟩
+  · have hh : (insert (0:ℝ) F).card≤F.card+1 := Finset.card_insert_le _ _
+    omega
+  · intro x b h
+    by_cases hx : x=0
+    · subst x; exact Finset.mem_insert_self _ _
+    · exact Finset.mem_insert_of_mem (hc x b hx h)
+
+/-- A genuine four-point bound for lines with a constant member. -/
+theorem qar_a34_constant_member_five_rigidity (f g : ℝ → ℝ) (x0 : ℝ)
+    (hc : ∀ t, f t+x0*g t=f 0+x0*g 0) (S : Finset ℝ) (hs : 4<S.card)
+    (hS : ∀ x∈S, qarA33GenusTail 2 (fun t => f t+x*g t)) : ∀ t, g t=g 0 := by
+  classical
+  obtain ⟨x,y,hx,hy,hxy⟩ := Finset.one_lt_card_iff.mp (show 1<S.card by omega)
+  obtain ⟨_,hg⟩ := qar_a33_genus_two_two_smooth f g x y hxy (hS x hx) (hS y hy)
+  by_contra hn
+  push Not at hn
+  obtain ⟨t,ht⟩ := hn
+  obtain ⟨F,hF,hcover⟩ := qar_a34_real_scale_cover g hg ⟨t,0,ht⟩
+  have hmem : ∀ x∈S, x-x0∈F := by
+    intro x hx
+    apply hcover (x-x0) (f 0+x0*g 0)
+    have he : (fun t => (x-x0)*g t+(f 0+x0*g 0))=fun t => f t+x*g t := by
+      funext t
+      linear_combination -(hc t)
+    rw [he]
+    exact hS x hx
+  let e : ℝ ↪ ℝ := ⟨fun x => x-x0,fun a b hab => sub_right_cancel hab⟩
+  have hsub : S.map e ⊆ F := by
+    intro z hz
+    obtain ⟨x,hx,rfl⟩ := Finset.mem_map.mp hz
+    exact hmem x hx
+  have hle := Finset.card_le_card hsub
+  rw [Finset.card_map] at hle
+  omega
+
+/-- Every actual nonconstant one-gap potential has a Weierstrass
+trajectory obtained by a real affine transformation. -/
+theorem qar_a34_one_gap_scaling_rank (q : ℝ → ℝ) (hq : qarA32LowGenusTail q)
+    (hn : ∃ s t, q s≠q t) (x b : ℝ) :
+    qarA33RankDrop (fun t => -((x*q t+b:ℝ):ℂ)) ↔ x=0 ∨ x=1 ∨ x=3 := by
+  obtain ⟨A,B,v,hv⟩ := qar_a32_low_genus_quadratic q hq
+  let w : ℝ → ℂ := fun t => (-1/2:ℂ)*(q t:ℂ)+(A:ℂ)/12
+  have hq' := qar_a6_tail_smooth q (qar_a32_low_genus_tail q hq)
+  have hw : atSmooth w := (qar_a4_cast_scaled_smooth q (-1/2) hq').add contDiff_const
+  have hi0 := qar_a5_real_range_infinite q hq'.continuous hn
+  have hi : (Set.range w).Infinite := by
+    intro hfin
+    apply hi0
+    apply (hfin.image (fun z : ℂ => -2*z.re+A/6)).subset
+    intro y hy
+    obtain ⟨t,rfl⟩ := hy
+    refine ⟨w t,⟨t,rfl⟩,?_⟩
+    have hwreal : w t=(((-q t/2+A/12:ℝ)):ℂ) := by
+      dsimp [w]
+      push_cast
+      ring
+    rw [hwreal]
+    simp only [Complex.ofReal_re]
+    ring
+  have hv1 : agActual w 1=fun t => (-1/2:ℂ)*(v t:ℂ) := by
+    funext t
+    exact ((qar_a4_cast_scaled_derivative q (v t) t (-1/2) (hv t).1).add_const ((A:ℂ)/12)).deriv
+  have he (t : ℝ) : agActual w 2 t=6*(w t)^2-((B:ℂ)+(A:ℂ)^2/12)/2 := by
+    change deriv (agActual w 1) t=_
+    rw [hv1,(qar_a4_cast_scaled_derivative v _ t (-1/2) (hv t).2).deriv]
+    dsimp [w]
+    push_cast
+    ring
+  have hform : (fun t : ℝ => -((x*q t+b:ℝ):ℂ))=
+      fun t => (2*(x:ℂ))*w t+(-(x:ℂ)*(A:ℂ)/6-(b:ℂ)) := by
+    funext t
+    dsimp [w]
+    push_cast
+    ring
+  rw [hform,qar_a33_lame_shift_rank_iff w hw hi ((B:ℂ)+(A:ℂ)^2/12) _ _ he]
+  constructor
+  · rintro (h|h|h)
+    · left; have hh := congrArg Complex.re h; simp [Complex.mul_re] at hh; linarith
+    · right; left; have hh := congrArg Complex.re h; simp [Complex.mul_re] at hh; linarith
+    · right; right; have hh := congrArg Complex.re h; simp [Complex.mul_re] at hh; linarith
+  · rintro (rfl|rfl|rfl)
+    · left; norm_num
+    · right; left; norm_num
+    · right; right; norm_num
+
+/-- The sharp scale restriction transfers to SAP admissibility; the
+converse is only asserted for the stationary rank condition above. -/
+theorem qar_a34_one_gap_genus_two_scale (q : ℝ → ℝ) (hq : qarA32LowGenusTail q)
+    (hn : ∃ s t, q s≠q t) (x b : ℝ) (h : qarA33GenusTail 2 (fun t => x*q t+b)) :
+    x=0 ∨ x=1 ∨ x=3 :=
+  (qar_a34_one_gap_scaling_rank q hq hn x b).mp (qar_a33_genus_two_rank _ h)
+
+theorem qar_a34_one_gap_interior_exclusion (q : ℝ → ℝ) (hq : qarA32LowGenusTail q)
+    (hn : ∃ s t, q s≠q t) (x b : ℝ) (h0 : 0<x) (h1 : x<1) :
+    ¬ qarA33GenusTail 2 (fun t => x*q t+b) := by
+  intro h
+  rcases qar_a34_one_gap_genus_two_scale q hq hn x b h with hx|hx|hx <;> linarith
+
+theorem qar_a34_one_gap_scale_cover (q : ℝ → ℝ) (hq : qarA32LowGenusTail q)
+    (hn : ∃ s t, q s≠q t) : ∀ x b : ℝ, qarA33GenusTail 2 (fun t => x*q t+b) →
+      x∈({0,1,3}:Finset ℝ) := by
+  classical
+  intro x b h
+  simpa using qar_a34_one_gap_genus_two_scale q hq hn x b h
+
+/-- A constant endpoint and an actual one-gap endpoint fix all possible
+nonconstant genus-two samples on the whole affine line. -/
+theorem qar_a34_constant_one_gap_line (q0 q1 : ℝ → ℝ) (h0 : ∀ t, q0 t=q0 0)
+    (h1 : qarA32LowGenusTail q1) (hn : ∃ s t, q1 s≠q1 t) (r : ℝ)
+    (hr : qarA33GenusTail 2 (qarA27Line q0 q1 r)) : r=0 ∨ r=1 ∨ r=3 := by
+  apply qar_a34_one_gap_genus_two_scale q1 h1 hn r ((1-r)*q0 0)
+  have he : (fun t => r*q1 t+(1-r)*q0 0)=qarA27Line q0 q1 r := by
+    funext t
+    unfold qarA27Line
+    rw [h0 t]
+    ring
+  rwa [he]
+
+theorem qar_a34_constant_one_gap_midpoint (q0 q1 : ℝ → ℝ) (h0 : ∀ t, q0 t=q0 0)
+    (h1 : qarA32LowGenusTail q1) (hr : qarA33GenusTail 2 (qarA27Line q0 q1 (1/2))) :
+    ∀ t, q1 t=q1 0 := by
+  by_contra hn
+  push Not at hn
+  obtain ⟨t,ht⟩ := hn
+  have h := qar_a34_constant_one_gap_line q0 q1 h0 h1 ⟨t,0,ht⟩ (1/2) hr
+  norm_num at h
+
+theorem qar_a34_zero_genus_constant (q : ℝ → ℝ) (h : qarA33GenusTail 0 q) : ∀ t, q t=q 0 := by
+  obtain ⟨b,L,hL,d,hm,he⟩ := h
+  have hc := qar_a31_genus_zero_constant d (show d.m=0 by omega)
+  intro t
+  have hh := hc t
+  rw [congrFun he t,congrFun he 0] at hh
+  linarith
+
+theorem qar_a34_zero_one_genus_line (q0 q1 : ℝ → ℝ) (h0 : qarA33GenusTail 0 q0)
+    (h1 : qarA33GenusTail 1 q1) (hn : ∃ s t, q1 s≠q1 t) (r : ℝ)
+    (hr : qarA33GenusTail 2 (qarA27Line q0 q1 r)) : r=0 ∨ r=1 ∨ r=3 :=
+  qar_a34_constant_one_gap_line q0 q1 (qar_a34_zero_genus_constant q0 h0)
+    ((qar_a33_genus_one_iff q1).mp h1) hn r hr
+
+end
+end A34Scaling
+
+/-! A34. Explicit local inverse coordinates for genus two. The apparent
+Dubrovin denominator in the trace acceleration cancels algebraically. -/
+section A34TraceInverse
+open Polynomial
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 1500000
+
+theorem qar_a34_monic_quintic (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) :
+    R=X^5+C (R.coeff 4)*X^4+C (R.coeff 3)*X^3+C (R.coeff 2)*X^2+C (R.coeff 1)*X+C (R.coeff 0) := by
+  ext n
+  have h5 : R.coeff 5=1 := by rw [← hd]; exact hm.coeff_natDegree
+  by_cases hn : n<6
+  · interval_cases n <;> simp [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X,h5]
+  · have hlt : R.natDegree<n := by omega
+    have h0 : n≠0 := by omega
+    have h1 : n≠1 := by omega
+    have h2 : n≠2 := by omega
+    have h3 : n≠3 := by omega
+    have h4 : n≠4 := by omega
+    have h5' : n≠5 := by omega
+    rw [Polynomial.coeff_eq_zero_of_natDegree_lt hlt]
+    simp only [Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,Polynomial.coeff_C_mul_X,
+      Polynomial.coeff_X_pow,Polynomial.coeff_C]
+    simp [h0,h1,h2,h3,h4,h5']
+
+theorem qar_a34_quintic_eval (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (x : ℝ) :
+    R.eval x=x^5+R.coeff 4*x^4+R.coeff 3*x^3+R.coeff 2*x^2+R.coeff 1*x+R.coeff 0 := by
+  conv_lhs => rw [qar_a34_monic_quintic R hm hd]
+  simp
+
+theorem qar_a34_quintic_derivative_eval (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (x : ℝ) :
+    R.derivative.eval x=5*x^4+4*R.coeff 4*x^3+3*R.coeff 3*x^2+2*R.coeff 2*x+R.coeff 1 := by
+  conv_lhs => rw [qar_a34_monic_quintic R hm hd]
+  simp [Polynomial.coeff_X_pow,Polynomial.coeff_X]
+  <;> ring
+
+theorem qar_a34_quintic_divided_difference (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (a b : ℝ) :
+    (R.derivative.eval a+R.derivative.eval b)*(a-b)-2*(R.eval a-R.eval b)=
+      (a-b)^3*(3*(a+b)^2-2*a*b+2*R.coeff 4*(a+b)+R.coeff 3) := by
+  rw [qar_a34_quintic_eval R hm hd a,qar_a34_quintic_eval R hm hd b,
+    qar_a34_quintic_derivative_eval R hm hd a,qar_a34_quintic_derivative_eval R hm hd b]
+  ring
+
+theorem qar_a34_quintic_acceleration (R : ℝ[X]) (hm : R.Monic) (hd : R.natDegree=5) (a b : ℝ) (hne : a-b≠0) :
+    -4*(R.derivative.eval a+R.derivative.eval b)/(a-b)^2+8*(R.eval a-R.eval b)/(a-b)^3=
+      -4*(3*(a+b)^2-2*a*b+2*R.coeff 4*(a+b)+R.coeff 3) := by
+  have he := qar_a34_quintic_divided_difference R hm hd a b
+  calc
+    _ = -4*((R.derivative.eval a+R.derivative.eval b)*(a-b)-2*(R.eval a-R.eval b))/(a-b)^3 := by
+      field_simp [hne]
+      ring
+    _ = _ := by rw [he]; field_simp [hne]
+
+theorem qar_a34_two_trace_acceleration_polynomial (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    deriv (deriv (SAP.hillS295Potential c θ)) t=
+      -4*(3*(qarA33Sum c θ t)^2-2*qarA33Product c θ t+2*c.R.coeff 4*qarA33Sum c θ t+c.R.coeff 3) := by
+  rw [qar_a33_two_trace_second_spectral c θ hθ t]
+  exact qar_a34_quintic_acceleration c.R c.monic (by simpa using c.degree)
+    (qarA33Mu c θ 0 t) (qarA33Mu c θ 1 t) (qar_a33_delta_ne c θ t)
+
+theorem qar_a34_two_inverse_sum (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ) (t : ℝ) :
+    qarA33Sum c θ t=(SAP.hillS295Potential c θ t-c.R.coeff 4)/2 := by
+  rw [qar_a33_two_trace]
+  ring
+
+theorem qar_a34_two_inverse_product (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    qarA33Product c θ t=deriv (deriv (SAP.hillS295Potential c θ)) t/8+
+      3/2*(qarA33Sum c θ t)^2+c.R.coeff 4*qarA33Sum c θ t+c.R.coeff 3/2 := by
+  rw [qar_a34_two_trace_acceleration_polynomial c θ hθ t]
+  ring
+
+theorem qar_a34_two_inverse_product_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    qarA33Product c θ t=deriv (deriv (SAP.hillS295Potential c θ)) t/8+
+      3/8*(SAP.hillS295Potential c θ t-c.R.coeff 4)^2+
+      c.R.coeff 4*(SAP.hillS295Potential c θ t-c.R.coeff 4)/2+c.R.coeff 3/2 := by
+  rw [qar_a34_two_inverse_product c θ hθ t,qar_a34_two_inverse_sum c θ t]
+  ring
+
+theorem qar_a34_two_inverse_nu0 (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    qarA33Nu c θ 0 t=(deriv (qarA33Product c θ) t-qarA33Mu c θ 0 t*deriv (qarA33Sum c θ) t)/2 := by
+  rw [(qar_a33_two_product_jet c θ hθ t).deriv,(qar_a33_two_sum_jet c θ hθ t).deriv]
+  have hn := qar_a33_delta_ne c θ t
+  field_simp [hn]
+  unfold qarA33Delta
+  ring
+
+theorem qar_a34_two_inverse_nu1 (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
+    qarA33Nu c θ 1 t=(deriv (qarA33Product c θ) t-qarA33Mu c θ 1 t*deriv (qarA33Sum c θ) t)/2 := by
+  rw [(qar_a33_two_product_jet c θ hθ t).deriv,(qar_a33_two_sum_jet c θ hθ t).deriv]
+  have hn := qar_a33_delta_ne c θ t
+  field_simp [hn]
+  unfold qarA33Delta
+  ring
+
+end
+end A34TraceInverse
 
 end QAR
