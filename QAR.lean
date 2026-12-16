@@ -79351,7 +79351,6 @@ theorem qar_a44_source_periodic_with_matter (G S T : ℝ→ℝ) (L κ : ℝ) (h�
     change G (t+L)-T (t+L)=G t-T t
     rw [hG t,hT t]
   · intro t
-    change G t-T t=κ*S t
     rw [he t]
     ring
 
@@ -79510,4 +79509,163 @@ theorem qar_a44_fixed_strict_band (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
 
 end
 end A44ParallelClosure
+end QAR
+
+namespace QAR
+section A45PointwiseClosure
+open Set Filter MeasureTheory
+open scoped Topology BigOperators ENNReal InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- Full support of momentum volume upgrades an almost-everywhere radial
+identity to a pointwise identity at every positive radius. -/
+theorem qar_a45_radial_eq (f g : ℝ → ℝ×ℝ×ℝ)
+    (hf : ContinuousOn f (Ioi 0)) (hg : ContinuousOn g (Ioi 0))
+    (h : ∀ᵐ p ∂(volume : Measure avSpatial), p≠0 → f ‖p‖=g ‖p‖) :
+    ∀ k : ℝ, 0<k → f k=g k := by
+  intro k hk
+  by_contra hn
+  let U : Set avSpatial := {p | 0<‖p‖ ∧ f ‖p‖≠g ‖p‖}
+  have hU : IsOpen U := by
+    rw [isOpen_iff_mem_nhds]
+    intro p hp
+    change 0<‖p‖ ∧ f ‖p‖≠g ‖p‖ at hp
+    have hpos : ∀ᶠ x : avSpatial in 𝓝 p, 0<‖x‖ :=
+      (continuous_norm.continuousAt : ContinuousAt (fun x : avSpatial => ‖x‖) p)
+        (isOpen_Ioi.mem_nhds hp.1)
+    have hc : ContinuousAt (fun x : avSpatial => f ‖x‖) p :=
+      ((hf ‖p‖ hp.1).continuousAt (isOpen_Ioi.mem_nhds hp.1)).comp continuous_norm.continuousAt
+    have hd : ContinuousAt (fun x : avSpatial => g ‖x‖) p :=
+      ((hg ‖p‖ hp.1).continuousAt (isOpen_Ioi.mem_nhds hp.1)).comp continuous_norm.continuousAt
+    have hpair := hc.prodMk hd
+    have hopen : IsOpen {z : (ℝ×ℝ×ℝ)×(ℝ×ℝ×ℝ) | z.1≠z.2} :=
+      (isClosed_eq continuous_fst continuous_snd).isOpen_compl
+    have hne : ∀ᶠ x : avSpatial in 𝓝 p, f ‖x‖≠g ‖x‖ := hpair (hopen.mem_nhds hp.2)
+    filter_upwards [hpos,hne] with x hx hy
+    exact ⟨hx,hy⟩
+  let p : avSpatial := EuclideanSpace.single (0:Fin 3) k
+  have hp : ‖p‖=k := by simp [p,Real.norm_eq_abs,abs_of_pos hk]
+  have hnon : U.Nonempty := ⟨p,by change 0<‖p‖ ∧ f ‖p‖≠g ‖p‖; rw [hp]; exact ⟨hk,hn⟩⟩
+  have hsub : U⊆{p : avSpatial | ¬(p≠0 → f ‖p‖=g ‖p‖)} := by
+    intro x hx he
+    exact hx.2 (he (norm_pos_iff.mp hx.1))
+  have hz := MeasureTheory.ae_iff.mp h
+  have hzero : (volume : Measure avSpatial) U=0 := le_antisymm ((measure_mono hsub).trans_eq hz) bot_le
+  exact (hU.measure_ne_zero volume hnon) hzero
+
+theorem qar_a45_energy_zero_covariance (M : QARModelA18) (n : ℕ)
+    (h : qarA41SampleEnergy M n=0) (k : ℝ) (hk : 0<k) :
+    qarA18C (qarA41CycleModel M n) k=qarA18C M k :=
+  qar_a45_radial_eq _ _ (qar_a18_C_continuousOn _) (qar_a18_C_continuousOn M)
+    (qar_a43_energy_zero_covariance_ae M n h) k hk
+
+theorem qar_a45_one_cycle_fixed (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) (k : ℝ) (hk : 0<k) :
+    qarA8Step ((qarA18F M k).y M.L) ((qarA18F M k).z M.L)
+      ((qarA18F M k).p M.L) ((qarA18F M k).r M.L) (qarA18C M k)=qarA18C M k := by
+  have he := qar_a45_energy_zero_covariance M 1 h k hk
+  rw [qar_a41_cycle_covariance M hb 1 k hk] at he
+  exact he
+
+theorem qar_a45_all_cycles_fixed (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) (n : ℕ) (k : ℝ) (hk : 0<k) :
+    qarA18C (qarA41CycleModel M n) k=qarA18C M k := by
+  rw [qar_a41_cycle_covariance M hb n k hk]
+  exact qar_a43_fixed_orbit _ _ _ _ _ (qar_a45_one_cycle_fixed M hb h k hk) n
+
+theorem qar_a45_frame_periodic (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) (k : ℝ) (hk : 0<k) :
+    Function.Periodic (qarA15FrameCovariance (qarA18F M k) (qarA18C M k)) M.L := by
+  intro t
+  have he := qar_a41_cycle_frame_covariance M hb 1 k hk t
+  rw [qar_a45_all_cycles_fixed M hb h 1 k hk] at he
+  change qarA15FrameCovariance (qarA18F M k) (qarA18C M k) t=_ at he
+  simpa using he.symm
+
+theorem qar_a45_band_boundary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA41SampleEnergy M 1=0) (k : ℝ) (hk : 0<k)
+    (ht : ((qarA18F M k).y M.L+(qarA18F M k).r M.L)^2=4) :
+    (qarA18F M k).z M.L=0 ∧ (qarA18F M k).p M.L=0 ∧
+    (qarA18F M k).y M.L=(qarA18F M k).r M.L ∧
+    ((qarA18F M k).y M.L=1 ∨ (qarA18F M k).y M.L= -1) :=
+  qar_a44_fixed_boundary_scalar _ _ _ _ _ (SAP.hill_frame_det (qarA18F M k) M.L)
+    (qar_a18_C_pure M k hk).1 (qar_a45_one_cycle_fixed M hb h k hk) ht
+
+theorem qar_a45_relative_field_fixed (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a G T : ℝ→ℝ) (ha : ∀ t,a t≠0) (κ : ℝ) (hκ : κ≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=κ*qarA41SplitDifference M 1 (a t) t+(T (t+M.L)-T t))
+    (k : ℝ) (hk : 0<k) :
+    qarA8Step ((qarA18F M k).y M.L) ((qarA18F M k).z M.L)
+      ((qarA18F M k).p M.L) ((qarA18F M k).r M.L) (qarA18C M k)=qarA18C M k :=
+  qar_a45_one_cycle_fixed M hb (qar_a44_relative_field_energy_zero M a G T ha κ hκ hG hT he) k hk
+
+/-- Explicit elliptic invariant ray, without a choice of eigenvectors. -/
+def qarA45Ray (a b c d : ℝ) : ℝ×ℝ×ℝ := (b^2,b*(d-a)/2,-b*c)
+
+theorem qar_a45_ray_det (a b c d : ℝ) (hd : a*d-b*c=1) :
+    qarA8Det (qarA45Ray a b c d)=b^2*(4-(a+d)^2)/4 := by
+  unfold qarA8Det qarA45Ray
+  dsimp only
+  linear_combination b^2*hd
+
+theorem qar_a45_elliptic_b_ne (a b c d : ℝ) (hd : a*d-b*c=1) (ht : (a+d)^2<4) : b≠0 := by
+  intro hb
+  rw [hb,zero_mul,sub_zero] at hd
+  nlinarith only [hd,ht,sq_nonneg (a-d)]
+
+theorem qar_a45_ray_positive (a b c d : ℝ) (hd : a*d-b*c=1) (ht : (a+d)^2<4) :
+    qarA8Positive (qarA45Ray a b c d) := by
+  have hb := qar_a45_elliptic_b_ne a b c d hd ht
+  constructor
+  · exact sq_pos_of_ne_zero hb
+  · rw [qar_a45_ray_det a b c d hd]
+    exact div_pos (mul_pos (sq_pos_of_ne_zero hb) (sub_pos.mpr ht)) (by norm_num)
+
+theorem qar_a45_ray_fixed (a b c d : ℝ) (hd : a*d-b*c=1) :
+    qarA8Step a b c d (qarA45Ray a b c d)=qarA45Ray a b c d := by
+  unfold qarA8Step qarA45Ray
+  apply Prod.ext
+  · dsimp only
+    linear_combination b^2*hd
+  · apply Prod.ext
+    · dsimp only
+      linear_combination (b*(d-a)/2)*hd
+    · dsimp only
+      linear_combination (-b*c)*hd
+
+theorem qar_a45_fixed_ray (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
+    (hd : a*d-b*c=1) (h : qarA8Step a b c d C=C) (hb : b≠0) :
+    qarA15Scale (b^2) C=qarA15Scale C.1 (qarA45Ray a b c d) := by
+  obtain ⟨h1,h2,_⟩ := qar_a44_fixed_linear a b c d C hd h
+  unfold qarA15Scale qarA45Ray
+  apply Prod.ext
+  · dsimp only; ring
+  · apply Prod.ext
+    · dsimp only
+      linear_combination (b/2)*h1
+    · dsimp only
+      linear_combination b*h2
+
+theorem qar_a45_fixed_positive_iff (a b c d : ℝ) (hd : a*d-b*c=1) :
+    (∃ C : ℝ×ℝ×ℝ, qarA8Positive C ∧ qarA8Step a b c d C=C) ↔
+    (a+d)^2<4 ∨ (b=0 ∧ c=0 ∧ a=d ∧ (a=1 ∨ a= -1)) := by
+  constructor
+  · rintro ⟨C,hC,h⟩
+    rcases lt_or_eq_of_le (qar_a44_fixed_trace_bound a b c d C hd hC h) with ht|ht
+    · exact Or.inl ht
+    · exact Or.inr (qar_a44_fixed_boundary_scalar a b c d C hd hC h ht)
+  · rintro (ht|⟨hb,hc,had,ha⟩)
+    · exact ⟨_,qar_a45_ray_positive a b c d hd ht,qar_a45_ray_fixed a b c d hd⟩
+    · have hC : qarA8Positive ((1,0,1):ℝ×ℝ×ℝ) := by
+        constructor <;> norm_num [qarA8Det]
+      refine ⟨_,hC,?_⟩
+      rcases ha with ha|ha
+      · simp [qarA8Step,hb,hc,← had,ha]
+      · norm_num [qarA8Step,hb,hc,← had,ha]
+
+end
+end A45PointwiseClosure
 end QAR
