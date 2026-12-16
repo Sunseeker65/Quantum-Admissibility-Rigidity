@@ -49362,13 +49362,13 @@ theorem qar_a34_reduced_one_top (g : ℝ → ℂ) (t : ℝ) :
 theorem qar_a34_reduced_two_top (g : ℝ → ℂ) (t : ℝ) :
     (qarA34ReducedTwo g t).coeff 1=qarA5Leading g 1 t := by
   simp only [qarA34ReducedTwo,Polynomial.coeff_add,Polynomial.coeff_C,Polynomial.coeff_C_mul_X]
-  norm_num [qarA5Leading,qar_a34_pure_coefficients.2.1] <;> ring
+  norm_num [qarA5Leading,qar_a34_pure_coefficients.2.1]
 
 theorem qar_a34_reduced_three_top (g : ℝ → ℂ) (t : ℝ) :
     (qarA34ReducedThree g t).coeff 2=qarA5Leading g 2 t := by
   simp only [qarA34ReducedThree,Polynomial.coeff_add,Polynomial.coeff_C,
     Polynomial.coeff_C_mul_X,Polynomial.coeff_C_mul_X_pow]
-  norm_num [qarA5Leading,qar_a34_pure_coefficients.2.2] <;> ring
+  norm_num [qarA5Leading,qar_a34_pure_coefficients.2.2]
 
 theorem qar_a34_reduced_one_eval (g : ℝ → ℂ) (hg : atSmooth g) (x : ℂ) (t : ℝ) :
     aoF (fun s => x*g s) 1 1 t=x*(qarA34ReducedOne g t).eval x := by
@@ -49671,7 +49671,7 @@ theorem qar_a34_two_trace_acceleration_polynomial (c : SAP.HillS295Curve 2) (θ 
     deriv (deriv (SAP.hillS295Potential c θ)) t=
       -4*(3*(qarA33Sum c θ t)^2-2*qarA33Product c θ t+2*c.R.coeff 4*qarA33Sum c θ t+c.R.coeff 3) := by
   rw [qar_a33_two_trace_second_spectral c θ hθ t]
-  simpa only [qarA33Delta,qarA33Sum,qarA33Product] using
+  simpa only [qarA33Delta,qarA33Sum,qarA33Product,mul_assoc] using
     (qar_a34_quintic_acceleration c.R c.monic (by simpa using c.degree)
       (qarA33Mu c θ 0 t) (qarA33Mu c θ 1 t) (qar_a33_delta_ne c θ t))
 
