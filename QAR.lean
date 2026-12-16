@@ -48321,7 +48321,7 @@ theorem qar_a33_genus_stationary (N : ℕ) (q : ℝ → ℝ) (h : qarA33GenusTai
       ∀ t, ajValue (fun s => -((q s+b:ℝ):ℂ)) (ajStationary n a) t=0 := by
   obtain ⟨b,L,hL,d,hm,he⟩ := h
   obtain ⟨a,ha⟩ := qar_a33_data_stationary d
-  exact ⟨b,d.m+1,by omega,by omega,a,?_⟩
+  refine ⟨b,d.m+1,by omega,by omega,a,?_⟩
   have hh : (fun t : ℝ => -(SAP.hillS300DataPotential d t:ℂ)) = (fun t : ℝ => -((q t+b:ℝ):ℂ)) := by
     funext t
     rw [congrFun he t]
@@ -48335,12 +48335,13 @@ theorem qar_a33_flow_one (V : ℝ → ℂ) (t : ℝ) : aoF V 1 1 t= -2*agActual 
 theorem qar_a33_flow_two (V : ℝ → ℂ) (t : ℝ) :
     aoF V 1 2 t= -2*agActual V 3 t+12*V t*agActual V 1 t := by
   norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual]
-  <;> ring
+  ring
 
 theorem qar_a33_flow_three (V : ℝ → ℂ) (t : ℝ) :
     aoF V 1 3 t= -2*agActual V 5 t+20*V t*agActual V 3 t+
       40*agActual V 1 t*agActual V 2 t-60*(V t)^2*agActual V 1 t := by
-  norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual]
+  have hRange : List.range 2 = [0,1] := by decide
+  norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual,hRange]
   <;> ring
 
 theorem qar_a33_primitive_one (V : ℝ → ℂ) (t : ℝ) : aoF V 0 1 t= -2*V t := (ao_f_initial V t).2.2.2.2
@@ -48348,12 +48349,13 @@ theorem qar_a33_primitive_one (V : ℝ → ℂ) (t : ℝ) : aoF V 0 1 t= -2*V t 
 theorem qar_a33_primitive_two (V : ℝ → ℂ) (t : ℝ) :
     aoF V 0 2 t= -2*agActual V 2 t+6*(V t)^2 := by
   norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual]
-  <;> ring
+  ring
 
 theorem qar_a33_primitive_three (V : ℝ → ℂ) (t : ℝ) :
     aoF V 0 3 t= -2*agActual V 4 t+20*V t*agActual V 2 t+
       10*(agActual V 1 t)^2-20*(V t)^3 := by
-  norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual]
+  have hRange : List.range 2 = [0,1] := by decide
+  norm_num [aoF,aoIter,ajGD,ajStep,ajRest,ajDiff,ajDMon,ajProd,ajScale,ajV,ajValue,agActualMon,agActual,hRange]
   <;> ring
 
 theorem qar_a33_shift_jet (V : ℝ → ℂ) (hV : atSmooth V) (b : ℂ) (j : ℕ) :
@@ -48702,7 +48704,9 @@ theorem qar_a33_weierstrass_third (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
   have hd := hh.sub_const (G/2)
   have hf : agActual w 2=fun s => 6*(w s)^2-G/2 := funext he
   change deriv (agActual w 2) t=_
+  change HasDerivAt (fun s => 6*(w s)^2-G/2) _ t at hd
   rw [hf,hd.deriv]
+  simp only [agActual]
   ring
 
 theorem qar_a33_weierstrass_fourth (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
@@ -48712,9 +48716,10 @@ theorem qar_a33_weierstrass_fourth (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
   have hd := ((at_smooth_all_jets w hw 0 t).hasDerivAt.const_mul (12:ℂ)).mul
     (at_smooth_all_jets w hw 1 t).hasDerivAt
   change deriv (agActual w 3) t=_
+  change HasDerivAt (fun s => 12*w s*agActual w 1 s) _ t at hd
   rw [hf,hd.deriv]
-  change _=12*(agActual w 1 t)^2+72*(w t)^3-6*G*w t
   rw [show deriv (agActual w 1) t=agActual w 2 t from rfl,he t]
+  simp only [agActual]
   ring
 
 theorem qar_a33_weierstrass_fifth (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
@@ -48726,8 +48731,11 @@ theorem qar_a33_weierstrass_fifth (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
   have h2 := ((at_smooth_all_jets w hw 0 t).hasDerivAt.pow 3).const_mul (72:ℂ)
   have h3 := (at_smooth_all_jets w hw 0 t).hasDerivAt.const_mul (6*G)
   change deriv (agActual w 4) t=_
-  rw [hf,((h1.add h2).sub h3).deriv]
+  have hd := (h1.add h2).sub h3
+  change HasDerivAt (fun s => 12*(agActual w 1 s)^2+72*(w s)^3-6*G*w s) _ t at hd
+  rw [hf,hd.deriv]
   rw [show deriv (agActual w 1) t=agActual w 2 t from rfl,he t]
+  simp only [agActual]
   ring
 
 theorem qar_a33_lame_flow_one (w : ℝ → ℂ) (hw : atSmooth w) (a : ℂ) (t : ℝ) :
@@ -48738,8 +48746,9 @@ theorem qar_a33_lame_flow_one (w : ℝ → ℂ) (hw : atSmooth w) (a : ℂ) (t :
 theorem qar_a33_lame_flow_two (w : ℝ → ℂ) (hw : atSmooth w) (G a : ℂ)
     (he : ∀ t, agActual w 2 t=6*(w t)^2-G/2) (t : ℝ) :
     aoF (fun s => a*w s) 1 2 t=12*a*(a-2)*w t*agActual w 1 t := by
-  rw [qar_a33_flow_two,qar_a33_jet_scale w hw a 3,qar_a33_jet_scale w hw a 1,
-    qar_a33_weierstrass_third w hw G he]
+  rw [qar_a33_flow_two,qar_a33_jet_scale w hw a 3,qar_a33_jet_scale w hw a 1]
+  change -2*(a*agActual w 3 t)+12*(a*w t)*(a*agActual w 1 t)=_
+  rw [qar_a33_weierstrass_third w hw G he]
   ring
 
 theorem qar_a33_lame_flow_three (w : ℝ → ℂ) (hw : atSmooth w) (G a : ℂ)
@@ -48747,8 +48756,10 @@ theorem qar_a33_lame_flow_three (w : ℝ → ℂ) (hw : atSmooth w) (G a : ℂ)
     aoF (fun s => a*w s) 1 3 t=
       (-60*a*(a-2)*(a-6)*(w t)^2+4*a*(9-5*a)*G)*agActual w 1 t := by
   rw [qar_a33_flow_three,qar_a33_jet_scale w hw a 5,qar_a33_jet_scale w hw a 3,
-    qar_a33_jet_scale w hw a 2,qar_a33_jet_scale w hw a 1,
-    qar_a33_weierstrass_fifth w hw G he,qar_a33_weierstrass_third w hw G he,he t]
+    qar_a33_jet_scale w hw a 2,qar_a33_jet_scale w hw a 1]
+  change -2*(a*agActual w 5 t)+20*(a*w t)*(a*agActual w 3 t)+
+    40*(a*agActual w 1 t)*(a*agActual w 2 t)-60*(a*w t)^2*(a*agActual w 1 t)=_
+  rw [qar_a33_weierstrass_fifth w hw G he,qar_a33_weierstrass_third w hw G he,he t]
   ring
 
 theorem qar_a33_lame_flow_three_at_two (w : ℝ → ℂ) (hw : atSmooth w) (G : ℂ)
@@ -48776,7 +48787,9 @@ theorem qar_a33_trajectory_three_independent (w : ℝ → ℂ) (hw : atSmooth w)
     have h3 := (h.pow 3).const_mul (C/3)
     apply ((h1.add h2).add h3).congr_deriv
     change _=0
-    linear_combination (he t)
+    have hh := he t
+    simp only [agActual] at hh ⊢
+    linear_combination hh
   have hf (t : ℝ) : F t=F 0 := is_const_of_deriv_eq_zero
     (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv) t 0
   let P : ℂ[X] := Polynomial.C A*X+Polynomial.C (B/2)*X^2+Polynomial.C (C/3)*X^3-Polynomial.C (F 0)
@@ -48813,7 +48826,7 @@ theorem qar_a33_lame_rank_necessary (w : ℝ → ℂ) (hw : atSmooth w) (hi : (S
     (mul_ne_zero (mul_ne_zero (by norm_num) h0) (sub_ne_zero.mpr h2))
   rw [hza,mul_zero,add_zero] at hx
   have hxa : x=0 := (mul_eq_zero.mp hx).resolve_left (mul_ne_zero (by norm_num) h0)
-  simpa [hxa,hya,hza] using hn
+  simp [hxa,hya,hza] at hn
 
 theorem qar_a33_lame_rank_zero (w : ℝ → ℂ) (hw : atSmooth w) : qarA33RankDrop (fun t => (0:ℂ)*w t) := by
   refine ⟨1,0,0,Or.inl one_ne_zero,fun t => ?_⟩
@@ -48933,13 +48946,15 @@ def qarA33ExceptionalRatio (r : ℝ) : Prop :=
 theorem qar_a33_ratio_from_triple (a b c r : ℝ)
     (ha : a=0 ∨ a=1 ∨ a=3) (hb : b=0 ∨ b=1 ∨ b=3) (hc : c=0 ∨ c=1 ∨ c=3)
     (hab : a≠b) (hr0 : r≠0) (hr1 : r≠1) (he : c=a+r*(b-a)) : qarA33ExceptionalRatio r := by
-  rcases ha with ha|ha|ha <;> rcases hb with hb|hb|hb <;> rcases hc with hc|hc|hc <;>
-    rw [ha,hb,hc] at he <;> rw [ha,hb] at hab <;>
-    norm_num at hab he <;> unfold qarA33ExceptionalRatio <;>
-    first | (exfalso; apply hr0; linarith) | (exfalso; apply hr1; linarith) |
-      (left; linarith) | (right; left; linarith) | (right; right; left; linarith) |
-      (right; right; right; left; linarith) | (right; right; right; right; left; linarith) |
-      (right; right; right; right; right; linarith)
+  rcases ha with rfl|rfl|rfl <;> rcases hb with rfl|rfl|rfl
+  all_goals try (exact (hab rfl).elim)
+  all_goals rcases hc with rfl|rfl|rfl
+  all_goals norm_num at he
+  all_goals unfold qarA33ExceptionalRatio
+  all_goals first | (exfalso; apply hr0; linarith) | (exfalso; apply hr1; linarith) |
+    (left; linarith) | (right; left; linarith) | (right; right; left; linarith) |
+    (right; right; right; left; linarith) | (right; right; right; right; left; linarith) |
+    (right; right; right; right; right; linarith)
 
 theorem qar_a33_ratio_inside (r : ℝ) (h : qarA33ExceptionalRatio r) (h0 : 0<r) (h1 : r<1) :
     r=1/3 ∨ r=2/3 := by
@@ -49064,12 +49079,12 @@ theorem qar_a33_two_P_expanded (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 →
 theorem qar_a33_two_P_coeff_one (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ) (t : ℝ) :
     (SAP.hillS295P c θ t).coeff 1= -qarA33Sum c θ t := by
   rw [qar_a33_two_P_expanded]
-  simp [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X]
+  simp [Polynomial.coeff_X_pow]
 
 theorem qar_a33_two_P_coeff_zero (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ) (t : ℝ) :
     (SAP.hillS295P c θ t).coeff 0=qarA33Product c θ t := by
   rw [qar_a33_two_P_expanded]
-  simp [Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X]
+  simp [Polynomial.coeff_X_pow,Polynomial.coeff_X]
 
 theorem qar_a33_two_trace_polynomial (s p : ℝ) :
     X*(X^2-C s*X+C p)^2=X^5+C (-2*s)*X^4+C (s^2+2*p)*X^3+C (-2*s*p)*X^2+C (p^2)*X := by
@@ -49112,6 +49127,7 @@ theorem qar_a33_two_denominator_one (μ : Fin 2 → ℝ) : SAP.hillS294DivisorDe
 theorem qar_a33_two_mu0_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
     (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
     HasDerivAt (qarA33Mu c θ 0) (-2*qarA33Nu c θ 0 t/qarA33Delta c θ t) t := by
+  change HasDerivAt (fun x => SAP.hillS295Mu c (θ x) 0) _ t
   simpa only [qarA33Mu,qarA33Nu,qarA33Delta,qar_a33_two_denominator_zero] using (qar_a31_dubrovin_pair c θ hθ t 0).1
 
 theorem qar_a33_two_mu1_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
@@ -49120,7 +49136,7 @@ theorem qar_a33_two_mu1_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → �
   have h := (qar_a31_dubrovin_pair c θ hθ t 1).1
   rw [qar_a33_two_denominator_one] at h
   apply h.congr_deriv
-  unfold qarA33Mu qarA33Nu qarA33Delta
+  simp only [qarA33Delta,qarA33Mu,qarA33Nu]
   rw [show SAP.hillS295Mu c (θ t) 1-SAP.hillS295Mu c (θ t) 0=
     -(SAP.hillS295Mu c (θ t) 0-SAP.hillS295Mu c (θ t) 1) by ring,div_neg]
   ring
@@ -49128,6 +49144,7 @@ theorem qar_a33_two_mu1_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → �
 theorem qar_a33_two_nu0_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
     (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
     HasDerivAt (qarA33Nu c θ 0) (c.R.derivative.eval (qarA33Mu c θ 0 t)/qarA33Delta c θ t) t := by
+  change HasDerivAt (fun x => SAP.hillS295Nu c (θ x) 0) _ t
   simpa only [qarA33Mu,qarA33Nu,qarA33Delta,qar_a33_two_denominator_zero] using (qar_a31_dubrovin_pair c θ hθ t 0).2
 
 theorem qar_a33_two_nu1_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
@@ -49136,7 +49153,7 @@ theorem qar_a33_two_nu1_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → �
   have h := (qar_a31_dubrovin_pair c θ hθ t 1).2
   rw [qar_a33_two_denominator_one] at h
   apply h.congr_deriv
-  unfold qarA33Mu qarA33Nu qarA33Delta
+  simp only [qarA33Delta,qarA33Mu,qarA33Nu]
   rw [show SAP.hillS295Mu c (θ t) 1-SAP.hillS295Mu c (θ t) 0=
     -(SAP.hillS295Mu c (θ t) 0-SAP.hillS295Mu c (θ t) 1) by ring,div_neg,neg_div]
 
@@ -49164,7 +49181,8 @@ theorem qar_a33_two_trace_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → 
     HasDerivAt (SAP.hillS295Potential c θ)
       (-4*(qarA33Nu c θ 0 t-qarA33Nu c θ 1 t)/qarA33Delta c θ t) t := by
   rw [show SAP.hillS295Potential c θ=fun s => c.R.coeff 4+2*qarA33Sum c θ s from funext (qar_a33_two_trace c θ)]
-  convert ((qar_a33_two_sum_jet c θ hθ t).const_mul (2:ℝ)).const_add (c.R.coeff 4) using 1 <;> ring
+  convert ((qar_a33_two_sum_jet c θ hθ t).const_mul (2:ℝ)).const_add (c.R.coeff 4) using 1
+  ring
 
 theorem qar_a33_two_nu_difference_jet (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 → ℝ)
     (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) :
