@@ -77848,3 +77848,802 @@ theorem qar_a40_minimal_difference_diverges (a da dda : ℝ→ℝ) (T : ℝ) (hT
 end
 end A40Closure
 end QAR
+
+
+namespace QAR
+/-! A41: translated minimizing states and the genuine relative-energy
+bridge. The spectral measure is spatial momentum volume, rather than
+unweighted Lebesgue measure in the energy variable. No equality of
+absolute divergent integrals is used. The final local-covariance /
+renormalized-state identification remains a separately stated premise. -/
+section A41TranslatedMinimizers
+open Set Filter MeasureTheory
+open scoped Topology BigOperators ENNReal InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- The symmetric covariance pairing separates all three entries. -/
+theorem qar_a41_pair_separates (K J : ℝ×ℝ×ℝ)
+    (h : ∀ C : ℝ×ℝ×ℝ, qarA9Pair K C=qarA9Pair J C) : K=J := by
+  have h1 : K.1=J.1 := by simpa [qarA9Pair] using h (1,0,0)
+  have h2 : 2*K.2.1=2*J.2.1 := by simpa [qarA9Pair] using h (0,1,0)
+  have h3 : K.2.2=J.2.2 := by simpa [qarA9Pair] using h (0,0,1)
+  exact Prod.ext h1 (Prod.ext (by linarith only [h2]) h3)
+
+/-- Shift the sampling weight, not the differential operator or reference
+state. The new support bound is valid for either sign of the shift. -/
+theorem qar_a41_shift_support (M : QARModelA18) (s : ℝ) :
+    tsupport (fun t : ℝ => M.w (t+s)) ⊆ Icc (-(M.T+|s|)) (M.T+|s|) := by
+  change closure (Function.support (fun t : ℝ => M.w (t+s))) ⊆ _
+  apply closure_minimal _ isClosed_Icc
+  intro t ht
+  have hwt : t+s ∈ Function.support M.w := ht
+  have h := M.hS (subset_tsupport M.w hwt)
+  exact ⟨by linarith only [h.1,le_abs_self s],by linarith only [h.2,neg_abs_le s]⟩
+
+theorem qar_a41_shift_weight_integral (M : QARModelA18) (s : ℝ) :
+    (∫ t : ℝ,M.w (t+s))=∫ t : ℝ,M.w t := by
+  have he : (fun t : ℝ => M.w (t+s))=fun t => M.w (s+t) := by
+    funext t
+    rw [add_comm t s]
+  rw [he]
+  exact integral_add_left_eq_self (μ:=volume) M.w s
+
+/-- The whole translated model is constructed, including all support,
+smoothness, positivity and nonzero sampling-mass obligations. -/
+def qarA41ShiftModel (M : QARModelA18) (s : ℝ) : QARModelA18 where
+  q := M.q
+  b := M.b
+  w := fun t => M.w (t+s)
+  L := M.L
+  T := M.T+|s|
+  hL := M.hL
+  hq := M.hq
+  hp := M.hp
+  hb := M.hb
+  hw := M.hw.comp (contDiff_id.add contDiff_const)
+  hc := HasCompactSupport.of_support_subset_isCompact isCompact_Icc
+    ((subset_tsupport _).trans (qar_a41_shift_support M s))
+  hT := add_nonneg M.hT (abs_nonneg s)
+  hS := qar_a41_shift_support M s
+  hn := fun t => M.hn (t+s)
+  hJ := by rw [qar_a41_shift_weight_integral]; exact M.hJ
+
+def qarA41CycleModel (M : QARModelA18) (n : ℕ) : QARModelA18 :=
+  qarA41ShiftModel M ((n:ℝ)*M.L)
+
+theorem qar_a41_shift_reference (M : QARModelA18) (s k : ℝ) :
+    qarA18ReferenceC (qarA41ShiftModel M s) k=qarA18ReferenceC M k := rfl
+
+theorem qar_a41_shift_reference_pair (M : QARModelA18) (s : ℝ)
+    (f : SchwartzMap avPairSpace ℂ) :
+    qarA20ReferencePair (qarA41ShiftModel M s) f=qarA20ReferencePair M f := rfl
+
+theorem qar_a41_frame_cycle_origin {q : ℝ→ℝ} {E L : ℝ} (F : SAP.HillFrame q E)
+    (hp : Function.Periodic q L) (C : ℝ×ℝ×ℝ) (n : ℕ) :
+    qarA15FrameCovariance F C ((n:ℝ)*L)=
+      qarA8Orbit (F.y L) (F.z L) (F.p L) (F.r L) C n := by
+  have h := qar_a15_frame_cycles F hp C n 0
+  rw [zero_add,qar_a15_frame_initial] at h
+  exact h
+
+theorem qar_a41_frame_cycle_composition {q : ℝ→ℝ} {E L : ℝ} (F : SAP.HillFrame q E)
+    (hp : Function.Periodic q L) (C : ℝ×ℝ×ℝ) (n : ℕ) (t : ℝ) :
+    qarA15FrameCovariance F C (t+(n:ℝ)*L)=
+      qarA15FrameCovariance F (qarA15FrameCovariance F C ((n:ℝ)*L)) t := by
+  rw [qar_a41_frame_cycle_origin F hp C n,qar_a15_frame_cycles F hp C n t]
+
+/-- The actual mode observable is continuous in time for any initial
+symmetric matrix, independently of its sign. -/
+theorem qar_a41_mode_energy_continuous (M : QARModelA18) (k : ℝ) (C : ℝ×ℝ×ℝ) :
+    Continuous (fun t => qarA8ModeEnergy 1 (M.b t) (k^2)
+      (qarA15FrameCovariance (qarA18F M k) C t)) := by
+  let P := qarA15Pullback (qarA18F M k) (fun _ => 1) M.b
+  have hP : Continuous P := qar_a15_pullback_continuous _ _ _ (fun _ => by norm_num)
+    continuous_const M.hb.continuous
+  have he : (fun t => qarA8ModeEnergy 1 (M.b t) (k^2)
+      (qarA15FrameCovariance (qarA18F M k) C t))=fun t => qarA9Pair (P t) C := by
+    funext t
+    exact (qar_a15_pullback_energy (qarA18F M k) (fun _ => 1) M.b C t).symm
+  rw [he]
+  unfold qarA9Pair
+  fun_prop
+
+theorem qar_a41_weighted_mode_integrable (M : QARModelA18) (k : ℝ) (C : ℝ×ℝ×ℝ) :
+    Integrable (fun t => M.w t*qarA8ModeEnergy 1 (M.b t) (k^2)
+      (qarA15FrameCovariance (qarA18F M k) C t)) volume :=
+  (M.hw.continuous.mul (qar_a41_mode_energy_continuous M k C)).integrable_of_hasCompactSupport M.hc.mul_right
+
+/-- Use the whole real line; the finite support of the weight is proved,
+not assumed as an integration convention. -/
+theorem qar_a41_sample_full (M : QARModelA18) (k : ℝ) (C : ℝ×ℝ×ℝ) :
+    qarA9Pair (qarA18K M k) C=∫ t : ℝ,M.w t*qarA8ModeEnergy 1 (M.b t) (k^2)
+      (qarA15FrameCovariance (qarA18F M k) C t) := by
+  let P := qarA15Pullback (qarA18F M k) (fun _ => 1) M.b
+  have hP : Continuous P := qar_a15_pullback_continuous _ _ _ (fun _ => by norm_num)
+    continuous_const M.hb.continuous
+  calc
+    _ = ∫ t in Icc (-M.T) M.T,M.w t*qarA9Pair (P t) C :=
+      qar_a15_sample_pair volume (Icc (-M.T) M.T) M.w P C
+        ((M.hw.continuous.mul hP.fst).continuousOn.integrableOn_compact isCompact_Icc)
+        ((M.hw.continuous.mul hP.snd.fst).continuousOn.integrableOn_compact isCompact_Icc)
+        ((M.hw.continuous.mul hP.snd.snd).continuousOn.integrableOn_compact isCompact_Icc)
+    _ = ∫ t : ℝ,M.w t*qarA9Pair (P t) C := qar_a18_weighted_restrict M _
+    _ = _ := by
+      apply integral_congr_ae
+      filter_upwards with t
+      rw [show qarA9Pair (P t) C=_ from qar_a15_pullback_energy (qarA18F M k) (fun _ => 1) M.b C t]
+
+/-- Exact adjoint transport of the sampled observable under a cycle shift.
+This is a change of integration variable plus the already proved frame
+composition, with no assumption of spectral stability. -/
+theorem qar_a41_cycle_sample_adjoint (M : QARModelA18)
+    (hb : Function.Periodic M.b M.L) (n : ℕ) (k : ℝ) :
+    let F := qarA18F M k
+    let s := (n:ℝ)*M.L
+    qarA18K M k=qarA8Step (F.y s) (F.p s) (F.z s) (F.r s) (qarA18K (qarA41CycleModel M n) k) := by
+  let F := qarA18F M k
+  let s := (n:ℝ)*M.L
+  let N := qarA41CycleModel M n
+  change qarA18K M k=qarA8Step (F.y s) (F.p s) (F.z s) (F.r s) (qarA18K N k)
+  apply qar_a41_pair_separates
+  intro C
+  rw [← qar_a9_pair_step_adjoint,qar_a41_sample_full,qar_a41_sample_full]
+  let A : ℝ→ℝ := fun t => M.w t*qarA8ModeEnergy 1 (M.b t) (k^2) (qarA15FrameCovariance F C t)
+  calc
+    _ = ∫ t : ℝ,A (s+t) := (integral_add_left_eq_self (μ:=volume) A s).symm
+    _ = _ := by
+      apply integral_congr_ae
+      filter_upwards with t
+      change M.w (s+t)*qarA8ModeEnergy 1 (M.b (s+t)) (k^2) (qarA15FrameCovariance F C (s+t))=
+        M.w (t+s)*qarA8ModeEnergy 1 (M.b t) (k^2)
+          (qarA15FrameCovariance F (qarA8Step (F.y s) (F.z s) (F.p s) (F.r s) C) t)
+      rw [add_comm s t,show M.b (t+s)=M.b t from qar_a15_periodic_nat hb n t]
+      rw [show qarA15FrameCovariance F C (t+s)=qarA15FrameCovariance F (qarA15FrameCovariance F C s) t from
+        qar_a41_frame_cycle_composition F M.hp C n t]
+
+/-- The evolved pure minimizing covariance is itself the pure minimizer
+for the backward-shifted sampling window. This discharges the state
+transport rather than postulating a new physical state. -/
+theorem qar_a41_cycle_covariance (M : QARModelA18)
+    (hb : Function.Periodic M.b M.L) (n : ℕ) (k : ℝ) (hk : 0<k) :
+    qarA18C (qarA41CycleModel M n) k=
+      qarA8Orbit ((qarA18F M k).y M.L) ((qarA18F M k).z M.L)
+        ((qarA18F M k).p M.L) ((qarA18F M k).r M.L) (qarA18C M k) n := by
+  let F := qarA18F M k
+  let s := (n:ℝ)*M.L
+  let N := qarA41CycleModel M n
+  have hK : qarA18K M k=qarA8Step (F.y s) (F.p s) (F.z s) (F.r s) (qarA18K N k) :=
+    qar_a41_cycle_sample_adjoint M hb n k
+  have h := qar_a18_optimal_transport (F.y s) (F.z s) (F.p s) (F.r s) (qarA18K N k)
+    (SAP.hill_frame_det F s) (qar_a18_K_positive N k hk)
+  rw [← hK] at h
+  have hh : qarA15FrameCovariance F (qarA18C M k) s=qarA18C N k := h
+  rw [qar_a41_frame_cycle_origin F M.hp (qarA18C M k) n] at hh
+  exact hh.symm
+
+theorem qar_a41_cycle_frame_covariance (M : QARModelA18)
+    (hb : Function.Periodic M.b M.L) (n : ℕ) (k : ℝ) (hk : 0<k) (t : ℝ) :
+    qarA15FrameCovariance (qarA18F (qarA41CycleModel M n) k) (qarA18C (qarA41CycleModel M n) k) t=
+      qarA15FrameCovariance (qarA18F M k) (qarA18C M k) (t+(n:ℝ)*M.L) := by
+  change qarA15FrameCovariance (qarA18F M k) (qarA18C (qarA41CycleModel M n) k) t=_
+  rw [qar_a41_cycle_covariance M hb n k hk,qar_a15_frame_cycles (qarA18F M k) M.hp (qarA18C M k) n t]
+
+/-- A difference of actual smooth state kernels, at the same background
+and relative to the same reference. -/
+def qarA41PairDifference (M : QARModelA18) (n : ℕ) (x : avPairSpace) : ℂ :=
+  qarA19Difference (qarA41CycleModel M n) x-qarA19Difference M x
+
+theorem qar_a41_pair_difference_smooth (M : QARModelA18) (n : ℕ) :
+    qarA16IBP_SmoothFn (qarA41PairDifference M n) :=
+  (qar_a19_difference_smooth (qarA41CycleModel M n)).sub (qar_a19_difference_smooth M)
+
+theorem qar_a41_pair_difference_actual (M : QARModelA18) (n : ℕ) :
+    qarA21SmoothPairDifference (qarA20SLEPair (qarA41CycleModel M n)) (qarA20SLEPair M)
+      (qarA41PairDifference M n) := by
+  intro f hf
+  let N := qarA41CycleModel M n
+  have hN : Integrable (fun x : avPairSpace => f x*qarA19Difference N x) volume :=
+    (f.continuous.mul (qar_a19_difference_smooth N).continuous).integrable_of_hasCompactSupport hf.mul_right
+  have hM : Integrable (fun x : avPairSpace => f x*qarA19Difference M x) volume :=
+    (f.continuous.mul (qar_a19_difference_smooth M).continuous).integrable_of_hasCompactSupport hf.mul_right
+  calc
+    _ = (∫ x : avPairSpace,f x*qarA19Difference N x)-(∫ x : avPairSpace,f x*qarA19Difference M x) := by
+      change qarA20SLEPair N f-qarA20SLEPair M f=_
+      unfold qarA20SLEPair
+      rw [show qarA20ReferencePair N f=qarA20ReferencePair M f from rfl]
+      ring
+    _ = ∫ x : avPairSpace,(f x*qarA19Difference N x-f x*qarA19Difference M x) :=
+      (MeasureTheory.integral_sub hN hM).symm
+    _ = _ := by
+      apply integral_congr_ae
+      filter_upwards with x
+      change f x*qarA19Difference N x-f x*qarA19Difference M x=f x*(qarA19Difference N x-qarA19Difference M x)
+      ring
+
+theorem qar_a41_cycle_wavefront (M : QARModelA18) (n : ℕ) :
+    qarA20LocalWavefront (qarA20SLEPair (qarA41CycleModel M n))=qarA20LocalWavefront (qarA20SLEPair M) :=
+  qar_a21_smooth_pair_wavefront _ _ _ (qar_a41_pair_difference_smooth M n) (qar_a41_pair_difference_actual M n)
+
+theorem qar_a41_cycle_pair_rapid (M : QARModelA18) (n : ℕ) (f : SchwartzMap avPairSpace ℂ)
+    (hf : HasCompactSupport (f : avPairSpace→ℂ)) (N : ℕ) :
+    ∃ B : ℝ,0≤B ∧ ∀ ξ : avPairSpace,
+      ‖qarA20SLEPair (qarA41CycleModel M n) (avLocalizedTest ξ f)-qarA20SLEPair M (avLocalizedTest ξ f)‖≤B*avDecay N ξ :=
+  qar_a21_smooth_pair_rapid _ _ _ (qar_a41_pair_difference_smooth M n) (qar_a41_pair_difference_actual M n) f hf N
+
+/-- Pointwise relative energy of the evolved state and original state.
+The same reference cancels before any momentum integration. -/
+def qarA41StateDensity (M : QARModelA18) (n : ℕ) (a t : ℝ) (p : avSpatial) : ℝ :=
+  qarA20RelativeDensity (qarA41CycleModel M n) a t p-qarA20RelativeDensity M a t p
+
+theorem qar_a41_state_density_zero (M : QARModelA18) (n : ℕ) (a t : ℝ) :
+    qarA41StateDensity M n a t 0=0 := by simp [qarA41StateDensity,qarA20RelativeDensity]
+
+theorem qar_a41_state_density_mode (M : QARModelA18) (n : ℕ) (a t : ℝ) (p : avSpatial) (hp : p≠0) :
+    qarA41StateDensity M n a t p=
+      qarA8ModeEnergy a (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖)
+        (qarA18C (qarA41CycleModel M n) ‖p‖) t)-
+      qarA8ModeEnergy a (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18C M ‖p‖) t) := by
+  simp only [qarA41StateDensity,qarA20RelativeDensity,ite_eq_right hp]
+  change (_-qarA8ModeEnergy a (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖)
+    (qarA18ReferenceC M ‖p‖) t))-(_-qarA8ModeEnergy a (M.b t) (‖p‖^2)
+    (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18ReferenceC M ‖p‖) t))=_
+  ring
+
+theorem qar_a41_state_density_cycle (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (n : ℕ) (t : ℝ) (p : avSpatial) (hp : p≠0) :
+    qarA41StateDensity M n (a t) t p=
+      qarA8ModeEnergy (a (t+(n:ℝ)*M.L)) (M.b (t+(n:ℝ)*M.L)) (‖p‖^2)
+        (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18C M ‖p‖) (t+(n:ℝ)*M.L))-
+      qarA8ModeEnergy (a t) (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18C M ‖p‖) t) := by
+  rw [qar_a41_state_density_mode M n _ _ p hp,qar_a15_periodic_nat ha n t,qar_a15_periodic_nat hb n t]
+  rw [← qar_a41_cycle_frame_covariance M hb n ‖p‖ (norm_pos_iff.mpr hp) t]
+
+theorem qar_a41_state_density_integrable (M : QARModelA18) (n : ℕ) (a t : ℝ) :
+    Integrable (qarA41StateDensity M n a t) volume :=
+  (qar_a20_relative_density_integrable (qarA41CycleModel M n) a t).sub (qar_a20_relative_density_integrable M a t)
+
+def qarA41SplitDifference (M : QARModelA18) (n : ℕ) (a t : ℝ) : ℝ :=
+  qarA20PointSplitEnergy (qarA41CycleModel M n) a t-qarA20PointSplitEnergy M a t
+
+theorem qar_a41_split_difference_integral (M : QARModelA18) (n : ℕ) (a t : ℝ) :
+    (∫ p : avSpatial,qarA41StateDensity M n a t p)=qarA41SplitDifference M n a t := by
+  unfold qarA41StateDensity qarA41SplitDifference
+  rw [MeasureTheory.integral_sub (qar_a20_relative_density_integrable (qarA41CycleModel M n) a t)
+    (qar_a20_relative_density_integrable M a t),qar_a20_integrated_relative_energy,qar_a20_integrated_relative_energy]
+
+/-- The conformal factor can be absorbed exactly into the sampling weight;
+no positivity is used in the algebraic identity. -/
+theorem qar_a41_relative_density_scale (M : QARModelA18) (a t : ℝ) (ha : a≠0) (p : avSpatial) :
+    a^4*qarA20RelativeDensity M a t p=qarA20RelativeDensity M 1 t p := by
+  rw [qar_a20_relative_density_eq,qar_a20_relative_density_eq]
+  field_simp [ha] <;> ring
+
+theorem qar_a41_state_density_scale (M : QARModelA18) (n : ℕ) (a t : ℝ) (ha : a≠0) (p : avSpatial) :
+    a^4*qarA41StateDensity M n a t p=qarA41StateDensity M n 1 t p := by
+  unfold qarA41StateDensity
+  rw [mul_sub,qar_a41_relative_density_scale _ _ _ ha,qar_a41_relative_density_scale _ _ _ ha]
+
+theorem qar_a41_split_difference_scale (M : QARModelA18) (n : ℕ) (a t : ℝ) (ha : a≠0) :
+    a^4*qarA41SplitDifference M n a t=qarA41SplitDifference M n 1 t := by
+  rw [← qar_a41_split_difference_integral,← qar_a41_split_difference_integral,← integral_const_mul]
+  apply integral_congr_ae
+  exact Eventually.of_forall (qar_a41_state_density_scale M n a t ha)
+
+end
+end A41TranslatedMinimizers
+
+section A41ActualMomentumSelection
+open Set Filter MeasureTheory
+open scoped Topology BigOperators ENNReal InnerProductSpace
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- The relative spectral energy sampled by the original weight, in
+actual three-dimensional momentum variables. -/
+def qarA41SampleDensity (M : QARModelA18) (n : ℕ) (p : avSpatial) : ℝ :=
+  ∫ t : ℝ,M.w t*qarA41StateDensity M n 1 t p
+
+theorem qar_a41_sample_density_zero (M : QARModelA18) (n : ℕ) : qarA41SampleDensity M n 0=0 := by
+  simp [qarA41SampleDensity,qar_a41_state_density_zero]
+
+theorem qar_a41_sample_density_pair (M : QARModelA18) (n : ℕ) (p : avSpatial) (hp : p≠0) :
+    qarA41SampleDensity M n p=qarA9Pair (qarA18K M ‖p‖) (qarA18C (qarA41CycleModel M n) ‖p‖)-
+      qarA9Pair (qarA18K M ‖p‖) (qarA18C M ‖p‖) := by
+  unfold qarA41SampleDensity
+  calc
+    _ = ∫ t : ℝ,(M.w t*qarA8ModeEnergy 1 (M.b t) (‖p‖^2) (qarA15FrameCovariance (qarA18F M ‖p‖)
+      (qarA18C (qarA41CycleModel M n) ‖p‖) t)-M.w t*qarA8ModeEnergy 1 (M.b t) (‖p‖^2)
+        (qarA15FrameCovariance (qarA18F M ‖p‖) (qarA18C M ‖p‖) t)) := by
+      apply integral_congr_ae
+      filter_upwards with t
+      rw [qar_a41_state_density_mode M n 1 t p hp,mul_sub]
+    _ = _ := by
+      rw [MeasureTheory.integral_sub (qar_a41_weighted_mode_integrable M ‖p‖ _)
+        (qar_a41_weighted_mode_integrable M ‖p‖ _),← qar_a41_sample_full,← qar_a41_sample_full]
+
+/-- Positivity follows from minimization and the transported pure state;
+no pointwise positivity of the unsmeared state difference is claimed. -/
+theorem qar_a41_sample_density_nonnegative (M : QARModelA18) (n : ℕ) (p : avSpatial) :
+    0≤qarA41SampleDensity M n p := by
+  by_cases hp : p=0
+  · rw [hp,qar_a41_sample_density_zero]
+  have hk : 0<‖p‖ := norm_pos_iff.mpr hp
+  have hK := qar_a18_K_positive M ‖p‖ hk
+  obtain ⟨hC,hdet⟩ := qar_a18_C_pure (qarA41CycleModel M n) ‖p‖ hk
+  rw [qar_a41_sample_density_pair M n p hp]
+  change 0≤qarA9Pair (qarA18K M ‖p‖) (qarA18C (qarA41CycleModel M n) ‖p‖)-
+    qarA9Pair (qarA18K M ‖p‖) (qarA10OptimalCovariance (qarA18K M ‖p‖))
+  rw [qar_a10_optimal_attainment _ hK]
+  exact sub_nonneg.mpr (qar_a9_pair_uncertainty_floor _ _ hK hC (le_of_eq hdet.symm))
+
+/-- Continuity of the diagonal embedding used for the genuine A20 jets. -/
+theorem qar_a41_diag_continuous : Continuous qarA20Diag := by
+  let f : ℝ→avSpaceTime := fun t => WithLp.toLp 2 (t,(0:avSpatial))
+  have hf : Continuous f := (WithLp.prodContinuousLinearEquiv 2 ℝ ℝ avSpatial).symm.continuous.comp
+    (continuous_id.prodMk continuous_const)
+  change Continuous (fun t => (WithLp.prodContinuousLinearEquiv 2 avSpaceTime avSpaceTime).symm (f t,f t))
+  exact (WithLp.prodContinuousLinearEquiv 2 avSpaceTime avSpaceTime).symm.continuous.comp (hf.prodMk hf)
+
+theorem qar_a41_diag_in_slab (T t : ℝ) (ht : t∈Icc (-T) T) : qarA20Diag t∈qarA18Slab T := by
+  change qarA18LeftTime (qarA20Diag t)∈Icc (-T) T ∧ qarA18RightTime (qarA20Diag t)∈Icc (-T) T
+  rw [qar_a20_diag_left,qar_a20_diag_right]
+  exact ⟨ht,ht⟩
+
+/-- A uniform integrable spatial majorant for each actual real jet on a
+compact time interval. This is where the existing all-order UV and IR
+estimates of A18 are used, not replaced by an assumed cutoff limit. -/
+theorem qar_a41_real_jet_majorant (M : QARModelA18) (T : ℝ) (hT : 0≤T) (i j m : ℕ) :
+    ∃ g : avSpatial→ℝ,Integrable g volume ∧ (∀ p,0≤g p) ∧
+      ∀ t∈Icc (-T) T,∀ p,‖qarA20RealJet M i j m t p‖≤g p := by
+  let P : avSpatial→ℂ := fun p => ((‖p‖^m:ℝ):ℂ)
+  have hP (p : avSpatial) : ‖P p‖≤1*(1+‖p‖)^m := by
+    change ‖((‖p‖^m:ℝ):ℂ)‖≤_
+    rw [Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (pow_nonneg (norm_nonneg _) _),one_mul]
+    exact pow_le_pow_left₀ (norm_nonneg _) (by linarith) _
+  obtain ⟨g,hg,hn,hg'⟩ := qar_a18_density_majorant M T hT i j m P 1 (by norm_num) hP
+  refine ⟨g,hg,hn,?_⟩
+  intro t ht p
+  rw [← qar_a20_real_jet_density M i j m t p]
+  exact (Complex.abs_re_le_norm _).trans (hg' (qarA20Diag t) (qar_a41_diag_in_slab T t ht) p)
+
+theorem qar_a41_real_jet_joint_measurable (M : QARModelA18) (i j m : ℕ) :
+    Measurable (fun z : ℝ×avSpatial => qarA20RealJet M i j m z.1 z.2) := by
+  let P : avSpatial→ℂ := fun p => ((‖p‖^m:ℝ):ℂ)
+  have hP : Measurable P := Complex.continuous_ofReal.measurable.comp (continuous_norm.pow m).measurable
+  have h := (qar_a18_density_joint_measurable M i j P hP).comp
+    ((qar_a41_diag_continuous.measurable.comp measurable_fst).prodMk measurable_snd)
+  have h' := Complex.reCLM.continuous.measurable.comp h
+  change Measurable (fun z : ℝ×avSpatial => (qarA18Density M i j P (qarA20Diag z.1) z.2).re) at h'
+  have he : (fun z : ℝ×avSpatial => (qarA18Density M i j P (qarA20Diag z.1) z.2).re)=fun z => qarA20RealJet M i j m z.1 z.2 :=
+    funext (fun z => qar_a20_real_jet_density M i j m z.1 z.2)
+  rw [he] at h'
+  exact h'
+
+/-- Product integrability of a compactly weighted real jet. The time
+weight can be signed; only the original minimizing sampling uses a
+nonnegative weight. -/
+theorem qar_a41_weighted_jet_joint_integrable (M : QARModelA18) (T : ℝ) (hT : 0≤T)
+    (v : ℝ→ℝ) (hv : Continuous v) (hs : tsupport v⊆Icc (-T) T) (i j m : ℕ) :
+    Integrable (fun z : ℝ×avSpatial => v z.1*qarA20RealJet M i j m z.1 z.2)
+      ((volume : Measure ℝ).prod (volume : Measure avSpatial)) := by
+  obtain ⟨g,hg,_hn,hg'⟩ := qar_a41_real_jet_majorant M T hT i j m
+  have hc : HasCompactSupport v := HasCompactSupport.of_support_subset_isCompact isCompact_Icc ((subset_tsupport v).trans hs)
+  have hi : Integrable v volume := hv.integrable_of_hasCompactSupport hc
+  have hprod := hi.norm.mul_prod hg
+  apply hprod.mono' ((hv.measurable.comp measurable_fst).mul (qar_a41_real_jet_joint_measurable M i j m)).aestronglyMeasurable
+  apply Eventually.of_forall
+  intro z
+  change ‖v z.1*qarA20RealJet M i j m z.1 z.2‖≤‖v z.1‖*g z.2
+  rw [norm_mul]
+  by_cases ht : z.1∈Icc (-T) T
+  · exact mul_le_mul_of_nonneg_left (hg' z.1 ht z.2) (norm_nonneg _)
+  · have hz : v z.1=0 := image_eq_zero_of_notMem_tsupport (fun h => ht (hs h))
+    simp [hz]
+
+/-- Multiplication by continuous time coefficients does not enlarge the
+support of the sampling weight. -/
+theorem qar_a41_weight_product_support (M : QARModelA18) (v : ℝ→ℝ) :
+    tsupport (fun t => M.w t*v t)⊆Icc (-M.T) M.T := by
+  change closure (Function.support (fun t => M.w t*v t))⊆_
+  apply closure_minimal _ isClosed_Icc
+  intro t ht
+  have h : M.w t≠0 := by
+    intro hz
+    exact ht (by simp [hz])
+  exact M.hS (subset_tsupport M.w h)
+
+/-- Actual product integrability of the relative energy at unit conformal
+scale, for arbitrary compact sampling weight. The mixed jet and the
+spatial-gradient moment have their own integrability proofs. -/
+theorem qar_a41_weighted_relative_joint_integrable (M N : QARModelA18) :
+    Integrable (fun z : ℝ×avSpatial => M.w z.1*qarA20RelativeDensity N 1 z.1 z.2)
+      ((volume : Measure ℝ).prod (volume : Measure avSpatial)) := by
+  have h11 := qar_a41_weighted_jet_joint_integrable N M.T M.hT M.w M.hw.continuous M.hS 1 1 0
+  have h01 := qar_a41_weighted_jet_joint_integrable N M.T M.hT (fun t => M.w t*(2*N.b t))
+    (M.hw.continuous.mul (continuous_const.mul N.hb.continuous)) (qar_a41_weight_product_support M _) 0 1 0
+  have h00 := qar_a41_weighted_jet_joint_integrable N M.T M.hT (fun t => M.w t*N.b t^2)
+    (M.hw.continuous.mul (N.hb.continuous.pow 2)) (qar_a41_weight_product_support M _) 0 0 0
+  have h02 := qar_a41_weighted_jet_joint_integrable N M.T M.hT M.w M.hw.continuous M.hS 0 0 2
+  apply ((((h11.sub h01).add h00).add h02).const_mul (1/2:ℝ)).congr
+  apply Eventually.of_forall
+  intro z
+  change (1/2:ℝ)*(M.w z.1*qarA20RealJet N 1 1 0 z.1 z.2-
+    (M.w z.1*(2*N.b z.1))*qarA20RealJet N 0 1 0 z.1 z.2+
+    (M.w z.1*N.b z.1^2)*qarA20RealJet N 0 0 0 z.1 z.2+
+    M.w z.1*qarA20RealJet N 0 0 2 z.1 z.2)=M.w z.1*qarA20RelativeDensity N 1 z.1 z.2
+  rw [qar_a20_relative_density_eq]
+  ring
+
+theorem qar_a41_state_joint_integrable (M : QARModelA18) (n : ℕ) :
+    Integrable (fun z : ℝ×avSpatial => M.w z.1*qarA41StateDensity M n 1 z.1 z.2)
+      ((volume : Measure ℝ).prod (volume : Measure avSpatial)) := by
+  apply ((qar_a41_weighted_relative_joint_integrable M (qarA41CycleModel M n)).sub
+    (qar_a41_weighted_relative_joint_integrable M M)).congr
+  apply Eventually.of_forall
+  intro z
+  unfold qarA41StateDensity
+  ring
+
+theorem qar_a41_sample_density_integrable (M : QARModelA18) (n : ℕ) :
+    Integrable (qarA41SampleDensity M n) volume := by
+  have h := qar_a41_state_joint_integrable M n
+  change Integrable (Function.uncurry (fun (t : ℝ) (p : avSpatial) => M.w t*qarA41StateDensity M n 1 t p))
+    ((volume : Measure ℝ).prod (volume : Measure avSpatial)) at h
+  exact h.integral_prod_right
+
+/-- The integrated momentum observable is exactly the smeared difference
+of the two local point-split energies. No spectral-to-stress equality
+or cutoff convergence is supplied as a premise. -/
+def qarA41SampleEnergy (M : QARModelA18) (n : ℕ) : ℝ := ∫ p : avSpatial,qarA41SampleDensity M n p
+
+theorem qar_a41_sample_energy_split (M : QARModelA18) (n : ℕ) :
+    qarA41SampleEnergy M n=∫ t : ℝ,M.w t*qarA41SplitDifference M n 1 t := by
+  have h := qar_a41_state_joint_integrable M n
+  change Integrable (Function.uncurry (fun (t : ℝ) (p : avSpatial) => M.w t*qarA41StateDensity M n 1 t p))
+    ((volume : Measure ℝ).prod (volume : Measure avSpatial)) at h
+  unfold qarA41SampleEnergy qarA41SampleDensity
+  calc
+    _ = ∫ t : ℝ,∫ p : avSpatial,M.w t*qarA41StateDensity M n 1 t p := (integral_integral_swap h).symm
+    _ = _ := by
+      apply integral_congr_ae
+      filter_upwards with t
+      rw [integral_const_mul,qar_a41_split_difference_integral]
+
+theorem qar_a41_sample_energy_physical (M : QARModelA18) (n : ℕ) (a : ℝ→ℝ) (ha : ∀ t,a t≠0) :
+    qarA41SampleEnergy M n=∫ t : ℝ,(M.w t*a t^4)*qarA41SplitDifference M n (a t) t := by
+  rw [qar_a41_sample_energy_split]
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [mul_assoc,qar_a41_split_difference_scale M n (a t) t (ha t)]
+
+theorem qar_a41_sample_energy_nonnegative (M : QARModelA18) (n : ℕ) :
+    0≤qarA41SampleEnergy M n := integral_nonneg (qar_a41_sample_density_nonnegative M n)
+
+/-- A compact momentum band is the inverse image of an energy interval.
+The use of actual momentum volume avoids any unproved Jacobian identity. -/
+def qarA41Band (l r : ℝ) : Set avSpatial := {p | ‖p‖^2∈Ioo l r}
+
+theorem qar_a41_band_open (l r : ℝ) : IsOpen (qarA41Band l r) :=
+  isOpen_Ioo.preimage (continuous_norm.pow 2)
+
+theorem qar_a41_band_nonempty (l r : ℝ) (hl : 0<l) (hlr : l<r) : (qarA41Band l r).Nonempty := by
+  let E : ℝ := (l+r)/2
+  have hE : 0<E := by dsimp [E]; linarith
+  let p : avSpatial := EuclideanSpace.single (0:Fin 3) (Real.sqrt E)
+  have hp : ‖p‖=Real.sqrt E := by
+    simp [p,Real.norm_eq_abs,abs_of_nonneg (Real.sqrt_nonneg E)]
+  refine ⟨p,?_⟩
+  change ‖p‖^2∈Ioo l r
+  rw [hp,Real.sq_sqrt hE.le]
+  exact ⟨by dsimp [E]; linarith,by dsimp [E]; linarith⟩
+
+theorem qar_a41_band_measure_ne_zero (l r : ℝ) (hl : 0<l) (hlr : l<r) :
+    (volume : Measure avSpatial) (qarA41Band l r)≠0 :=
+  (qar_a41_band_open l r).measure_ne_zero volume (qar_a41_band_nonempty l r hl hlr)
+
+theorem qar_a41_band_measure_finite (l r : ℝ) (hl : 0<l) (hlr : l<r) :
+    (volume : Measure avSpatial) (qarA41Band l r)≠⊤ := by
+  have hr : 0<r := hl.trans hlr
+  have hsub : qarA41Band l r⊆Metric.closedBall (0:avSpatial) (Real.sqrt r) := by
+    intro p hp
+    change l<‖p‖^2 ∧ ‖p‖^2<r at hp
+    rw [Metric.mem_closedBall,dist_zero_right]
+    by_contra! h
+    nlinarith only [hp.2,Real.sq_sqrt hr.le,Real.sqrt_nonneg r,norm_nonneg p,
+      mul_pos (sub_pos.mpr h) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt (Real.sqrt_nonneg r) h) (Real.sqrt_nonneg r))]
+  exact ne_of_lt (lt_of_le_of_lt (measure_mono hsub) ((isCompact_closedBall _ _).measure_lt_top (μ:=volume)))
+
+/-- Raw sampled mode energy and its pointwise minimizing floor. These
+are used only on bounded positive-energy bands, never as full vacuum
+energy integrals. -/
+def qarA41MomentumRaw (M : QARModelA18) (n : ℕ) (p : avSpatial) : ℝ :=
+  qarA9Pair (qarA18K M ‖p‖) (qarA18C (qarA41CycleModel M n) ‖p‖)
+
+def qarA41MomentumFloor (M : QARModelA18) (p : avSpatial) : ℝ := Real.sqrt (qarA8Det (qarA18K M ‖p‖))
+
+theorem qar_a41_momentum_raw_measurable (M : QARModelA18) (n : ℕ) : Measurable (qarA41MomentumRaw M n) :=
+  qar_a15_pair_measurable _ _ ((qar_a18_K_continuous M).measurable.comp continuous_norm.measurable)
+    ((qar_a18_C_measurable (qarA41CycleModel M n)).comp continuous_norm.measurable)
+
+theorem qar_a41_momentum_floor_continuous (M : QARModelA18) : Continuous (qarA41MomentumFloor M) :=
+  (qar_a15_floor_continuous (qarA18K M) (qar_a18_K_continuous M)).comp continuous_norm
+
+theorem qar_a41_momentum_difference (M : QARModelA18) (n : ℕ) (p : avSpatial) (hp : p≠0) :
+    qarA41SampleDensity M n p=qarA41MomentumRaw M n p-qarA41MomentumFloor M p := by
+  rw [qar_a41_sample_density_pair M n p hp]
+  unfold qarA41MomentumRaw qarA41MomentumFloor
+  change _-qarA9Pair (qarA18K M ‖p‖) (qarA10OptimalCovariance (qarA18K M ‖p‖))=_
+  rw [qar_a10_optimal_attainment _ (qar_a18_K_positive M ‖p‖ (norm_pos_iff.mpr hp))]
+
+theorem qar_a41_band_floor_integrable (M : QARModelA18) (l r : ℝ) (hl : 0<l) (hlr : l<r) :
+    IntegrableOn (qarA41MomentumFloor M) (qarA41Band l r) volume := by
+  let S : Set avSpatial := {p | ‖p‖^2∈Icc l r}
+  have hclosed : IsClosed S := isClosed_Icc.preimage (continuous_norm.pow 2)
+  have hbounded : S⊆Metric.closedBall (0:avSpatial) (Real.sqrt r) := by
+    intro p hp
+    change l≤‖p‖^2 ∧ ‖p‖^2≤r at hp
+    rw [Metric.mem_closedBall,dist_zero_right]
+    by_contra! h
+    nlinarith only [hp.2,Real.sq_sqrt (hl.trans hlr).le,Real.sqrt_nonneg r,norm_nonneg p,
+      mul_pos (sub_pos.mpr h) (add_pos_of_pos_of_nonneg (lt_of_le_of_lt (Real.sqrt_nonneg r) h) (Real.sqrt_nonneg r))]
+  have hS : IsCompact S := (isCompact_closedBall _ _).of_isClosed_subset hclosed hbounded
+  exact ((qar_a41_momentum_floor_continuous M).continuousOn.integrableOn_compact hS).mono_set
+    (fun _ hp => ⟨hp.1.le,hp.2.le⟩)
+
+theorem qar_a41_band_positive_norm (l r : ℝ) (hl : 0<l) (p : avSpatial) (hp : p∈qarA41Band l r) : 0<‖p‖ := by
+  by_contra! h
+  have hz : ‖p‖=0 := le_antisymm h (norm_nonneg _)
+  have hh : l<‖p‖^2 := hp.1
+  rw [hz,zero_pow (by decide : (2:ℕ)≠0)] at hh
+  exact (not_lt_of_ge hl.le) hh
+
+theorem qar_a41_band_raw_integrable (M : QARModelA18) (n : ℕ) (l r : ℝ) (hl : 0<l) (hlr : l<r) :
+    IntegrableOn (qarA41MomentumRaw M n) (qarA41Band l r) volume := by
+  have hD : IntegrableOn (qarA41SampleDensity M n) (qarA41Band l r) volume := (qar_a41_sample_density_integrable M n).integrableOn
+  have hJ := qar_a41_band_floor_integrable M l r hl hlr
+  apply (hD.add hJ).congr
+  filter_upwards [ae_restrict_mem (qar_a41_band_open l r).measurableSet] with p hp
+  have hne : p≠0 := norm_pos_iff.mp (qar_a41_band_positive_norm l r hl p hp)
+  change qarA41SampleDensity M n p+qarA41MomentumFloor M p=qarA41MomentumRaw M n p
+  rw [qar_a41_momentum_difference M n p hne]
+  ring
+
+/-- An unstable energy band has positive physical momentum measure and
+forces exponential growth of the genuine sampled state difference. -/
+theorem qar_a41_momentum_band_growth (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (l r : ℝ) (hl : 0<l) (hlr : l<r)
+    (hg : ∀ E∈Ioo l r,4<(SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp E)^2) :
+    ∃ A R : ℝ,0<A ∧ 1<R ∧ ∃ B : ℝ,∀ n,A*R^n-B≤qarA41SampleEnergy M n := by
+  let U := qarA41Band l r
+  have hU : MeasurableSet U := (qar_a41_band_open l r).measurableSet
+  have hgrowth : ∃ A R : ℝ,0<A ∧ 1<R ∧ ∀ n,A*R^n≤∫ p in U,qarA41MomentumRaw M n p := by
+    apply qar_a8_integrated_exponential_growth volume _ (qar_a41_momentum_raw_measurable M) U hU
+      (qar_a41_band_measure_ne_zero l r hl hlr) (qar_a41_band_measure_finite l r hl hlr)
+      (fun n => qar_a41_band_raw_integrable M n l r hl hlr)
+    · intro n p hp
+      have hk := qar_a41_band_positive_norm l r hl p hp
+      exact (qar_a9_pair_positive _ _ (qar_a18_K_positive M ‖p‖ hk)
+        (qar_a18_C_pure (qarA41CycleModel M n) ‖p‖ hk).1).le
+    · intro p hp
+      have hk := qar_a41_band_positive_norm l r hl p hp
+      let F := qarA18F M ‖p‖
+      have hgap : 4<(F.y M.L+F.r M.L)^2 := hg (‖p‖^2) hp
+      obtain ⟨A,R,hA,hR,h⟩ := qar_a11_sampled_hyperbolic_growth (F.y M.L) (F.z M.L) (F.p M.L) (F.r M.L)
+        (qarA18K M ‖p‖) (qarA18C M ‖p‖) (SAP.hill_frame_det F M.L) hgap
+        (qar_a18_K_positive M ‖p‖ hk) (qar_a18_C_pure M ‖p‖ hk).1
+      refine ⟨A,R,hA,hR,fun n => ?_⟩
+      unfold qarA41MomentumRaw
+      rw [qar_a41_cycle_covariance M hb n ‖p‖ hk]
+      exact h n
+  obtain ⟨A,R,hA,hR,hg'⟩ := hgrowth
+  refine ⟨A,R,hA,hR,∫ p in U,qarA41MomentumFloor M p,?_⟩
+  intro n
+  have hJ := qar_a41_band_floor_integrable M l r hl hlr
+  have hT := qar_a41_band_raw_integrable M n l r hl hlr
+  have he : (∫ p in U,qarA41SampleDensity M n p)=
+      (∫ p in U,qarA41MomentumRaw M n p)-(∫ p in U,qarA41MomentumFloor M p) := by
+    rw [← MeasureTheory.integral_sub hT hJ]
+    apply setIntegral_congr_fun hU
+    intro p hp
+    exact qar_a41_momentum_difference M n p (norm_pos_iff.mp (qar_a41_band_positive_norm l r hl p hp))
+  have hmono := qar_a15_nonnegative_integral_mono volume (Set.univ : Set avSpatial) U MeasurableSet.univ hU
+    (subset_univ _) (qarA41SampleDensity M n) (qar_a41_sample_density_integrable M n).integrableOn
+    (fun p _ => qar_a41_sample_density_nonnegative M n p)
+  rw [setIntegral_univ] at hmono
+  unfold qarA41SampleEnergy
+  linarith only [hg' n,he,hmono]
+
+/-- A single positive gap suffices. No radial integral or UV subtraction
+is required for this new physical-momentum selection route. -/
+theorem qar_a41_momentum_gap_growth (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp E)^2) :
+    ∃ A R : ℝ,0<A ∧ 1<R ∧ ∃ B : ℝ,∀ n,A*R^n-B≤qarA41SampleEnergy M n := by
+  obtain ⟨E,hE,he⟩ := hg
+  obtain ⟨l,r,hl,hlE,hEr,hband⟩ := qar_a8_open_positive_gap M.q M.L M.hL M.hq.continuous M.hp E hE he
+  exact qar_a41_momentum_band_growth M hb l r hl (hlE.trans hEr) hband
+
+/-- Direct spectral selection from the actual sampled point-split
+state difference. The input is a local finite state observable, not
+an assumed equality to a formal spectral energy. -/
+theorem qar_a41_momentum_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA39SubexpReturns (qarA41SampleEnergy M)) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a8_positive_trace_halfline M.q M.L M.hL M.hq.continuous M.hp
+  intro E hE
+  by_contra! hg
+  obtain ⟨A,R,hA,hR,B,hg'⟩ := qar_a41_momentum_gap_growth M hb ⟨E,hE,hg⟩
+  exact (qar_a39_exponential_excludes_returns _ A R B hA hR hg') h
+
+theorem qar_a41_momentum_gap_diverges (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp E)^2) :
+    Tendsto (qarA41SampleEnergy M) atTop atTop := by
+  obtain ⟨A,R,hA,hR,B,h⟩ := qar_a41_momentum_gap_growth M hb hg
+  exact qar_a39_exponential_diverges _ A R B hA hR h
+
+theorem qar_a41_split_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : qarA39SubexpReturns (fun n => ∫ t : ℝ,M.w t*qarA41SplitDifference M n 1 t)) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a41_momentum_selection M hb
+  intro R hR e he N
+  obtain ⟨n,hn,hr⟩ := h R hR e he N
+  exact ⟨n,hn,by rw [qar_a41_sample_energy_split]; exact hr⟩
+
+theorem qar_a41_physical_split_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : ∀ t,a t≠0)
+    (h : qarA39SubexpReturns (fun n => ∫ t : ℝ,(M.w t*a t^4)*qarA41SplitDifference M n (a t) t)) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a41_momentum_selection M hb
+  intro R hR e he N
+  obtain ⟨n,hn,hr⟩ := h R hR e he N
+  exact ⟨n,hn,by rw [qar_a41_sample_energy_physical M n a ha]; exact hr⟩
+
+end
+end A41ActualMomentumSelection
+
+section A41LocalStressClosure
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+
+/-- A common reference contribution need not be bounded or periodic.
+This is an affine model of the renormalized energy, not a construction
+of the absolute locally covariant stress tensor. -/
+def qarA41RenormalizedDensity (M : QARModelA18) (a R : ℝ→ℝ) (t : ℝ) : ℝ :=
+  R t+qarA20PointSplitEnergy M (a t) t
+
+theorem qar_a41_reference_stress_difference (M : QARModelA18) (n : ℕ) (a R : ℝ→ℝ) (t : ℝ) :
+    qarA41RenormalizedDensity (qarA41CycleModel M n) a R t-qarA41RenormalizedDensity M a R t=
+      qarA41SplitDifference M n (a t) t := by
+  unfold qarA41RenormalizedDensity qarA41SplitDifference
+  ring
+
+theorem qar_a41_stress_sample (M : QARModelA18) (n : ℕ) (a R : ℝ→ℝ) (ha : ∀ t,a t≠0) :
+    qarA41SampleEnergy M n=∫ t : ℝ,(M.w t*a t^4)*
+      (qarA41RenormalizedDensity (qarA41CycleModel M n) a R t-qarA41RenormalizedDensity M a R t) := by
+  rw [qar_a41_sample_energy_physical M n a ha]
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [qar_a41_reference_stress_difference]
+
+/-- Remaining naturality premise, stated separately from the spectral
+argument. No equality to a cutoff or spectral energy is assumed. -/
+def qarA41StressNaturality (M : QARModelA18) (a R : ℝ→ℝ) : Prop :=
+  ∀ n : ℕ,∀ t : ℝ,qarA41RenormalizedDensity (qarA41CycleModel M n) a R t=
+    qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)
+
+def qarA41StressReturn (M : QARModelA18) (a R : ℝ→ℝ) : Prop :=
+  qarA39SubexpReturns (fun n => ∫ t : ℝ,(M.w t*a t^4)*
+    (qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)-qarA41RenormalizedDensity M a R t))
+
+theorem qar_a41_natural_stress_sample (M : QARModelA18) (n : ℕ) (a R : ℝ→ℝ)
+    (ha : ∀ t,a t≠0) (hN : qarA41StressNaturality M a R) :
+    qarA41SampleEnergy M n=∫ t : ℝ,(M.w t*a t^4)*
+      (qarA41RenormalizedDensity M a R (t+(n:ℝ)*M.L)-qarA41RenormalizedDensity M a R t) := by
+  rw [qar_a41_stress_sample M n a R ha]
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [hN n t]
+
+theorem qar_a41_natural_stress_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : ∀ t,a t≠0) (hN : qarA41StressNaturality M a R)
+    (hR : qarA41StressReturn M a R) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a41_momentum_selection M hb
+  intro ρ hρ ε hε N
+  obtain ⟨n,hn,hr⟩ := hR ρ hρ ε hε N
+  exact ⟨n,hn,by rw [qar_a41_natural_stress_sample M n a R ha hN]; exact hr⟩
+
+theorem qar_a41_periodic_stress_return (M : QARModelA18) (a R : ℝ→ℝ)
+    (hp : Function.Periodic (qarA41RenormalizedDensity M a R) M.L) : qarA41StressReturn M a R := by
+  intro ρ hρ ε hε N
+  refine ⟨N,le_rfl,?_⟩
+  have hz : (∫ t : ℝ,(M.w t*a t^4)*
+      (qarA41RenormalizedDensity M a R (t+(N:ℝ)*M.L)-qarA41RenormalizedDensity M a R t))=0 := by
+    calc
+      _ = ∫ _t : ℝ,(0:ℝ) := by
+        apply integral_congr_ae
+        filter_upwards with t
+        rw [qar_a15_periodic_nat hp N t,sub_self,mul_zero]
+      _ = 0 := by simp only [MeasureTheory.integral_zero]
+  rw [hz]
+  positivity
+
+theorem qar_a41_periodic_stress_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : ∀ t,a t≠0) (hN : qarA41StressNaturality M a R)
+    (hp : Function.Periodic (qarA41RenormalizedDensity M a R) M.L) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous :=
+  qar_a41_natural_stress_selection M hb a R ha hN (qar_a41_periodic_stress_return M a R hp)
+
+theorem qar_a41_spectrum_actual_data (M : QARModelA18)
+    (hs : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a31_actual_data M.q M.L M.hL M.hq.continuous M.hp
+    ((SAP.hill_sap_canonical_iff M.hL M.hq.continuous M.hp).mpr hs)
+
+theorem qar_a41_spectrum_stationary (M : QARModelA18)
+    (hs : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 := by
+  obtain ⟨d,hd,_⟩ := qar_a41_spectrum_actual_data M hs
+  obtain ⟨c,hc⟩ := qar_a33_data_stationary d
+  rw [hd] at hc
+  exact ⟨d.m+1,by omega,c,hc⟩
+
+theorem qar_a41_spectrum_anyperiod (M : QARModelA18)
+    (hs : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous) : qarA6AnyPeriod M.q :=
+  ⟨M.L,M.hL,M.hq.continuous,M.hp,(SAP.hill_sap_canonical_iff M.hL M.hq.continuous M.hp).mpr hs⟩
+
+theorem qar_a41_spectrum_genus (M : QARModelA18)
+    (hs : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous) : ∃ G,qarA33GenusTail G M.q := by
+  obtain ⟨d,hd,_⟩ := qar_a41_spectrum_actual_data M hs
+  exact ⟨d.m,0,M.L,M.hL,d,le_rfl,by simpa only [add_zero] using hd⟩
+
+theorem qar_a41_split_actual_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : ∀ t,a t≠0)
+    (h : qarA39SubexpReturns (fun n => ∫ t : ℝ,(M.w t*a t^4)*qarA41SplitDifference M n (a t) t)) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a41_spectrum_actual_data M (qar_a41_physical_split_selection M hb a ha h)
+
+theorem qar_a41_natural_stress_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : ∀ t,a t≠0) (hN : qarA41StressNaturality M a R) (hR : qarA41StressReturn M a R) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
+  qar_a41_spectrum_stationary M (qar_a41_natural_stress_selection M hb a R ha hN hR)
+
+theorem qar_a41_periodic_stress_actual_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a R : ℝ→ℝ) (ha : ∀ t,a t≠0) (hN : qarA41StressNaturality M a R)
+    (hp : Function.Periodic (qarA41RenormalizedDensity M a R) M.L) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a41_spectrum_actual_data M (qar_a41_periodic_stress_selection M hb a R ha hN hp)
+
+theorem qar_a41_returns_mono (R S : ℕ→ℝ) (h : ∀ n,R n≤S n) (hS : qarA39SubexpReturns S) :
+    qarA39SubexpReturns R := by
+  intro ρ hρ ε hε N
+  obtain ⟨n,hn,hr⟩ := hS ρ hρ ε hε N
+  exact ⟨n,hn,(h n).trans hr⟩
+
+/-- Eventual subexponential errors may be signed or unbounded. -/
+def qarA41SubexpError (e : ℕ→ℝ) : Prop :=
+  ∀ ρ : ℝ,1<ρ → ∀ ε : ℝ,0<ε → ∃ N : ℕ,∀ n≥N,e n≤ε*ρ^n
+
+theorem qar_a41_returns_add_error (R e : ℕ→ℝ) (hR : qarA39SubexpReturns R) (he : qarA41SubexpError e) :
+    qarA39SubexpReturns (fun n => R n+e n) := by
+  intro ρ hρ ε hε N
+  obtain ⟨K,hK⟩ := he ρ hρ (ε/2) (by positivity)
+  obtain ⟨n,hn,hr⟩ := hR ρ hρ (ε/2) (by positivity) (max N K)
+  have h := hK n ((le_max_right N K).trans hn)
+  exact ⟨n,(le_max_left N K).trans hn,by linarith only [hr,h]⟩
+
+theorem qar_a41_comparison_error_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (R e : ℕ→ℝ) (h : ∀ n,qarA41SampleEnergy M n≤R n+e n)
+    (hR : qarA39SubexpReturns R) (he : qarA41SubexpError e) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous :=
+  qar_a41_momentum_selection M hb (qar_a41_returns_mono _ _ h (qar_a41_returns_add_error R e hR he))
+
+theorem qar_a41_comparison_error_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (R e : ℕ→ℝ) (h : ∀ n,qarA41SampleEnergy M n≤R n+e n)
+    (hR : qarA39SubexpReturns R) (he : qarA41SubexpError e) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
+  qar_a41_spectrum_stationary M (qar_a41_comparison_error_selection M hb R e h hR he)
+
+end
+end A41LocalStressClosure
+end QAR
