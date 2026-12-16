@@ -49716,4 +49716,1856 @@ theorem qar_a34_two_inverse_nu1 (c : SAP.HillS295Curve 2) (θ : ℝ → Fin 2 �
 end
 end A34TraceInverse
 
+
+
+/-! A35: graded determinant certificates. The column degree is retained,
+not equalized. The bounds are quadratic rather than exponential in the
+stationary order. The proof uses the existing all-order Lenard hierarchy. -/
+section A35Determinants
+open Polynomial Set
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- Sampling injectivity for a finite family, with natural-number indices. -/
+def qarA35Samples (F : ℕ → ℝ → ℂ) (n : ℕ) (s : ℕ → ℝ) : Prop :=
+  ∀ c : ℕ → ℂ, (∀ j<n, ∑ i ∈ Finset.range n, c i*F i (s j)=0) → ∀ i<n, c i=0
+
+theorem qar_a35_samples_exist (F : ℕ → ℝ → ℂ) (n : ℕ) (hF : qarA5Independent F n) :
+    ∃ s, qarA35Samples F n s := by
+  induction n generalizing F with
+  | zero => exact ⟨fun _ => 0, fun _ _ i hi => by omega⟩
+  | succ n ih =>
+    obtain ⟨p,hp⟩ := qar_a5_independent_pivot F n hF
+    let G : ℕ → ℝ → ℂ := fun i t => F n p*F i t-F i p*F n t
+    obtain ⟨s,hs⟩ := ih G (qar_a5_independent_elimination F n p hF hp)
+    let u : ℕ → ℝ := fun j => if j=n then p else s j
+    refine ⟨u,?_⟩
+    intro c hc i hi
+    have hp' := hc n (by omega)
+    have he (j : ℕ) (hj : j<n) : ∑ k ∈ Finset.range (n+1), c k*F k (s j)=0 := by
+      simpa only [u,if_neg (ne_of_lt hj)] using hc j (by omega)
+    simp only [u,if_pos rfl] at hp'
+    have hG (j : ℕ) (hj : j<n) : ∑ k ∈ Finset.range n, c k*G k (s j)=0 := by
+      have h1 := he j hj
+      have h2 := hp'
+      rw [Finset.sum_range_succ] at h1 h2
+      simp only [G,mul_sub,Finset.sum_sub_distrib]
+      have e1 : (∑ k ∈ Finset.range n, c k*(F n p*F k (s j)))=
+          F n p*(∑ k ∈ Finset.range n, c k*F k (s j)) := by
+        rw [Finset.mul_sum]
+        apply Finset.sum_congr rfl
+        intro k _
+        ring
+      have e2 : (∑ k ∈ Finset.range n, c k*(F k p*F n (s j)))=
+          (∑ k ∈ Finset.range n, c k*F k p)*F n (s j) := by
+        rw [Finset.sum_mul]
+        apply Finset.sum_congr rfl
+        intro k _
+        ring
+      rw [e1,e2]
+      linear_combination F n p*h1-F n (s j)*h2
+    have hz := hs c hG
+    by_cases hin : i<n
+    · exact hz i hin
+    · have hi' : i=n := by omega
+      subst i
+      rw [Finset.sum_range_succ] at hp'
+      have hsum : (∑ k ∈ Finset.range n, c k*F k p)=0 := by
+        apply Finset.sum_eq_zero
+        intro k hk
+        rw [hz k (Finset.mem_range.mp hk),zero_mul]
+      rw [hsum,zero_add] at hp'
+      exact (mul_eq_zero.mp hp').resolve_right hp
+
+theorem qar_a35_sample_det_ne (F : ℕ → ℝ → ℂ) (n : ℕ) (s : ℕ → ℝ)
+    (hs : qarA35Samples F n s) :
+    Matrix.det (fun i j : Fin n => F j (s i))≠0 := by
+  classical
+  intro hd
+  obtain ⟨v,hv,hMv⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr hd
+  let c : ℕ → ℂ := fun j => if hj : j<n then v ⟨j,hj⟩ else 0
+  have hc (i : ℕ) (hi : i<n) : ∑ j ∈ Finset.range n, c j*F j (s i)=0 := by
+    have he := congrFun hMv ⟨i,hi⟩
+    change (∑ j : Fin n, F j (s i)*v j)=0 at he
+    rw [← Fin.sum_univ_eq_sum_range (fun j => c j*F j (s i)) n]
+    calc
+      _ = ∑ j : Fin n, F j (s i)*v j := by
+        apply Finset.sum_congr rfl
+        intro j _
+        simp [c,j.isLt,mul_comm]
+      _ = 0 := he
+  apply hv
+  funext j
+  change v j=0
+  simpa [c,j.isLt] using hs c hc j j.isLt
+
+theorem qar_a35_independent_sample_det (F : ℕ → ℝ → ℂ) (n : ℕ) (hF : qarA5Independent F n) :
+    ∃ s : ℕ → ℝ, Matrix.det (fun i j : Fin n => F j (s i))≠0 := by
+  obtain ⟨s,hs⟩ := qar_a35_samples_exist F n hF
+  exact ⟨s,qar_a35_sample_det_ne F n s hs⟩
+
+theorem qar_a35_prod_degree_top {ι : Type*} (S : Finset ι) (P : ι → ℂ[X]) (d : ι → ℕ)
+    (hd : ∀ i∈S, (P i).natDegree≤d i) :
+    (∏ i ∈ S, P i).natDegree≤∑ i ∈ S, d i ∧
+    (∏ i ∈ S, P i).coeff (∑ i ∈ S, d i)=∏ i ∈ S, (P i).coeff (d i) := by
+  classical
+  induction S using Finset.induction_on with
+  | empty => simp
+  | @insert i S hi ih =>
+    obtain ⟨hdeg,htop⟩ := ih (fun j hj => hd j (Finset.mem_insert_of_mem hj))
+    have hdi := hd i (Finset.mem_insert_self i S)
+    rw [Finset.prod_insert hi,Finset.sum_insert hi,Finset.prod_insert hi]
+    exact ⟨Polynomial.natDegree_mul_le_of_le hdi hdeg,
+      by rw [Polynomial.coeff_mul_add_eq_of_natDegree_le hdi hdeg,htop]⟩
+
+theorem qar_a35_det_degree (n : ℕ) (A : Matrix (Fin n) (Fin n) ℂ[X]) (d : Fin n → ℕ)
+    (hd : ∀ i j, (A i j).natDegree≤d j) : A.det.natDegree≤∑ j, d j := by
+  classical
+  rw [Matrix.det_apply']
+  apply Polynomial.natDegree_sum_le_of_forall_le
+  intro σ _
+  have hprod := (qar_a35_prod_degree_top Finset.univ (fun j => A (σ j) j) d (fun j _ => hd _ j)).1
+  have hsign : ((↑↑(Equiv.Perm.sign σ)) : ℂ[X]) = C (((↑↑(Equiv.Perm.sign σ)):ℂ)) := by
+    simp
+  rw [hsign]
+  exact (Polynomial.natDegree_C_mul_le _ _).trans hprod
+
+theorem qar_a35_det_top (n : ℕ) (A : Matrix (Fin n) (Fin n) ℂ[X]) (d : Fin n → ℕ)
+    (hd : ∀ i j, (A i j).natDegree≤d j) :
+    A.det.coeff (∑ j, d j)=Matrix.det (fun i j : Fin n => (A i j).coeff (d j)) := by
+  classical
+  rw [Matrix.det_apply',Matrix.det_apply',Polynomial.finsetSum_coeff]
+  apply Finset.sum_congr rfl
+  intro σ _
+  have hsign : ((↑↑(Equiv.Perm.sign σ)) : ℂ[X]) = C (((↑↑(Equiv.Perm.sign σ)):ℂ)) := by
+    simp
+  rw [hsign,Polynomial.coeff_C_mul,(qar_a35_prod_degree_top Finset.univ (fun j => A (σ j) j) d (fun j _ => hd _ j)).2]
+
+theorem qar_a35_det_eval (n : ℕ) (A : Matrix (Fin n) (Fin n) ℂ[X]) (x : ℂ) :
+    A.det.eval x=Matrix.det (fun i j : Fin n => (A i j).eval x) := by
+  exact (Polynomial.evalRingHom x).map_det A
+
+theorem qar_a35_det_relation (F : ℕ → ℝ → ℂ) (n : ℕ) (s : ℕ → ℝ)
+    (h : ¬ qarA5Independent F n) : Matrix.det (fun i j : Fin n => F j (s i))=0 := by
+  classical
+  unfold qarA5Independent at h
+  push Not at h
+  obtain ⟨c,hc,i,hi,hci⟩ := h
+  apply Matrix.exists_mulVec_eq_zero_iff.mp
+  refine ⟨fun j => c j,?_,?_⟩
+  · intro hz
+    exact hci (congrFun hz ⟨i,hi⟩)
+  · funext j
+    change (∑ k : Fin n, F k (s j)*c k)=0
+    rw [Fin.sum_univ_eq_sum_range (fun k => F k (s j)*c k) n]
+    simpa only [mul_comm] using hc (s j)
+
+/-- Exact weighted-degree obstruction, before any spectral interpretation. -/
+theorem qar_a35_graded_certificate (P : ℕ → ℝ → ℂ[X]) (n : ℕ) (d : ℕ → ℕ)
+    (hd : ∀ i<n, ∀ t, (P i t).natDegree≤d i)
+    (hi : qarA5Independent (fun i t => (P i t).coeff (d i)) n) :
+    ∃ R : ℂ[X], R≠0 ∧ R.natDegree=(∑ i ∈ Finset.range n, d i) ∧
+      ∀ x, ¬ qarA5Independent (fun i t => (P i t).eval x) n → R.eval x=0 := by
+  obtain ⟨s,hs⟩ := qar_a35_independent_sample_det _ n hi
+  let A : Matrix (Fin n) (Fin n) ℂ[X] := fun i j => P j (s i)
+  have hA : ∀ i j : Fin n, (A i j).natDegree≤d j := fun i j => hd j j.isLt (s i)
+  have ht := qar_a35_det_top n A (fun j => d j) hA
+  have hne : A.det.coeff (∑ j : Fin n, d j)≠0 := by rw [ht]; exact hs
+  have hn : A.det≠0 := by intro hz; exact hne (by simp [hz])
+  refine ⟨A.det,hn,?_,?_⟩
+  · rw [← Fin.sum_univ_eq_sum_range d n]
+    apply le_antisymm (qar_a35_det_degree n A _ hA)
+    by_contra h
+    exact hne (Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_not_ge h))
+  · intro x hx
+    rw [qar_a35_det_eval]
+    exact qar_a35_det_relation _ n s hx
+
+/-- Extending a dependent family cannot restore independence. -/
+theorem qar_a35_independent_prefix (F : ℕ → ℝ → ℂ) (n m : ℕ) (hnm : n≤m)
+    (h : qarA5Independent F m) : qarA5Independent F n := by
+  intro c hc i hi
+  let d : ℕ → ℂ := fun j => if j<n then c j else 0
+  have hd (t : ℝ) : ∑ j ∈ Finset.range m, d j*F j t=0 := by
+    calc
+      _ = ∑ j ∈ Finset.range n, d j*F j t := (Finset.sum_subset (Finset.range_mono hnm) (fun j _ hj =>
+        show d j*F j t=0 by simp [d,show ¬j<n from fun hlt => hj (Finset.mem_range.mpr hlt)])).symm
+      _ = ∑ j ∈ Finset.range n, c j*F j t := by
+        apply Finset.sum_congr rfl
+        intro j hj
+        simp [d,Finset.mem_range.mp hj]
+      _ = 0 := hc t
+  simpa [d,hi] using h d hd i (hi.trans_le hnm)
+
+def qarA35Rank (V : ℝ → ℂ) (n : ℕ) : Prop :=
+  ¬ qarA5Independent (fun i t => aoF V 1 (i+1) t) n
+
+theorem qar_a35_rank_mono (V : ℝ → ℂ) (n m : ℕ) (hnm : n≤m) (h : qarA35Rank V n) :
+    qarA35Rank V m := fun hi => h (qar_a35_independent_prefix _ n m hnm hi)
+
+theorem qar_a35_stationary_rank (V : ℝ → ℂ) (n m : ℕ) (hn : 0<n) (hnm : n≤m) (a : ℕ → ℂ)
+    (ha : ∀ t, ajValue V (ajStationary n a) t=0) : qarA35Rank V m :=
+  qar_a35_rank_mono V n m hnm (qar_a5_stationary_relation V n hn a ha)
+
+def qarA35Budget (n : ℕ) : ℕ := ∑ i ∈ Finset.range n, (i+1)
+
+theorem qar_a35_budget_succ (n : ℕ) : qarA35Budget (n+1)=qarA35Budget n+(n+1) := by
+  simp only [qarA35Budget,Finset.sum_range_succ]
+
+theorem qar_a35_budget_formula (n : ℕ) : 2*qarA35Budget n=n*(n+1) := by
+  induction n with
+  | zero => simp [qarA35Budget]
+  | succ n ih => rw [qar_a35_budget_succ]; nlinarith
+
+theorem qar_a35_affine_graded_certificate (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : ℂ[X], R≠0 ∧ R.natDegree=qarA35Budget n ∧
+      ∀ x, qarA35Rank (fun t => f t+x*g t) n → R.eval x=0 := by
+  have htop : qarA5Independent (fun i t => (qarA4ParamFlow f g 1 (i+1) t).coeff (i+1)) n := by
+    intro c hc i hi'
+    apply qar_a5_leading_independent g hg hi n c _ i hi'
+    intro t
+    rw [← hc t]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [qar_a33_flow_top_leading f g j t]
+  obtain ⟨R,hR,hdeg,hc⟩ := qar_a35_graded_certificate (fun i t => qarA4ParamFlow f g 1 (i+1) t) n
+    (fun i => i+1) (fun i _ t => qar_a4_param_flow_degree f g 1 (i+1) t) htop
+  refine ⟨R,hR,hdeg,?_⟩
+  intro x hx
+  apply hc x
+  intro hind
+  apply hx
+  simpa only [qar_a4_param_flow_eval f g hf hg] using hind
+
+theorem qar_a35_affine_rank_cover (f g : ℝ → ℂ) (hf : atSmooth f) (hg : atSmooth g)
+    (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ S : Finset ℂ, S.card≤qarA35Budget n ∧ ∀ x, qarA35Rank (fun t => f t+x*g t) n → x∈S := by
+  obtain ⟨R,hR,hd,hc⟩ := qar_a35_affine_graded_certificate f g hf hg hi n
+  obtain ⟨S,hS,hs⟩ := qar_a6_root_cover R hR
+  exact ⟨S,hd ▸ hS,fun x hx => hs x (hc x hx)⟩
+
+end
+end A35Determinants
+
+/-! Energy translation of the actual polynomial Lax chain. This preserves
+its degree and its terminal equation. It is distinct from assuming a
+constant-shift formula for the entire hierarchy. -/
+section A35SpectralShift
+open Polynomial Set
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+set_option synthInstance.maxHeartbeats 2000000
+
+noncomputable def qarA35Translate (b : ℝ) (P : ℝ[X]) : ℝ[X] := P.comp (X+C b)
+
+theorem qar_a35_translate_degree (b : ℝ) (P : ℝ[X]) : (qarA35Translate b P).natDegree=P.natDegree := by
+  unfold qarA35Translate
+  rw [Polynomial.natDegree_comp]
+  simp
+
+theorem qar_a35_translate_monic (b : ℝ) (P : ℝ[X]) (hm : P.Monic) : (qarA35Translate b P).Monic := by
+  unfold qarA35Translate Polynomial.Monic
+  rw [Polynomial.leadingCoeff_comp (by simp)]
+  have h : (X+C b : ℝ[X]).Monic := by monicity
+  simp [show P.leadingCoeff=1 from hm, show (X+C b : ℝ[X]).leadingCoeff=1 from h]
+
+theorem qar_a35_translate_eval (b : ℝ) (P : ℝ[X]) (E : ℝ) :
+    (qarA35Translate b P).eval E=P.eval (E+b) := by
+  simp [qarA35Translate,Polynomial.eval_comp]
+
+theorem qar_a35_translate_stationary (b q dq : ℝ) (P G K : ℝ[X])
+    (h : K+C 4*(X+C q)*G+C (2*dq)*P=0) :
+    qarA35Translate b K+C 4*(X+C (q+b))*qarA35Translate b G+C (2*dq)*qarA35Translate b P=0 := by
+  have hh := congrArg (fun T : ℝ[X] => T.comp (X+C b)) h
+  simp only [Polynomial.add_comp,Polynomial.mul_comp,Polynomial.C_comp,Polynomial.X_comp,
+    Polynomial.zero_comp] at hh
+  unfold qarA35Translate
+  have he : (X+C (q+b) : ℝ[X])=X+C b+C q := by rw [map_add]; ring
+  rw [he]
+  exact hh
+
+/-- The normalized spectral chain can be reconstructed after any energy
+translation, without increasing its stationary order. -/
+theorem qar_a35_curve_shift_stationary {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (b : ℝ) :
+    ∃ a : ℕ → ℂ, ∀ t, ajValue (fun s => -((SAP.hillS295Potential c θ s+b:ℝ):ℂ)) (ajStationary (m+1) a) t=0 := by
+  let P := fun t => qarA35Translate b (SAP.hillS295P c θ t)
+  let G := fun t => qarA35Translate b (SAP.hillS295G c θ t)
+  let J := fun t => qarA35Translate b (SAP.hillS295J c θ t)
+  let K := fun t => qarA35Translate b (SAP.hillS295K c θ t)
+  let q := fun t => SAP.hillS295Potential c θ t+b
+  let dq := SAP.hillS295PotentialJet c θ
+  have hPm : ∀ t, (P t).Monic ∧ (P t).natDegree=m := fun t =>
+    ⟨qar_a35_translate_monic b _ (SAP.hill_s295_P_monic c θ t),
+      (qar_a35_translate_degree b _).trans (SAP.hill_s295_P_degree c θ t)⟩
+  have hP : ∀ t, (P t).natDegree≤m := fun t => (hPm t).2.le
+  have hG : ∀ t, (G t).natDegree≤m := fun t =>
+    (qar_a35_translate_degree b _).le.trans (SAP.hill_s295_G_degree c θ t)
+  have hJ : ∀ t, (J t).natDegree≤m := fun t =>
+    (qar_a35_translate_degree b _).le.trans (SAP.hill_s295_J_degree c θ t)
+  have hK : ∀ t, (K t).natDegree≤m := fun t =>
+    (qar_a35_translate_degree b _).le.trans (SAP.hill_s295_K_degree c θ t)
+  have hcoeff : ∀ j, SAP.HillSmooth (fun t => (P t).coeff j) := by
+    apply SAP.hill_smooth_polynomial_coeff P hP
+    intro E
+    simpa only [P,qar_a35_translate_eval] using SAP.hill_s295_P_eval_smooth c θ hθ (E+b)
+  have h1 : ∀ j t, HasDerivAt (fun s => (P s).coeff j) ((G t).coeff j) t := by
+    apply SAP.hill_polynomial_coeff_time_derivative P G hP hG
+    intro E t
+    simp only [P,G,qar_a35_translate_eval]
+    first
+    | exact SAP.hill_s295_P_jet c θ hθ (E+b) t
+    | exact SAP.hill_s295_P_jet c θ hθ t (E+b)
+    | exact SAP.hill_s295_P_jet c θ hθ E (t+b)
+    | exact SAP.hill_s295_P_jet c θ hθ (t+b) E
+  have h2 : ∀ j t, HasDerivAt (fun s => (G s).coeff j) ((J t).coeff j) t := by
+    apply SAP.hill_polynomial_coeff_time_derivative G J hG hJ
+    intro E t
+    simp only [G,J,qar_a35_translate_eval]
+    first
+    | exact SAP.hill_s295_G_jet c θ hθ (E+b) t
+    | exact SAP.hill_s295_G_jet c θ hθ t (E+b)
+    | exact SAP.hill_s295_G_jet c θ hθ E (t+b)
+    | exact SAP.hill_s295_G_jet c θ hθ (t+b) E
+  have h3 : ∀ j t, HasDerivAt (fun s => (J s).coeff j) ((K t).coeff j) t := by
+    apply SAP.hill_polynomial_coeff_time_derivative J K hJ hK
+    intro E t
+    simp only [J,K,qar_a35_translate_eval]
+    first
+    | exact SAP.hill_s295_J_jet c θ hθ (E+b) t
+    | exact SAP.hill_s295_J_jet c θ hθ t (E+b)
+    | exact SAP.hill_s295_J_jet c θ hθ E (t+b)
+    | exact SAP.hill_s295_J_jet c θ hθ (t+b) E
+  have hq : ∀ t, HasDerivAt q (dq t) t := fun t => (SAP.hill_s295_potential_jet c θ hθ t).add_const b
+  have hV : atSmooth (fun t => -(q t:ℂ)) :=
+    (Complex.ofRealCLM.contDiff.comp ((SAP.hill_s295_potential_smooth c θ hθ).add contDiff_const)).neg
+  have hs : ∀ t, K t+C 4*(X+C (q t))*G t+C (2*dq t)*P t=0 := fun t =>
+    qar_a35_translate_stationary b _ _ _ _ _ (SAP.hill_s295_reconstructed_stationary c θ hθ t)
+  exact ax32_chain_terminal_stationary _ _ (m+1) (by omega) hV
+    (qar_a4_spectral_chain q dq m P G J K hPm hcoeff hq h1 h2 h3 hs) (qar_a4_chain_terminal m P)
+
+theorem qar_a35_genus_stationary (N : ℕ) (q : ℝ → ℝ) (h : qarA33GenusTail N q) :
+    ∃ n : ℕ, 0<n ∧ n≤N+1 ∧ ∃ a : ℕ → ℂ, ∀ t, ajValue (fun s => -(q s:ℂ)) (ajStationary n a) t=0 := by
+  obtain ⟨b,L,hL,d,hm,he⟩ := h
+  obtain ⟨θ,hθ,_,_,hθq⟩ := qar_a31_actual_flow d
+  obtain ⟨a,ha⟩ := qar_a35_curve_shift_stationary (qarA31Curve d) θ hθ (-b)
+  have hh : (fun s : ℝ => -((SAP.hillS295Potential (qarA31Curve d) θ s+(-b):ℝ):ℂ))=fun s => -(q s:ℂ) := by
+    funext t
+    rw [congrFun hθq t,congrFun he t]
+    simp
+  rw [hh] at ha
+  exact ⟨d.m+1,by omega,by omega,a,ha⟩
+
+theorem qar_a35_genus_rank (N : ℕ) (q : ℝ → ℝ) (h : qarA33GenusTail N q) :
+    qarA35Rank (fun t => -(q t:ℂ)) (N+1) := by
+  obtain ⟨n,hn,hm,a,ha⟩ := qar_a35_genus_stationary N q h
+  exact qar_a35_stationary_rank _ n (N+1) hn hm a ha
+
+theorem qar_a35_genus_cover_smooth (N : ℕ) (f g : ℝ → ℝ) (hf : SAP.HillSmooth f) (hg : SAP.HillSmooth g)
+    (hn : ∃ s t, g s≠g t) : ∃ F : Finset ℝ, F.card≤qarA35Budget (N+1) ∧
+      ∀ x, qarA33GenusTail N (fun t => f t+x*g t) → x∈F := by
+  classical
+  have hf' : atSmooth (fun t => -(f t:ℂ)) := (Complex.ofRealCLM.contDiff.comp hf).neg
+  have hg' : atSmooth (fun t => -(g t:ℂ)) := (Complex.ofRealCLM.contDiff.comp hg).neg
+  have hi := qar_a5_negcast_range_infinite g (qar_a5_real_range_infinite g hg.continuous hn)
+  obtain ⟨F,hF,hc⟩ := qar_a35_affine_rank_cover _ _ hf' hg' hi (N+1)
+  refine ⟨F.image Complex.re,Finset.card_image_le.trans hF,?_⟩
+  intro x hx
+  have hr := qar_a35_genus_rank N _ hx
+  have he : (fun t : ℝ => -((f t+x*g t:ℝ):ℂ))=fun t => -(f t:ℂ)+(x:ℂ)*(-(g t:ℂ)) := by
+    funext t
+    push_cast
+    ring
+  rw [he] at hr
+  exact Finset.mem_image.mpr ⟨(x:ℂ),hc _ hr,by simp⟩
+
+theorem qar_a35_genus_two_samples_smooth (N : ℕ) (f g : ℝ → ℝ) (x y : ℝ) (hne : x≠y)
+    (hx : qarA33GenusTail N (fun t => f t+x*g t)) (hy : qarA33GenusTail N (fun t => f t+y*g t)) :
+    SAP.HillSmooth f ∧ SAP.HillSmooth g := by
+  have hsx := qar_a33_genus_smooth _ _ hx
+  have hsy := qar_a33_genus_smooth _ _ hy
+  have hg : SAP.HillSmooth g := by
+    have h : SAP.HillSmooth (fun t => (x-y)⁻¹*((f t+x*g t)-(f t+y*g t))) :=
+      contDiff_const.mul (hsx.sub hsy)
+    have he : (fun t => (x-y)⁻¹*((f t+x*g t)-(f t+y*g t)))=g := by
+      funext t
+      field_simp [sub_ne_zero.mpr hne]
+      ring
+    rwa [he] at h
+  have hf : SAP.HillSmooth f := by
+    have h : SAP.HillSmooth (fun t => f t+x*g t-x*g t) := hsx.sub (contDiff_const.mul hg)
+    have he : (fun t => f t+x*g t-x*g t)=f := by funext t; ring
+    rwa [he] at h
+  exact ⟨hf,hg⟩
+
+theorem qar_a35_genus_sample_rigidity (N : ℕ) (f g : ℝ → ℝ) (S : Finset ℝ)
+    (hs : qarA35Budget (N+1)<S.card) (h : ∀ x∈S, qarA33GenusTail N (fun t => f t+x*g t)) :
+    ∀ t, g t=g 0 := by
+  classical
+  have hb : 1≤qarA35Budget (N+1) := by rw [qar_a35_budget_succ]; omega
+  obtain ⟨x,y,hx,hy,hxy⟩ := Finset.one_lt_card_iff.mp (show 1<S.card by omega)
+  obtain ⟨hf,hg⟩ := qar_a35_genus_two_samples_smooth N f g x y hxy (h x hx) (h y hy)
+  by_contra hn
+  push Not at hn
+  obtain ⟨t,ht⟩ := hn
+  obtain ⟨F,hF,hc⟩ := qar_a35_genus_cover_smooth N f g hf hg ⟨t,0,ht⟩
+  have hle := Finset.card_le_card (show S⊆F from fun x hx => hc x (h x hx))
+  omega
+
+theorem qar_a35_genus_sample_offset_rigidity (N : ℕ) (f g : ℝ → ℝ) (b : ℝ → ℝ) (S : Finset ℝ)
+    (hs : qarA35Budget (N+1)<S.card) (h : ∀ x∈S, qarA33GenusTail N (fun t => f t+x*g t+b x)) :
+    ∀ t, g t=g 0 := by
+  apply qar_a35_genus_sample_rigidity N f g S hs
+  intro x hx
+  exact (qar_a33_genus_shift_iff N _ (b x)).mp (h x hx)
+
+end
+end A35SpectralShift
+
+
+/-! A35: homogeneous parameter directions. Removing the zero parameter
+from each column lowers the determinant degree by the number of columns. -/
+section A35Scaling
+open Polynomial Set
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a35_const_jet_time (c : ℂ) (j : ℕ) (t s : ℝ) :
+    agActual (fun _ => c) j t=agActual (fun _ => c) j s := by
+  induction j generalizing t s with
+  | zero => rfl
+  | succ j ih =>
+    have he : agActual (fun _ => c) j=fun _ => agActual (fun _ => c) j 0 := by
+      funext r
+      exact ih r 0
+    simp [agActual,he]
+
+theorem qar_a35_const_mon_time (c : ℂ) (js : List ℕ) (t s : ℝ) :
+    agActualMon (fun _ => c) js t=agActualMon (fun _ => c) js s := by
+  induction js with
+  | nil => rfl
+  | cons j js ih => simp only [agActualMon,qar_a35_const_jet_time c j t s,ih]
+
+theorem qar_a35_const_value_time (c : ℂ) (p : ajPoly) (t s : ℝ) :
+    ajValue (fun _ => c) p t=ajValue (fun _ => c) p s := by
+  unfold ajValue
+  simp only [qar_a35_const_mon_time c _ t s]
+
+theorem qar_a35_const_flow_zero (c : ℂ) (n : ℕ) (t : ℝ) : aoF (fun _ => c) 1 n t=0 := by
+  have he : aoF (fun _ => c) 0 n=fun _ => aoF (fun _ => c) 0 n 0 := by
+    funext r
+    exact qar_a35_const_value_time c _ r 0
+  have hd := (ao_f_derivative (fun _ => c) 0 n t
+    (fun i => at_smooth_all_jets _ (contDiff_const : atSmooth (fun _ : ℝ => c)) i t)).deriv
+  rw [he,deriv_const] at hd
+  exact hd.symm
+
+noncomputable def qarA35Reduced (g : ℝ → ℂ) (i : ℕ) (t : ℝ) : ℂ[X] :=
+  (qarA4ParamFlow (fun _ => 0) g 1 (i+1) t).divX
+
+theorem qar_a35_pure_zero_coeff (g : ℝ → ℂ) (hg : atSmooth g) (i : ℕ) (t : ℝ) :
+    (qarA4ParamFlow (fun _ => 0) g 1 (i+1) t).coeff 0=0 := by
+  rw [← Polynomial.eval_zero,qar_a4_param_flow_eval _ g contDiff_const hg]
+  have he : (fun r : ℝ => (0:ℂ)+0*g r)=fun _ => 0 := by funext r; simp
+  rw [he,qar_a35_const_flow_zero]
+
+theorem qar_a35_reduced_degree (g : ℝ → ℂ) (i : ℕ) (t : ℝ) :
+    (qarA35Reduced g i t).natDegree≤i := by
+  unfold qarA35Reduced
+  rw [Polynomial.natDegree_divX_eq_natDegree_tsub_one]
+  have h := qar_a4_param_flow_degree (fun _ => 0) g 1 (i+1) t
+  omega
+
+theorem qar_a35_reduced_top (g : ℝ → ℂ) (i : ℕ) (t : ℝ) :
+    (qarA35Reduced g i t).coeff i=qarA5Leading g i t := by
+  rw [qarA35Reduced,Polynomial.coeff_divX,qar_a33_flow_top_leading]
+
+theorem qar_a35_reduced_factor (g : ℝ → ℂ) (hg : atSmooth g) (i : ℕ) (t : ℝ) :
+    X*qarA35Reduced g i t=qarA4ParamFlow (fun _ => 0) g 1 (i+1) t := by
+  have h := Polynomial.X_mul_divX_add (qarA4ParamFlow (fun _ => 0) g 1 (i+1) t)
+  rw [qar_a35_pure_zero_coeff g hg i t,Polynomial.C_0,add_zero] at h
+  exact h
+
+theorem qar_a35_reduced_eval (g : ℝ → ℂ) (hg : atSmooth g) (i : ℕ) (t : ℝ) (x : ℂ) :
+    x*(qarA35Reduced g i t).eval x=aoF (fun r => x*g r) 1 (i+1) t := by
+  have h := congrArg (fun P : ℂ[X] => P.eval x) (qar_a35_reduced_factor g hg i t)
+  simpa only [Polynomial.eval_mul,Polynomial.eval_X,qar_a4_param_flow_eval _ g contDiff_const hg,zero_add] using h
+
+theorem qar_a35_reduced_rank (g : ℝ → ℂ) (hg : atSmooth g) (n : ℕ) (x : ℂ) (hx : x≠0)
+    (h : qarA35Rank (fun t => x*g t) n) :
+    ¬ qarA5Independent (fun i t => (qarA35Reduced g i t).eval x) n := by
+  intro hi
+  apply h
+  intro c hc i hin
+  apply hi c _ i hin
+  intro t
+  have he : x*(∑ j ∈ Finset.range n, c j*(qarA35Reduced g j t).eval x)=0 := by
+    rw [Finset.mul_sum,← hc t]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [mul_left_comm,qar_a35_reduced_eval g hg]
+  exact (mul_eq_zero.mp he).resolve_left hx
+
+def qarA35ReducedBudget (n : ℕ) : ℕ := ∑ i ∈ Finset.range n, i
+
+theorem qar_a35_reduced_budget_succ (n : ℕ) : qarA35ReducedBudget (n+1)=qarA35ReducedBudget n+n := by
+  simp only [qarA35ReducedBudget,Finset.sum_range_succ]
+
+theorem qar_a35_budget_split (n : ℕ) : qarA35Budget n=qarA35ReducedBudget n+n := by
+  simp [qarA35Budget,qarA35ReducedBudget,Finset.sum_add_distrib]
+
+theorem qar_a35_reduced_budget_formula (n : ℕ) : 2*qarA35ReducedBudget (n+1)=n*(n+1) := by
+  have h := qar_a35_budget_formula (n+1)
+  rw [qar_a35_budget_split] at h
+  nlinarith
+
+theorem qar_a35_reduced_certificate (g : ℝ → ℂ) (hg : atSmooth g) (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ R : ℂ[X], R≠0 ∧ R.natDegree=qarA35ReducedBudget n ∧
+      ∀ x, x≠0 → qarA35Rank (fun t => x*g t) n → R.eval x=0 := by
+  obtain ⟨R,hR,hd,hc⟩ := qar_a35_graded_certificate (qarA35Reduced g) n id
+    (fun i _ t => qar_a35_reduced_degree g i t) (by
+      simpa only [id,qar_a35_reduced_top] using qar_a5_leading_independent g hg hi n)
+  exact ⟨R,hR,hd,fun x hx hr => hc x (qar_a35_reduced_rank g hg n x hx hr)⟩
+
+theorem qar_a35_nonzero_scale_cover (g : ℝ → ℂ) (hg : atSmooth g) (hi : (Set.range g).Infinite) (n : ℕ) :
+    ∃ F : Finset ℂ, F.card≤qarA35ReducedBudget n ∧
+      ∀ x, x≠0 → qarA35Rank (fun t => x*g t) n → x∈F := by
+  obtain ⟨R,hR,hd,hc⟩ := qar_a35_reduced_certificate g hg hi n
+  obtain ⟨F,hF,hcov⟩ := qar_a6_root_cover R hR
+  exact ⟨F,hd ▸ hF,fun x hx hr => hcov x (hc x hx hr)⟩
+
+theorem qar_a35_real_nonzero_scale_cover (N : ℕ) (g : ℝ → ℝ) (hg : SAP.HillSmooth g) (hn : ∃ s t, g s≠g t) :
+    ∃ F : Finset ℝ, F.card≤qarA35ReducedBudget (N+1) ∧ ∀ x b : ℝ, x≠0 →
+      qarA33GenusTail N (fun t => x*g t+b) → x∈F := by
+  classical
+  have hg' : atSmooth (fun t => -(g t:ℂ)) := (Complex.ofRealCLM.contDiff.comp hg).neg
+  have hi := qar_a5_negcast_range_infinite g (qar_a5_real_range_infinite g hg.continuous hn)
+  obtain ⟨F,hF,hc⟩ := qar_a35_nonzero_scale_cover _ hg' hi (N+1)
+  refine ⟨F.image Complex.re,Finset.card_image_le.trans hF,?_⟩
+  intro x b hx h
+  have hr := qar_a35_genus_rank N _ ((qar_a33_genus_shift_iff N (fun t => x*g t) b).mp h)
+  have he : (fun t : ℝ => -((x*g t:ℝ):ℂ))=fun t => (x:ℂ)*(-(g t:ℂ)) := by
+    funext t; push_cast; ring
+  rw [he] at hr
+  have hx' : (x:ℂ)≠0 := by exact_mod_cast hx
+  exact Finset.mem_image.mpr ⟨(x:ℂ),hc _ hx' hr,by simp⟩
+
+theorem qar_a35_real_scale_cover (N : ℕ) (g : ℝ → ℝ) (hg : SAP.HillSmooth g) (hn : ∃ s t, g s≠g t) :
+    ∃ F : Finset ℝ, F.card≤qarA35ReducedBudget (N+1)+1 ∧ ∀ x b : ℝ,
+      qarA33GenusTail N (fun t => x*g t+b) → x∈F := by
+  classical
+  obtain ⟨F,hF,hc⟩ := qar_a35_real_nonzero_scale_cover N g hg hn
+  refine ⟨insert 0 F,?_,?_⟩
+  · have hh : (insert (0:ℝ) F).card≤F.card+1 := Finset.card_insert_le _ _
+    omega
+  · intro x b h
+    by_cases hx : x=0
+    · subst x; exact Finset.mem_insert_self _ _
+    · exact Finset.mem_insert_of_mem (hc x b hx h)
+
+theorem qar_a35_constant_member_rigidity (N : ℕ) (f g : ℝ → ℝ) (x0 : ℝ)
+    (hc : ∀ t, f t+x0*g t=f 0+x0*g 0) (S : Finset ℝ) (hs : qarA35ReducedBudget (N+1)+1<S.card)
+    (hS : ∀ x∈S, qarA33GenusTail N (fun t => f t+x*g t)) : ∀ t, g t=g 0 := by
+  classical
+  obtain ⟨x,y,hx,hy,hxy⟩ := Finset.one_lt_card_iff.mp (show 1<S.card by omega)
+  obtain ⟨_,hg⟩ := qar_a35_genus_two_samples_smooth N f g x y hxy (hS x hx) (hS y hy)
+  by_contra hn
+  push Not at hn
+  obtain ⟨t,ht⟩ := hn
+  obtain ⟨F,hF,hcover⟩ := qar_a35_real_scale_cover N g hg ⟨t,0,ht⟩
+  have hmem : ∀ x∈S, x-x0∈F := by
+    intro x hx
+    apply hcover (x-x0) (f 0+x0*g 0)
+    have he : (fun t => (x-x0)*g t+(f 0+x0*g 0))=fun t => f t+x*g t := by
+      funext t
+      linear_combination -(hc t)
+    rw [he]
+    exact hS x hx
+  let e : ℝ ↪ ℝ := ⟨fun x => x-x0,by
+    intro a b hab
+    change a-x0=b-x0 at hab
+    linarith⟩
+  have hsub : S.map e ⊆ F := by
+    intro z hz
+    obtain ⟨x,hx,rfl⟩ := Finset.mem_map.mp hz
+    exact hmem x hx
+  have hle := Finset.card_le_card hsub
+  rw [Finset.card_map] at hle
+  omega
+
+
+/-- Genus three without a meromorphic continuation hypothesis. -/
+theorem qar_a35_genus_three_eleven_rigidity (f g : ℝ → ℝ) (S : Finset ℝ)
+    (hs : 10<S.card) (h : ∀ x∈S, qarA33GenusTail 3 (fun t => f t+x*g t)) :
+    ∀ t, g t=g 0 := by
+  apply qar_a35_genus_sample_rigidity 3 f g S _ h
+  have hb : qarA35Budget (3+1)=10 := by decide
+  rwa [hb]
+
+/-- A constant member improves the genus-three bound to seven. -/
+theorem qar_a35_genus_three_constant_eight_rigidity (f g : ℝ → ℝ) (x0 : ℝ)
+    (hc : ∀ t, f t+x0*g t=f 0+x0*g 0) (S : Finset ℝ) (hs : 7<S.card)
+    (h : ∀ x∈S, qarA33GenusTail 3 (fun t => f t+x*g t)) : ∀ t, g t=g 0 := by
+  apply qar_a35_constant_member_rigidity 3 f g x0 hc S _ h
+  have hb : qarA35ReducedBudget (3+1)+1=7 := by decide
+  rwa [hb]
+
+end
+end A35Scaling
+
+
+/-! A35: the graded determinant also applies to non-affine polynomial
+coupling. No artificial root at zero is added. -/
+section A35Polynomial
+open Polynomial Set
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+theorem qar_a35_jet_graded_certificate (J : ℕ → ℝ → ℂ[X]) (V : ℂ → ℝ → ℂ)
+    (g : ℝ → ℂ) (d : ℕ) (hd0 : 0<d)
+    (hd : ∀ j t, (J j t).natDegree≤d) (ht : ∀ j t, (J j t).coeff d=agActual g j t)
+    (he : ∀ x j t, (J j t).eval x=agActual (V x) j t) (hg : atSmooth g) (hi : (Set.range g).Infinite)
+    (n : ℕ) : ∃ R : ℂ[X], R≠0 ∧ R.natDegree=d*qarA35Budget n ∧
+      ∀ x, qarA35Rank (V x) n → R.eval x=0 := by
+  have htop : qarA5Independent (fun i t => (qarA6JetFlow J 1 (i+1) t).coeff (d*(i+1))) n := by
+    intro c hc i hi'
+    apply qar_a5_leading_independent g hg hi n c _ i hi'
+    intro t
+    rw [← hc t]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [qar_a6_jet_flow_top1 J g d hd0 hd ht]
+    simp [qarA5Leading]
+  obtain ⟨R,hR,hdeg,hc⟩ := qar_a35_graded_certificate (fun i t => qarA6JetFlow J 1 (i+1) t) n
+    (fun i => d*(i+1)) (fun i _ t => qar_a6_jet_flow_degree J d hd 1 (i+1) t) htop
+  refine ⟨R,hR,?_,?_⟩
+  · rw [hdeg,qarA35Budget,Finset.mul_sum]
+  · intro x hx
+    apply hc x
+    intro hind
+    apply hx
+    simpa only [qar_a6_jet_flow_eval J (V x) 1 _ _ x (he x)] using hind
+
+theorem qar_a35_polynomial_certificate (a : ℕ → ℝ → ℂ) (ha : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (n : ℕ) :
+    ∃ R : ℂ[X], R≠0 ∧ R.natDegree=d*qarA35Budget n ∧
+      ∀ x, qarA35Rank (qarA6PolyProfile a d x) n → R.eval x=0 :=
+  qar_a35_jet_graded_certificate (qarA6PolyJet a d) (qarA6PolyProfile a d) (a d) d hd
+    (qar_a6_poly_jet_degree a d) (qar_a6_poly_jet_top a d)
+    (fun x j t => qar_a6_poly_jet_eval a ha d j t x) (ha d) hi n
+
+theorem qar_a35_polynomial_rank_cover (a : ℕ → ℝ → ℂ) (ha : ∀ i, atSmooth (a i))
+    (d : ℕ) (hd : 0<d) (hi : (Set.range (a d)).Infinite) (n : ℕ) :
+    ∃ F : Finset ℂ, F.card≤d*qarA35Budget n ∧ ∀ x, qarA35Rank (qarA6PolyProfile a d x) n → x∈F := by
+  obtain ⟨R,hR,hdeg,hc⟩ := qar_a35_polynomial_certificate a ha d hd hi n
+  obtain ⟨F,hF,hcov⟩ := qar_a6_root_cover R hR
+  exact ⟨F,hdeg ▸ hF,fun x hx => hcov x (hc x hx)⟩
+
+theorem qar_a35_real_polynomial_cover (N : ℕ) (a : ℕ → ℝ → ℝ) (d : ℕ) (hd : 0<d)
+    (ha : ∀ i≤d, SAP.HillSmooth (a i)) (hn : ∃ s t, a d s≠a d t) :
+    ∃ F : Finset ℝ, F.card≤d*qarA35Budget (N+1) ∧
+      ∀ x, qarA33GenusTail N (qarA6RealProfile a d x) → x∈F := by
+  classical
+  let b : ℕ → ℝ → ℂ := fun i => if i≤d then (fun t => -(a i t:ℂ)) else fun _ => 0
+  have hb : ∀ i, atSmooth (b i) := by
+    intro i
+    by_cases hi : i≤d
+    · simpa [b,hi] using (Complex.ofRealCLM.contDiff.comp (ha i hi)).neg
+    · simp only [b,ite_eq_right hi]
+      exact contDiff_const
+  have hbd : b d=(fun t => -(a d t:ℂ)) := by simp [b]
+  have hi : (Set.range (b d)).Infinite := by
+    rw [hbd]
+    exact qar_a5_negcast_range_infinite _ (qar_a5_real_range_infinite _ (ha d le_rfl).continuous hn)
+  obtain ⟨F,hF,hcov⟩ := qar_a35_polynomial_rank_cover b hb d hd hi (N+1)
+  refine ⟨F.image Complex.re,Finset.card_image_le.trans hF,?_⟩
+  intro x hx
+  have hr := qar_a35_genus_rank N _ hx
+  have he := qar_a6_poly_profile_truncate b d (x:ℂ) (fun i t => -(a i t:ℂ))
+    (fun i hi => by simp [b,hi])
+  rw [qar_a6_real_profile_negcast] at he
+  rw [← he] at hr
+  exact Finset.mem_image.mpr ⟨(x:ℂ),hcov _ hr,by simp⟩
+
+theorem qar_a35_real_polynomial_top_rigidity (N : ℕ) (a : ℕ → ℝ → ℝ) (d : ℕ) (hd : 0<d)
+    (S : Finset ℝ) (hS : d*qarA35Budget (N+1)<S.card)
+    (v : Fin (d+1) → ℝ) (hv : Function.Injective v) (hmem : ∀ i, v i∈S)
+    (h : ∀ x∈S, qarA33GenusTail N (qarA6RealProfile a d x)) : ∀ t, a d t=a d 0 := by
+  have ha : ∀ i≤d, SAP.HillSmooth (a i) := fun i hi =>
+    qar_a6_real_poly_sample_smooth a d v hv (fun j => qar_a33_genus_smooth N _ (h _ (hmem j))) i hi
+  by_contra hn
+  push Not at hn
+  obtain ⟨t,ht⟩ := hn
+  obtain ⟨F,hF,hcov⟩ := qar_a35_real_polynomial_cover N a d hd ha ⟨t,0,ht⟩
+  have hle := Finset.card_le_card (show S⊆F from fun x hx => hcov x (h x hx))
+  omega
+
+theorem qar_a35_real_polynomial_all_rigidity (N : ℕ) (a : ℕ → ℝ → ℝ) (d : ℕ)
+    (S : Finset ℝ) (hS : d*qarA35Budget (N+1)<S.card)
+    (v : Fin (d+1) → ℝ) (hv : Function.Injective v) (hmem : ∀ i, v i∈S)
+    (h : ∀ x∈S, qarA33GenusTail N (qarA6RealProfile a d x)) :
+    ∀ k, 0<k → k≤d → ∀ t, a k t=a k 0 := by
+  induction d with
+  | zero => intro k hk hkd; omega
+  | succ d ih =>
+    have htop := qar_a35_real_polynomial_top_rigidity N a (d+1) (by omega) S hS v hv hmem h
+    have hlow : ∀ x∈S, qarA33GenusTail N (qarA6RealProfile a d x) := by
+      intro x hx
+      apply (qar_a33_genus_shift_iff N _ (x^(d+1)*a (d+1) 0)).mp
+      have he : (fun t => qarA6RealProfile a d x t+x^(d+1)*a (d+1) 0)=qarA6RealProfile a (d+1) x := by
+        funext t
+        change _=qarA6RealProfile a d x t+x^(d+1)*a (d+1) t
+        rw [htop t]
+      rw [he]
+      exact h x hx
+    have hsmall : d*qarA35Budget (N+1)<S.card := lt_of_le_of_lt
+      (Nat.mul_le_mul_right _ (Nat.le_succ d)) hS
+    let u : Fin (d+1) → ℝ := fun i => v i.castSucc
+    have hu : Function.Injective u := fun i j hij => Fin.ext (congrArg Fin.val (hv hij))
+    have hmu : ∀ i, u i∈S := fun i => hmem i.castSucc
+    intro k hk hkd t
+    by_cases he : k=d+1
+    · subst k; exact htop t
+    · exact ih hsmall u hu hmu hlow k hk (by omega) t
+
+theorem qar_a35_real_polynomial_shape_rigidity (N : ℕ) (a : ℕ → ℝ → ℝ) (d : ℕ)
+    (S : Finset ℝ) (hS : d*qarA35Budget (N+1)<S.card)
+    (v : Fin (d+1) → ℝ) (hv : Function.Injective v) (hmem : ∀ i, v i∈S)
+    (h : ∀ x∈S, qarA33GenusTail N (qarA6RealProfile a d x)) (x t : ℝ) :
+    qarA6RealProfile a d x t-qarA6RealProfile a d x 0=a 0 t-a 0 0 :=
+  qar_a6_real_poly_profile_difference a d (qar_a35_real_polynomial_all_rigidity N a d S hS v hv hmem h) x t
+
+end
+end A35Polynomial
+
+
+/-! A35: inverse uniqueness in the actual two-divisor model. Equality
+of the trace on a fixed spectral curve recovers both moving points,
+up to their permutation, including the second curve coordinates. -/
+section A35Inverse
+open Polynomial Set
+noncomputable section
+set_option maxHeartbeats 4000000
+
+theorem qar_a35_two_trace_sum_unique (c : SAP.HillS295Curve 2) (θ φ : ℝ → Fin 2 → ℝ)
+    (h : SAP.hillS295Potential c θ=SAP.hillS295Potential c φ) :
+    qarA33Sum c θ=qarA33Sum c φ := by
+  funext t
+  rw [qar_a34_two_inverse_sum,qar_a34_two_inverse_sum,h]
+
+theorem qar_a35_two_trace_product_unique (c : SAP.HillS295Curve 2) (θ φ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t)
+    (h : SAP.hillS295Potential c θ=SAP.hillS295Potential c φ) :
+    qarA33Product c θ=qarA33Product c φ := by
+  funext t
+  rw [qar_a34_two_inverse_product_jet c θ hθ t,qar_a34_two_inverse_product_jet c φ hφ t,h]
+
+theorem qar_a35_two_trace_seed_unique (c : SAP.HillS295Curve 2) (θ φ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t)
+    (h : SAP.hillS295Potential c θ=SAP.hillS295Potential c φ) : SAP.hillS295P c θ=SAP.hillS295P c φ := by
+  funext t
+  rw [qar_a33_two_P_expanded,qar_a33_two_P_expanded,
+    qar_a35_two_trace_sum_unique c θ φ h,qar_a35_two_trace_product_unique c θ φ hθ hφ h]
+
+theorem qar_a35_two_roots_unordered (a b u v : ℝ) (hs : a+b=u+v) (hp : a*b=u*v) :
+    (a=u ∧ b=v) ∨ (a=v ∧ b=u) := by
+  have hm : (a-u)*(a-v)=0 := by linear_combination a*hs-hp
+  rcases mul_eq_zero.mp hm with h|h
+  · have he : a=u := sub_eq_zero.mp h
+    exact Or.inl ⟨he,by linarith⟩
+  · have he : a=v := sub_eq_zero.mp h
+    exact Or.inr ⟨he,by linarith⟩
+
+theorem qar_a35_two_trace_mu_unique (c : SAP.HillS295Curve 2) (θ φ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t)
+    (h : SAP.hillS295Potential c θ=SAP.hillS295Potential c φ) (t : ℝ) :
+    (qarA33Mu c θ 0 t=qarA33Mu c φ 0 t ∧ qarA33Mu c θ 1 t=qarA33Mu c φ 1 t) ∨
+    (qarA33Mu c θ 0 t=qarA33Mu c φ 1 t ∧ qarA33Mu c θ 1 t=qarA33Mu c φ 0 t) := by
+  exact qar_a35_two_roots_unordered _ _ _ _ (congrFun (qar_a35_two_trace_sum_unique c θ φ h) t)
+    (congrFun (qar_a35_two_trace_product_unique c θ φ hθ hφ h) t)
+
+theorem qar_a35_two_trace_divisor_unique (c : SAP.HillS295Curve 2) (θ φ : ℝ → Fin 2 → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t)
+    (h : SAP.hillS295Potential c θ=SAP.hillS295Potential c φ) (t : ℝ) :
+    ((qarA33Mu c θ 0 t=qarA33Mu c φ 0 t ∧ qarA33Mu c θ 1 t=qarA33Mu c φ 1 t) ∧
+      (qarA33Nu c θ 0 t=qarA33Nu c φ 0 t ∧ qarA33Nu c θ 1 t=qarA33Nu c φ 1 t)) ∨
+    ((qarA33Mu c θ 0 t=qarA33Mu c φ 1 t ∧ qarA33Mu c θ 1 t=qarA33Mu c φ 0 t) ∧
+      (qarA33Nu c θ 0 t=qarA33Nu c φ 1 t ∧ qarA33Nu c θ 1 t=qarA33Nu c φ 0 t)) := by
+  have hs := qar_a35_two_trace_sum_unique c θ φ h
+  have hp := qar_a35_two_trace_product_unique c θ φ hθ hφ h
+  rcases qar_a35_two_trace_mu_unique c θ φ hθ hφ h t with hμ|hμ
+  · refine Or.inl ⟨hμ,?_,?_⟩
+    · rw [qar_a34_two_inverse_nu0 c θ hθ t,qar_a34_two_inverse_nu0 c φ hφ t,hs,hp,hμ.1]
+    · rw [qar_a34_two_inverse_nu1 c θ hθ t,qar_a34_two_inverse_nu1 c φ hφ t,hs,hp,hμ.2]
+  · refine Or.inr ⟨hμ,?_,?_⟩
+    · rw [qar_a34_two_inverse_nu0 c θ hθ t,qar_a34_two_inverse_nu1 c φ hφ t,hs,hp,hμ.1]
+    · rw [qar_a34_two_inverse_nu1 c θ hθ t,qar_a34_two_inverse_nu0 c φ hφ t,hs,hp,hμ.2]
+
+end
+end A35Inverse
+
+
+/-! A35: exact exceptional triple ratios. This is a finite arithmetic
+classification of a necessary Laurent-pole condition, not a claim that
+all of the ratios are realized by admissible potentials. Reflection of
+an ordered parameter interval is explicitly included. -/
+section A35Ratios
+open Polynomial Set
+
+def qarA35TriNat : ℕ → ℕ
+  | 0 => 0
+  | n+1 => qarA35TriNat n+(n+1)
+
+theorem qar_a35_tri_cast (k : ℕ) : (qarA35TriNat k:ℝ)=qarA27Tri k := by
+  induction k with
+  | zero => simp [qarA35TriNat,qar_a27_tri_zero]
+  | succ k ih =>
+    rw [qarA35TriNat,Nat.cast_add,Nat.cast_add,Nat.cast_one,ih,qar_a27_tri_succ]
+    ring
+
+theorem qar_a35_tri_nat_mono : StrictMono qarA35TriNat := by
+  intro a b hab
+  have h := qar_a27_tri_strictMono hab
+  rw [← qar_a35_tri_cast a,← qar_a35_tri_cast b] at h
+  exact_mod_cast h
+
+def qarA35RatioWitness (N p q : ℕ) : Prop :=
+  ∃ c<N+1, ∃ b<c, ∃ a<b, q*(qarA35TriNat b-qarA35TriNat a)=p*(qarA35TriNat c-qarA35TriNat a)
+
+def qarA35RatioCheck (N p q : ℕ) : Bool :=
+  (List.range (N+1)).any fun c => (List.range c).any fun b => (List.range b).any fun a =>
+    decide (q*(qarA35TriNat b-qarA35TriNat a)=p*(qarA35TriNat c-qarA35TriNat a))
+
+theorem qar_a35_ratio_check_iff (N p q : ℕ) :
+    qarA35RatioCheck N p q=true ↔ qarA35RatioWitness N p q := by
+  simp [qarA35RatioCheck,qarA35RatioWitness,List.any_eq_true,List.mem_range]
+
+def qarA35RatioEither (N p q : ℕ) : Prop :=
+  qarA35RatioWitness N p q ∨ qarA35RatioWitness N (q-p) q
+
+def qarA35RatioEitherCheck (N p q : ℕ) : Bool :=
+  qarA35RatioCheck N p q || qarA35RatioCheck N (q-p) q
+
+theorem qar_a35_ratio_either_check_iff (N p q : ℕ) :
+    qarA35RatioEitherCheck N p q=true ↔ qarA35RatioEither N p q := by
+  simp [qarA35RatioEitherCheck,qarA35RatioEither,Bool.or_eq_true,qar_a35_ratio_check_iff]
+
+theorem qar_a35_ratio_witness_mono (N M p q : ℕ) (hNM : N≤M) (h : qarA35RatioWitness N p q) :
+    qarA35RatioWitness M p q := by
+  obtain ⟨c,hc,b,hb,a,ha,he⟩ := h
+  exact ⟨c,by omega,b,hb,a,ha,he⟩
+
+theorem qar_a35_ratio_either_mono (N M p q : ℕ) (hNM : N≤M) (h : qarA35RatioEither N p q) :
+    qarA35RatioEither M p q := by
+  rcases h with h|h
+  · exact Or.inl (qar_a35_ratio_witness_mono N M p q hNM h)
+  · exact Or.inr (qar_a35_ratio_witness_mono N M (q-p) q hNM h)
+
+theorem qar_a35_ratio_minimal (N p q : ℕ) (hN : qarA35RatioEitherCheck N p q=true)
+    (hprev : qarA35RatioEitherCheck (N-1) p q=false) (M : ℕ) :
+    qarA35RatioEither M p q ↔ N≤M := by
+  constructor
+  · intro h
+    by_contra hn
+    have hh := qar_a35_ratio_either_mono M (N-1) p q (by omega) h
+    have he := (qar_a35_ratio_either_check_iff (N-1) p q).mpr hh
+    simp [hprev] at he
+  · intro h
+    exact qar_a35_ratio_either_mono N M p q h ((qar_a35_ratio_either_check_iff N p q).mp hN)
+
+theorem qar_a35_ratio_reflect (N p q : ℕ) (hp : p≤q) :
+    qarA35RatioEither N (q-p) q ↔ qarA35RatioEither N p q := by
+  have he : q-(q-p)=p := by omega
+  unfold qarA35RatioEither
+  rw [he,or_comm]
+
+theorem qar_a35_ratio_witness_real (N p q a b c : ℕ) (ha : a<b) (hb : b<c) (hc : c≤N)
+    (he : (q:ℝ)*(qarA27Tri b-qarA27Tri a)=(p:ℝ)*(qarA27Tri c-qarA27Tri a)) :
+    qarA35RatioWitness N p q := by
+  refine ⟨c,by omega,b,hb,a,ha,?_⟩
+  have hab := (qar_a35_tri_nat_mono ha).le
+  have hac := (qar_a35_tri_nat_mono (ha.trans hb)).le
+  have hh : ((q*(qarA35TriNat b-qarA35TriNat a):ℕ):ℝ)=
+      ((p*(qarA35TriNat c-qarA35TriNat a):ℕ):ℝ) := by
+    simpa only [Nat.cast_mul,Nat.cast_sub hab,Nat.cast_sub hac,qar_a35_tri_cast] using he
+  exact_mod_cast hh
+
+theorem qar_a35_tri_lt_iff (a b : ℕ) : qarA27Tri a<qarA27Tri b ↔ a<b := by
+  constructor
+  · intro h
+    by_contra hn
+    exact (not_le_of_gt h) (qar_a27_tri_strictMono.monotone (by omega))
+  · exact fun h => qar_a27_tri_strictMono h
+
+/-- Ordered real parameter triples at any detecting pole, including the
+orientation reversal of the residue progression. -/
+theorem qar_a35_ratio_from_observations (N p q : ℕ) (hpq : p≤q)
+    (A B x y z : ℝ) (hB : B≠0) (hxy : x<y) (hyz : y<z)
+    (hr : (q:ℝ)*(y-x)=(p:ℝ)*(z-x))
+    (a b c : ℕ) (ha : a≤N) (_hb : b≤N) (hc : c≤N)
+    (h0 : A+x*B=qarA27Tri a) (h1 : A+y*B=qarA27Tri b) (h2 : A+z*B=qarA27Tri c) :
+    qarA35RatioEither N p q := by
+  have he : (q:ℝ)*(qarA27Tri b-qarA27Tri a)=(p:ℝ)*(qarA27Tri c-qarA27Tri a) := by
+    rw [← h0,← h1,← h2]
+    linear_combination B*hr
+  rcases lt_or_gt_of_ne hB with hn|hp
+  · have hcb : c<b := (qar_a35_tri_lt_iff c b).mp (by
+      nlinarith [mul_neg_of_pos_of_neg (sub_pos.mpr hyz) hn])
+    have hba : b<a := (qar_a35_tri_lt_iff b a).mp (by
+      nlinarith [mul_neg_of_pos_of_neg (sub_pos.mpr hxy) hn])
+    apply Or.inr
+    apply qar_a35_ratio_witness_real N (q-p) q c b a hcb hba ha
+    rw [Nat.cast_sub hpq]
+    linear_combination he
+  · have hab : a<b := (qar_a35_tri_lt_iff a b).mp (by
+      nlinarith [mul_pos (sub_pos.mpr hxy) hp])
+    have hbc : b<c := (qar_a35_tri_lt_iff b c).mp (by
+      nlinarith [mul_pos (sub_pos.mpr hyz) hp])
+    exact Or.inl (qar_a35_ratio_witness_real N p q a b c hab hbc hc he)
+
+theorem qar_a35_genus_ratio_necessary (N p q : ℕ) (hpq : p≤q)
+    (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0) (T1 : qarA29MeromorphicRef q1)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (w : ℂ)
+    (hp : qarA29Slope T0.V T1.V w≠0) (x y z : ℝ) (hxy : x<y) (hyz : y<z)
+    (hr : (q:ℝ)*(y-x)=(p:ℝ)*(z-x))
+    (hx : qarA33GenusTail N (qarA27Line q0 q1 x))
+    (hy : qarA33GenusTail N (qarA27Line q0 q1 y))
+    (hz : qarA33GenusTail N (qarA27Line q0 q1 z)) : qarA35RatioEither N p q := by
+  obtain ⟨a,ha,hea⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 x hx w
+  obtain ⟨b,hb,heb⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 y hy w
+  obtain ⟨c,hc,hec⟩ := qar_a33_genus_line_obs N q0 q1 T0 T1 h0 h1 z hz w
+  exact qar_a35_ratio_from_observations N p q hpq _ _ x y z hp hxy hyz hr a b c ha hb hc hea heb hec
+
+theorem qar_a35_genus_ratio_exclusion (N p q : ℕ) (hpq : p≤q)
+    (hcheck : qarA35RatioEitherCheck N p q=false)
+    (q0 q1 : ℝ → ℝ) (T0 : qarA29MeromorphicRef q0) (T1 : qarA29MeromorphicRef q1)
+    (h0 : qarA6Tail q0) (h1 : qarA6Tail q1) (w : ℂ)
+    (hp : qarA29Slope T0.V T1.V w≠0) (x y z : ℝ) (hxy : x<y) (hyz : y<z)
+    (hr : (q:ℝ)*(y-x)=(p:ℝ)*(z-x))
+    (hx : qarA33GenusTail N (qarA27Line q0 q1 x))
+    (hy : qarA33GenusTail N (qarA27Line q0 q1 y)) : ¬ qarA33GenusTail N (qarA27Line q0 q1 z) := by
+  intro hz
+  have he := (qar_a35_ratio_either_check_iff N p q).mpr
+    (qar_a35_genus_ratio_necessary N p q hpq q0 q1 T0 T1 h0 h1 w hp x y z hxy hyz hr hx hy hz)
+  simp [hcheck] at he
+
+/-! Catalogue: every distinct ratio up to reflection with minimal pole
+budget at most 12. Each entry certifies both an exact positive witness
+and complete exclusion of smaller budgets, using kernel reduction only.
+The actual existence of spectral potentials is not implied. -/
+set_option maxRecDepth 20000
+set_option maxHeartbeats 12000000
+
+/-- The ratio 1/3 first passes the reflected pole condition at genus 2. -/
+theorem qar_a35_ratio_1_3_min (M : ℕ) :
+    qarA35RatioEither M 1 3 ↔ 2≤M :=
+  qar_a35_ratio_minimal 2 1 3 (by decide) (by decide) M
+
+/-- The ratio 1/6 first passes the reflected pole condition at genus 3. -/
+theorem qar_a35_ratio_1_6_min (M : ℕ) :
+    qarA35RatioEither M 1 6 ↔ 3≤M :=
+  qar_a35_ratio_minimal 3 1 6 (by decide) (by decide) M
+
+/-- The ratio 2/5 first passes the reflected pole condition at genus 3. -/
+theorem qar_a35_ratio_2_5_min (M : ℕ) :
+    qarA35RatioEither M 2 5 ↔ 3≤M :=
+  qar_a35_ratio_minimal 3 2 5 (by decide) (by decide) M
+
+/-- The ratio 1/2 first passes the reflected pole condition at genus 3. -/
+theorem qar_a35_ratio_1_2_min (M : ℕ) :
+    qarA35RatioEither M 1 2 ↔ 3≤M :=
+  qar_a35_ratio_minimal 3 1 2 (by decide) (by decide) M
+
+/-- The ratio 1/10 first passes the reflected pole condition at genus 4. -/
+theorem qar_a35_ratio_1_10_min (M : ℕ) :
+    qarA35RatioEither M 1 10 ↔ 4≤M :=
+  qar_a35_ratio_minimal 4 1 10 (by decide) (by decide) M
+
+/-- The ratio 2/9 first passes the reflected pole condition at genus 4. -/
+theorem qar_a35_ratio_2_9_min (M : ℕ) :
+    qarA35RatioEither M 2 9 ↔ 4≤M :=
+  qar_a35_ratio_minimal 4 2 9 (by decide) (by decide) M
+
+/-- The ratio 3/10 first passes the reflected pole condition at genus 4. -/
+theorem qar_a35_ratio_3_10_min (M : ℕ) :
+    qarA35RatioEither M 3 10 ↔ 4≤M :=
+  qar_a35_ratio_minimal 4 3 10 (by decide) (by decide) M
+
+/-- The ratio 3/7 first passes the reflected pole condition at genus 4. -/
+theorem qar_a35_ratio_3_7_min (M : ℕ) :
+    qarA35RatioEither M 3 7 ↔ 4≤M :=
+  qar_a35_ratio_minimal 4 3 7 (by decide) (by decide) M
+
+/-- The ratio 4/9 first passes the reflected pole condition at genus 4. -/
+theorem qar_a35_ratio_4_9_min (M : ℕ) :
+    qarA35RatioEither M 4 9 ↔ 4≤M :=
+  qar_a35_ratio_minimal 4 4 9 (by decide) (by decide) M
+
+/-- The ratio 1/15 first passes the reflected pole condition at genus 5. -/
+theorem qar_a35_ratio_1_15_min (M : ℕ) :
+    qarA35RatioEither M 1 15 ↔ 5≤M :=
+  qar_a35_ratio_minimal 5 1 15 (by decide) (by decide) M
+
+/-- The ratio 1/7 first passes the reflected pole condition at genus 5. -/
+theorem qar_a35_ratio_1_7_min (M : ℕ) :
+    qarA35RatioEither M 1 7 ↔ 5≤M :=
+  qar_a35_ratio_minimal 5 1 7 (by decide) (by decide) M
+
+/-- The ratio 1/5 first passes the reflected pole condition at genus 5. -/
+theorem qar_a35_ratio_1_5_min (M : ℕ) :
+    qarA35RatioEither M 1 5 ↔ 5≤M :=
+  qar_a35_ratio_minimal 5 1 5 (by decide) (by decide) M
+
+/-- The ratio 1/4 first passes the reflected pole condition at genus 5. -/
+theorem qar_a35_ratio_1_4_min (M : ℕ) :
+    qarA35RatioEither M 1 4 ↔ 5≤M :=
+  qar_a35_ratio_minimal 5 1 4 (by decide) (by decide) M
+
+/-- The ratio 5/14 first passes the reflected pole condition at genus 5. -/
+theorem qar_a35_ratio_5_14_min (M : ℕ) :
+    qarA35RatioEither M 5 14 ↔ 5≤M :=
+  qar_a35_ratio_minimal 5 5 14 (by decide) (by decide) M
+
+/-- The ratio 5/12 first passes the reflected pole condition at genus 5. -/
+theorem qar_a35_ratio_5_12_min (M : ℕ) :
+    qarA35RatioEither M 5 12 ↔ 5≤M :=
+  qar_a35_ratio_minimal 5 5 12 (by decide) (by decide) M
+
+/-- The ratio 1/21 first passes the reflected pole condition at genus 6. -/
+theorem qar_a35_ratio_1_21_min (M : ℕ) :
+    qarA35RatioEither M 1 21 ↔ 6≤M :=
+  qar_a35_ratio_minimal 6 1 21 (by decide) (by decide) M
+
+/-- The ratio 4/15 first passes the reflected pole condition at genus 6. -/
+theorem qar_a35_ratio_4_15_min (M : ℕ) :
+    qarA35RatioEither M 4 15 ↔ 6≤M :=
+  qar_a35_ratio_minimal 6 4 15 (by decide) (by decide) M
+
+/-- The ratio 2/7 first passes the reflected pole condition at genus 6. -/
+theorem qar_a35_ratio_2_7_min (M : ℕ) :
+    qarA35RatioEither M 2 7 ↔ 6≤M :=
+  qar_a35_ratio_minimal 6 2 7 (by decide) (by decide) M
+
+/-- The ratio 7/18 first passes the reflected pole condition at genus 6. -/
+theorem qar_a35_ratio_7_18_min (M : ℕ) :
+    qarA35RatioEither M 7 18 ↔ 6≤M :=
+  qar_a35_ratio_minimal 6 7 18 (by decide) (by decide) M
+
+/-- The ratio 9/20 first passes the reflected pole condition at genus 6. -/
+theorem qar_a35_ratio_9_20_min (M : ℕ) :
+    qarA35RatioEither M 9 20 ↔ 6≤M :=
+  qar_a35_ratio_minimal 6 9 20 (by decide) (by decide) M
+
+/-- The ratio 5/11 first passes the reflected pole condition at genus 6. -/
+theorem qar_a35_ratio_5_11_min (M : ℕ) :
+    qarA35RatioEither M 5 11 ↔ 6≤M :=
+  qar_a35_ratio_minimal 6 5 11 (by decide) (by decide) M
+
+/-- The ratio 10/21 first passes the reflected pole condition at genus 6. -/
+theorem qar_a35_ratio_10_21_min (M : ℕ) :
+    qarA35RatioEither M 10 21 ↔ 6≤M :=
+  qar_a35_ratio_minimal 6 10 21 (by decide) (by decide) M
+
+/-- The ratio 1/28 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_1_28_min (M : ℕ) :
+    qarA35RatioEither M 1 28 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 1 28 (by decide) (by decide) M
+
+/-- The ratio 2/27 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_2_27_min (M : ℕ) :
+    qarA35RatioEither M 2 27 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 2 27 (by decide) (by decide) M
+
+/-- The ratio 3/28 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_3_28_min (M : ℕ) :
+    qarA35RatioEither M 3 28 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 3 28 (by decide) (by decide) M
+
+/-- The ratio 3/25 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_3_25_min (M : ℕ) :
+    qarA35RatioEither M 3 25 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 3 25 (by decide) (by decide) M
+
+/-- The ratio 2/11 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_2_11_min (M : ℕ) :
+    qarA35RatioEither M 2 11 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 2 11 (by decide) (by decide) M
+
+/-- The ratio 5/27 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_5_27_min (M : ℕ) :
+    qarA35RatioEither M 5 27 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 5 27 (by decide) (by decide) M
+
+/-- The ratio 3/14 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_3_14_min (M : ℕ) :
+    qarA35RatioEither M 3 14 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 3 14 (by decide) (by decide) M
+
+/-- The ratio 7/27 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_7_27_min (M : ℕ) :
+    qarA35RatioEither M 7 27 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 7 27 (by decide) (by decide) M
+
+/-- The ratio 5/18 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_5_18_min (M : ℕ) :
+    qarA35RatioEither M 5 18 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 5 18 (by decide) (by decide) M
+
+/-- The ratio 7/25 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_7_25_min (M : ℕ) :
+    qarA35RatioEither M 7 25 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 7 25 (by decide) (by decide) M
+
+/-- The ratio 7/22 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_7_22_min (M : ℕ) :
+    qarA35RatioEither M 7 22 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 7 22 (by decide) (by decide) M
+
+/-- The ratio 9/22 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_9_22_min (M : ℕ) :
+    qarA35RatioEither M 9 22 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 9 22 (by decide) (by decide) M
+
+/-- The ratio 6/13 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_6_13_min (M : ℕ) :
+    qarA35RatioEither M 6 13 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 6 13 (by decide) (by decide) M
+
+/-- The ratio 13/28 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_13_28_min (M : ℕ) :
+    qarA35RatioEither M 13 28 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 13 28 (by decide) (by decide) M
+
+/-- The ratio 12/25 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_12_25_min (M : ℕ) :
+    qarA35RatioEither M 12 25 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 12 25 (by decide) (by decide) M
+
+/-- The ratio 13/27 first passes the reflected pole condition at genus 7. -/
+theorem qar_a35_ratio_13_27_min (M : ℕ) :
+    qarA35RatioEither M 13 27 ↔ 7≤M :=
+  qar_a35_ratio_minimal 7 13 27 (by decide) (by decide) M
+
+/-- The ratio 1/36 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_1_36_min (M : ℕ) :
+    qarA35RatioEither M 1 36 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 1 36 (by decide) (by decide) M
+
+/-- The ratio 2/35 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_2_35_min (M : ℕ) :
+    qarA35RatioEither M 2 35 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 2 35 (by decide) (by decide) M
+
+/-- The ratio 1/12 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_1_12_min (M : ℕ) :
+    qarA35RatioEither M 1 12 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 1 12 (by decide) (by decide) M
+
+/-- The ratio 1/11 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_1_11_min (M : ℕ) :
+    qarA35RatioEither M 1 11 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 1 11 (by decide) (by decide) M
+
+/-- The ratio 2/15 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_2_15_min (M : ℕ) :
+    qarA35RatioEither M 2 15 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 2 15 (by decide) (by decide) M
+
+/-- The ratio 5/26 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_5_26_min (M : ℕ) :
+    qarA35RatioEither M 5 26 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 5 26 (by decide) (by decide) M
+
+/-- The ratio 7/33 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_7_33_min (M : ℕ) :
+    qarA35RatioEither M 7 33 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 7 33 (by decide) (by decide) M
+
+/-- The ratio 8/35 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_8_35_min (M : ℕ) :
+    qarA35RatioEither M 8 35 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 8 35 (by decide) (by decide) M
+
+/-- The ratio 8/33 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_8_33_min (M : ℕ) :
+    qarA35RatioEither M 8 33 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 8 33 (by decide) (by decide) M
+
+/-- The ratio 9/35 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_9_35_min (M : ℕ) :
+    qarA35RatioEither M 9 35 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 9 35 (by decide) (by decide) M
+
+/-- The ratio 4/13 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_4_13_min (M : ℕ) :
+    qarA35RatioEither M 4 13 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 4 13 (by decide) (by decide) M
+
+/-- The ratio 4/11 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_4_11_min (M : ℕ) :
+    qarA35RatioEither M 4 11 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 4 11 (by decide) (by decide) M
+
+/-- The ratio 8/21 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_8_21_min (M : ℕ) :
+    qarA35RatioEither M 8 21 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 8 21 (by decide) (by decide) M
+
+/-- The ratio 11/26 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_11_26_min (M : ℕ) :
+    qarA35RatioEither M 11 26 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 11 26 (by decide) (by decide) M
+
+/-- The ratio 7/15 first passes the reflected pole condition at genus 8. -/
+theorem qar_a35_ratio_7_15_min (M : ℕ) :
+    qarA35RatioEither M 7 15 ↔ 8≤M :=
+  qar_a35_ratio_minimal 8 7 15 (by decide) (by decide) M
+
+/-- The ratio 1/45 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_1_45_min (M : ℕ) :
+    qarA35RatioEither M 1 45 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 1 45 (by decide) (by decide) M
+
+/-- The ratio 1/22 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_1_22_min (M : ℕ) :
+    qarA35RatioEither M 1 22 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 1 22 (by decide) (by decide) M
+
+/-- The ratio 1/14 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_1_14_min (M : ℕ) :
+    qarA35RatioEither M 1 14 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 1 14 (by decide) (by decide) M
+
+/-- The ratio 4/39 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_4_39_min (M : ℕ) :
+    qarA35RatioEither M 4 39 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 4 39 (by decide) (by decide) M
+
+/-- The ratio 5/44 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_5_44_min (M : ℕ) :
+    qarA35RatioEither M 5 44 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 5 44 (by decide) (by decide) M
+
+/-- The ratio 9/44 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_9_44_min (M : ℕ) :
+    qarA35RatioEither M 9 44 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 9 44 (by decide) (by decide) M
+
+/-- The ratio 3/13 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_3_13_min (M : ℕ) :
+    qarA35RatioEither M 3 13 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 3 13 (by decide) (by decide) M
+
+/-- The ratio 7/24 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_7_24_min (M : ℕ) :
+    qarA35RatioEither M 7 24 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 7 24 (by decide) (by decide) M
+
+/-- The ratio 11/35 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_11_35_min (M : ℕ) :
+    qarA35RatioEither M 11 35 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 11 35 (by decide) (by decide) M
+
+/-- The ratio 3/8 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_3_8_min (M : ℕ) :
+    qarA35RatioEither M 3 8 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 3 8 (by decide) (by decide) M
+
+/-- The ratio 17/45 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_17_45_min (M : ℕ) :
+    qarA35RatioEither M 17 45 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 17 45 (by decide) (by decide) M
+
+/-- The ratio 5/13 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_5_13_min (M : ℕ) :
+    qarA35RatioEither M 5 13 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 5 13 (by decide) (by decide) M
+
+/-- The ratio 17/44 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_17_44_min (M : ℕ) :
+    qarA35RatioEither M 17 44 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 17 44 (by decide) (by decide) M
+
+/-- The ratio 17/42 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_17_42_min (M : ℕ) :
+    qarA35RatioEither M 17 42 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 17 42 (by decide) (by decide) M
+
+/-- The ratio 13/30 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_13_30_min (M : ℕ) :
+    qarA35RatioEither M 13 30 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 13 30 (by decide) (by decide) M
+
+/-- The ratio 17/39 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_17_39_min (M : ℕ) :
+    qarA35RatioEither M 17 39 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 17 39 (by decide) (by decide) M
+
+/-- The ratio 8/17 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_8_17_min (M : ℕ) :
+    qarA35RatioEither M 8 17 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 8 17 (by decide) (by decide) M
+
+/-- The ratio 17/35 first passes the reflected pole condition at genus 9. -/
+theorem qar_a35_ratio_17_35_min (M : ℕ) :
+    qarA35RatioEither M 17 35 ↔ 9≤M :=
+  qar_a35_ratio_minimal 9 17 35 (by decide) (by decide) M
+
+/-- The ratio 1/55 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_1_55_min (M : ℕ) :
+    qarA35RatioEither M 1 55 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 1 55 (by decide) (by decide) M
+
+/-- The ratio 1/27 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_1_27_min (M : ℕ) :
+    qarA35RatioEither M 1 27 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 1 27 (by decide) (by decide) M
+
+/-- The ratio 3/55 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_3_55_min (M : ℕ) :
+    qarA35RatioEither M 3 55 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 3 55 (by decide) (by decide) M
+
+/-- The ratio 3/52 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_3_52_min (M : ℕ) :
+    qarA35RatioEither M 3 52 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 3 52 (by decide) (by decide) M
+
+/-- The ratio 4/49 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_4_49_min (M : ℕ) :
+    qarA35RatioEither M 4 49 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 4 49 (by decide) (by decide) M
+
+/-- The ratio 5/54 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_5_54_min (M : ℕ) :
+    qarA35RatioEither M 5 54 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 5 54 (by decide) (by decide) M
+
+/-- The ratio 6/55 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_6_55_min (M : ℕ) :
+    qarA35RatioEither M 6 55 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 6 55 (by decide) (by decide) M
+
+/-- The ratio 1/9 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_1_9_min (M : ℕ) :
+    qarA35RatioEither M 1 9 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 1 9 (by decide) (by decide) M
+
+/-- The ratio 7/52 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_7_52_min (M : ℕ) :
+    qarA35RatioEither M 7 52 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 7 52 (by decide) (by decide) M
+
+/-- The ratio 3/20 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_3_20_min (M : ℕ) :
+    qarA35RatioEither M 3 20 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 3 20 (by decide) (by decide) M
+
+/-- The ratio 9/49 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_9_49_min (M : ℕ) :
+    qarA35RatioEither M 9 49 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 9 49 (by decide) (by decide) M
+
+/-- The ratio 10/49 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_10_49_min (M : ℕ) :
+    qarA35RatioEither M 10 49 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 10 49 (by decide) (by decide) M
+
+/-- The ratio 7/34 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_7_34_min (M : ℕ) :
+    qarA35RatioEither M 7 34 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 7 34 (by decide) (by decide) M
+
+/-- The ratio 11/45 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_11_45_min (M : ℕ) :
+    qarA35RatioEither M 11 45 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 11 45 (by decide) (by decide) M
+
+/-- The ratio 3/11 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_3_11_min (M : ℕ) :
+    qarA35RatioEither M 3 11 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 3 11 (by decide) (by decide) M
+
+/-- The ratio 5/17 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_5_17_min (M : ℕ) :
+    qarA35RatioEither M 5 17 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 5 17 (by decide) (by decide) M
+
+/-- The ratio 8/27 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_8_27_min (M : ℕ) :
+    qarA35RatioEither M 8 27 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 8 27 (by decide) (by decide) M
+
+/-- The ratio 15/49 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_15_49_min (M : ℕ) :
+    qarA35RatioEither M 15 49 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 15 49 (by decide) (by decide) M
+
+/-- The ratio 13/40 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_13_40_min (M : ℕ) :
+    qarA35RatioEither M 13 40 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 13 40 (by decide) (by decide) M
+
+/-- The ratio 19/55 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_19_55_min (M : ℕ) :
+    qarA35RatioEither M 19 55 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 19 55 (by decide) (by decide) M
+
+/-- The ratio 9/26 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_9_26_min (M : ℕ) :
+    qarA35RatioEither M 9 26 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 9 26 (by decide) (by decide) M
+
+/-- The ratio 19/54 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_19_54_min (M : ℕ) :
+    qarA35RatioEither M 19 54 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 19 54 (by decide) (by decide) M
+
+/-- The ratio 19/52 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_19_52_min (M : ℕ) :
+    qarA35RatioEither M 19 52 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 19 52 (by decide) (by decide) M
+
+/-- The ratio 10/27 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_10_27_min (M : ℕ) :
+    qarA35RatioEither M 10 27 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 10 27 (by decide) (by decide) M
+
+/-- The ratio 21/55 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_21_55_min (M : ℕ) :
+    qarA35RatioEither M 21 55 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 21 55 (by decide) (by decide) M
+
+/-- The ratio 19/49 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_19_49_min (M : ℕ) :
+    qarA35RatioEither M 19 49 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 19 49 (by decide) (by decide) M
+
+/-- The ratio 19/45 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_19_45_min (M : ℕ) :
+    qarA35RatioEither M 19 45 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 19 45 (by decide) (by decide) M
+
+/-- The ratio 15/34 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_15_34_min (M : ℕ) :
+    qarA35RatioEither M 15 34 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 15 34 (by decide) (by decide) M
+
+/-- The ratio 22/49 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_22_49_min (M : ℕ) :
+    qarA35RatioEither M 22 49 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 22 49 (by decide) (by decide) M
+
+/-- The ratio 9/19 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_9_19_min (M : ℕ) :
+    qarA35RatioEither M 9 19 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 9 19 (by decide) (by decide) M
+
+/-- The ratio 19/40 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_19_40_min (M : ℕ) :
+    qarA35RatioEither M 19 40 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 19 40 (by decide) (by decide) M
+
+/-- The ratio 25/52 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_25_52_min (M : ℕ) :
+    qarA35RatioEither M 25 52 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 25 52 (by decide) (by decide) M
+
+/-- The ratio 27/55 first passes the reflected pole condition at genus 10. -/
+theorem qar_a35_ratio_27_55_min (M : ℕ) :
+    qarA35RatioEither M 27 55 ↔ 10≤M :=
+  qar_a35_ratio_minimal 10 27 55 (by decide) (by decide) M
+
+/-- The ratio 1/66 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_1_66_min (M : ℕ) :
+    qarA35RatioEither M 1 66 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 1 66 (by decide) (by decide) M
+
+/-- The ratio 2/65 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_2_65_min (M : ℕ) :
+    qarA35RatioEither M 2 65 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 2 65 (by decide) (by decide) M
+
+/-- The ratio 1/13 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_1_13_min (M : ℕ) :
+    qarA35RatioEither M 1 13 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 1 13 (by decide) (by decide) M
+
+/-- The ratio 5/56 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_5_56_min (M : ℕ) :
+    qarA35RatioEither M 5 56 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 5 56 (by decide) (by decide) M
+
+/-- The ratio 2/17 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_2_17_min (M : ℕ) :
+    qarA35RatioEither M 2 17 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 2 17 (by decide) (by decide) M
+
+/-- The ratio 9/65 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_9_65_min (M : ℕ) :
+    qarA35RatioEither M 9 65 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 9 65 (by decide) (by decide) M
+
+/-- The ratio 5/33 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_5_33_min (M : ℕ) :
+    qarA35RatioEither M 5 33 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 5 33 (by decide) (by decide) M
+
+/-- The ratio 7/45 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_7_45_min (M : ℕ) :
+    qarA35RatioEither M 7 45 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 7 45 (by decide) (by decide) M
+
+/-- The ratio 11/65 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_11_65_min (M : ℕ) :
+    qarA35RatioEither M 11 65 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 11 65 (by decide) (by decide) M
+
+/-- The ratio 11/63 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_11_63_min (M : ℕ) :
+    qarA35RatioEither M 11 63 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 11 63 (by decide) (by decide) M
+
+/-- The ratio 11/60 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_11_60_min (M : ℕ) :
+    qarA35RatioEither M 11 60 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 11 60 (by decide) (by decide) M
+
+/-- The ratio 4/21 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_4_21_min (M : ℕ) :
+    qarA35RatioEither M 4 21 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 4 21 (by decide) (by decide) M
+
+/-- The ratio 11/56 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_11_56_min (M : ℕ) :
+    qarA35RatioEither M 11 56 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 11 56 (by decide) (by decide) M
+
+/-- The ratio 4/19 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_4_19_min (M : ℕ) :
+    qarA35RatioEither M 4 19 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 4 19 (by decide) (by decide) M
+
+/-- The ratio 14/65 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_14_65_min (M : ℕ) :
+    qarA35RatioEither M 14 65 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 14 65 (by decide) (by decide) M
+
+/-- The ratio 11/51 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_11_51_min (M : ℕ) :
+    qarA35RatioEither M 11 51 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 11 51 (by decide) (by decide) M
+
+/-- The ratio 5/22 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_5_22_min (M : ℕ) :
+    qarA35RatioEither M 5 22 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 5 22 (by decide) (by decide) M
+
+/-- The ratio 13/51 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_13_51_min (M : ℕ) :
+    qarA35RatioEither M 13 51 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 13 51 (by decide) (by decide) M
+
+/-- The ratio 11/38 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_11_38_min (M : ℕ) :
+    qarA35RatioEither M 11 38 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 11 38 (by decide) (by decide) M
+
+/-- The ratio 9/28 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_9_28_min (M : ℕ) :
+    qarA35RatioEither M 9 28 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 9 28 (by decide) (by decide) M
+
+/-- The ratio 21/65 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_21_65_min (M : ℕ) :
+    qarA35RatioEither M 21 65 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 21 65 (by decide) (by decide) M
+
+/-- The ratio 7/20 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_7_20_min (M : ℕ) :
+    qarA35RatioEither M 7 20 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 7 20 (by decide) (by decide) M
+
+/-- The ratio 11/30 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_11_30_min (M : ℕ) :
+    qarA35RatioEither M 11 30 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 11 30 (by decide) (by decide) M
+
+/-- The ratio 25/63 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_25_63_min (M : ℕ) :
+    qarA35RatioEither M 25 63 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 25 63 (by decide) (by decide) M
+
+/-- The ratio 7/17 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_7_17_min (M : ℕ) :
+    qarA35RatioEither M 7 17 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 7 17 (by decide) (by decide) M
+
+/-- The ratio 27/65 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_27_65_min (M : ℕ) :
+    qarA35RatioEither M 27 65 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 27 65 (by decide) (by decide) M
+
+/-- The ratio 14/33 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_14_33_min (M : ℕ) :
+    qarA35RatioEither M 14 33 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 14 33 (by decide) (by decide) M
+
+/-- The ratio 17/38 first passes the reflected pole condition at genus 11. -/
+theorem qar_a35_ratio_17_38_min (M : ℕ) :
+    qarA35RatioEither M 17 38 ↔ 11≤M :=
+  qar_a35_ratio_minimal 11 17 38 (by decide) (by decide) M
+
+/-- The ratio 1/78 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_1_78_min (M : ℕ) :
+    qarA35RatioEither M 1 78 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 1 78 (by decide) (by decide) M
+
+/-- The ratio 2/77 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_2_77_min (M : ℕ) :
+    qarA35RatioEither M 2 77 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 2 77 (by decide) (by decide) M
+
+/-- The ratio 1/26 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_1_26_min (M : ℕ) :
+    qarA35RatioEither M 1 26 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 1 26 (by decide) (by decide) M
+
+/-- The ratio 1/25 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_1_25_min (M : ℕ) :
+    qarA35RatioEither M 1 25 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 1 25 (by decide) (by decide) M
+
+/-- The ratio 1/18 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_1_18_min (M : ℕ) :
+    qarA35RatioEither M 1 18 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 1 18 (by decide) (by decide) M
+
+/-- The ratio 5/77 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_5_77_min (M : ℕ) :
+    qarA35RatioEither M 5 77 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 5 77 (by decide) (by decide) M
+
+/-- The ratio 5/68 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_5_68_min (M : ℕ) :
+    qarA35RatioEither M 5 68 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 5 68 (by decide) (by decide) M
+
+/-- The ratio 7/75 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_7_75_min (M : ℕ) :
+    qarA35RatioEither M 7 75 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 7 75 (by decide) (by decide) M
+
+/-- The ratio 2/21 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_2_21_min (M : ℕ) :
+    qarA35RatioEither M 2 21 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 2 21 (by decide) (by decide) M
+
+/-- The ratio 9/77 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_9_77_min (M : ℕ) :
+    qarA35RatioEither M 9 77 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 9 77 (by decide) (by decide) M
+
+/-- The ratio 7/57 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_7_57_min (M : ℕ) :
+    qarA35RatioEither M 7 57 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 7 57 (by decide) (by decide) M
+
+/-- The ratio 1/8 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_1_8_min (M : ℕ) :
+    qarA35RatioEither M 1 8 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 1 8 (by decide) (by decide) M
+
+/-- The ratio 5/39 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_5_39_min (M : ℕ) :
+    qarA35RatioEither M 5 39 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 5 39 (by decide) (by decide) M
+
+/-- The ratio 2/13 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_2_13_min (M : ℕ) :
+    qarA35RatioEither M 2 13 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 2 13 (by decide) (by decide) M
+
+/-- The ratio 12/77 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_12_77_min (M : ℕ) :
+    qarA35RatioEither M 12 77 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 12 77 (by decide) (by decide) M
+
+/-- The ratio 4/25 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_4_25_min (M : ℕ) :
+    qarA35RatioEither M 4 25 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 4 25 (by decide) (by decide) M
+
+/-- The ratio 11/68 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_11_68_min (M : ℕ) :
+    qarA35RatioEither M 11 68 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 11 68 (by decide) (by decide) M
+
+/-- The ratio 3/17 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_3_17_min (M : ℕ) :
+    qarA35RatioEither M 3 17 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 3 17 (by decide) (by decide) M
+
+/-- The ratio 13/63 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_13_63_min (M : ℕ) :
+    qarA35RatioEither M 13 63 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 13 63 (by decide) (by decide) M
+
+/-- The ratio 5/24 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_5_24_min (M : ℕ) :
+    qarA35RatioEither M 5 24 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 5 24 (by decide) (by decide) M
+
+/-- The ratio 6/25 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_6_25_min (M : ℕ) :
+    qarA35RatioEither M 6 25 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 6 25 (by decide) (by decide) M
+
+/-- The ratio 20/77 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_20_77_min (M : ℕ) :
+    qarA35RatioEither M 20 77 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 20 77 (by decide) (by decide) M
+
+/-- The ratio 5/19 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_5_19_min (M : ℕ) :
+    qarA35RatioEither M 5 19 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 5 19 (by decide) (by decide) M
+
+/-- The ratio 9/34 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_9_34_min (M : ℕ) :
+    qarA35RatioEither M 9 34 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 9 34 (by decide) (by decide) M
+
+/-- The ratio 7/26 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_7_26_min (M : ℕ) :
+    qarA35RatioEither M 7 26 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 7 26 (by decide) (by decide) M
+
+/-- The ratio 23/78 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_23_78_min (M : ℕ) :
+    qarA35RatioEither M 23 78 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 23 78 (by decide) (by decide) M
+
+/-- The ratio 23/77 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_23_77_min (M : ℕ) :
+    qarA35RatioEither M 23 77 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 23 77 (by decide) (by decide) M
+
+/-- The ratio 10/33 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_10_33_min (M : ℕ) :
+    qarA35RatioEither M 10 33 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 10 33 (by decide) (by decide) M
+
+/-- The ratio 11/36 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_11_36_min (M : ℕ) :
+    qarA35RatioEither M 11 36 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 11 36 (by decide) (by decide) M
+
+/-- The ratio 23/75 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_23_75_min (M : ℕ) :
+    qarA35RatioEither M 23 75 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 23 75 (by decide) (by decide) M
+
+/-- The ratio 23/72 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_23_72_min (M : ℕ) :
+    qarA35RatioEither M 23 72 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 23 72 (by decide) (by decide) M
+
+/-- The ratio 23/68 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_23_68_min (M : ℕ) :
+    qarA35RatioEither M 23 68 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 23 68 (by decide) (by decide) M
+
+/-- The ratio 17/50 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_17_50_min (M : ℕ) :
+    qarA35RatioEither M 17 50 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 17 50 (by decide) (by decide) M
+
+/-- The ratio 27/77 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_27_77_min (M : ℕ) :
+    qarA35RatioEither M 27 77 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 27 77 (by decide) (by decide) M
+
+/-- The ratio 14/39 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_14_39_min (M : ℕ) :
+    qarA35RatioEither M 14 39 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 14 39 (by decide) (by decide) M
+
+/-- The ratio 23/63 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_23_63_min (M : ℕ) :
+    qarA35RatioEither M 23 63 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 23 63 (by decide) (by decide) M
+
+/-- The ratio 13/34 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_13_34_min (M : ℕ) :
+    qarA35RatioEither M 13 34 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 13 34 (by decide) (by decide) M
+
+/-- The ratio 23/57 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_23_57_min (M : ℕ) :
+    qarA35RatioEither M 23 57 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 23 57 (by decide) (by decide) M
+
+/-- The ratio 8/19 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_8_19_min (M : ℕ) :
+    qarA35RatioEither M 8 19 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 8 19 (by decide) (by decide) M
+
+/-- The ratio 11/25 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_11_25_min (M : ℕ) :
+    qarA35RatioEither M 11 25 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 11 25 (by decide) (by decide) M
+
+/-- The ratio 19/42 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_19_42_min (M : ℕ) :
+    qarA35RatioEither M 19 42 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 19 42 (by decide) (by decide) M
+
+/-- The ratio 11/24 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_11_24_min (M : ℕ) :
+    qarA35RatioEither M 11 24 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 11 24 (by decide) (by decide) M
+
+/-- The ratio 23/50 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_23_50_min (M : ℕ) :
+    qarA35RatioEither M 23 50 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 23 50 (by decide) (by decide) M
+
+/-- The ratio 11/23 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_11_23_min (M : ℕ) :
+    qarA35RatioEither M 11 23 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 11 23 (by decide) (by decide) M
+
+/-- The ratio 33/68 first passes the reflected pole condition at genus 12. -/
+theorem qar_a35_ratio_33_68_min (M : ℕ) :
+    qarA35RatioEither M 33 68 ↔ 12≤M :=
+  qar_a35_ratio_minimal 12 33 68 (by decide) (by decide) M
+
+/-- Canonical normalized interior ratios of all sorted triangular triples. -/
+def qarA35RatioPairs (N : ℕ) : List (ℕ × ℕ) :=
+  (List.range (N+1)).flatMap fun c => (List.range c).flatMap fun b => (List.range b).map fun a =>
+    let u := qarA35TriNat b-qarA35TriNat a
+    let v := qarA35TriNat c-qarA35TriNat a
+    let w := min u (v-u)
+    let g := Nat.gcd w v
+    (w/g,v/g)
+
+/-- Exact cumulative counts of distinct ratios, modulo reflection,
+    from genus zero through genus twelve. -/
+theorem qar_a35_ratio_catalogue_counts :
+    (List.range 13).map (fun N => (qarA35RatioPairs N).eraseDups.length)=
+      [0,0,1,4,9,15,22,38,53,71,104,132,177] := by decide
+
+end A35Ratios
+
 end QAR
