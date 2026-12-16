@@ -49745,8 +49745,8 @@ theorem qar_a35_samples_exist (F : ℕ → ℝ → ℂ) (n : ℕ) (hF : qarA5Ind
     intro c hc i hi
     have hp' := hc n (by omega)
     have he (j : ℕ) (hj : j<n) : ∑ k ∈ Finset.range (n+1), c k*F k (s j)=0 := by
-      simpa only [u,if_neg (ne_of_lt hj)] using hc j (by omega)
-    simp only [u,if_pos rfl] at hp'
+      simpa only [u,ite_eq_right (ne_of_lt hj)] using hc j (by omega)
+    simp only [u,ite_eq_left rfl] at hp'
     have hG (j : ℕ) (hj : j<n) : ∑ k ∈ Finset.range n, c k*G k (s j)=0 := by
       have h1 := he j hj
       have h2 := hp'
@@ -49836,12 +49836,18 @@ theorem qar_a35_det_top (n : ℕ) (A : Matrix (Fin n) (Fin n) ℂ[X]) (d : Fin n
     (hd : ∀ i j, (A i j).natDegree≤d j) :
     A.det.coeff (∑ j, d j)=Matrix.det (fun i j : Fin n => (A i j).coeff (d j)) := by
   classical
-  rw [Matrix.det_apply',Matrix.det_apply',Polynomial.finsetSum_coeff]
-  apply Finset.sum_congr rfl
-  intro σ _
-  have hsign : ((↑↑(Equiv.Perm.sign σ)) : ℂ[X]) = C (((↑↑(Equiv.Perm.sign σ)):ℂ)) := by
-    simp
-  rw [hsign,Polynomial.coeff_C_mul,(qar_a35_prod_degree_top Finset.univ (fun j => A (σ j) j) d (fun j _ => hd _ j)).2]
+  let B : Matrix (Fin n) (Fin n) ℂ := fun i j => (A i j).coeff (d j)
+  change A.det.coeff (∑ j, d j) = B.det
+  calc
+    _ = ∑ σ : Equiv.Perm (Fin n), ((↑↑(Equiv.Perm.sign σ)) : ℂ) * ∏ j, B (σ j) j := by
+      rw [Matrix.det_apply',Polynomial.finsetSum_coeff]
+      apply Finset.sum_congr rfl
+      intro σ _
+      have hsign : ((↑↑(Equiv.Perm.sign σ)) : ℂ[X]) = C (((↑↑(Equiv.Perm.sign σ)):ℂ)) := by
+        simp
+      rw [hsign,Polynomial.coeff_C_mul,
+        (qar_a35_prod_degree_top Finset.univ (fun j => A (σ j) j) d (fun j _ => hd _ j)).2]
+    _ = B.det := (Matrix.det_apply' B).symm
 
 theorem qar_a35_det_eval (n : ℕ) (A : Matrix (Fin n) (Fin n) ℂ[X]) (x : ℂ) :
     A.det.eval x=Matrix.det (fun i j : Fin n => (A i j).eval x) := by
@@ -49884,7 +49890,7 @@ theorem qar_a35_graded_certificate (P : ℕ → ℝ → ℂ[X]) (n : ℕ) (d : �
     exact qar_a35_det_relation _ n s hx
 
 /-- Extending a dependent family cannot restore independence. -/
-theorem qar_a35_independent_prefix (F : ℕ → ℝ → ℂ) (n m : ℕ) (hnm : n≤m)
+theorem qar_a35_independent_prefix (F : ℕ → ℝ → ℂ) (n m : ℕ) (hnm : n≤ m)
     (h : qarA5Independent F m) : qarA5Independent F n := by
   intro c hc i hi
   let d : ℕ → ℂ := fun j => if j<n then c j else 0
@@ -49902,10 +49908,10 @@ theorem qar_a35_independent_prefix (F : ℕ → ℝ → ℂ) (n m : ℕ) (hnm : 
 def qarA35Rank (V : ℝ → ℂ) (n : ℕ) : Prop :=
   ¬ qarA5Independent (fun i t => aoF V 1 (i+1) t) n
 
-theorem qar_a35_rank_mono (V : ℝ → ℂ) (n m : ℕ) (hnm : n≤m) (h : qarA35Rank V n) :
+theorem qar_a35_rank_mono (V : ℝ → ℂ) (n m : ℕ) (hnm : n≤ m) (h : qarA35Rank V n) :
     qarA35Rank V m := fun hi => h (qar_a35_independent_prefix _ n m hnm hi)
 
-theorem qar_a35_stationary_rank (V : ℝ → ℂ) (n m : ℕ) (hn : 0<n) (hnm : n≤m) (a : ℕ → ℂ)
+theorem qar_a35_stationary_rank (V : ℝ → ℂ) (n m : ℕ) (hn : 0<n) (hnm : n≤ m) (a : ℕ → ℂ)
     (ha : ∀ t, ajValue V (ajStationary n a) t=0) : qarA35Rank V m :=
   qar_a35_rank_mono V n m hnm (qar_a5_stationary_relation V n hn a ha)
 
@@ -49930,6 +49936,7 @@ theorem qar_a35_affine_graded_certificate (f g : ℝ → ℂ) (hf : atSmooth f) 
     rw [← hc t]
     apply Finset.sum_congr rfl
     intro j _
+    change c j * qarA5Leading g j t = c j * (qarA4ParamFlow f g 1 (j+1) t).coeff (j+1)
     rw [qar_a33_flow_top_leading f g j t]
   obtain ⟨R,hR,hdeg,hc⟩ := qar_a35_graded_certificate (fun i t => qarA4ParamFlow f g 1 (i+1) t) n
     (fun i => i+1) (fun i _ t => qar_a4_param_flow_degree f g 1 (i+1) t) htop
@@ -50002,12 +50009,12 @@ theorem qar_a35_curve_shift_stationary {m : ℕ} (c : SAP.HillS295Curve m)
   have hPm : ∀ t, (P t).Monic ∧ (P t).natDegree=m := fun t =>
     ⟨qar_a35_translate_monic b _ (SAP.hill_s295_P_monic c θ t),
       (qar_a35_translate_degree b _).trans (SAP.hill_s295_P_degree c θ t)⟩
-  have hP : ∀ t, (P t).natDegree≤m := fun t => (hPm t).2.le
-  have hG : ∀ t, (G t).natDegree≤m := fun t =>
+  have hP : ∀ t, (P t).natDegree≤ m := fun t => (hPm t).2.le
+  have hG : ∀ t, (G t).natDegree≤ m := fun t =>
     (qar_a35_translate_degree b _).le.trans (SAP.hill_s295_G_degree c θ t)
-  have hJ : ∀ t, (J t).natDegree≤m := fun t =>
+  have hJ : ∀ t, (J t).natDegree≤ m := fun t =>
     (qar_a35_translate_degree b _).le.trans (SAP.hill_s295_J_degree c θ t)
-  have hK : ∀ t, (K t).natDegree≤m := fun t =>
+  have hK : ∀ t, (K t).natDegree≤ m := fun t =>
     (qar_a35_translate_degree b _).le.trans (SAP.hill_s295_K_degree c θ t)
   have hcoeff : ∀ j, SAP.HillSmooth (fun t => (P t).coeff j) := by
     apply SAP.hill_smooth_polynomial_coeff P hP
@@ -50143,7 +50150,9 @@ theorem qar_a35_const_jet_time (c : ℂ) (j : ℕ) (t s : ℝ) :
     have he : agActual (fun _ => c) j=fun _ => agActual (fun _ => c) j 0 := by
       funext r
       exact ih r 0
-    simp [agActual,he]
+    change deriv (agActual (fun _ => c) j) t = deriv (agActual (fun _ => c) j) s
+    rw [he]
+    simp only [deriv_const]
 
 theorem qar_a35_const_mon_time (c : ℂ) (js : List ℕ) (t s : ℝ) :
     agActualMon (fun _ => c) js t=agActualMon (fun _ => c) js s := by
@@ -50170,12 +50179,15 @@ noncomputable def qarA35Reduced (g : ℝ → ℂ) (i : ℕ) (t : ℝ) : ℂ[X] :
 
 theorem qar_a35_pure_zero_coeff (g : ℝ → ℂ) (hg : atSmooth g) (i : ℕ) (t : ℝ) :
     (qarA4ParamFlow (fun _ => 0) g 1 (i+1) t).coeff 0=0 := by
-  rw [← Polynomial.eval_zero,qar_a4_param_flow_eval _ g contDiff_const hg]
-  have he : (fun r : ℝ => (0:ℂ)+0*g r)=fun _ => 0 := by funext r; simp
-  rw [he,qar_a35_const_flow_zero]
+  calc
+    _ = (qarA4ParamFlow (fun _ => 0) g 1 (i+1) t).eval 0 := by rw [Polynomial.eval_zero]
+    _ = aoF (fun _ => (0:ℂ)) 1 (i+1) t := by
+      rw [qar_a4_param_flow_eval (fun _ : ℝ => (0:ℂ)) g contDiff_const hg]
+      simp only [zero_mul,zero_add]
+    _ = 0 := qar_a35_const_flow_zero 0 (i+1) t
 
 theorem qar_a35_reduced_degree (g : ℝ → ℂ) (i : ℕ) (t : ℝ) :
-    (qarA35Reduced g i t).natDegree≤i := by
+    (qarA35Reduced g i t).natDegree≤ i := by
   unfold qarA35Reduced
   rw [Polynomial.natDegree_divX_eq_natDegree_tsub_one]
   have h := qar_a4_param_flow_degree (fun _ => 0) g 1 (i+1) t
@@ -50340,6 +50352,7 @@ theorem qar_a35_jet_graded_certificate (J : ℕ → ℝ → ℂ[X]) (V : ℂ →
     rw [← hc t]
     apply Finset.sum_congr rfl
     intro j _
+    change c j * qarA5Leading g j t = c j * (qarA6JetFlow J 1 (j+1) t).coeff (d*(j+1))
     rw [qar_a6_jet_flow_top1 J g d hd0 hd ht]
     simp [qarA5Leading]
   obtain ⟨R,hR,hdeg,hc⟩ := qar_a35_graded_certificate (fun i t => qarA6JetFlow J 1 (i+1) t) n
@@ -50427,7 +50440,10 @@ theorem qar_a35_real_polynomial_all_rigidity (N : ℕ) (a : ℕ → ℝ → ℝ)
     have hsmall : d*qarA35Budget (N+1)<S.card := lt_of_le_of_lt
       (Nat.mul_le_mul_right _ (Nat.le_succ d)) hS
     let u : Fin (d+1) → ℝ := fun i => v i.castSucc
-    have hu : Function.Injective u := fun i j hij => Fin.ext (congrArg Fin.val (hv hij))
+    have hu : Function.Injective u := by
+      intro i j hij
+      have he : i.castSucc = j.castSucc := hv hij
+      exact Fin.ext (congrArg (fun z : Fin (d+1+1) => z.val) he)
     have hmu : ∀ i, u i∈S := fun i => hmem i.castSucc
     intro k hk hkd t
     by_cases he : k=d+1
