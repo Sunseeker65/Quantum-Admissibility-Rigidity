@@ -53802,7 +53802,6 @@ noncomputable def xTensorTail (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   simp only [Pi.mul_apply, zero_mul, zero_add, id_eq]
   field_simp [hr]
-  all_goals ring
 
 /-! Package Y: scale covariance, the Ward identity for the mixed tensor
 and common anomaly coefficients. -/
@@ -53861,8 +53860,6 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet2
   norm_num
-  all_goals field_simp [hr]
-  all_goals ring
 
  theorem x_kernel_jet2_derivative (k r : ℝ) (hr : r ≠ 0) :
     HasDerivAt (xKernelJet2 k) (xKernelJet3 k r) r := by
@@ -53875,8 +53872,6 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet3
   norm_num
-  all_goals field_simp [hr]
-  all_goals ring
 
  theorem x_kernel_jet3_derivative (k r : ℝ) (hr : r ≠ 0) :
     HasDerivAt (xKernelJet3 k) (xKernelJet4 k r) r := by
@@ -53890,8 +53885,6 @@ noncomputable def xKernelJet4 (k r : ℝ) : ℝ :=
   apply hh.congr_deriv
   unfold xKernelJet4
   norm_num
-  all_goals field_simp [hr]
-  all_goals ring
 
 /-- Identify the first jet with the genuine derivative on the punctured line. -/
  theorem x_kernel_first_jet (k r : ℝ) (hr : r ≠ 0) :
@@ -53912,7 +53905,6 @@ extension is asserted here. -/
     x_kernel_jet2_derivative k r hr,x_kernel_jet3_derivative k r hr,?_⟩
   unfold xKernelJet4 xKernelJet2 xBareKernel xTensorTail
   field_simp [hr]
-  all_goals ring
 
 /-- Actual off-diagonal tail, restricted to separated time intervals.
 No distributional extension at r=0 is used. -/
@@ -54153,7 +54145,7 @@ terms are homogeneous nonlinear differential monomials. -/
       simp only [List.cons_append,he]
     · apply aj_grade_append
       · have h := aj_grade_diff _ _ _ (aj_grade_diff _ _ _ hg)
-        convert h using 1 ; omega
+        convert h using 1
       · exact aj_rest_grade k f hf
 
  theorem aj_gd_flow_normal (n : ℕ) (hn : 0<n) :
@@ -54425,7 +54417,6 @@ noncomputable def avDecay {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
  theorem av_decay_eq_rpow {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     avDecay n x=(1+‖x‖)^(-(n:ℝ)) := by
   rw [Real.rpow_neg (by positivity : 0≤1+‖x‖),Real.rpow_natCast]
-  all_goals rfl
 
  theorem av_decay_positive {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
     0<avDecay n x := by unfold avDecay; positivity
@@ -54466,7 +54457,6 @@ noncomputable def avDecay {E : Type*} [NormedAddCommGroup E] (n : ℕ) (x : E) :
  theorem av_massless_weight_eq (p : avSpatial) :
     avShellWeight 0 p=(4*Real.pi)⁻¹*‖p‖⁻¹ := by
   rw [avShellWeight,av_massless_energy,one_div,mul_inv_rev]
-  all_goals ring
 
  theorem av_massive_weight_bound (m : ℝ) (hm : m≠0) (p : avSpatial) :
     avShellWeight m p≤(4*Real.pi*|m|)⁻¹ := by
@@ -54586,7 +54576,7 @@ real mass parameter. No finite-measure or growth premise remains. -/
       (av_shell_point_continuous m).measurable.aemeasurable]
     rw [integrable_withDensity_iff ((av_shell_weight_measurable m).ennreal_ofReal)
       (Filter.Eventually.of_forall (fun _ => ENNReal.ofReal_lt_top))]
-    convert hw using 1 <;> first | rfl | (funext p; simp [avWeightedShell, ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p), mul_comm])
+    convert hw using 1 ; (funext p; simp [avWeightedShell, ENNReal.toReal_ofReal (av_shell_weight_nonnegative m p), mul_comm])
   have he : avDecay (E:=avSpaceTime) n =
       (fun q : avSpaceTime => (1+‖q‖)^(-(n:ℝ))) := funext (av_decay_eq_rpow n)
   rw [he] at hdecay
@@ -54687,7 +54677,7 @@ noncomputable def avPairShell (m : ℝ) : Measure avPairSpace :=
 
  theorem av_pair_shell_temperate (m : ℝ) : (avPairShell m).HasTemperateGrowth := by
   let μ := avPhysicalShell m
-  letI : μ.HasTemperateGrowth := av_physical_shell_temperate m
+  let : μ.HasTemperateGrowth := av_physical_shell_temperate m
   let n := μ.integrablePower
   have hd : Integrable (avDecay (E:=avSpaceTime) n) μ := by
     have he : avDecay (E:=avSpaceTime) n =
@@ -54724,7 +54714,7 @@ noncomputable def avPairVacuum (m : ℝ) : TemperedDistribution avPairSpace ℂ 
 
  theorem av_pair_spectrum_eval (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
     avPairSpectrum m f=∫ q, f q ∂(avPairShell m) := by
-  letI := av_pair_shell_temperate m
+  let := av_pair_shell_temperate m
   exact Measure.toTemperedDistribution_apply _ f
 
  theorem av_pair_vacuum_eval (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
@@ -54808,7 +54798,6 @@ The polynomial is the square of the transverse momentum fraction. -/
     ((hasDerivAt_pow 5 u).div_const 5)
   apply h.congr_deriv
   norm_num
-  all_goals ring
 
  theorem aw_spin2_polar_integral : (∫ u in (-1:ℝ)..1, (1-u^2)^2)=(16:ℝ)/15 := by
   have hc : Continuous (fun u : ℝ => (1-u^2)^2) := by fun_prop
@@ -54825,7 +54814,6 @@ The polynomial is the square of the transverse momentum fraction. -/
   have he := Real.cos_two_mul (2*u)
   rw [show 2*(2*u)=4*u by ring] at he
   norm_num
-  all_goals linarith only [he]
 
  theorem aw_spin2_azimuth_integral : (∫ u in (0:ℝ)..(2*Real.pi), Real.cos (2*u)^2)=Real.pi := by
   have hc : Continuous (fun u : ℝ => Real.cos (2*u)^2) := by fun_prop
@@ -54844,7 +54832,6 @@ The overall phase-space convention is separate from this angular proof. -/
     ((∫ u in (-1:ℝ)..1, (1-u^2)^2)*(∫ v in (0:ℝ)..(2*Real.pi), Real.cos (2*v)^2))/(4*Real.pi)=4/15 := by
   rw [aw_spin2_polar_integral,aw_spin2_azimuth_integral]
   field_simp [Real.pi_ne_zero]
-  all_goals norm_num
 
 /-- Connect the independently evaluated angular integral to the previous
 scalar spectral normalization. The overall factor 1/(16*pi^2) remains
@@ -54854,7 +54841,6 @@ an explicit convention, not a derivation of the QFT phase-space measure. -/
       *(s/4)^2/(16*Real.pi^2)=2*ySpin2Coefficient*s^2 := by
   rw [aw_spin2_angular_average,← aw_scalar_spectral_normalization]
   field_simp [Real.pi_ne_zero]
-  all_goals ring
 
 end SpinTwoAngular
 
@@ -55036,8 +55022,8 @@ noncomputable def avLocalPhase {E : Type*} [NormedAddCommGroup E] [InnerProductS
       rw [he]
       exact (innerSL ℝ q).hasTemperateGrowth
     exact (Function.HasTemperateGrowth.const (2*Real.pi)).fun_mul hinner
-  have hc := Function.Complex.hasTemperateGrowth_ofReal.comp (av25_cos_growth.comp h)
-  have hs := Function.Complex.hasTemperateGrowth_ofReal.comp (av25_sin_growth.comp h)
+  have hc := Complex.hasTemperateGrowth_ofReal.comp (av25_cos_growth.comp h)
+  have hs := Complex.hasTemperateGrowth_ofReal.comp (av25_sin_growth.comp h)
   have he : avLocalPhase q = (fun x => (Real.cos (2*Real.pi*inner ℝ x q):ℂ)+
       (Real.sin (2*Real.pi*inner ℝ x q):ℂ)*Complex.I) := by
     funext x
@@ -55119,7 +55105,7 @@ non-antidiagonal directions for the localized two-event spectrum. -/
     (d : ℝ) (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
     ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, d*‖q‖≤‖avPairFirst q+avPairSecond q‖ →
       ‖avPairVacuum m (avLocalizedTest q f)‖≤C*avDecay N q := by
-  letI := av_pair_shell_temperate m
+  let := av_pair_shell_temperate m
   obtain ⟨C,hC,h⟩ := av_separated_convolution_rapid (avPairShell m) (FourierTransform.fourier f)
     {q | d*‖q‖≤‖avPairFirst q+avPairSecond q‖} (d/8) (by linarith) (by linarith)
     (fun q hq => by
@@ -55282,7 +55268,7 @@ noncomputable def awD (W : TemperedDistribution ℝ ℂ) : TemperedDistribution 
 noncomputable def awCosMultiplier (k r : ℝ) : ℂ := (Real.cos (k*r):ℂ)
 
  theorem aw_cos_multiplier_temperate (k : ℝ) : Function.HasTemperateGrowth (awCosMultiplier k) :=
-  Function.Complex.hasTemperateGrowth_ofReal.comp (av25_cos_growth.comp
+  Complex.hasTemperateGrowth_ofReal.comp (av25_cos_growth.comp
     ((Function.HasTemperateGrowth.const k).fun_mul Function.HasTemperateGrowth.id))
 
 /-- A genuine causal extension of the singular bare kernel, defined by
@@ -55327,7 +55313,7 @@ open scoped SchwartzMap
 Schwartz test; the Bochner integral is not being used vacuously. -/
  theorem aw_log_plus_product_integrable (f : SchwartzMap ℝ ℂ) :
     IntegrableOn (fun r => (Real.log r:ℂ)*f r) (Set.Ioi (1:ℝ)) volume := by
-  letI := aw_log_plus_temperate
+  let := aw_log_plus_temperate
   have hi : Integrable f awLogPlusMeasure := f.integrable
   change Integrable (f : ℝ → ℂ) ((volume.restrict (Set.Ioi (1:ℝ))).withDensity (fun r : ℝ => ENNReal.ofReal (Real.log r))) at hi
   rw [integrable_withDensity_iff_integrable_smul' Real.measurable_log.ennreal_ofReal
@@ -55339,7 +55325,7 @@ Schwartz test; the Bochner integral is not being used vacuously. -/
 
  theorem aw_log_minus_product_integrable (f : SchwartzMap ℝ ℂ) :
     IntegrableOn (fun r => (Real.log r:ℂ)*f r) (Set.Ioc (0:ℝ) 1) volume := by
-  letI := aw_log_minus_temperate
+  let := aw_log_minus_temperate
   have hi : Integrable f awLogMinusMeasure := f.integrable
   change Integrable (f : ℝ → ℂ) ((volume.restrict (Set.Ioc (0:ℝ) 1)).withDensity (fun r : ℝ => ENNReal.ofReal (-Real.log r))) at hi
   rw [integrable_withDensity_iff_integrable_smul' (show Measurable (fun r : ℝ => -Real.log r) from Real.measurable_log.neg).ennreal_ofReal
@@ -55685,7 +55671,7 @@ with strictly negative response on every prescribed positive time scale. -/
     apply isClosed_eq <;> fun_prop
   apply (ae_map_iff av_pair_embed_continuous.measurable.aemeasurable hs).2
   filter_upwards [ax29_massless_ae_null] with p hp
-  simpa only [Set.mem_setOf_eq,av_pair_first] using hp
+  simpa only [Set.mem_ofPred_eq,av_pair_first] using hp
 
  theorem ax29_pair_null_full_separation (q p : avPairSpace) (d : ℝ) (hd : 0<d) (hd1 : d≤1)
     (hq : d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖|)
@@ -55707,7 +55693,7 @@ with strictly negative response on every prescribed positive time scale. -/
     (hd : 0<d) (hd1 : d≤1) (N : ℕ) :
     ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖| →
       ‖avPairVacuum 0 (avLocalizedTest q f)‖≤C*avDecay N q := by
-  letI := av_pair_shell_temperate 0
+  let := av_pair_shell_temperate 0
   obtain ⟨C,hC,h⟩ := av_separated_convolution_rapid (avPairShell 0) (FourierTransform.fourier f)
     {q | d*‖q‖≤|(avPairFirst q).ofLp.1-‖(avPairFirst q).ofLp.2‖|} (d/8) (by linarith) (by linarith)
     (fun q hq => by
@@ -56369,21 +56355,21 @@ makes the pasted function differentiable also at the joining point. -/
     · exact he
   intro t ht
   rcases lt_trichotomy t c with h | h | h
-  · rw [if_pos h.le]
+  · rw [ite_eq_left h.le]
     apply (hu t ⟨ht.1,h.trans hcb⟩).congr_of_eventuallyEq
     filter_upwards [isOpen_Iio.mem_nhds h] with s hs
-    exact if_pos (le_of_lt hs)
+    exact ite_eq_left (le_of_lt hs)
   · subst t
-    rw [if_pos le_rfl]
+    rw [ite_eq_left le_rfl]
     apply (hu c ⟨hac,hcb⟩).congr_of_eventuallyEq
     filter_upwards [heq] with s hs
     by_cases h : s≤c
     · simp [h]
     · simp [h,hs]
-  · rw [if_neg (not_le.mpr h)]
+  · rw [ite_eq_right (not_le.mpr h)]
     apply (hw t ⟨hdc.trans h,ht.2⟩).congr_of_eventuallyEq
     filter_upwards [isOpen_Ioi.mem_nhds h] with s hs
-    exact if_neg (not_le.mpr hs)
+    exact ite_eq_right (not_le.mpr hs)
 
 /-- Uniform local existence is iterated in both time directions. This
 constructs solutions on arbitrarily large intervals with the same initial data. -/
@@ -57105,7 +57091,7 @@ open scoped SchwartzMap InnerProductSpace
  theorem ax79_pair_schwartz_integrable (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
     Integrable (f : avPairSpace → ℂ) (avPairShell m) := by
   let μ := avPairShell m
-  letI : μ.HasTemperateGrowth := av_pair_shell_temperate m
+  let : μ.HasTemperateGrowth := av_pair_shell_temperate m
   let n := μ.integrablePower
   obtain ⟨C,hC,hb⟩ := av_schwartz_decay_uniform f n
   have hd : Integrable (avDecay (E:=avPairSpace) n) μ := by
@@ -57591,7 +57577,6 @@ set_option linter.unnecessarySimpa false in
  theorem ax83_sphere_area : (volume : Measure avSpatial).toSphere.real Set.univ = 4*Real.pi := by
   rw [Measure.toSphere_real_apply_univ, ax83_dim, ax83_unit_ball_real]
   norm_num [nsmul_eq_mul]
-  all_goals ring
 
  theorem ax83_radial_integrable (f : ℝ → ℂ) :
     Integrable (fun p : avSpatial => f ‖p‖) ↔
@@ -57971,7 +57956,7 @@ noncomputable def momentPrimitive (e t r : ℝ) : ℂ :=
 
 -- General polar integral for nonradial integrands. The last scalar angular
 -- marginal is explicitly still open; no such marginal is a hypothesis here.
-abbrev UnitSphere := Metric.sphere (0:avSpatial) 1
+noncomputable abbrev UnitSphere := Metric.sphere (0:avSpatial) 1
 
 abbrev PositiveRadius := Set.Ioi (0:ℝ)
 
@@ -58023,8 +58008,8 @@ noncomputable def radiusMeasure : Measure PositiveRadius := Measure.volumeIoiPow
  theorem ax84_polar_iterated (F : avSpatial → ℂ) (hF : Integrable F) :
     (∫ p : avSpatial, F p) = ∫ r : PositiveRadius,
       (∫ u : UnitSphere, F ((r:ℝ) • (u:avSpatial)) ∂sphereMeasure) ∂radiusMeasure := by
-  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
-  letI : SigmaFinite radiusMeasure := by unfold radiusMeasure; infer_instance
+  let : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  let : SigmaFinite radiusMeasure := by unfold radiusMeasure; infer_instance
   rw [ax84_polar_full_integral F]
   exact integral_prod_symm _ (ax84_polar_full_integrable F hF)
 
@@ -58225,7 +58210,6 @@ open scoped SchwartzMap InnerProductSpace ENNReal
       (1:ℂ)/2 * ∫ u in (-1:ℝ)..1, Complex.exp (-angularFrequency r ‖(0:avSpatial)‖*(u:ℂ)) := by
   rw [ax85b_angular_zero_space]
   simp [angularFrequency]
-  all_goals norm_num
 
 -- Exact conversion of the already constructed positive-radius measure.
 -- This is the missing radial Jacobian in the conditional spherical formula.
@@ -58676,7 +58660,7 @@ noncomputable def axialSection (c z : ℝ) : ℝ := min (1-z^2) ((z/c)^2-z^2)
   have hzdiv : 0 < z/c := div_pos hz hc
   have he : c*Real.sqrt (z^2+‖v‖^2) < z ↔ z^2+‖v‖^2<(z/c)^2 := by
     rw [mul_comm c,← lt_div_iff₀ hc,← sq_lt_sq₀ (Real.sqrt_nonneg _) hzdiv.le,Real.sq_sqrt hs]
-  simp only [mem_setOf_eq,he,Real.lt_sqrt (norm_nonneg v),axialSection,lt_min_iff]
+  simp only [mem_ofPred_eq,he,Real.lt_sqrt (norm_nonneg v),axialSection,lt_min_iff]
   constructor
   · rintro ⟨h1,h2⟩
     exact ⟨by linarith,by linarith⟩
@@ -58771,7 +58755,6 @@ noncomputable def axialSection (c z : ℝ) : ℝ := min (1-z^2) ((z/c)^2-z^2)
         norm_num
   rw [← intervalIntegral.integral_add_adjacent_intervals (H.intervalIntegrable 0 c) (H.intervalIntegrable c 1),ha,hb]
   field_simp [hc.ne']
-  all_goals ring
 
 -- The cap area is computed rather than introduced as a hypothesis.
  theorem ax86_positive_cap_area (p : UnitSphere) (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
@@ -58806,7 +58789,7 @@ noncomputable def antipode (p : UnitSphere) : UnitSphere :=
 -- one-sided limits of genuine positive-height caps.
  theorem ax86_hemisphere_lower (p : UnitSphere) :
     2*Real.pi ≤ sphereMeasure.real {u : UnitSphere | 0 < sphereHeight (p:avSpatial) u} := by
-  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  let : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
   have hc : Continuous (fun s : ℝ => 2*Real.pi*(1-s)) := by fun_prop
   have hl : Tendsto (fun s : ℝ => 2*Real.pi*(1-s)) (𝓝[>] (0:ℝ)) (𝓝 (2*Real.pi)) := by
     have ht := hc.continuousAt (x:=0)
@@ -58818,7 +58801,7 @@ noncomputable def antipode (p : UnitSphere) : UnitSphere :=
 
  theorem ax86_positive_closed_cap (p : UnitSphere) (c : ℝ) (hc : 0 < c) (hc1 : c≤1) :
     sphereMeasure.real {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
-  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  let : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
   apply le_antisymm
   · have hcont : Continuous (fun s : ℝ => 2*Real.pi*(1-s)) := by fun_prop
     have hlim : Tendsto (fun s : ℝ => 2*Real.pi*(1-s)) (𝓝[<] c) (𝓝 (2*Real.pi*(1-c))) :=
@@ -58834,7 +58817,7 @@ noncomputable def antipode (p : UnitSphere) : UnitSphere :=
  theorem ax86_cap_complement (p : UnitSphere) (c : ℝ) :
     sphereMeasure.real {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} +
       sphereMeasure.real {u : UnitSphere | -c < sphereHeight (antipode p:avSpatial) u} = 4*Real.pi := by
-  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  let : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
   have he : {u : UnitSphere | -c < sphereHeight (antipode p:avSpatial) u} =
       {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u}ᶜ := by
     ext u
@@ -58843,7 +58826,7 @@ noncomputable def antipode (p : UnitSphere) : UnitSphere :=
 
  theorem ax86_closed_cap (p : UnitSphere) (c : ℝ) (hc : -1 ≤ c) (hc1 : c≤1) :
     sphereMeasure.real {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} = 2*Real.pi*(1-c) := by
-  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  let : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
   rcases lt_trichotomy c 0 with h|h|h
   · have he := ax86_cap_complement p c
     rw [ax86_positive_cap_real (antipode p) (-c) (neg_pos.mpr h) (by linarith)] at he
@@ -58864,11 +58847,11 @@ noncomputable def antipode (p : UnitSphere) : UnitSphere :=
  theorem ax86_height_law (p : UnitSphere) :
     sphereMeasure.map (sphereHeight (p:avSpatial)) =
       ENNReal.ofReal (2*Real.pi) • (volume : Measure ℝ).restrict (Icc (-1:ℝ) 1) := by
-  letI : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
+  let : IsFiniteMeasure sphereMeasure := by unfold sphereMeasure; infer_instance
   apply Measure.ext_of_Ici
   intro c
   rw [Measure.map_apply (ax86_height_continuous _).measurable measurableSet_Ici,
-    Measure.smul_apply,Measure.restrict_apply measurableSet_Ici]
+    smul_apply,Measure.restrict_apply measurableSet_Ici]
   change sphereMeasure {u : UnitSphere | c ≤ sphereHeight (p:avSpatial) u} =
     ENNReal.ofReal (2*Real.pi) * volume (Ici c ∩ Icc (-1:ℝ) 1)
   have hI : Ici c ∩ Icc (-1:ℝ) 1 = Icc (max c (-1)) 1 := by
@@ -58931,7 +58914,6 @@ noncomputable def antipode (p : UnitSphere) : UnitSphere :=
   have hpi : (Real.pi:ℂ)≠0 := by exact_mod_cast Real.pi_pos.ne'
   have hcoef : (4*(Real.pi:ℂ))⁻¹ * (2*(Real.pi:ℂ)) = (1:ℂ)/2 := by
     field_simp [hpi]
-    all_goals ring
   rw [← mul_assoc,hcoef]
 
  theorem ax86_exact_pair_kernel (e : ℝ) (he : 0 < e) (x : avPairSpace) :
@@ -59068,7 +59050,7 @@ set_option maxHeartbeats 4000000
   have ht := (timeProjection.comp s).hasTemperateGrowth.fun_pow 2
   have hs := (Function.hasTemperateGrowth_norm_sq avSpatial).comp (spaceProjection.comp s).hasTemperateGrowth
   have h := (Function.HasTemperateGrowth.const (4*Real.pi^2)).fun_mul (hs.fun_sub ht)
-  exact Function.Complex.hasTemperateGrowth_ofReal.comp h
+  exact Complex.hasTemperateGrowth_ofReal.comp h
 
 noncomputable def denominatorTest (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpace ℂ :=
   SchwartzMap.smulLeftCLM ℂ pairDenominator f
@@ -59291,6 +59273,7 @@ set_option maxHeartbeats 4000000
 
 -- Every diagonal null covector is approached by explicit off-diagonal
 -- geometrically aligned null covectors at the same fixed frequency.
+set_option synthInstance.maxHeartbeats 4000000 in
  theorem ax87b_diagonal_approximation (x k : avPairSpace)
     (hx : separation x=0) (hk : (x,k)∈HadamardRelation) :
     ∃ a : ℕ → avPairSpace, Tendsto a atTop (𝓝 x) ∧
@@ -59602,7 +59585,7 @@ noncomputable def IFT (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpac
  theorem ax89_joint_integrable (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
     Integrable (fun z : avPairSpace × avPairSpace => FT f (z.1-z.2) * FT g z.2)
       ((avPairShell m).prod volume) := by
-  letI := av_pair_shell_temperate m
+  let := av_pair_shell_temperate m
   let n := (avPairShell m).integrablePower
   let k := (volume : Measure avPairSpace).integrablePower
   obtain ⟨C,hC,h⟩ := ax89_joint_majorant f g n k
@@ -59615,8 +59598,8 @@ noncomputable def IFT (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpac
 
  theorem ax89_amp_duality (m : ℝ) (f g : SchwartzMap avPairSpace ℂ) :
     (∫ q : avPairSpace, amp m f q * FT g q) = avPairVacuum m (localProduct f g) := by
-  letI := av_pair_shell_temperate m
-  letI : IsLocallyFiniteMeasure (avPairShell m) := by
+  let := av_pair_shell_temperate m
+  let : IsLocallyFiniteMeasure (avPairShell m) := by
     constructor
     intro x
     let n := (avPairShell m).integrablePower
@@ -59634,8 +59617,8 @@ noncomputable def IFT (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpac
       have hfin : (avPairShell m) {y : avPairSpace | d x / 2 ≤ d y} < ⊤ :=
         hi.measure_ge_lt_top (by linarith : 0 < d x / 2)
       exact lt_of_le_of_lt (measure_mono hsub) hfin
-  letI : SigmaFinite (avPairShell m) := inferInstance
-  letI : SFinite (avPairShell m) := inferInstance
+  let : SigmaFinite (avPairShell m) := inferInstance
+  let : SFinite (avPairShell m) := inferInstance
   calc
     _ = ∫ q : avPairSpace, ∫ p, FT f (p-q) * FT g q ∂(avPairShell m) := by
       apply integral_congr_ae
@@ -59728,7 +59711,7 @@ noncomputable def IFT (f : SchwartzMap avPairSpace ℂ) : SchwartzMap avPairSpac
 
  theorem ax89_amp_growth (m : ℝ) (f : SchwartzMap avPairSpace ℂ) :
     ∃ n : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ q : avPairSpace, ‖amp m f q‖ ≤ C*(1+‖q‖)^n := by
-  letI := av_pair_shell_temperate m
+  let := av_pair_shell_temperate m
   let n := (avPairShell m).integrablePower
   obtain ⟨A,hA,hf⟩ := av_schwartz_decay_uniform (FT f) n
   let I := ∫ p, avDecay n p ∂(avPairShell m)
@@ -59764,7 +59747,7 @@ open AX84 AX85 AX85C AX87 AX87B AX88 AX89
 
 -- Local finiteness of the actual spectral measure, extracted from AX89.
  theorem ax90_shell_locally_finite (m : ℝ) : IsLocallyFiniteMeasure (avPairShell m) := by
-  letI := av_pair_shell_temperate m
+  let := av_pair_shell_temperate m
   constructor
   intro x
   let n := (avPairShell m).integrablePower
@@ -59784,13 +59767,13 @@ open AX84 AX85 AX85C AX87 AX87B AX88 AX89
     exact lt_of_le_of_lt (measure_mono hsub) hfin
 
  theorem ax90_amp_measurable (m : ℝ) (f : SchwartzMap avPairSpace ℂ) : Measurable (amp m f) := by
-  letI := ax90_shell_locally_finite m
-  letI : SigmaFinite (avPairShell m) := inferInstance
+  let := ax90_shell_locally_finite m
+  let : SigmaFinite (avPairShell m) := inferInstance
   have he : amp m f = fun q => ∫ p, FT f (p-q) ∂(avPairShell m) := by
     funext q
     exact av_pair_localized_eval m q f
   rw [he]
-  letI : SFinite (avPairShell m) := inferInstance
+  let : SFinite (avPairShell m) := inferInstance
   have hc : Continuous (fun z : avPairSpace × avPairSpace => FT f (z.2-z.1)) :=
     (FT f).continuous.comp (continuous_snd.sub continuous_fst)
   have hm : StronglyMeasurable (Function.uncurry (fun q p : avPairSpace => FT f (p-q))) :=
@@ -60373,7 +60356,7 @@ noncomputable def regulatedAmp (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (q : 
     ∃ M : ℕ, ∃ C : ℝ, 0≤C ∧ ∀ e : ℝ, 0≤e → ∀ q : avPairSpace,
       ‖amp 0 f q-regulatedAmp e f q‖ ≤ C*e*(1+‖q‖)^M := by
   let μ := avPairShell 0
-  letI : μ.HasTemperateGrowth := av_pair_shell_temperate 0
+  let : μ.HasTemperateGrowth := av_pair_shell_temperate 0
   let L := μ.integrablePower
   obtain ⟨A,hA,hbound⟩ := ax92_error_majorant f L
   have hi : Integrable (avDecay L) μ := ax89_decay_integrable μ
@@ -60879,7 +60862,7 @@ set_option maxHeartbeats 32000000 in
     rw [h.deriv_eq]
     simp
 
-def compactParams (R : ℝ) : Set Params :=
+noncomputable def compactParams (R : ℝ) : Set Params :=
   Metric.closedBall (0:ℂ) 1 ×ˢ (Metric.closedBall (0:ℂ) 1 ×ˢ Metric.closedBall (0:avPairSpace) R)
 
  theorem ax93_params_compact (R : ℝ) : IsCompact (compactParams R) :=
@@ -61062,6 +61045,7 @@ noncomputable def joint (e : ℝ) (f : SchwartzMap avPairSpace ℂ) (q : avPairS
   (e:ℂ)^2 * ((scaleRho z.1:ℂ) * ((z.1:ℂ)^(Module.finrank ℝ avPairSpace) *
     (pairPole e (z.1 • z.2) * avLocalizedTest q f (z.1 • z.2))))
 
+set_option synthInstance.maxHeartbeats 4000000 in
  theorem ax93c_joint_continuous (e : ℝ) (he : 0<e) (f : SchwartzMap avPairSpace ℂ)
     (q : avPairSpace) : Continuous (joint e f q) := by
   have hk : Continuous (pairPole e) := by
@@ -62657,13 +62641,9 @@ def spin2Boundary (z : ℂ) (k : ℝ) : ℂ :=
   have h3' : 8*(k:ℂ)^2/(spectralZ 0 r)^3=(8*(k:ℂ)^2/(r:ℂ)^3)*Complex.I := by
     rw [h3]
     field_simp [hrc,Complex.I_ne_zero]
-    all_goals ring_nf
-    all_goals simp [Complex.I_sq]
   have h5' : (24:ℂ)/(spectralZ 0 r)^5= -(24/(r:ℂ)^5)*Complex.I := by
     rw [h5]
     field_simp [hrc,Complex.I_ne_zero]
-    all_goals ring_nf
-    all_goals simp [Complex.I_sq]
   rw [h3',h4,h5']
   push_cast
   ring
@@ -62677,7 +62657,6 @@ def spin2Boundary (z : ℂ) (k : ℝ) : ℂ :=
   unfold xTensorTail
   rw [mul_comm r k]
   field_simp [hr]
-  all_goals ring
 
 def regulatedTail (e r k : ℝ) : ℝ := 2*(spin2Boundary (spectralZ e r) k).im
 
@@ -62800,7 +62779,6 @@ def angularVertex (p q u : ℝ) : ℝ := p*Real.cos (2*u)+q*Real.sin (2*u)
   have h : HasDerivAt (fun t : ℝ => 2*t) 2 u := by simpa using (hasDerivAt_id u).const_mul (2:ℝ)
   apply ((h.sin.pow 2).div_const 4).congr_deriv
   norm_num
-  all_goals ring
 
  theorem ax118_angular_cross_integral :
     (∫ u in (0:ℝ)..(2*Real.pi), Real.cos (2*u)*Real.sin (2*u))=0 := by
@@ -62818,7 +62796,6 @@ def angularVertex (p q u : ℝ) : ℝ := p*Real.cos (2*u)+q*Real.sin (2*u)
     linarith [Real.sin_sq_add_cos_sq (2*u)]
   rw [h,intervalIntegral.integral_sub,aw_spin2_azimuth_integral,intervalIntegral.integral_const]
   · simp
-    all_goals ring
   · exact continuous_const.intervalIntegrable _ _
   · exact (show Continuous (fun u : ℝ => Real.cos (2*u)^2) by fun_prop).intervalIntegrable _ _
 
@@ -63655,7 +63632,7 @@ def totalResidual (κ Λ B b : ℝ) (R E D M : ℝ) : ℝ := -R+4*Λ-κ*(-(B/24)
   · intro H
     unfold totalResidual
     rw [H]
-    field_simp [hk] <;> ring
+    field_simp [hk] ; ring
 
  theorem trace_difference (κ Λ B b R E D M R' E' D' M' : ℝ) :
     totalResidual κ Λ B b R E D M-totalResidual κ Λ B b R' E' D' M'=
@@ -63978,11 +63955,11 @@ section NonperiodicReference
 
  theorem scale_weight_temperate (A : ℝ → ℝ) (h : Function.HasTemperateGrowth (fun t => (A t)⁻¹)) :
     Function.HasTemperateGrowth (ax114ScaleWeight A) :=
-  Function.Complex.hasTemperateGrowth_ofReal.comp (h.comp timeProjection.hasTemperateGrowth)
+  Complex.hasTemperateGrowth_ofReal.comp (h.comp timeProjection.hasTemperateGrowth)
 
  theorem scale_inverse_temperate (A : ℝ → ℝ) (h : Function.HasTemperateGrowth A) :
     Function.HasTemperateGrowth (ax114ScaleInverse A) :=
-  Function.Complex.hasTemperateGrowth_ofReal.comp (h.comp timeProjection.hasTemperateGrowth)
+  Complex.hasTemperateGrowth_ofReal.comp (h.comp timeProjection.hasTemperateGrowth)
 
  theorem nonperiodic_hadamard_reference (a : ℝ → ℝ) (O : Set ℝ) (x : ℝ)
     (hO : IsOpen O) (hx : x∈O) (ha : ∀ t∈O,ContDiffAt ℝ smOrder a t) (hp : ∀ t∈O,0<a t) :
@@ -64209,7 +64186,7 @@ def targetProfile {ι : Type*} (κ B : ℝ) (R E M : ι → ℝ) (t : ι) : ℝ 
   intro t
   apply (trace_affine_iff κ _ B _ R E D M t).2
   rw [H t]
-  field_simp [hk] <;> ring
+  field_simp [hk] ; ring
 
  theorem trace_affine_from_parameters {ι : Type*} (κ B : ℝ) (R E D M : ι → ℝ)
     (H : ∃ Λ b : ℝ,∀ t,totalResidual κ Λ B b (R t) (E t) (D t) (M t)=0) :
@@ -64438,8 +64415,8 @@ def vertexCubic (ω : A →ₗ[ℂ] ℂ) (B Y : A) : ℂ := -ω (B*Y*B)
     regulatedExpectation ω B X Y e=ω X+(e:ℂ)*vertexSlope ω B X Y+
       (e:ℂ)^2*vertexQuadratic ω B X Y+(e:ℂ)^3*vertexCubic ω B Y := by
   unfold regulatedExpectation vertexSlope vertexQuadratic vertexCubic comm
-  simp only [mul_add,add_mul,mul_sub,sub_mul,one_mul,mul_one,Algebra.smul_mul_assoc,
-    Algebra.mul_smul_comm,smul_smul,map_add,map_sub,map_smul,smul_eq_mul]
+  simp only [mul_add,add_mul,mul_sub,one_mul,mul_one,Algebra.smul_mul_assoc,
+    Algebra.mul_smul_comm,map_add,map_sub,map_smul,smul_eq_mul]
   ring
 
  theorem expectation_at_zero (ω : A →ₗ[ℂ] ℂ) (B X Y : A) : regulatedExpectation ω B X Y 0=ω X := by
@@ -64528,7 +64505,7 @@ def connectedPair (ac ad bc bd : ℂ) : ℂ := ac*bd+ad*bc
     connectedPair (g*ac) (h*ad) (g*bc) (h*bd)=g*h*connectedPair ac ad bc bd := by unfold connectedPair; ring
 
  theorem hermitian_commutator_im (z : ℂ) : -Complex.I*(z-star z)=((2*z.im:ℝ):ℂ) := by
-  apply Complex.ext <;> simp [Complex.mul_re,Complex.mul_im,Complex.sub_re,Complex.sub_im] <;> ring
+  apply Complex.ext <;> simp [Complex.mul_re,Complex.mul_im,Complex.sub_re,Complex.sub_im] ; ring
 
  theorem hermitian_commutator_weight (c : ℝ) (z : ℂ) :
     -Complex.I*((c:ℂ)*z-star ((c:ℂ)*z))=((2*c*z.im:ℝ):ℂ) := by
@@ -64871,7 +64848,7 @@ def traceSpectralWeight (xi m s : ℝ) : ℝ := (traceVertex xi m s)^2*pairPhase
   · intro H; apply (eq_div_iff (by norm_num : (6:ℝ)≠0)).2
     have H' : (6*xi-1)=2*m^2/s := (eq_div_iff hs).2 (by linarith only [H])
     linarith only [H']
-  · intro H; rw [H]; field_simp [hs] <;> ring
+  · intro H; rw [H]; field_simp [hs] ; ring
 
  theorem trace_weight_nonnegative (xi m s : ℝ) : 0 ≤ traceSpectralWeight xi m s := by
   unfold traceSpectralWeight; exact mul_nonneg (sq_nonneg _) (pair_phase_nonnegative m s)
@@ -65079,7 +65056,7 @@ def flowSlope (V H : ℝ → ℂ) (n : ℕ) (t : ℝ) : ℂ :=
     HasDerivAt (fun e : ℝ => ajValue (fun s => V s+(e:ℂ)*H s) (ajStationary n c) t) (stationarySlope V H n c t) 0 := by
   have hd := jet_poly_variation (fun e j => agActual (fun s => V s+(e:ℂ)*H s) j t)
     (fun j => agActual V j t) (fun j => agActual H j t) (ajStationary n c)
-    (fun j => by simp [actual_jet_affine V H hV hH])
+    (fun j => by simp)
     (fun j => affine_jet_variation V H hV hH j t)
   change HasDerivAt _ (jetPolySlope (fun j => agActual V j t) (fun j => agActual H j t) (ajStationary n c)) 0
   have he : (fun e : ℝ => jetPoly (fun j => agActual (fun s => V s+(e:ℂ)*H s) j t) (ajStationary n c)) =
@@ -65309,9 +65286,9 @@ def signedDensitySpectrum (g : ℝ → ℝ) (hg : (densityMeasure g).HasTemperat
 
  theorem signed_density_eval (g : ℝ → ℝ) (hg : (densityMeasure g).HasTemperateGrowth) (f : SchwartzMap ℝ ℂ) :
     signedDensitySpectrum g hg f=(∫ w in Ioi (0:ℝ), f w ∂(densityMeasure g))-(∫ w in Iio (0:ℝ), f w ∂(densityMeasure g)) := by
-  letI := hg
-  letI := aw_restrict_temperate (densityMeasure g) (Ioi (0:ℝ))
-  letI := aw_restrict_temperate (densityMeasure g) (Iio (0:ℝ))
+  let := hg
+  let := aw_restrict_temperate (densityMeasure g) (Ioi (0:ℝ))
+  let := aw_restrict_temperate (densityMeasure g) (Iio (0:ℝ))
   unfold signedDensitySpectrum
   change ((densityMeasure g).restrict (Ioi 0)).toTemperedDistribution f-((densityMeasure g).restrict (Iio 0)).toTemperedDistribution f=_
   simp only [Measure.toTemperedDistribution_apply]
@@ -65388,7 +65365,7 @@ def lowerFlowCorrection (V : ℝ → ℂ) (n : ℕ) (d : ℕ → ℂ) (t : ℝ) 
     (n : ℕ) (c : ℕ → ℂ) (t : ℝ) : stationarySlope V H n c t=
       flowSlope V H n t+∑ i ∈ Finset.range (n-1),c (i+1)*flowSlope V H (i+1) t := by
   have hd := moving_stationary_variation (fun e s => V s+(e:ℂ)*H s) (fun _ => c) V H n c (fun _ => 0) t
-    (fun j => by simp [actual_jet_affine V H hV hH])
+    (fun j => by simp)
     (fun j => affine_jet_variation V H hV hH j t) (fun _ => rfl) (fun j => hasDerivAt_const (0:ℝ) (c j))
   have he := (stationary_affine_variation V H hV hH n c t).unique hd
   simpa using he
@@ -65546,7 +65523,7 @@ def dY (a v w u b z : ℝ) : ℝ := (u*w+a*z-2*v*b)/a^4-4*u*(a*w-v^2)/a^5
   unfold X dX
   have H := (((hV.pow 2).add ((hA.pow 2).const_mul K)).div (hA.pow 4) (pow_ne_zero 4 ha))
   apply H.congr_deriv
-  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Pi.pow_apply,Pi.add_apply,Pi.mul_apply]
+  simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one,Pi.pow_apply,Pi.add_apply]
   field_simp [ha]
 
  theorem Y_variation (A V W : ℝ → ℝ) (u b z : ℝ) (ha : A 0≠0)
@@ -65560,7 +65537,7 @@ def dY (a v w u b z : ℝ) : ℝ := (u*w+a*z-2*v*b)/a^4-4*u*(a*w-v^2)/a^5
 
  theorem curvature_sum_variation (K a v w u b z : ℝ) (ha : a≠0) :
     6*(dX K a v u b+dY a v w u b z)=6*(K*u+z)/a^3-18*u*(K*a+w)/a^4 := by
-  unfold dX dY; field_simp [ha] <;> ring
+  unfold dX dY; field_simp [ha] ; ring
 
  theorem scalar_curvature_variation (K : ℝ) (A V W : ℝ → ℝ) (u b z : ℝ) (ha : A 0≠0)
     (hA : HasDerivAt A u 0) (hV : HasDerivAt V b 0) (hW : HasDerivAt W z 0) :
@@ -65684,7 +65661,7 @@ variable {A : Type*} [NormedRing A] [NormedAlgebra ℝ A]
     (hL : HasDerivAt L (L t*B) t) (hX : HasDerivAt X (-(B*X t)+X t*C+E) t)
     (hR : HasDerivAt R (-(C*R t)) t) : HasDerivAt (fun u => L u*X u*R u) (L t*E*R t) t := by
   apply ((hL.mul hX).mul hR).congr_deriv
-  try simp only [Pi.mul_apply]
+  simp only [Pi.mul_apply]
   noncomm_ring
 
  theorem interaction_picture_expectation (ω : A →L[ℝ] ℂ) (L X R : ℝ → A) (t : ℝ) (B C E : A)
@@ -65711,7 +65688,7 @@ def traceVariation (r p : ℝ) : ℝ := -r+3*p
   unfold wardResidual
   have J := hD.add (((hH.const_mul 3).mul (hR.add hP)))
   apply J.congr_deriv
-  try simp only [Pi.add_apply,Pi.mul_apply]
+  simp only [Pi.add_apply]
   ring
 
  theorem trace_family_derivative (R P : ℝ → ℝ) (r p : ℝ) (hR : HasDerivAt R r 0) (hP : HasDerivAt P p 0) :
@@ -65750,9 +65727,9 @@ def traceVariation (r p : ℝ) : ℝ := -r+3*p
     (hc : dr-ds+4*(v t/a t)*(r t-s t)=0) : HasDerivAt (fun u => (a u)^4*(r u-s u)) 0 t := by
   apply ((hA.pow 4).mul (hr.sub hs)).congr_deriv
   have H : 4*(a t)^3*v t*(r t-s t)+(a t)^4*(dr-ds)=(a t)^4*(dr-ds+4*(v t/a t)*(r t-s t)) := by
-    field_simp [ha] <;> ring
+    field_simp [ha] ; ring
   rw [hc,mul_zero] at H
-  norm_num <;> linear_combination H
+  norm_num ; linear_combination H
 
  theorem ward_tangent_difference_classification (a v r s dr ds : ℝ → ℝ) (x t : ℝ)
     (ha : ∀ u,a u≠0) (hA : ∀ u,HasDerivAt a (v u) u)
@@ -66012,7 +65989,7 @@ def sampledStationaryCoefficients (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) →
   have hj' := Finset.mem_range.mp hj
   have h : j+1-1 < n-1 ∧ 0 < j+1 := by omega
   unfold sampledStationaryCoefficients
-  rw [dif_pos h]
+  rw [dite_eq_left h]
   have hjval : j+1-1=j := by omega
   have hidx : (⟨j+1-1,h.1⟩ : Fin (n-1))=⟨j,hj'⟩ := Fin.ext hjval
   rw [hidx]
@@ -66055,7 +66032,7 @@ def sampledStationaryCoefficients (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) →
     (hdet : (flowSample V n T).det ≠ 0) (j : ℕ) :
     DifferentiableAt ℝ (fun e => sampledStationaryCoefficients (W e) n T j) 0 := by
   by_cases hj : j-1 < n-1 ∧ 0 < j
-  · simp only [sampledStationaryCoefficients,dif_pos hj]
+  · simp only [sampledStationaryCoefficients,dite_eq_left hj]
     apply recovered_coefficient_differentiable (fun e => flowSample (W e) n T) (fun e => flowTarget (W e) n T)
     · intro i k
       exact (flow_branch_derivative W V H (k.val+1) (T i) (fun l => h0 l (T i)) (fun l => hd l (T i))).differentiableAt
@@ -66063,7 +66040,7 @@ def sampledStationaryCoefficients (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) →
       exact (flow_branch_derivative W V H n (T i) (fun l => h0 l (T i)) (fun l => hd l (T i))).differentiableAt.neg
     · rw [flow_sample_at_zero W V n T h0]
       exact hdet
-  · simp only [sampledStationaryCoefficients,dif_neg hj]
+  · simp only [sampledStationaryCoefficients,dite_eq_right hj]
     exact differentiableAt_const _
 
 -- Pointwise stationarity near zero suffices, even if the coefficients
@@ -66274,7 +66251,7 @@ def historyMatrix (k d : ℝ) (hd : 0 < d) (N : ℕ) (b : Fin N → ℂ)
     (hs : ∀ r∈Ioo (0:ℝ) ε, xTensorTail k r < 0) (b : Fin N → ℂ) (hb : ∀ i,b i ≠ 0)
     (C : Fin N → TemperedDistribution ℝ ℂ) (hC : ∀ i,germLocal (C i)) :
     (historyMatrix k d hd N b C).det ≠ 0 := by
-  rw [Matrix.det_of_lowerTriangular _ (history_matrix_triangular k d hd N b C hC)]
+  rw [Matrix.det_of_isLowerTriangular _ (history_matrix_triangular k d hd N b C hC)]
   apply Finset.prod_ne_zero_iff.mpr
   intro i _
   change historyMatrix k d hd N b C i i ≠ 0
@@ -66347,7 +66324,7 @@ def coefficientFromFin (n : ℕ) (u : Fin (n-1) → ℂ) (j : ℕ) : ℂ :=
     apply Fin.ext
     exact Nat.add_sub_cancel j.val 1
   unfold coefficientFromFin
-  rw [dif_pos h,hj]
+  rw [dite_eq_left h,hj]
 
  theorem lower_flow_sample (V : ℝ → ℂ) (n : ℕ) (T : Fin (n-1) → ℝ) (d : ℕ → ℂ) (i : Fin (n-1)) :
     lowerFlowCorrection V n d (T i)=(flowSample V n T).mulVec (fun j => d (j.val+1)) i := by
@@ -66761,7 +66738,7 @@ def physicalAbelRight (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℂ) (k T 
     awRepresentsOn R (fun r => g r*(xTensorTail k r:ℂ)) u v := by
   intro f hf
   have h := ax118_weak_abel_limit u v k hu huv (fun r => g r*f r) (hg.1.continuous.mul f.continuous)
-  haveI : NeBot (𝓝[Ioi (0:ℝ)] 0) := by infer_instance
+  have : NeBot (𝓝[Ioi (0:ℝ)] 0) := by infer_instance
   calc
     R f=∫ r in u..v,(xTensorTail k r:ℂ)*(g r*f r) := tendsto_nhds_unique (hR u v hu huv hv f hf) (h.mono_left nhdsWithin_le_nhds)
     _=∫ r in u..v,(g r*(xTensorTail k r:ℂ))*f r := by
@@ -66879,7 +66856,7 @@ def physicalHistoryMatrix (d : ℝ) (hd : 0 < d) (N : ℕ)
     (R : Fin N → TemperedDistribution ℝ ℂ) (hc : ∀ i,awCausal (R i))
     (hR : ∀ i,physicalAbelRight (R i) (fun _ => b i) k T) :
     (physicalHistoryMatrix d hd N R).det ≠ 0 := by
-  rw [Matrix.det_of_lowerTriangular _ (physical_history_lower_triangular d hd N R hc)]
+  rw [Matrix.det_of_isLowerTriangular _ (physical_history_lower_triangular d hd N R hc)]
   apply Finset.prod_ne_zero_iff.mpr
   intro i _
   rw [physical_history_diagonal k d T hd hT N b R hR i]
@@ -67079,9 +67056,9 @@ def noLowerStationary (V : ℝ → ℂ) (n : ℕ) : Prop :=
     rw [H]
     by_cases hij : i=j
     · subst j
-      simp [Pi.basisFun_apply,Matrix.one_apply,Pi.single_apply]
+      simp [Pi.basisFun_apply]
     · have hji : j ≠ i := Ne.symm hij
-      simp [Pi.basisFun_apply,Matrix.one_apply,Pi.single_apply,hij,hji]
+      simp [Pi.basisFun_apply,hij,hji]
   exact ⟨T,Matrix.det_ne_zero_of_left_inverse hD⟩
 
  theorem minimal_stationary_sample (V : ℝ → ℂ) (n : ℕ) (hn : 0 < n) (hmin : noLowerStationary V n) :
@@ -68232,8 +68209,8 @@ def companionField (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x : Fin m �
     (if h : i.val+1 < m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j)+
     (if h : i.val+1 < m then y ⟨i.val+1,h⟩ else ∑ j,A t j*y j)
   by_cases h : i.val+1 < m
-  · simp only [dif_pos h,Pi.add_apply]
-  · simp only [dif_neg h,Pi.add_apply,mul_add,Finset.sum_add_distrib]
+  · simp only [dite_eq_left h,Pi.add_apply]
+  · simp only [dite_eq_right h,Pi.add_apply,mul_add,Finset.sum_add_distrib]
 
  theorem companion_field_scale (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (c : ℂ) (x : Fin m → ℂ) :
     companionField m A t (c • x)=c • companionField m A t x := by
@@ -68241,8 +68218,8 @@ def companionField (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x : Fin m �
   change (if h : i.val+1 < m then c*x ⟨i.val+1,h⟩ else ∑ j,A t j*(c*x j))=
     c*(if h : i.val+1 < m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j)
   by_cases h : i.val+1 < m
-  · simp only [dif_pos h]
-  · simp only [dif_neg h,Finset.mul_sum]
+  · simp only [dite_eq_left h]
+  · simp only [dite_eq_right h,Finset.mul_sum]
     apply Finset.sum_congr rfl
     intro j _
     ring
@@ -68260,10 +68237,10 @@ def companionField (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x : Fin m �
   intro i
   by_cases h : i.val+1 < m
   · change ‖(if h : i.val+1 < m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j)‖≤_
-    rw [dif_pos h]
+    rw [dite_eq_left h]
     exact (norm_le_pi_norm x ⟨i.val+1,h⟩).trans (by nlinarith [M.coe_nonneg,norm_nonneg x])
   · change ‖(if h : i.val+1 < m then x ⟨i.val+1,h⟩ else ∑ j,A t j*x j)‖≤_
-    rw [dif_neg h]
+    rw [dite_eq_right h]
     calc
       ‖∑ j,A t j*x j‖ ≤ ∑ j,‖A t j*x j‖ := norm_sum_le _ _
       _ = ∑ j,‖A t j‖*‖x j‖ := by simp only [norm_mul]
@@ -68290,9 +68267,9 @@ def companionField (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x : Fin m �
   apply H.congr_deriv
   change agActual U.val (i.val+1) t=(if h : i.val+1 < m then agActual U.val (i.val+1) t else ∑ j : Fin m,A t j*agActual U.val j.val t)
   by_cases hi : i.val+1 < m
-  · rw [dif_pos hi]
+  · rw [dite_eq_left hi]
   · have he : i.val+1=m := by omega
-    rw [dif_neg hi,he,h]
+    rw [dite_eq_right hi,he,h]
 
  theorem clipped_time_mem (a b t : ℝ) (hab : a ≤ b) : max a (min b t) ∈ Icc a b :=
   ⟨le_max_left _ _,max_le hab (min_le_left _ _)⟩
@@ -68333,8 +68310,8 @@ def companionField (m : ℕ) (A : ℝ → Fin m → ℂ) (t : ℝ) (x : Fin m �
       unfold companionField
       funext i
       by_cases hi : i.val+1 < m
-      · simp only [dif_pos hi]
-      · simp only [dif_neg hi, he]
+      · simp only [dite_eq_left hi]
+      · simp only [dite_eq_right hi, he]
     rw [heval]
     exact H
   have hz : ∀ r∈Ioo a b,HasDerivAt (fun _ : ℝ => (0:Fin m→ℂ))
@@ -68550,15 +68527,15 @@ def tangentJetData (V : Profile) (n : ℕ) (c : ℕ → ℂ) :
 -- by 2n-1 initial jets and n-1 coefficient variations.
  theorem tangent_pairs_dimension_bound (V : Profile) (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) :
     Module.finrank ℂ (tangentPairs V n c) ≤ (2*n-1)+(n-1) := by
-  letI : FiniteDimensional ℂ (tangentPairs V n c) := tangent_pairs_finite_dimensional V n hn c
+  let : FiniteDimensional ℂ (tangentPairs V n c) := tangent_pairs_finite_dimensional V n hn c
   have H := LinearMap.finrank_le_finrank_of_injective (tangent_jet_data_injective V n hn c)
   simpa [Module.finrank_prod,Module.finrank_pi] using H
 
  theorem tangent_pairs_spanning_profiles (V : Profile) (n : ℕ) (hn : 0 < n) (c : ℕ → ℂ) :
     ∃ m : ℕ,m ≤ (2*n-1)+(n-1) ∧ ∃ P : Fin m → Profile,∀ z : tangentPairs V n c,FiniteProfiles P z.val.1 := by
   classical
-  letI : Module.Finite ℂ (tangentPairs V n c) := tangent_pairs_finite_dimensional V n hn c
-  letI : Module.Free ℂ (tangentPairs V n c) := Module.Free.of_divisionRing ℂ (tangentPairs V n c)
+  let : Module.Finite ℂ (tangentPairs V n c) := tangent_pairs_finite_dimensional V n hn c
+  let : Module.Free ℂ (tangentPairs V n c) := Module.Free.of_divisionRing ℂ (tangentPairs V n c)
   let m := Module.finrank ℂ (tangentPairs V n c)
   let B : Module.Basis (Fin m) ℂ (tangentPairs V n c) := Module.finBasis ℂ (tangentPairs V n c)
   let P : Fin m → Profile := fun j => (B j).val.1
@@ -69284,7 +69261,7 @@ def scalarBoundary (m : ℝ) (D : ℝ → ℝ) (r : ℝ) : ℝ := -8*m^4/r+D r
 
  theorem scalar_abel_principal_zero (m r : ℝ) (hr : r ≠ 0) : scalarAbelPrincipal m 0 r= -8*m^4/r := by
   unfold scalarAbelPrincipal
-  field_simp [hr] <;> ring
+  field_simp [hr] ; ring
 
  theorem scalar_abel_principal_limit (m r : ℝ) (hr : r ≠ 0) :
     Tendsto (fun e => scalarAbelPrincipal m e r) (𝓝 (0:ℝ)) (𝓝 (-8*m^4/r)) := by
@@ -69327,7 +69304,7 @@ def scalarBoundary (m : ℝ) (D : ℝ → ℝ) (r : ℝ) : ℝ := -8*m^4/r+D r
  theorem scalar_boundary_continuous_separated (m : ℝ) (D : ℝ → ℝ) (u v : ℝ) (hu : 0 < u)
     (hD : ContinuousOn D (Icc u v)) : ContinuousOn (scalarBoundary m D) (Icc u v) := by
   unfold scalarBoundary
-  exact (continuousOn_const.div continuousOn_id (fun r hr => ne_of_gt (hu.trans_le hr.1))).add hD
+  exact (continuousOn_const.div continuousOn_id (fun r (hr : r ∈ Icc u v) => ne_of_gt (hu.trans_le hr.1))).add hD
 
  theorem scalar_boundary_scheme_difference (m : ℝ) (D E : ℝ → ℝ) (r : ℝ) :
     scalarBoundary m D r-scalarBoundary m E r=D r-E r := by unfold scalarBoundary; ring
@@ -69388,7 +69365,7 @@ def scalarRepresents (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T : �
  theorem scalar_causal_diagonal_det (d : ℝ) (hd : 0 < d) (N : ℕ) (R : Fin N → TemperedDistribution ℝ ℂ)
     (hc : ∀ i,awCausal (R i)) (hn : ∀ i,R i (historyPulse d hd i.val i.val) ≠ 0) :
     (physicalHistoryMatrix d hd N R).det ≠ 0 := by
-  rw [Matrix.det_of_lowerTriangular _ (physical_history_lower_triangular d hd N R hc)]
+  rw [Matrix.det_of_isLowerTriangular _ (physical_history_lower_triangular d hd N R hc)]
   apply Finset.prod_ne_zero_iff.mpr
   intro i _
   exact hn i
@@ -69422,7 +69399,7 @@ def scalarRepresents (R : TemperedDistribution ℝ ℂ) (g : ℝ → ℝ) (T : �
     intro i j hij
     exact scalar_contact_future d hd (R i) (C i) (hC i) (hc i) i.val j.val hij
   have hdet : (physicalHistoryMatrix d hd N (fun i => R i+C i)).det ≠ 0 := by
-    rw [Matrix.det_of_lowerTriangular _ htri]
+    rw [Matrix.det_of_isLowerTriangular _ htri]
     apply Finset.prod_ne_zero_iff.mpr
     intro i _
     change (R i+C i) (historyPulse d hd i.val i.val) ≠ 0
@@ -69738,7 +69715,7 @@ def scalarDamped (m k e r w : ℝ) : ℝ := scalarDensity m k w*bareDamped e r w
  theorem bare_damped_value (e r : ℝ) (he : 0 < e) (hr : r ≠ 0) :
     (∫ w in Ioi (0:ℝ), bareDamped e r w)=r/(e^2+r^2) := by
   rw [bare_damped_improper e r he hr]
-  simp [awAbelPrimitive] <;> ring
+  simp [awAbelPrimitive] ; ring
 
 def scalarRegulated (m k e r : ℝ) : ℝ := scalarAbelPrincipal m e r+defectResponse m k (e,r)
 
@@ -69893,12 +69870,12 @@ def retardedPositive (g : ℝ → ℝ) (r : ℝ) : ℝ := if 0 < r then max (g r
 
  theorem retarded_positive_zero (g : ℝ → ℝ) (r : ℝ) (hr : r ≤ 0) : retardedPositive g r=0 := by
   unfold retardedPositive
-  rw [if_neg (not_lt_of_ge hr)]
+  rw [ite_eq_right (not_lt_of_ge hr)]
 
  theorem retarded_positive_difference (g : ℝ → ℝ) (r : ℝ) (hr : 0 < r) :
     retardedPositive g r-retardedPositive (fun x => -g x) r=g r := by
   unfold retardedPositive
-  rw [if_pos hr,if_pos hr]
+  rw [ite_eq_left hr,ite_eq_left hr]
   by_cases h : 0 ≤ g r
   · rw [max_eq_left h,max_eq_right (neg_nonpos.mpr h),sub_zero]
   · rw [max_eq_right (le_of_not_ge h),max_eq_left (neg_nonneg.mpr (le_of_not_ge h))]
@@ -69916,7 +69893,7 @@ def retardedPositiveDistribution (g : ℝ → ℝ) (hg : Measurable g) (B : ℝ)
 
  theorem retarded_positive_eval (g : ℝ → ℝ) (hg : Measurable g) (B : ℝ) (hB : 0 ≤ B) (hb : ∀ r, |g r| ≤ B) (f : SchwartzMap ℝ ℂ) :
     retardedPositiveDistribution g hg B hB hb f=∫ r, (retardedPositive g r:ℂ)*f r := by
-  letI := retarded_positive_temperate g hg B hB hb
+  let := retarded_positive_temperate g hg B hB hb
   change (densityMeasure (retardedPositive g)).toTemperedDistribution f = _
   simp only [Measure.toTemperedDistribution_apply]
   change (∫ r, f r ∂(volume.withDensity (fun s => ENNReal.ofReal (retardedPositive g s)))) = _
@@ -69951,7 +69928,7 @@ def retardedPositiveDistribution (g : ℝ → ℝ) (hg : Measurable g) (B : ℝ)
   intro r
   change (retardedPositive g r:ℂ)*f r = (Ioc u v).indicator (fun s => ((max (g s) 0:ℝ):ℂ)*f s) r
   by_cases hr : r∈Ioc u v
-  · simp only [Set.indicator_of_mem hr,retardedPositive,if_pos (hu.trans hr.1)]
+  · simp only [Set.indicator_of_mem hr,retardedPositive,ite_eq_left (hu.trans hr.1)]
   · have hn : r∉Ioo u v := fun hh => hr ⟨hh.1,hh.2.le⟩
     simp only [Set.indicator_of_notMem hr,aw_test_zero_off_interval f u v r hf hn,mul_zero]
 
@@ -69982,7 +69959,7 @@ def boundedRetarded (g : ℝ → ℝ) (hg : Continuous g) (B : ℝ) (hB : 0 ≤ 
   rw [Set.uIcc_of_le huv.le] at hr
   have H := retarded_positive_difference g r (hu.trans_le hr.1)
   have Hreal : max (g r) 0 - max (-g r) 0 = g r := by
-    simpa only [retardedPositive,if_pos (hu.trans_le hr.1)] using H
+    simpa only [retardedPositive,ite_eq_left (hu.trans_le hr.1)] using H
   change ((max (g r) 0:ℝ):ℂ)*f r - ((max (-g r) 0:ℝ):ℂ)*f r = (g r:ℂ)*f r
   rw [← sub_mul,← Complex.ofReal_sub,Hreal]
 
@@ -70054,7 +70031,7 @@ def scalarPhysicalAbel (R : TemperedDistribution ℝ ℂ) (m k T : ℝ) : Prop :
  theorem scalar_physical_representation (R : TemperedDistribution ℝ ℂ) (m k T : ℝ) (h : scalarPhysicalAbel R m k T) :
     scalarRepresents R (exactScalarBoundary m k) T := by
   intro u v hu huv hv f hf
-  haveI : NeBot (𝓝[Ioi (0:ℝ)] 0) := by infer_instance
+  have : NeBot (𝓝[Ioi (0:ℝ)] 0) := by infer_instance
   exact tendsto_nhds_unique (h u v hu huv hv f hf) (scalar_improper_weak_abel_right m k u v hu huv f f.continuous)
 
  theorem scalar_physical_agrees (R : TemperedDistribution ℝ ℂ) (m k T u v : ℝ) (h : scalarPhysicalAbel R m k T)
@@ -70216,8 +70193,7 @@ def remainderRetardedFunction (m k : ℝ) : ℝ → ℂ := (Ioi (0:ℝ)).indicat
   simp [awCosMultiplier]
 
  theorem bare_zero_full_eval (f : SchwartzMap ℝ ℂ) : awRetardedBare 0 f=2*∫ r,logRetardedFunction r*deriv (f : ℝ → ℂ) r := by
-  rw [aw_retarded_bare_eval,bare_zero_multiplier,log_primitive_global_eval]
-  <;> simp only [SchwartzMap.derivCLM_apply]
+  rw [aw_retarded_bare_eval,bare_zero_multiplier,log_primitive_global_eval]; simp only [SchwartzMap.derivCLM_apply]
 
  theorem flat_scalar_full_eval (m k : ℝ) (f : SchwartzMap ℝ ℂ) :
     flatScalarResponse m k f=8*(m:ℂ)^4*(∫ r,logRetardedFunction r*deriv (f : ℝ → ℂ) r)+
@@ -70359,7 +70335,7 @@ def scaledBoundary (A : ℝ) (D : ℝ → ℝ) (r : ℝ) : ℝ := -A/r+D r
  theorem scaled_boundary_continuous (A : ℝ) (D : ℝ → ℝ) (u v : ℝ) (hu : 0 < u) (hD : ContinuousOn D (Icc u v)) :
     ContinuousOn (scaledBoundary A D) (Icc u v) := by
   unfold scaledBoundary
-  exact (continuousOn_const.div continuousOn_id (fun r hr => ne_of_gt (hu.trans_le hr.1))).add hD
+  exact (continuousOn_const.div continuousOn_id (fun r (hr : r ∈ Icc u v) => ne_of_gt (hu.trans_le hr.1))).add hD
 
 -- A uniform lower bound on the leading coefficient survives any error of
 -- smaller scaled size. It allows time-dependent background weights.
@@ -70449,7 +70425,7 @@ def weightedSingular (A D : ℝ → ℝ → ℝ) (t r : ℝ) : ℝ := -A t r/r+D
 
  theorem exact_scalar_scaled_identity (m k r : ℝ) (hr : r ≠ 0) : r*exactScalarBoundary m k r+8*m^4=r*scalarRemainder m k r := by
   unfold exactScalarBoundary scalarBoundary
-  field_simp [hr] <;> ring
+  field_simp [hr] ; ring
 
  theorem exact_scalar_scaled_bound (m k r : ℝ) (hr : r ≠ 0) :
     |r*exactScalarBoundary m k r+8*m^4| ≤ |r| * (2*defectMass m k) := by
@@ -70583,7 +70559,7 @@ def coneDouble (q dq : ℝ → ℝ) (r : ℝ) : ℝ := (q r+r*dq r)/(4*r)
   have H' : HasDerivAt (coneDensity q) _ (r^2) := H
   apply H'.congr_deriv
   simp only [Function.comp_apply, hroot, coneDouble]
-  field_simp [hr.ne'] <;> ring
+  field_simp [hr.ne'] ; ring
 
  theorem cone_density_deriv_value (q dq : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
     (hq : HasDerivAt q (dq r) r) : deriv (coneDensity q) (r^2)=coneDouble q dq r :=
@@ -70603,7 +70579,7 @@ def coneDouble (q dq : ℝ → ℝ) (r : ℝ) : ℝ := (q r+r*dq r)/(4*r)
 
  theorem cone_double_add (q p dq dp : ℝ → ℝ) (r : ℝ) :
     coneDouble (fun s => q s+p s) (fun s => dq s+dp s) r=coneDouble q dq r+coneDouble p dp r := by
-  simp only [coneDouble,add_mul,mul_add,add_div] <;> ring
+  simp only [coneDouble,mul_add,add_div] ; ring
 
  theorem cone_double_sub (q p dq dp : ℝ → ℝ) (r : ℝ) :
     coneDouble (fun s => q s-p s) (fun s => dq s-dp s) r=coneDouble q dq r-coneDouble p dp r := by
@@ -70707,7 +70683,7 @@ def coneDouble (q dq : ℝ → ℝ) (r : ℝ) : ℝ := (q r+r*dq r)/(4*r)
 
  theorem regulated_pole_factor (U z w : ℂ) (hz : z ≠ 0) (hw : w ≠ 0) :
     (U/z)^2-(U/w)^2=U^2*(w-z)*(w+z)/(z^2*w^2) := by
-  field_simp [hz,hw] <;> ring
+  field_simp [hz,hw] ; ring
 
  theorem regulated_simple_factor (U z w : ℂ) (hz : z ≠ 0) (hw : w ≠ 0) :
     U/z-U/w=U*(w-z)/(z*w) := by
@@ -70715,11 +70691,11 @@ def coneDouble (q dq : ℝ → ℝ) (r : ℝ) : ℝ := (q r+r*dq r)/(4*r)
 
  theorem regulated_state_pole_order (U z H S : ℂ) (hz : z ≠ 0) :
     z*((U/z+H+S)^2-(U/z+H)^2)=2*U*S+z*(2*H*S+S^2) := by
-  field_simp [hz] <;> ring
+  field_simp [hz] ; ring
 
  theorem regulated_leading_coefficient (U z H : ℂ) (hz : z ≠ 0) :
     z^2*(U/z+H)^2=U^2+2*U*H*z+H^2*z^2 := by
-  field_simp [hz] <;> ring
+  field_simp [hz] ; ring
 
 end LightConeProjection
 
@@ -70775,7 +70751,7 @@ def projectionBudget (L M B C r : ℝ) : ℝ := L*r+M*r^2+B*|r*Real.log r|+C*r
       (𝓝 (L*0+M*(0:ℝ)^2+B*0+C*0)) :=
     (((hid.const_mul L).add ((hid.pow 2).const_mul M)).add
       (lag_log_abs_limit.const_mul B)).add (hid.const_mul C)
-  convert H using 1 <;> norm_num
+  convert H using 1 ; norm_num
 
  theorem projection_budget_nonnegative (L M B C r : ℝ) (hL : 0 ≤ L) (hM : 0 ≤ M)
     (hB : 0 ≤ B) (hC : 0 ≤ C) (hr : 0 ≤ r) : 0 ≤ projectionBudget L M B C r := by
@@ -70837,7 +70813,7 @@ def leadingCoefficient (m q0 : ℝ) : ℝ := 8*m^4*q0
   simp only [projectedKernel,cone_double_constant,coneSimple,projectedError,mul_zero,zero_div,zero_mul,add_zero]
   by_cases hr : r=0
   · simp [hr]
-  · field_simp [hr] <;> ring
+  · field_simp [hr] ; ring
 
  theorem projected_kernel_scaled_identity (m : ℝ) (q dq p b c : ℝ → ℝ) (r : ℝ) (_hr : r ≠ 0) :
     r*projectedKernel m q dq p b c r+leadingCoefficient m (q 0)=
@@ -70981,7 +70957,7 @@ def projectedDistribution (m : ℝ) (q dq p b c : ℝ → ℝ) : TemperedDistrib
   push_cast
   by_cases hr : (r:ℂ)=0
   · simp [hr]
-  · field_simp [hr] <;> ring
+  · field_simp [hr] ; ring
 
  theorem projected_step_algebra (p c : ℝ → ℝ) (r : ℝ) :
     stepWeight p c r*(1:ℂ)=((coneSimple p r+c r:ℝ):ℂ) := by
@@ -71270,8 +71246,8 @@ def lagResponse (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (M : ℝ)
  theorem lag_kernel_continuous (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (T : ℝ) :
     ContinuousOn (lagKernel A B D) (Ioo (0:ℝ) T) := by
   unfold lagKernel
-  exact ((continuousOn_const.div continuousOn_id (fun r hr => ne_of_gt hr.1)).add
-    (continuousOn_const.mul (continuousOn_id.log (fun r hr => ne_of_gt hr.1)))).add hD.continuousOn
+  exact ((continuousOn_const.div continuousOn_id (fun r (hr : r ∈ Ioo (0:ℝ) T) => ne_of_gt hr.1)).add
+    (continuousOn_const.mul (continuousOn_id.log (fun r (hr : r ∈ Ioo (0:ℝ) T) => ne_of_gt hr.1)))).add hD.continuousOn
 
  theorem lag_response_represents (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (M : ℝ)
     (hM : 0 ≤ M) (hbound : ∀ r,|D r| ≤ M) (T : ℝ) :
@@ -71298,7 +71274,7 @@ def lagResponse (A B : ℝ) (D : ℝ → ℝ) (hD : Continuous D) (M : ℝ)
  theorem lag_kernel_scaled (A B : ℝ) (D : ℝ → ℝ) (r : ℝ) (hr : r ≠ 0) :
     r*lagKernel A B D r+A=B*(r*Real.log r)+r*D r := by
   unfold lagKernel
-  field_simp [hr] <;> ring
+  field_simp [hr] ; ring
 
  theorem lag_kernel_scaled_bound (A B M N : ℝ) (D : ℝ → ℝ) (r : ℝ) (hr : 0 < r)
     (hB : |B| ≤ N) (hD : |D r| ≤ M) :
@@ -71495,7 +71471,7 @@ def uvFirstBorn (q : ℝ → ℝ) (k t : ℝ) : ℂ := uvFree k t-uvVolterra q k
   rw [hc,hs]
   constructor <;> simp only [Complex.sub_re,Complex.sub_im,Complex.mul_re,Complex.mul_im,
     Complex.I_re,Complex.I_im,Complex.ofReal_re,Complex.ofReal_im,
-    zero_mul,mul_zero,one_mul,mul_one,zero_add,add_zero,sub_zero,zero_sub]
+    zero_mul,mul_zero,one_mul,zero_add,sub_zero,zero_sub]
 
  theorem uv_free_norm (k t : ℝ) : ‖uvFree k t‖=1 := by
   obtain ⟨hr,hi⟩ := uv_free_real_parts k t
@@ -71552,7 +71528,7 @@ def uvFirstBorn (q : ℝ → ℝ) (k t : ℝ) : ℂ := uvFree k t-uvVolterra q k
   unfold uvFree uvVolterra
   have he : (-Complex.I*(k:ℂ))*(Complex.sin ((k:ℂ)*(t:ℂ))/(k:ℂ)) =
       -Complex.I*Complex.sin ((k:ℂ)*(t:ℂ)) := by field_simp [hkc]
-  rw [one_mul,he] <;> ring
+  rw [one_mul,he] ; ring
 
  theorem uv_solution_continuous (q : ℝ → ℝ) (k : ℝ) (y p : ℝ → ℂ)
     (h : AX77ComplexODESolution q ((k:ℂ)^2) y p) : Continuous y :=
@@ -71992,3236 +71968,3236 @@ end QARA37EBPImplementation
 
 namespace QAR
 /-! Exact audit entry points for every EBP implementation theorem. -/
-theorem EBPTransfer.background_X : _ := @_root_.EBP.background_X
+theorem EBPTransfer.background_X : type_of% @_root_.EBP.background_X := @_root_.EBP.background_X
 
-theorem EBPTransfer.background_Y : _ := @_root_.EBP.background_Y
+theorem EBPTransfer.background_Y : type_of% @_root_.EBP.background_Y := @_root_.EBP.background_Y
 
-theorem EBPTransfer.anomaly_from_euler : _ := @_root_.EBP.anomaly_from_euler
+theorem EBPTransfer.anomaly_from_euler : type_of% @_root_.EBP.anomaly_from_euler := @_root_.EBP.anomaly_from_euler
 
-theorem EBPTransfer.anomaly_strict_decrease : _ := @_root_.EBP.anomaly_strict_decrease
+theorem EBPTransfer.anomaly_strict_decrease : type_of% @_root_.EBP.anomaly_strict_decrease := @_root_.EBP.anomaly_strict_decrease
 
-theorem EBPTransfer.anomaly_injective_positive : _ := @_root_.EBP.anomaly_injective_positive
+theorem EBPTransfer.anomaly_injective_positive : type_of% @_root_.EBP.anomaly_injective_positive := @_root_.EBP.anomaly_injective_positive
 
-theorem EBPTransfer.two_point_obstruction : _ := @_root_.EBP.two_point_obstruction
+theorem EBPTransfer.two_point_obstruction : type_of% @_root_.EBP.two_point_obstruction := @_root_.EBP.two_point_obstruction
 
-theorem EBPTransfer.elliptic_backreaction_obstruction : _ := @_root_.EBP.elliptic_backreaction_obstruction
+theorem EBPTransfer.elliptic_backreaction_obstruction : type_of% @_root_.EBP.elliptic_backreaction_obstruction := @_root_.EBP.elliptic_backreaction_obstruction
 
-theorem EBPTransfer.x_bare_kernel_derivative : _ := @_root_.EBP.x_bare_kernel_derivative
+theorem EBPTransfer.x_bare_kernel_derivative : type_of% @_root_.EBP.x_bare_kernel_derivative := @_root_.EBP.x_bare_kernel_derivative
 
-theorem EBPTransfer.y_spin2_positive : _ := @_root_.EBP.y_spin2_positive
+theorem EBPTransfer.y_spin2_positive : type_of% @_root_.EBP.y_spin2_positive := @_root_.EBP.y_spin2_positive
 
-theorem EBPTransfer.x_cos_quotient_jet : _ := @_root_.EBP.x_cos_quotient_jet
+theorem EBPTransfer.x_cos_quotient_jet : type_of% @_root_.EBP.x_cos_quotient_jet := @_root_.EBP.x_cos_quotient_jet
 
-theorem EBPTransfer.x_sin_quotient_jet : _ := @_root_.EBP.x_sin_quotient_jet
+theorem EBPTransfer.x_sin_quotient_jet : type_of% @_root_.EBP.x_sin_quotient_jet := @_root_.EBP.x_sin_quotient_jet
 
-theorem EBPTransfer.x_kernel_jet1_derivative : _ := @_root_.EBP.x_kernel_jet1_derivative
+theorem EBPTransfer.x_kernel_jet1_derivative : type_of% @_root_.EBP.x_kernel_jet1_derivative := @_root_.EBP.x_kernel_jet1_derivative
 
-theorem EBPTransfer.x_kernel_jet2_derivative : _ := @_root_.EBP.x_kernel_jet2_derivative
+theorem EBPTransfer.x_kernel_jet2_derivative : type_of% @_root_.EBP.x_kernel_jet2_derivative := @_root_.EBP.x_kernel_jet2_derivative
 
-theorem EBPTransfer.x_kernel_jet3_derivative : _ := @_root_.EBP.x_kernel_jet3_derivative
+theorem EBPTransfer.x_kernel_jet3_derivative : type_of% @_root_.EBP.x_kernel_jet3_derivative := @_root_.EBP.x_kernel_jet3_derivative
 
-theorem EBPTransfer.x_kernel_first_jet : _ := @_root_.EBP.x_kernel_first_jet
+theorem EBPTransfer.x_kernel_first_jet : type_of% @_root_.EBP.x_kernel_first_jet := @_root_.EBP.x_kernel_first_jet
 
-theorem EBPTransfer.x_tensor_tail_actual_jets : _ := @_root_.EBP.x_tensor_tail_actual_jets
+theorem EBPTransfer.x_tensor_tail_actual_jets : type_of% @_root_.EBP.x_tensor_tail_actual_jets := @_root_.EBP.x_tensor_tail_actual_jets
 
-theorem EBPTransfer.ab_tail_continuous_separated : _ := @_root_.EBP.ab_tail_continuous_separated
+theorem EBPTransfer.ab_tail_continuous_separated : type_of% @_root_.EBP.ab_tail_continuous_separated := @_root_.EBP.ab_tail_continuous_separated
 
-theorem EBPTransfer.ah_tail_negative_near_zero : _ := @_root_.EBP.ah_tail_negative_near_zero
+theorem EBPTransfer.ah_tail_negative_near_zero : type_of% @_root_.EBP.ah_tail_negative_near_zero := @_root_.EBP.ah_tail_negative_near_zero
 
-theorem EBPTransfer.aj_dmon_stats : _ := @_root_.EBP.aj_dmon_stats
+theorem EBPTransfer.aj_dmon_stats : type_of% @_root_.EBP.aj_dmon_stats := @_root_.EBP.aj_dmon_stats
 
-theorem EBPTransfer.aj_grade_append : _ := @_root_.EBP.aj_grade_append
+theorem EBPTransfer.aj_grade_append : type_of% @_root_.EBP.aj_grade_append := @_root_.EBP.aj_grade_append
 
-theorem EBPTransfer.aj_grade_weaken : _ := @_root_.EBP.aj_grade_weaken
+theorem EBPTransfer.aj_grade_weaken : type_of% @_root_.EBP.aj_grade_weaken := @_root_.EBP.aj_grade_weaken
 
-theorem EBPTransfer.aj_grade_scale : _ := @_root_.EBP.aj_grade_scale
+theorem EBPTransfer.aj_grade_scale : type_of% @_root_.EBP.aj_grade_scale := @_root_.EBP.aj_grade_scale
 
-theorem EBPTransfer.aj_grade_prod : _ := @_root_.EBP.aj_grade_prod
+theorem EBPTransfer.aj_grade_prod : type_of% @_root_.EBP.aj_grade_prod := @_root_.EBP.aj_grade_prod
 
-theorem EBPTransfer.aj_grade_diff : _ := @_root_.EBP.aj_grade_diff
+theorem EBPTransfer.aj_grade_diff : type_of% @_root_.EBP.aj_grade_diff := @_root_.EBP.aj_grade_diff
 
-theorem EBPTransfer.aj_grade_flatMap : _ := @_root_.EBP.aj_grade_flatMap
+theorem EBPTransfer.aj_grade_flatMap : type_of% @_root_.EBP.aj_grade_flatMap := @_root_.EBP.aj_grade_flatMap
 
-theorem EBPTransfer.aj_diff_cons_linear : _ := @_root_.EBP.aj_diff_cons_linear
+theorem EBPTransfer.aj_diff_cons_linear : type_of% @_root_.EBP.aj_diff_cons_linear := @_root_.EBP.aj_diff_cons_linear
 
-theorem EBPTransfer.aj_grade_linear : _ := @_root_.EBP.aj_grade_linear
+theorem EBPTransfer.aj_grade_linear : type_of% @_root_.EBP.aj_grade_linear := @_root_.EBP.aj_grade_linear
 
-theorem EBPTransfer.aj_rest_grade : _ := @_root_.EBP.aj_rest_grade
+theorem EBPTransfer.aj_rest_grade : type_of% @_root_.EBP.aj_rest_grade := @_root_.EBP.aj_rest_grade
 
-theorem EBPTransfer.aj_gd_normal : _ := @_root_.EBP.aj_gd_normal
+theorem EBPTransfer.aj_gd_normal : type_of% @_root_.EBP.aj_gd_normal := @_root_.EBP.aj_gd_normal
 
-theorem EBPTransfer.aj_gd_flow_normal : _ := @_root_.EBP.aj_gd_flow_normal
+theorem EBPTransfer.aj_gd_flow_normal : type_of% @_root_.EBP.aj_gd_flow_normal := @_root_.EBP.aj_gd_flow_normal
 
-theorem EBPTransfer.aj_nonlinear_flow_weight : _ := @_root_.EBP.aj_nonlinear_flow_weight
+theorem EBPTransfer.aj_nonlinear_flow_weight : type_of% @_root_.EBP.aj_nonlinear_flow_weight := @_root_.EBP.aj_nonlinear_flow_weight
 
-theorem EBPTransfer.aj_lower_flow_weight : _ := @_root_.EBP.aj_lower_flow_weight
+theorem EBPTransfer.aj_lower_flow_weight : type_of% @_root_.EBP.aj_lower_flow_weight := @_root_.EBP.aj_lower_flow_weight
 
-theorem EBPTransfer.aj_value_cons : _ := @_root_.EBP.aj_value_cons
+theorem EBPTransfer.aj_value_cons : type_of% @_root_.EBP.aj_value_cons := @_root_.EBP.aj_value_cons
 
-theorem EBPTransfer.aj_stationary_normal : _ := @_root_.EBP.aj_stationary_normal
+theorem EBPTransfer.aj_stationary_normal : type_of% @_root_.EBP.aj_stationary_normal := @_root_.EBP.aj_stationary_normal
 
-theorem EBPTransfer.aj_value_append : _ := @_root_.EBP.aj_value_append
+theorem EBPTransfer.aj_value_append : type_of% @_root_.EBP.aj_value_append := @_root_.EBP.aj_value_append
 
-theorem EBPTransfer.ao_value_scale : _ := @_root_.EBP.ao_value_scale
+theorem EBPTransfer.ao_value_scale : type_of% @_root_.EBP.ao_value_scale := @_root_.EBP.ao_value_scale
 
-theorem EBPTransfer.ao_value_flat_range : _ := @_root_.EBP.ao_value_flat_range
+theorem EBPTransfer.ao_value_flat_range : type_of% @_root_.EBP.ao_value_flat_range := @_root_.EBP.ao_value_flat_range
 
-theorem EBPTransfer.ar_bump_smooth : _ := @_root_.EBP.ar_bump_smooth
+theorem EBPTransfer.ar_bump_smooth : type_of% @_root_.EBP.ar_bump_smooth := @_root_.EBP.ar_bump_smooth
 
-theorem EBPTransfer.ar_bump_positive : _ := @_root_.EBP.ar_bump_positive
+theorem EBPTransfer.ar_bump_positive : type_of% @_root_.EBP.ar_bump_positive := @_root_.EBP.ar_bump_positive
 
-theorem EBPTransfer.ar_bump_zero_outside : _ := @_root_.EBP.ar_bump_zero_outside
+theorem EBPTransfer.ar_bump_zero_outside : type_of% @_root_.EBP.ar_bump_zero_outside := @_root_.EBP.ar_bump_zero_outside
 
-theorem EBPTransfer.ar_bump_germ_zero : _ := @_root_.EBP.ar_bump_germ_zero
+theorem EBPTransfer.ar_bump_germ_zero : type_of% @_root_.EBP.ar_bump_germ_zero := @_root_.EBP.ar_bump_germ_zero
 
-theorem EBPTransfer.at_smooth_deriv : _ := @_root_.EBP.at_smooth_deriv
+theorem EBPTransfer.at_smooth_deriv : type_of% @_root_.EBP.at_smooth_deriv := @_root_.EBP.at_smooth_deriv
 
-theorem EBPTransfer.at_smooth_actual : _ := @_root_.EBP.at_smooth_actual
+theorem EBPTransfer.at_smooth_actual : type_of% @_root_.EBP.at_smooth_actual := @_root_.EBP.at_smooth_actual
 
-theorem EBPTransfer.at_smooth_all_jets : _ := @_root_.EBP.at_smooth_all_jets
+theorem EBPTransfer.at_smooth_all_jets : type_of% @_root_.EBP.at_smooth_all_jets := @_root_.EBP.at_smooth_all_jets
 
-theorem EBPTransfer.aw_scalar_spectral_normalization : _ := @_root_.EBP.aw_scalar_spectral_normalization
+theorem EBPTransfer.aw_scalar_spectral_normalization : type_of% @_root_.EBP.aw_scalar_spectral_normalization := @_root_.EBP.aw_scalar_spectral_normalization
 
-theorem EBPTransfer.av_energy_square : _ := @_root_.EBP.av_energy_square
+theorem EBPTransfer.av_energy_square : type_of% @_root_.EBP.av_energy_square := @_root_.EBP.av_energy_square
 
-theorem EBPTransfer.av_energy_nonnegative : _ := @_root_.EBP.av_energy_nonnegative
+theorem EBPTransfer.av_energy_nonnegative : type_of% @_root_.EBP.av_energy_nonnegative := @_root_.EBP.av_energy_nonnegative
 
-theorem EBPTransfer.av_massless_energy : _ := @_root_.EBP.av_massless_energy
+theorem EBPTransfer.av_massless_energy : type_of% @_root_.EBP.av_massless_energy := @_root_.EBP.av_massless_energy
 
-theorem EBPTransfer.av_shell_weight_nonnegative : _ := @_root_.EBP.av_shell_weight_nonnegative
+theorem EBPTransfer.av_shell_weight_nonnegative : type_of% @_root_.EBP.av_shell_weight_nonnegative := @_root_.EBP.av_shell_weight_nonnegative
 
-theorem EBPTransfer.av_shell_point_mass : _ := @_root_.EBP.av_shell_point_mass
+theorem EBPTransfer.av_shell_point_mass : type_of% @_root_.EBP.av_shell_point_mass := @_root_.EBP.av_shell_point_mass
 
-theorem EBPTransfer.av_shell_point_future : _ := @_root_.EBP.av_shell_point_future
+theorem EBPTransfer.av_shell_point_future : type_of% @_root_.EBP.av_shell_point_future := @_root_.EBP.av_shell_point_future
 
-theorem EBPTransfer.av_energy_continuous : _ := @_root_.EBP.av_energy_continuous
+theorem EBPTransfer.av_energy_continuous : type_of% @_root_.EBP.av_energy_continuous := @_root_.EBP.av_energy_continuous
 
-theorem EBPTransfer.av_shell_point_continuous : _ := @_root_.EBP.av_shell_point_continuous
+theorem EBPTransfer.av_shell_point_continuous : type_of% @_root_.EBP.av_shell_point_continuous := @_root_.EBP.av_shell_point_continuous
 
-theorem EBPTransfer.av_mass_symbol_continuous : _ := @_root_.EBP.av_mass_symbol_continuous
+theorem EBPTransfer.av_mass_symbol_continuous : type_of% @_root_.EBP.av_mass_symbol_continuous := @_root_.EBP.av_mass_symbol_continuous
 
-theorem EBPTransfer.av_shell_ae_mass : _ := @_root_.EBP.av_shell_ae_mass
+theorem EBPTransfer.av_shell_ae_mass : type_of% @_root_.EBP.av_shell_ae_mass := @_root_.EBP.av_shell_ae_mass
 
-theorem EBPTransfer.av_shell_ae_future : _ := @_root_.EBP.av_shell_ae_future
+theorem EBPTransfer.av_shell_ae_future : type_of% @_root_.EBP.av_shell_ae_future := @_root_.EBP.av_shell_ae_future
 
-theorem EBPTransfer.av_physical_shell_mass : _ := @_root_.EBP.av_physical_shell_mass
+theorem EBPTransfer.av_physical_shell_mass : type_of% @_root_.EBP.av_physical_shell_mass := @_root_.EBP.av_physical_shell_mass
 
-theorem EBPTransfer.av_physical_shell_future : _ := @_root_.EBP.av_physical_shell_future
+theorem EBPTransfer.av_physical_shell_future : type_of% @_root_.EBP.av_physical_shell_future := @_root_.EBP.av_physical_shell_future
 
-theorem EBPTransfer.av_distribution_multiplier_inverse : _ := @_root_.EBP.av_distribution_multiplier_inverse
+theorem EBPTransfer.av_distribution_multiplier_inverse : type_of% @_root_.EBP.av_distribution_multiplier_inverse := @_root_.EBP.av_distribution_multiplier_inverse
 
-theorem EBPTransfer.av_decay_eq_rpow : _ := @_root_.EBP.av_decay_eq_rpow
+theorem EBPTransfer.av_decay_eq_rpow : type_of% @_root_.EBP.av_decay_eq_rpow := @_root_.EBP.av_decay_eq_rpow
 
-theorem EBPTransfer.av_decay_positive : _ := @_root_.EBP.av_decay_positive
+theorem EBPTransfer.av_decay_positive : type_of% @_root_.EBP.av_decay_positive := @_root_.EBP.av_decay_positive
 
-theorem EBPTransfer.av_decay_le_one : _ := @_root_.EBP.av_decay_le_one
+theorem EBPTransfer.av_decay_le_one : type_of% @_root_.EBP.av_decay_le_one := @_root_.EBP.av_decay_le_one
 
-theorem EBPTransfer.av_decay_continuous : _ := @_root_.EBP.av_decay_continuous
+theorem EBPTransfer.av_decay_continuous : type_of% @_root_.EBP.av_decay_continuous := @_root_.EBP.av_decay_continuous
 
-theorem EBPTransfer.av_decay_norm_comparison : _ := @_root_.EBP.av_decay_norm_comparison
+theorem EBPTransfer.av_decay_norm_comparison : type_of% @_root_.EBP.av_decay_norm_comparison := @_root_.EBP.av_decay_norm_comparison
 
-theorem EBPTransfer.av_energy_ge_abs_mass : _ := @_root_.EBP.av_energy_ge_abs_mass
+theorem EBPTransfer.av_energy_ge_abs_mass : type_of% @_root_.EBP.av_energy_ge_abs_mass := @_root_.EBP.av_energy_ge_abs_mass
 
-theorem EBPTransfer.av_shell_norm_ge_spatial : _ := @_root_.EBP.av_shell_norm_ge_spatial
+theorem EBPTransfer.av_shell_norm_ge_spatial : type_of% @_root_.EBP.av_shell_norm_ge_spatial := @_root_.EBP.av_shell_norm_ge_spatial
 
-theorem EBPTransfer.av_shell_weight_measurable : _ := @_root_.EBP.av_shell_weight_measurable
+theorem EBPTransfer.av_shell_weight_measurable : type_of% @_root_.EBP.av_shell_weight_measurable := @_root_.EBP.av_shell_weight_measurable
 
-theorem EBPTransfer.av_massless_weight_eq : _ := @_root_.EBP.av_massless_weight_eq
+theorem EBPTransfer.av_massless_weight_eq : type_of% @_root_.EBP.av_massless_weight_eq := @_root_.EBP.av_massless_weight_eq
 
-theorem EBPTransfer.av_massive_weight_bound : _ := @_root_.EBP.av_massive_weight_bound
+theorem EBPTransfer.av_massive_weight_bound : type_of% @_root_.EBP.av_massive_weight_bound := @_root_.EBP.av_massive_weight_bound
 
-theorem EBPTransfer.av_massless_weight_ball : _ := @_root_.EBP.av_massless_weight_ball
+theorem EBPTransfer.av_massless_weight_ball : type_of% @_root_.EBP.av_massless_weight_ball := @_root_.EBP.av_massless_weight_ball
 
-theorem EBPTransfer.av_volume_decay_integrable : _ := @_root_.EBP.av_volume_decay_integrable
+theorem EBPTransfer.av_volume_decay_integrable : type_of% @_root_.EBP.av_volume_decay_integrable := @_root_.EBP.av_volume_decay_integrable
 
-theorem EBPTransfer.av_weighted_shell_measurable : _ := @_root_.EBP.av_weighted_shell_measurable
+theorem EBPTransfer.av_weighted_shell_measurable : type_of% @_root_.EBP.av_weighted_shell_measurable := @_root_.EBP.av_weighted_shell_measurable
 
-theorem EBPTransfer.av_weighted_shell_nonnegative : _ := @_root_.EBP.av_weighted_shell_nonnegative
+theorem EBPTransfer.av_weighted_shell_nonnegative : type_of% @_root_.EBP.av_weighted_shell_nonnegative := @_root_.EBP.av_weighted_shell_nonnegative
 
-theorem EBPTransfer.av_massless_weighted_integrable : _ := @_root_.EBP.av_massless_weighted_integrable
+theorem EBPTransfer.av_massless_weighted_integrable : type_of% @_root_.EBP.av_massless_weighted_integrable := @_root_.EBP.av_massless_weighted_integrable
 
-theorem EBPTransfer.av_massive_weighted_integrable : _ := @_root_.EBP.av_massive_weighted_integrable
+theorem EBPTransfer.av_massive_weighted_integrable : type_of% @_root_.EBP.av_massive_weighted_integrable := @_root_.EBP.av_massive_weighted_integrable
 
-theorem EBPTransfer.av_physical_shell_temperate : _ := @_root_.EBP.av_physical_shell_temperate
+theorem EBPTransfer.av_physical_shell_temperate : type_of% @_root_.EBP.av_physical_shell_temperate := @_root_.EBP.av_physical_shell_temperate
 
-theorem EBPTransfer.aw_abel_primitive_derivative : _ := @_root_.EBP.aw_abel_primitive_derivative
+theorem EBPTransfer.aw_abel_primitive_derivative : type_of% @_root_.EBP.aw_abel_primitive_derivative := @_root_.EBP.aw_abel_primitive_derivative
 
-theorem EBPTransfer.aw_abel_finite_integral : _ := @_root_.EBP.aw_abel_finite_integral
+theorem EBPTransfer.aw_abel_finite_integral : type_of% @_root_.EBP.aw_abel_finite_integral := @_root_.EBP.aw_abel_finite_integral
 
-theorem EBPTransfer.aw_abel_cutoff_limit : _ := @_root_.EBP.aw_abel_cutoff_limit
+theorem EBPTransfer.aw_abel_cutoff_limit : type_of% @_root_.EBP.aw_abel_cutoff_limit := @_root_.EBP.aw_abel_cutoff_limit
 
-theorem EBPTransfer.aw_abel_primitive_bound : _ := @_root_.EBP.aw_abel_primitive_bound
+theorem EBPTransfer.aw_abel_primitive_bound : type_of% @_root_.EBP.aw_abel_primitive_bound := @_root_.EBP.aw_abel_primitive_bound
 
-theorem EBPTransfer.av_pair_first : _ := @_root_.EBP.av_pair_first
+theorem EBPTransfer.av_pair_first : type_of% @_root_.EBP.av_pair_first := @_root_.EBP.av_pair_first
 
-theorem EBPTransfer.av_pair_second : _ := @_root_.EBP.av_pair_second
+theorem EBPTransfer.av_pair_second : type_of% @_root_.EBP.av_pair_second := @_root_.EBP.av_pair_second
 
-theorem EBPTransfer.av_pair_embed_continuous : _ := @_root_.EBP.av_pair_embed_continuous
+theorem EBPTransfer.av_pair_embed_continuous : type_of% @_root_.EBP.av_pair_embed_continuous := @_root_.EBP.av_pair_embed_continuous
 
-theorem EBPTransfer.av_pair_norm_ge : _ := @_root_.EBP.av_pair_norm_ge
+theorem EBPTransfer.av_pair_norm_ge : type_of% @_root_.EBP.av_pair_norm_ge := @_root_.EBP.av_pair_norm_ge
 
-theorem EBPTransfer.av_pair_shell_temperate : _ := @_root_.EBP.av_pair_shell_temperate
+theorem EBPTransfer.av_pair_shell_temperate : type_of% @_root_.EBP.av_pair_shell_temperate := @_root_.EBP.av_pair_shell_temperate
 
-theorem EBPTransfer.av_pair_spectrum_eval : _ := @_root_.EBP.av_pair_spectrum_eval
+theorem EBPTransfer.av_pair_spectrum_eval : type_of% @_root_.EBP.av_pair_spectrum_eval := @_root_.EBP.av_pair_spectrum_eval
 
-theorem EBPTransfer.av_pair_vacuum_eval : _ := @_root_.EBP.av_pair_vacuum_eval
+theorem EBPTransfer.av_pair_vacuum_eval : type_of% @_root_.EBP.av_pair_vacuum_eval := @_root_.EBP.av_pair_vacuum_eval
 
-theorem EBPTransfer.av_pair_total_momentum : _ := @_root_.EBP.av_pair_total_momentum
+theorem EBPTransfer.av_pair_total_momentum : type_of% @_root_.EBP.av_pair_total_momentum := @_root_.EBP.av_pair_total_momentum
 
-theorem EBPTransfer.av_pair_weight_temperate : _ := @_root_.EBP.av_pair_weight_temperate
+theorem EBPTransfer.av_pair_weight_temperate : type_of% @_root_.EBP.av_pair_weight_temperate := @_root_.EBP.av_pair_weight_temperate
 
-theorem EBPTransfer.av_pair_weight_inverse : _ := @_root_.EBP.av_pair_weight_inverse
+theorem EBPTransfer.av_pair_weight_inverse : type_of% @_root_.EBP.av_pair_weight_inverse := @_root_.EBP.av_pair_weight_inverse
 
-theorem EBPTransfer.av_pair_conformal_eval : _ := @_root_.EBP.av_pair_conformal_eval
+theorem EBPTransfer.av_pair_conformal_eval : type_of% @_root_.EBP.av_pair_conformal_eval := @_root_.EBP.av_pair_conformal_eval
 
-theorem EBPTransfer.av_pair_conformal_reversible : _ := @_root_.EBP.av_pair_conformal_reversible
+theorem EBPTransfer.av_pair_conformal_reversible : type_of% @_root_.EBP.av_pair_conformal_reversible := @_root_.EBP.av_pair_conformal_reversible
 
-theorem EBPTransfer.aw_abel_primitive_tends_zero : _ := @_root_.EBP.aw_abel_primitive_tends_zero
+theorem EBPTransfer.aw_abel_primitive_tends_zero : type_of% @_root_.EBP.aw_abel_primitive_tends_zero := @_root_.EBP.aw_abel_primitive_tends_zero
 
-theorem EBPTransfer.aw_abel_full_cutoff_limit : _ := @_root_.EBP.aw_abel_full_cutoff_limit
+theorem EBPTransfer.aw_abel_full_cutoff_limit : type_of% @_root_.EBP.aw_abel_full_cutoff_limit := @_root_.EBP.aw_abel_full_cutoff_limit
 
-theorem EBPTransfer.aw_spin2_polar_primitive : _ := @_root_.EBP.aw_spin2_polar_primitive
+theorem EBPTransfer.aw_spin2_polar_primitive : type_of% @_root_.EBP.aw_spin2_polar_primitive := @_root_.EBP.aw_spin2_polar_primitive
 
-theorem EBPTransfer.aw_spin2_polar_integral : _ := @_root_.EBP.aw_spin2_polar_integral
+theorem EBPTransfer.aw_spin2_polar_integral : type_of% @_root_.EBP.aw_spin2_polar_integral := @_root_.EBP.aw_spin2_polar_integral
 
-theorem EBPTransfer.aw_spin2_azimuth_primitive : _ := @_root_.EBP.aw_spin2_azimuth_primitive
+theorem EBPTransfer.aw_spin2_azimuth_primitive : type_of% @_root_.EBP.aw_spin2_azimuth_primitive := @_root_.EBP.aw_spin2_azimuth_primitive
 
-theorem EBPTransfer.aw_spin2_azimuth_integral : _ := @_root_.EBP.aw_spin2_azimuth_integral
+theorem EBPTransfer.aw_spin2_azimuth_integral : type_of% @_root_.EBP.aw_spin2_azimuth_integral := @_root_.EBP.aw_spin2_azimuth_integral
 
-theorem EBPTransfer.aw_spin2_angular_average : _ := @_root_.EBP.aw_spin2_angular_average
+theorem EBPTransfer.aw_spin2_angular_average : type_of% @_root_.EBP.aw_spin2_angular_average := @_root_.EBP.aw_spin2_angular_average
 
-theorem EBPTransfer.aw_spin2_angular_spectral_match : _ := @_root_.EBP.aw_spin2_angular_spectral_match
+theorem EBPTransfer.aw_spin2_angular_spectral_match : type_of% @_root_.EBP.aw_spin2_angular_spectral_match := @_root_.EBP.aw_spin2_angular_spectral_match
 
-theorem EBPTransfer.aw_restrict_temperate : _ := @_root_.EBP.aw_restrict_temperate
+theorem EBPTransfer.aw_restrict_temperate : type_of% @_root_.EBP.aw_restrict_temperate := @_root_.EBP.aw_restrict_temperate
 
-theorem EBPTransfer.av_decay_split_bound : _ := @_root_.EBP.av_decay_split_bound
+theorem EBPTransfer.av_decay_split_bound : type_of% @_root_.EBP.av_decay_split_bound := @_root_.EBP.av_decay_split_bound
 
-theorem EBPTransfer.av_scaled_decay : _ := @_root_.EBP.av_scaled_decay
+theorem EBPTransfer.av_scaled_decay : type_of% @_root_.EBP.av_scaled_decay := @_root_.EBP.av_scaled_decay
 
-theorem EBPTransfer.av_schwartz_decay_uniform : _ := @_root_.EBP.av_schwartz_decay_uniform
+theorem EBPTransfer.av_schwartz_decay_uniform : type_of% @_root_.EBP.av_schwartz_decay_uniform := @_root_.EBP.av_schwartz_decay_uniform
 
-theorem EBPTransfer.av_translation_decay_bound : _ := @_root_.EBP.av_translation_decay_bound
+theorem EBPTransfer.av_translation_decay_bound : type_of% @_root_.EBP.av_translation_decay_bound := @_root_.EBP.av_translation_decay_bound
 
-theorem EBPTransfer.av_shell_translation_integrable : _ := @_root_.EBP.av_shell_translation_integrable
+theorem EBPTransfer.av_shell_translation_integrable : type_of% @_root_.EBP.av_shell_translation_integrable := @_root_.EBP.av_shell_translation_integrable
 
-theorem EBPTransfer.av_separated_profile_bound : _ := @_root_.EBP.av_separated_profile_bound
+theorem EBPTransfer.av_separated_profile_bound : type_of% @_root_.EBP.av_separated_profile_bound := @_root_.EBP.av_separated_profile_bound
 
-theorem EBPTransfer.av_separated_convolution_rapid : _ := @_root_.EBP.av_separated_convolution_rapid
+theorem EBPTransfer.av_separated_convolution_rapid : type_of% @_root_.EBP.av_separated_convolution_rapid := @_root_.EBP.av_separated_convolution_rapid
 
-theorem EBPTransfer.av25_cos_growth : _ := @_root_.EBP.av25_cos_growth
+theorem EBPTransfer.av25_cos_growth : type_of% @_root_.EBP.av25_cos_growth := @_root_.EBP.av25_cos_growth
 
-theorem EBPTransfer.av25_sin_growth : _ := @_root_.EBP.av25_sin_growth
+theorem EBPTransfer.av25_sin_growth : type_of% @_root_.EBP.av25_sin_growth := @_root_.EBP.av25_sin_growth
 
-theorem EBPTransfer.av_local_phase_temperate : _ := @_root_.EBP.av_local_phase_temperate
+theorem EBPTransfer.av_local_phase_temperate : type_of% @_root_.EBP.av_local_phase_temperate := @_root_.EBP.av_local_phase_temperate
 
-theorem EBPTransfer.av_localized_test_eval : _ := @_root_.EBP.av_localized_test_eval
+theorem EBPTransfer.av_localized_test_eval : type_of% @_root_.EBP.av_localized_test_eval := @_root_.EBP.av_localized_test_eval
 
-theorem EBPTransfer.av_localized_fourier_shift : _ := @_root_.EBP.av_localized_fourier_shift
+theorem EBPTransfer.av_localized_fourier_shift : type_of% @_root_.EBP.av_localized_fourier_shift := @_root_.EBP.av_localized_fourier_shift
 
-theorem EBPTransfer.av_pair_localized_eval : _ := @_root_.EBP.av_pair_localized_eval
+theorem EBPTransfer.av_pair_localized_eval : type_of% @_root_.EBP.av_pair_localized_eval := @_root_.EBP.av_pair_localized_eval
 
-theorem EBPTransfer.av_pair_sum_separation : _ := @_root_.EBP.av_pair_sum_separation
+theorem EBPTransfer.av_pair_sum_separation : type_of% @_root_.EBP.av_pair_sum_separation := @_root_.EBP.av_pair_sum_separation
 
-theorem EBPTransfer.av_pair_sum_full_separation : _ := @_root_.EBP.av_pair_sum_full_separation
+theorem EBPTransfer.av_pair_sum_full_separation : type_of% @_root_.EBP.av_pair_sum_full_separation := @_root_.EBP.av_pair_sum_full_separation
 
-theorem EBPTransfer.av_pair_localized_rapid : _ := @_root_.EBP.av_pair_localized_rapid
+theorem EBPTransfer.av_pair_localized_rapid : type_of% @_root_.EBP.av_pair_localized_rapid := @_root_.EBP.av_pair_localized_rapid
 
-theorem EBPTransfer.aw_log_negative_local_integrable : _ := @_root_.EBP.aw_log_negative_local_integrable
+theorem EBPTransfer.aw_log_negative_local_integrable : type_of% @_root_.EBP.aw_log_negative_local_integrable := @_root_.EBP.aw_log_negative_local_integrable
 
-theorem EBPTransfer.aw_log_decay_bound : _ := @_root_.EBP.aw_log_decay_bound
+theorem EBPTransfer.aw_log_decay_bound : type_of% @_root_.EBP.aw_log_decay_bound := @_root_.EBP.aw_log_decay_bound
 
-theorem EBPTransfer.aw_log_plus_temperate : _ := @_root_.EBP.aw_log_plus_temperate
+theorem EBPTransfer.aw_log_plus_temperate : type_of% @_root_.EBP.aw_log_plus_temperate := @_root_.EBP.aw_log_plus_temperate
 
-theorem EBPTransfer.aw_log_minus_temperate : _ := @_root_.EBP.aw_log_minus_temperate
+theorem EBPTransfer.aw_log_minus_temperate : type_of% @_root_.EBP.aw_log_minus_temperate := @_root_.EBP.aw_log_minus_temperate
 
-theorem EBPTransfer.aw_log_plus_eval : _ := @_root_.EBP.aw_log_plus_eval
+theorem EBPTransfer.aw_log_plus_eval : type_of% @_root_.EBP.aw_log_plus_eval := @_root_.EBP.aw_log_plus_eval
 
-theorem EBPTransfer.aw_log_minus_eval : _ := @_root_.EBP.aw_log_minus_eval
+theorem EBPTransfer.aw_log_minus_eval : type_of% @_root_.EBP.aw_log_minus_eval := @_root_.EBP.aw_log_minus_eval
 
-theorem EBPTransfer.aw_log_primitive_eval : _ := @_root_.EBP.aw_log_primitive_eval
+theorem EBPTransfer.aw_log_primitive_eval : type_of% @_root_.EBP.aw_log_primitive_eval := @_root_.EBP.aw_log_primitive_eval
 
-theorem EBPTransfer.aw_log_primitive_causal : _ := @_root_.EBP.aw_log_primitive_causal
+theorem EBPTransfer.aw_log_primitive_causal : type_of% @_root_.EBP.aw_log_primitive_causal := @_root_.EBP.aw_log_primitive_causal
 
-theorem EBPTransfer.aw_D_eval : _ := @_root_.EBP.aw_D_eval
+theorem EBPTransfer.aw_D_eval : type_of% @_root_.EBP.aw_D_eval := @_root_.EBP.aw_D_eval
 
-theorem EBPTransfer.aw_derivative_positive_zero : _ := @_root_.EBP.aw_derivative_positive_zero
+theorem EBPTransfer.aw_derivative_positive_zero : type_of% @_root_.EBP.aw_derivative_positive_zero := @_root_.EBP.aw_derivative_positive_zero
 
-theorem EBPTransfer.aw_causal_derivative : _ := @_root_.EBP.aw_causal_derivative
+theorem EBPTransfer.aw_causal_derivative : type_of% @_root_.EBP.aw_causal_derivative := @_root_.EBP.aw_causal_derivative
 
-theorem EBPTransfer.aw_causal_add : _ := @_root_.EBP.aw_causal_add
+theorem EBPTransfer.aw_causal_add : type_of% @_root_.EBP.aw_causal_add := @_root_.EBP.aw_causal_add
 
-theorem EBPTransfer.aw_causal_smul : _ := @_root_.EBP.aw_causal_smul
+theorem EBPTransfer.aw_causal_smul : type_of% @_root_.EBP.aw_causal_smul := @_root_.EBP.aw_causal_smul
 
-theorem EBPTransfer.aw_causal_multiplier : _ := @_root_.EBP.aw_causal_multiplier
+theorem EBPTransfer.aw_causal_multiplier : type_of% @_root_.EBP.aw_causal_multiplier := @_root_.EBP.aw_causal_multiplier
 
-theorem EBPTransfer.aw_cos_multiplier_temperate : _ := @_root_.EBP.aw_cos_multiplier_temperate
+theorem EBPTransfer.aw_cos_multiplier_temperate : type_of% @_root_.EBP.aw_cos_multiplier_temperate := @_root_.EBP.aw_cos_multiplier_temperate
 
-theorem EBPTransfer.aw_retarded_bare_causal : _ := @_root_.EBP.aw_retarded_bare_causal
+theorem EBPTransfer.aw_retarded_bare_causal : type_of% @_root_.EBP.aw_retarded_bare_causal := @_root_.EBP.aw_retarded_bare_causal
 
-theorem EBPTransfer.aw_retarded_tensor_causal : _ := @_root_.EBP.aw_retarded_tensor_causal
+theorem EBPTransfer.aw_retarded_tensor_causal : type_of% @_root_.EBP.aw_retarded_tensor_causal := @_root_.EBP.aw_retarded_tensor_causal
 
-theorem EBPTransfer.aw_retarded_bare_eval : _ := @_root_.EBP.aw_retarded_bare_eval
+theorem EBPTransfer.aw_retarded_bare_eval : type_of% @_root_.EBP.aw_retarded_bare_eval := @_root_.EBP.aw_retarded_bare_eval
 
-theorem EBPTransfer.aw_log_plus_product_integrable : _ := @_root_.EBP.aw_log_plus_product_integrable
+theorem EBPTransfer.aw_log_plus_product_integrable : type_of% @_root_.EBP.aw_log_plus_product_integrable := @_root_.EBP.aw_log_plus_product_integrable
 
-theorem EBPTransfer.aw_log_minus_product_integrable : _ := @_root_.EBP.aw_log_minus_product_integrable
+theorem EBPTransfer.aw_log_minus_product_integrable : type_of% @_root_.EBP.aw_log_minus_product_integrable := @_root_.EBP.aw_log_minus_product_integrable
 
-theorem EBPTransfer.aw_log_primitive_full_eval : _ := @_root_.EBP.aw_log_primitive_full_eval
+theorem EBPTransfer.aw_log_primitive_full_eval : type_of% @_root_.EBP.aw_log_primitive_full_eval := @_root_.EBP.aw_log_primitive_full_eval
 
-theorem EBPTransfer.aw_test_zero_off_interval : _ := @_root_.EBP.aw_test_zero_off_interval
+theorem EBPTransfer.aw_test_zero_off_interval : type_of% @_root_.EBP.aw_test_zero_off_interval := @_root_.EBP.aw_test_zero_off_interval
 
-theorem EBPTransfer.aw_log_primitive_represents : _ := @_root_.EBP.aw_log_primitive_represents
+theorem EBPTransfer.aw_log_primitive_represents : type_of% @_root_.EBP.aw_log_primitive_represents := @_root_.EBP.aw_log_primitive_represents
 
-theorem EBPTransfer.aw_represents_derivative : _ := @_root_.EBP.aw_represents_derivative
+theorem EBPTransfer.aw_represents_derivative : type_of% @_root_.EBP.aw_represents_derivative := @_root_.EBP.aw_represents_derivative
 
-theorem EBPTransfer.aw_represents_multiplier : _ := @_root_.EBP.aw_represents_multiplier
+theorem EBPTransfer.aw_represents_multiplier : type_of% @_root_.EBP.aw_represents_multiplier := @_root_.EBP.aw_represents_multiplier
 
-theorem EBPTransfer.aw_represents_smul : _ := @_root_.EBP.aw_represents_smul
+theorem EBPTransfer.aw_represents_smul : type_of% @_root_.EBP.aw_represents_smul := @_root_.EBP.aw_represents_smul
 
-theorem EBPTransfer.aw_represents_add : _ := @_root_.EBP.aw_represents_add
+theorem EBPTransfer.aw_represents_add : type_of% @_root_.EBP.aw_represents_add := @_root_.EBP.aw_represents_add
 
-theorem EBPTransfer.aw_retarded_bare_represents : _ := @_root_.EBP.aw_retarded_bare_represents
+theorem EBPTransfer.aw_retarded_bare_represents : type_of% @_root_.EBP.aw_retarded_bare_represents := @_root_.EBP.aw_retarded_bare_represents
 
-theorem EBPTransfer.aw_retarded_tensor_represents : _ := @_root_.EBP.aw_retarded_tensor_represents
+theorem EBPTransfer.aw_retarded_tensor_represents : type_of% @_root_.EBP.aw_retarded_tensor_represents := @_root_.EBP.aw_retarded_tensor_represents
 
-theorem EBPTransfer.ax29_bump_eval : _ := @_root_.EBP.ax29_bump_eval
+theorem EBPTransfer.ax29_bump_eval : type_of% @_root_.EBP.ax29_bump_eval := @_root_.EBP.ax29_bump_eval
 
-theorem EBPTransfer.ax29_bump_support : _ := @_root_.EBP.ax29_bump_support
+theorem EBPTransfer.ax29_bump_support : type_of% @_root_.EBP.ax29_bump_support := @_root_.EBP.ax29_bump_support
 
-theorem EBPTransfer.ax29_bump_germ : _ := @_root_.EBP.ax29_bump_germ
+theorem EBPTransfer.ax29_bump_germ : type_of% @_root_.EBP.ax29_bump_germ := @_root_.EBP.ax29_bump_germ
 
-theorem EBPTransfer.ax29_retarded_nonzero_short : _ := @_root_.EBP.ax29_retarded_nonzero_short
+theorem EBPTransfer.ax29_retarded_nonzero_short : type_of% @_root_.EBP.ax29_retarded_nonzero_short := @_root_.EBP.ax29_retarded_nonzero_short
 
-theorem EBPTransfer.ax29_massless_null : _ := @_root_.EBP.ax29_massless_null
+theorem EBPTransfer.ax29_massless_null : type_of% @_root_.EBP.ax29_massless_null := @_root_.EBP.ax29_massless_null
 
-theorem EBPTransfer.ax29_massless_ae_null : _ := @_root_.EBP.ax29_massless_ae_null
+theorem EBPTransfer.ax29_massless_ae_null : type_of% @_root_.EBP.ax29_massless_ae_null := @_root_.EBP.ax29_massless_ae_null
 
-theorem EBPTransfer.ax29_null_gap : _ := @_root_.EBP.ax29_null_gap
+theorem EBPTransfer.ax29_null_gap : type_of% @_root_.EBP.ax29_null_gap := @_root_.EBP.ax29_null_gap
 
-theorem EBPTransfer.ax29_pair_first_null : _ := @_root_.EBP.ax29_pair_first_null
+theorem EBPTransfer.ax29_pair_first_null : type_of% @_root_.EBP.ax29_pair_first_null := @_root_.EBP.ax29_pair_first_null
 
-theorem EBPTransfer.ax29_pair_null_full_separation : _ := @_root_.EBP.ax29_pair_null_full_separation
+theorem EBPTransfer.ax29_pair_null_full_separation : type_of% @_root_.EBP.ax29_pair_null_full_separation := @_root_.EBP.ax29_pair_null_full_separation
 
-theorem EBPTransfer.ax29_pair_null_rapid : _ := @_root_.EBP.ax29_pair_null_rapid
+theorem EBPTransfer.ax29_pair_null_rapid : type_of% @_root_.EBP.ax29_pair_null_rapid := @_root_.EBP.ax29_pair_null_rapid
 
-theorem EBPTransfer.ax29_conformal_localized_commute : _ := @_root_.EBP.ax29_conformal_localized_commute
+theorem EBPTransfer.ax29_conformal_localized_commute : type_of% @_root_.EBP.ax29_conformal_localized_commute := @_root_.EBP.ax29_conformal_localized_commute
 
-theorem EBPTransfer.ax29_conformal_null_rapid : _ := @_root_.EBP.ax29_conformal_null_rapid
+theorem EBPTransfer.ax29_conformal_null_rapid : type_of% @_root_.EBP.ax29_conformal_null_rapid := @_root_.EBP.ax29_conformal_null_rapid
 
-theorem EBPTransfer.ax29_conformal_antidiagonal_rapid : _ := @_root_.EBP.ax29_conformal_antidiagonal_rapid
+theorem EBPTransfer.ax29_conformal_antidiagonal_rapid : type_of% @_root_.EBP.ax29_conformal_antidiagonal_rapid := @_root_.EBP.ax29_conformal_antidiagonal_rapid
 
-theorem EBPTransfer.ax30_wronskian_derivative : _ := @_root_.EBP.ax30_wronskian_derivative
+theorem EBPTransfer.ax30_wronskian_derivative : type_of% @_root_.EBP.ax30_wronskian_derivative := @_root_.EBP.ax30_wronskian_derivative
 
-theorem EBPTransfer.ax30_green_identity : _ := @_root_.EBP.ax30_green_identity
+theorem EBPTransfer.ax30_green_identity : type_of% @_root_.EBP.ax30_green_identity := @_root_.EBP.ax30_green_identity
 
-theorem EBPTransfer.ax30_wronskian_solutions : _ := @_root_.EBP.ax30_wronskian_solutions
+theorem EBPTransfer.ax30_wronskian_solutions : type_of% @_root_.EBP.ax30_wronskian_solutions := @_root_.EBP.ax30_wronskian_solutions
 
-theorem EBPTransfer.ax30_wronskian_constant : _ := @_root_.EBP.ax30_wronskian_constant
+theorem EBPTransfer.ax30_wronskian_constant : type_of% @_root_.EBP.ax30_wronskian_constant := @_root_.EBP.ax30_wronskian_constant
 
-theorem EBPTransfer.ax30_stationary_sum : _ := @_root_.EBP.ax30_stationary_sum
+theorem EBPTransfer.ax30_stationary_sum : type_of% @_root_.EBP.ax30_stationary_sum := @_root_.EBP.ax30_stationary_sum
 
-theorem EBPTransfer.ax39_base_wronskian : _ := @_root_.EBP.ax39_base_wronskian
+theorem EBPTransfer.ax39_base_wronskian : type_of% @_root_.EBP.ax39_base_wronskian := @_root_.EBP.ax39_base_wronskian
 
-theorem EBPTransfer.ax46_rapid_mono : _ := @_root_.EBP.ax46_rapid_mono
+theorem EBPTransfer.ax46_rapid_mono : type_of% @_root_.EBP.ax46_rapid_mono := @_root_.EBP.ax46_rapid_mono
 
-theorem EBPTransfer.ax47_regular_direction_scale : _ := @_root_.EBP.ax47_regular_direction_scale
+theorem EBPTransfer.ax47_regular_direction_scale : type_of% @_root_.EBP.ax47_regular_direction_scale := @_root_.EBP.ax47_regular_direction_scale
 
-theorem EBPTransfer.ax47_regular_direction_open : _ := @_root_.EBP.ax47_regular_direction_open
+theorem EBPTransfer.ax47_regular_direction_open : type_of% @_root_.EBP.ax47_regular_direction_open := @_root_.EBP.ax47_regular_direction_open
 
-theorem EBPTransfer.ax49_cutoff_exists : _ := @_root_.EBP.ax49_cutoff_exists
+theorem EBPTransfer.ax49_cutoff_exists : type_of% @_root_.EBP.ax49_cutoff_exists := @_root_.EBP.ax49_cutoff_exists
 
-theorem EBPTransfer.ax49_conformal_regular_forward : _ := @_root_.EBP.ax49_conformal_regular_forward
+theorem EBPTransfer.ax49_conformal_regular_forward : type_of% @_root_.EBP.ax49_conformal_regular_forward := @_root_.EBP.ax49_conformal_regular_forward
 
-theorem EBPTransfer.ax49_conformal_regular_iff : _ := @_root_.EBP.ax49_conformal_regular_iff
+theorem EBPTransfer.ax49_conformal_regular_iff : type_of% @_root_.EBP.ax49_conformal_regular_iff := @_root_.EBP.ax49_conformal_regular_iff
 
-theorem EBPTransfer.ax49_conformal_wavefront : _ := @_root_.EBP.ax49_conformal_wavefront
+theorem EBPTransfer.ax49_conformal_wavefront : type_of% @_root_.EBP.ax49_conformal_wavefront := @_root_.EBP.ax49_conformal_wavefront
 
-theorem EBPTransfer.ax49_conic_exclusion : _ := @_root_.EBP.ax49_conic_exclusion
+theorem EBPTransfer.ax49_conic_exclusion : type_of% @_root_.EBP.ax49_conic_exclusion := @_root_.EBP.ax49_conic_exclusion
 
-theorem EBPTransfer.ax49_antidiagonal_exclusion : _ := @_root_.EBP.ax49_antidiagonal_exclusion
+theorem EBPTransfer.ax49_antidiagonal_exclusion : type_of% @_root_.EBP.ax49_antidiagonal_exclusion := @_root_.EBP.ax49_antidiagonal_exclusion
 
-theorem EBPTransfer.ax49_wavefront_antidiagonal : _ := @_root_.EBP.ax49_wavefront_antidiagonal
+theorem EBPTransfer.ax49_wavefront_antidiagonal : type_of% @_root_.EBP.ax49_wavefront_antidiagonal := @_root_.EBP.ax49_wavefront_antidiagonal
 
-theorem EBPTransfer.ax49_null_exclusion : _ := @_root_.EBP.ax49_null_exclusion
+theorem EBPTransfer.ax49_null_exclusion : type_of% @_root_.EBP.ax49_null_exclusion := @_root_.EBP.ax49_null_exclusion
 
-theorem EBPTransfer.ax49_wavefront_future_null : _ := @_root_.EBP.ax49_wavefront_future_null
+theorem EBPTransfer.ax49_wavefront_future_null : type_of% @_root_.EBP.ax49_wavefront_future_null := @_root_.EBP.ax49_wavefront_future_null
 
-theorem EBPTransfer.ax51_ode_second : _ := @_root_.EBP.ax51_ode_second
+theorem EBPTransfer.ax51_ode_second : type_of% @_root_.EBP.ax51_ode_second := @_root_.EBP.ax51_ode_second
 
-theorem EBPTransfer.ax51_jet_const_mul : _ := @_root_.EBP.ax51_jet_const_mul
+theorem EBPTransfer.ax51_jet_const_mul : type_of% @_root_.EBP.ax51_jet_const_mul := @_root_.EBP.ax51_jet_const_mul
 
-theorem EBPTransfer.ax51_jet_add : _ := @_root_.EBP.ax51_jet_add
+theorem EBPTransfer.ax51_jet_add : type_of% @_root_.EBP.ax51_jet_add := @_root_.EBP.ax51_jet_add
 
-theorem EBPTransfer.ax51_solution_span : _ := @_root_.EBP.ax51_solution_span
+theorem EBPTransfer.ax51_solution_span : type_of% @_root_.EBP.ax51_solution_span := @_root_.EBP.ax51_solution_span
 
-theorem EBPTransfer.ax51_solution_initial : _ := @_root_.EBP.ax51_solution_initial
+theorem EBPTransfer.ax51_solution_initial : type_of% @_root_.EBP.ax51_solution_initial := @_root_.EBP.ax51_solution_initial
 
-theorem EBPTransfer.ax54_periodic_real_bound : _ := @_root_.EBP.ax54_periodic_real_bound
+theorem EBPTransfer.ax54_periodic_real_bound : type_of% @_root_.EBP.ax54_periodic_real_bound := @_root_.EBP.ax54_periodic_real_bound
 
-theorem EBPTransfer.ax54_green_trial_equation : _ := @_root_.EBP.ax54_green_trial_equation
+theorem EBPTransfer.ax54_green_trial_equation : type_of% @_root_.EBP.ax54_green_trial_equation := @_root_.EBP.ax54_green_trial_equation
 
-theorem EBPTransfer.ax59_uniform_local : _ := @_root_.EBP.ax59_uniform_local
+theorem EBPTransfer.ax59_uniform_local : type_of% @_root_.EBP.ax59_uniform_local := @_root_.EBP.ax59_uniform_local
 
-theorem EBPTransfer.ax59_paste : _ := @_root_.EBP.ax59_paste
+theorem EBPTransfer.ax59_paste : type_of% @_root_.EBP.ax59_paste := @_root_.EBP.ax59_paste
 
-theorem EBPTransfer.ax59_large_intervals : _ := @_root_.EBP.ax59_large_intervals
+theorem EBPTransfer.ax59_large_intervals : type_of% @_root_.EBP.ax59_large_intervals := @_root_.EBP.ax59_large_intervals
 
-theorem EBPTransfer.ax59_interval_unique : _ := @_root_.EBP.ax59_interval_unique
+theorem EBPTransfer.ax59_interval_unique : type_of% @_root_.EBP.ax59_interval_unique := @_root_.EBP.ax59_interval_unique
 
-theorem EBPTransfer.ax59_global_linear_ode : _ := @_root_.EBP.ax59_global_linear_ode
+theorem EBPTransfer.ax59_global_linear_ode : type_of% @_root_.EBP.ax59_global_linear_ode := @_root_.EBP.ax59_global_linear_ode
 
-theorem EBPTransfer.ax59_field_lipschitz : _ := @_root_.EBP.ax59_field_lipschitz
+theorem EBPTransfer.ax59_field_lipschitz : type_of% @_root_.EBP.ax59_field_lipschitz := @_root_.EBP.ax59_field_lipschitz
 
-theorem EBPTransfer.ax59_smooth_system : _ := @_root_.EBP.ax59_smooth_system
+theorem EBPTransfer.ax59_smooth_system : type_of% @_root_.EBP.ax59_smooth_system := @_root_.EBP.ax59_smooth_system
 
-theorem EBPTransfer.ax59_schrodinger_ivp : _ := @_root_.EBP.ax59_schrodinger_ivp
+theorem EBPTransfer.ax59_schrodinger_ivp : type_of% @_root_.EBP.ax59_schrodinger_ivp := @_root_.EBP.ax59_schrodinger_ivp
 
-theorem EBPTransfer.ax59_fundamental_exists : _ := @_root_.EBP.ax59_fundamental_exists
+theorem EBPTransfer.ax59_fundamental_exists : type_of% @_root_.EBP.ax59_fundamental_exists := @_root_.EBP.ax59_fundamental_exists
 
-theorem EBPTransfer.ax64_forced_smooth_system : _ := @_root_.EBP.ax64_forced_smooth_system
+theorem EBPTransfer.ax64_forced_smooth_system : type_of% @_root_.EBP.ax64_forced_smooth_system := @_root_.EBP.ax64_forced_smooth_system
 
-theorem EBPTransfer.ax67_green_smooth : _ := @_root_.EBP.ax67_green_smooth
+theorem EBPTransfer.ax67_green_smooth : type_of% @_root_.EBP.ax67_green_smooth := @_root_.EBP.ax67_green_smooth
 
-theorem EBPTransfer.AX76.ax76_complex_norm_square : _ := @_root_.EBP.AX76.ax76_complex_norm_square
+theorem EBPTransfer.AX76.ax76_complex_norm_square : type_of% @_root_.EBP.AX76.ax76_complex_norm_square := @_root_.EBP.AX76.ax76_complex_norm_square
 
-theorem EBPTransfer.AX77.ax77_energy_gronwall : _ := @_root_.EBP.AX77.ax77_energy_gronwall
+theorem EBPTransfer.AX77.ax77_energy_gronwall : type_of% @_root_.EBP.AX77.ax77_energy_gronwall := @_root_.EBP.AX77.ax77_energy_gronwall
 
-theorem EBPTransfer.AX77.ax77_complex_solution_components : _ := @_root_.EBP.AX77.ax77_complex_solution_components
+theorem EBPTransfer.AX77.ax77_complex_solution_components : type_of% @_root_.EBP.AX77.ax77_complex_solution_components := @_root_.EBP.AX77.ax77_complex_solution_components
 
-theorem EBPTransfer.AX77.ax77_complex_weighted_energy_derivative : _ := @_root_.EBP.AX77.ax77_complex_weighted_energy_derivative
+theorem EBPTransfer.AX77.ax77_complex_weighted_energy_derivative : type_of% @_root_.EBP.AX77.ax77_complex_weighted_energy_derivative := @_root_.EBP.AX77.ax77_complex_weighted_energy_derivative
 
-theorem EBPTransfer.AX77.ax77_complex_square_energy_defect : _ := @_root_.EBP.AX77.ax77_complex_square_energy_defect
+theorem EBPTransfer.AX77.ax77_complex_square_energy_defect : type_of% @_root_.EBP.AX77.ax77_complex_square_energy_defect := @_root_.EBP.AX77.ax77_complex_square_energy_defect
 
-theorem EBPTransfer.AX77.ax77_complex_perturbed_energy_defect : _ := @_root_.EBP.AX77.ax77_complex_perturbed_energy_defect
+theorem EBPTransfer.AX77.ax77_complex_perturbed_energy_defect : type_of% @_root_.EBP.AX77.ax77_complex_perturbed_energy_defect := @_root_.EBP.AX77.ax77_complex_perturbed_energy_defect
 
-theorem EBPTransfer.AX77.ax77_complex_weighted_cross_norm : _ := @_root_.EBP.AX77.ax77_complex_weighted_cross_norm
+theorem EBPTransfer.AX77.ax77_complex_weighted_cross_norm : type_of% @_root_.EBP.AX77.ax77_complex_weighted_cross_norm := @_root_.EBP.AX77.ax77_complex_weighted_cross_norm
 
-theorem EBPTransfer.AX77.ax77_complex_weighted_energy_norm : _ := @_root_.EBP.AX77.ax77_complex_weighted_energy_norm
+theorem EBPTransfer.AX77.ax77_complex_weighted_energy_norm : type_of% @_root_.EBP.AX77.ax77_complex_weighted_energy_norm := @_root_.EBP.AX77.ax77_complex_weighted_energy_norm
 
-theorem EBPTransfer.AX77.ax77_complex_weighted_energy_derivative_product : _ := @_root_.EBP.AX77.ax77_complex_weighted_energy_derivative_product
+theorem EBPTransfer.AX77.ax77_complex_weighted_energy_derivative_product : type_of% @_root_.EBP.AX77.ax77_complex_weighted_energy_derivative_product := @_root_.EBP.AX77.ax77_complex_weighted_energy_derivative_product
 
-theorem EBPTransfer.AX77.ax77_complex_weighted_energy_sharp_derivative : _ := @_root_.EBP.AX77.ax77_complex_weighted_energy_sharp_derivative
+theorem EBPTransfer.AX77.ax77_complex_weighted_energy_sharp_derivative : type_of% @_root_.EBP.AX77.ax77_complex_weighted_energy_sharp_derivative := @_root_.EBP.AX77.ax77_complex_weighted_energy_sharp_derivative
 
-theorem EBPTransfer.AX77.ax77_complex_weighted_energy_sharp_bound : _ := @_root_.EBP.AX77.ax77_complex_weighted_energy_sharp_bound
+theorem EBPTransfer.AX77.ax77_complex_weighted_energy_sharp_bound : type_of% @_root_.EBP.AX77.ax77_complex_weighted_energy_sharp_bound := @_root_.EBP.AX77.ax77_complex_weighted_energy_sharp_bound
 
-theorem EBPTransfer.AX77.ax77_complex_frame_sharp_bound : _ := @_root_.EBP.AX77.ax77_complex_frame_sharp_bound
+theorem EBPTransfer.AX77.ax77_complex_frame_sharp_bound : type_of% @_root_.EBP.AX77.ax77_complex_frame_sharp_bound := @_root_.EBP.AX77.ax77_complex_frame_sharp_bound
 
-theorem EBPTransfer.AX77.ax77_complex_cos_real_derivative : _ := @_root_.EBP.AX77.ax77_complex_cos_real_derivative
+theorem EBPTransfer.AX77.ax77_complex_cos_real_derivative : type_of% @_root_.EBP.AX77.ax77_complex_cos_real_derivative := @_root_.EBP.AX77.ax77_complex_cos_real_derivative
 
-theorem EBPTransfer.AX77.ax77_complex_sin_real_derivative : _ := @_root_.EBP.AX77.ax77_complex_sin_real_derivative
+theorem EBPTransfer.AX77.ax77_complex_sin_real_derivative : type_of% @_root_.EBP.AX77.ax77_complex_sin_real_derivative := @_root_.EBP.AX77.ax77_complex_sin_real_derivative
 
-theorem EBPTransfer.AX77.ax77_complex_mixed_potential_wronskian : _ := @_root_.EBP.AX77.ax77_complex_mixed_potential_wronskian
+theorem EBPTransfer.AX77.ax77_complex_mixed_potential_wronskian : type_of% @_root_.EBP.AX77.ax77_complex_mixed_potential_wronskian := @_root_.EBP.AX77.ax77_complex_mixed_potential_wronskian
 
-theorem EBPTransfer.AX77.ax77_high_envelope_square : _ := @_root_.EBP.AX77.ax77_high_envelope_square
+theorem EBPTransfer.AX77.ax77_high_envelope_square : type_of% @_root_.EBP.AX77.ax77_high_envelope_square := @_root_.EBP.AX77.ax77_high_envelope_square
 
-theorem EBPTransfer.AX77.ax77_high_envelope_pos : _ := @_root_.EBP.AX77.ax77_high_envelope_pos
+theorem EBPTransfer.AX77.ax77_high_envelope_pos : type_of% @_root_.EBP.AX77.ax77_high_envelope_pos := @_root_.EBP.AX77.ax77_high_envelope_pos
 
-theorem EBPTransfer.AX77.ax77_high_frame_norms : _ := @_root_.EBP.AX77.ax77_high_frame_norms
+theorem EBPTransfer.AX77.ax77_high_frame_norms : type_of% @_root_.EBP.AX77.ax77_high_frame_norms := @_root_.EBP.AX77.ax77_high_frame_norms
 
-theorem EBPTransfer.AX77.ax77_high_free_trig : _ := @_root_.EBP.AX77.ax77_high_free_trig
+theorem EBPTransfer.AX77.ax77_high_free_trig : type_of% @_root_.EBP.AX77.ax77_high_free_trig := @_root_.EBP.AX77.ax77_high_free_trig
 
-theorem EBPTransfer.AX77.ax77_high_backward_sine : _ := @_root_.EBP.AX77.ax77_high_backward_sine
+theorem EBPTransfer.AX77.ax77_high_backward_sine : type_of% @_root_.EBP.AX77.ax77_high_backward_sine := @_root_.EBP.AX77.ax77_high_backward_sine
 
-theorem EBPTransfer.AX77.ax77_high_volterra_position : _ := @_root_.EBP.AX77.ax77_high_volterra_position
+theorem EBPTransfer.AX77.ax77_high_volterra_position : type_of% @_root_.EBP.AX77.ax77_high_volterra_position := @_root_.EBP.AX77.ax77_high_volterra_position
 
-theorem EBPTransfer.AX79.ax79_pair_schwartz_integrable : _ := @_root_.EBP.AX79.ax79_pair_schwartz_integrable
+theorem EBPTransfer.AX79.ax79_pair_schwartz_integrable : type_of% @_root_.EBP.AX79.ax79_pair_schwartz_integrable := @_root_.EBP.AX79.ax79_pair_schwartz_integrable
 
-theorem EBPTransfer.AX80.ax80_wavefront_scale : _ := @_root_.EBP.AX80.ax80_wavefront_scale
+theorem EBPTransfer.AX80.ax80_wavefront_scale : type_of% @_root_.EBP.AX80.ax80_wavefront_scale := @_root_.EBP.AX80.ax80_wavefront_scale
 
-theorem EBPTransfer.AX80.ax80_singular_direction_closed : _ := @_root_.EBP.AX80.ax80_singular_direction_closed
+theorem EBPTransfer.AX80.ax80_singular_direction_closed : type_of% @_root_.EBP.AX80.ax80_singular_direction_closed := @_root_.EBP.AX80.ax80_singular_direction_closed
 
-theorem EBPTransfer.AX81.ax81_laplace_real : _ := @_root_.EBP.AX81.ax81_laplace_real
+theorem EBPTransfer.AX81.ax81_laplace_real : type_of% @_root_.EBP.AX81.ax81_laplace_real := @_root_.EBP.AX81.ax81_laplace_real
 
-theorem EBPTransfer.AX81.ax81_laplace_imag : _ := @_root_.EBP.AX81.ax81_laplace_imag
+theorem EBPTransfer.AX81.ax81_laplace_imag : type_of% @_root_.EBP.AX81.ax81_laplace_imag := @_root_.EBP.AX81.ax81_laplace_imag
 
-theorem EBPTransfer.AX81.ax81_laplace_ne : _ := @_root_.EBP.AX81.ax81_laplace_ne
+theorem EBPTransfer.AX81.ax81_laplace_ne : type_of% @_root_.EBP.AX81.ax81_laplace_ne := @_root_.EBP.AX81.ax81_laplace_ne
 
-theorem EBPTransfer.AX81.ax81_radial_pole_factor : _ := @_root_.EBP.AX81.ax81_radial_pole_factor
+theorem EBPTransfer.AX81.ax81_radial_pole_factor : type_of% @_root_.EBP.AX81.ax81_radial_pole_factor := @_root_.EBP.AX81.ax81_radial_pole_factor
 
-theorem EBPTransfer.AX81.ax81_radial_exp_primitive : _ := @_root_.EBP.AX81.ax81_radial_exp_primitive
+theorem EBPTransfer.AX81.ax81_radial_exp_primitive : type_of% @_root_.EBP.AX81.ax81_radial_exp_primitive := @_root_.EBP.AX81.ax81_radial_exp_primitive
 
-theorem EBPTransfer.AX81.ax81_radial_exp_integral : _ := @_root_.EBP.AX81.ax81_radial_exp_integral
+theorem EBPTransfer.AX81.ax81_radial_exp_integral : type_of% @_root_.EBP.AX81.ax81_radial_exp_integral := @_root_.EBP.AX81.ax81_radial_exp_integral
 
-theorem EBPTransfer.AX81.ax81_radial_moment_primitive : _ := @_root_.EBP.AX81.ax81_radial_moment_primitive
+theorem EBPTransfer.AX81.ax81_radial_moment_primitive : type_of% @_root_.EBP.AX81.ax81_radial_moment_primitive := @_root_.EBP.AX81.ax81_radial_moment_primitive
 
-theorem EBPTransfer.AX81.ax81_radial_exp_decay : _ := @_root_.EBP.AX81.ax81_radial_exp_decay
+theorem EBPTransfer.AX81.ax81_radial_exp_decay : type_of% @_root_.EBP.AX81.ax81_radial_exp_decay := @_root_.EBP.AX81.ax81_radial_exp_decay
 
-theorem EBPTransfer.AX81.ax81_radial_exp_limit : _ := @_root_.EBP.AX81.ax81_radial_exp_limit
+theorem EBPTransfer.AX81.ax81_radial_exp_limit : type_of% @_root_.EBP.AX81.ax81_radial_exp_limit := @_root_.EBP.AX81.ax81_radial_exp_limit
 
-theorem EBPTransfer.AX81.ax81_radial_sine_limit : _ := @_root_.EBP.AX81.ax81_radial_sine_limit
+theorem EBPTransfer.AX81.ax81_radial_sine_limit : type_of% @_root_.EBP.AX81.ax81_radial_sine_limit := @_root_.EBP.AX81.ax81_radial_sine_limit
 
-theorem EBPTransfer.AX81.ax81_exp_weight_continuous : _ := @_root_.EBP.AX81.ax81_exp_weight_continuous
+theorem EBPTransfer.AX81.ax81_exp_weight_continuous : type_of% @_root_.EBP.AX81.ax81_exp_weight_continuous := @_root_.EBP.AX81.ax81_exp_weight_continuous
 
-theorem EBPTransfer.AX81.ax81_exp_weight_le_one : _ := @_root_.EBP.AX81.ax81_exp_weight_le_one
+theorem EBPTransfer.AX81.ax81_exp_weight_le_one : type_of% @_root_.EBP.AX81.ax81_exp_weight_le_one := @_root_.EBP.AX81.ax81_exp_weight_le_one
 
-theorem EBPTransfer.AX81.ax81_exp_weight_tendsto : _ := @_root_.EBP.AX81.ax81_exp_weight_tendsto
+theorem EBPTransfer.AX81.ax81_exp_weight_tendsto : type_of% @_root_.EBP.AX81.ax81_exp_weight_tendsto := @_root_.EBP.AX81.ax81_exp_weight_tendsto
 
-theorem EBPTransfer.AX81.ax81_exp_pairing_integrable : _ := @_root_.EBP.AX81.ax81_exp_pairing_integrable
+theorem EBPTransfer.AX81.ax81_exp_pairing_integrable : type_of% @_root_.EBP.AX81.ax81_exp_pairing_integrable := @_root_.EBP.AX81.ax81_exp_pairing_integrable
 
-theorem EBPTransfer.AX81.ax81_exp_pairing_tendsto : _ := @_root_.EBP.AX81.ax81_exp_pairing_tendsto
+theorem EBPTransfer.AX81.ax81_exp_pairing_tendsto : type_of% @_root_.EBP.AX81.ax81_exp_pairing_tendsto := @_root_.EBP.AX81.ax81_exp_pairing_tendsto
 
-theorem EBPTransfer.AX82.ax82_shell_pullback : _ := @_root_.EBP.AX82.ax82_shell_pullback
+theorem EBPTransfer.AX82.ax82_shell_pullback : type_of% @_root_.EBP.AX82.ax82_shell_pullback := @_root_.EBP.AX82.ax82_shell_pullback
 
-theorem EBPTransfer.AX82.ax82_regulated_spatial_eval : _ := @_root_.EBP.AX82.ax82_regulated_spatial_eval
+theorem EBPTransfer.AX82.ax82_regulated_spatial_eval : type_of% @_root_.EBP.AX82.ax82_regulated_spatial_eval := @_root_.EBP.AX82.ax82_regulated_spatial_eval
 
-theorem EBPTransfer.AX82.ax82_angular_integral : _ := @_root_.EBP.AX82.ax82_angular_integral
+theorem EBPTransfer.AX82.ax82_angular_integral : type_of% @_root_.EBP.AX82.ax82_angular_integral := @_root_.EBP.AX82.ax82_angular_integral
 
-theorem EBPTransfer.AX82.ax82_angular_frequency_ne : _ := @_root_.EBP.AX82.ax82_angular_frequency_ne
+theorem EBPTransfer.AX82.ax82_angular_frequency_ne : type_of% @_root_.EBP.AX82.ax82_angular_frequency_ne := @_root_.EBP.AX82.ax82_angular_frequency_ne
 
-theorem EBPTransfer.AX82.ax82_angular_radial_integrand : _ := @_root_.EBP.AX82.ax82_angular_radial_integrand
+theorem EBPTransfer.AX82.ax82_angular_radial_integrand : type_of% @_root_.EBP.AX82.ax82_angular_radial_integrand := @_root_.EBP.AX82.ax82_angular_radial_integrand
 
-theorem EBPTransfer.AX82.ax82_null_denominator : _ := @_root_.EBP.AX82.ax82_null_denominator
+theorem EBPTransfer.AX82.ax82_null_denominator : type_of% @_root_.EBP.AX82.ax82_null_denominator := @_root_.EBP.AX82.ax82_null_denominator
 
-theorem EBPTransfer.AX82.ax82_null_denominator_zero : _ := @_root_.EBP.AX82.ax82_null_denominator_zero
+theorem EBPTransfer.AX82.ax82_null_denominator_zero : type_of% @_root_.EBP.AX82.ax82_null_denominator_zero := @_root_.EBP.AX82.ax82_null_denominator_zero
 
-theorem EBPTransfer.AX82.ax82_offcone_pole_limit : _ := @_root_.EBP.AX82.ax82_offcone_pole_limit
+theorem EBPTransfer.AX82.ax82_offcone_pole_limit : type_of% @_root_.EBP.AX82.ax82_offcone_pole_limit := @_root_.EBP.AX82.ax82_offcone_pole_limit
 
-theorem EBPTransfer.AX82B.ax82b_reduced_integrand : _ := @_root_.EBP.AX82B.ax82b_reduced_integrand
+theorem EBPTransfer.AX82B.ax82b_reduced_integrand : type_of% @_root_.EBP.AX82B.ax82b_reduced_integrand := @_root_.EBP.AX82B.ax82b_reduced_integrand
 
-theorem EBPTransfer.AX82B.ax82b_reduced_integral : _ := @_root_.EBP.AX82B.ax82b_reduced_integral
+theorem EBPTransfer.AX82B.ax82b_reduced_integral : type_of% @_root_.EBP.AX82B.ax82b_reduced_integral := @_root_.EBP.AX82B.ax82b_reduced_integral
 
-theorem EBPTransfer.AX82B.ax82b_reduced_radial_limit : _ := @_root_.EBP.AX82B.ax82b_reduced_radial_limit
+theorem EBPTransfer.AX82B.ax82b_reduced_radial_limit : type_of% @_root_.EBP.AX82B.ax82b_reduced_radial_limit := @_root_.EBP.AX82B.ax82b_reduced_radial_limit
 
-theorem EBPTransfer.AX82B.ax82b_reduced_axis : _ := @_root_.EBP.AX82B.ax82b_reduced_axis
+theorem EBPTransfer.AX82B.ax82b_reduced_axis : type_of% @_root_.EBP.AX82B.ax82b_reduced_axis := @_root_.EBP.AX82B.ax82b_reduced_axis
 
-theorem EBPTransfer.AX83.ax83_dim : _ := @_root_.EBP.AX83.ax83_dim
+theorem EBPTransfer.AX83.ax83_dim : type_of% @_root_.EBP.AX83.ax83_dim := @_root_.EBP.AX83.ax83_dim
 
-theorem EBPTransfer.AX83.ax83_polar_measure : _ := @_root_.EBP.AX83.ax83_polar_measure
+theorem EBPTransfer.AX83.ax83_polar_measure : type_of% @_root_.EBP.AX83.ax83_polar_measure := @_root_.EBP.AX83.ax83_polar_measure
 
-theorem EBPTransfer.AX83.ax83_unit_ball : _ := @_root_.EBP.AX83.ax83_unit_ball
+theorem EBPTransfer.AX83.ax83_unit_ball : type_of% @_root_.EBP.AX83.ax83_unit_ball := @_root_.EBP.AX83.ax83_unit_ball
 
-theorem EBPTransfer.AX83.ax83_unit_ball_real : _ := @_root_.EBP.AX83.ax83_unit_ball_real
+theorem EBPTransfer.AX83.ax83_unit_ball_real : type_of% @_root_.EBP.AX83.ax83_unit_ball_real := @_root_.EBP.AX83.ax83_unit_ball_real
 
-theorem EBPTransfer.AX83.ax83_sphere_area : _ := @_root_.EBP.AX83.ax83_sphere_area
+theorem EBPTransfer.AX83.ax83_sphere_area : type_of% @_root_.EBP.AX83.ax83_sphere_area := @_root_.EBP.AX83.ax83_sphere_area
 
-theorem EBPTransfer.AX83.ax83_radial_integrable : _ := @_root_.EBP.AX83.ax83_radial_integrable
+theorem EBPTransfer.AX83.ax83_radial_integrable : type_of% @_root_.EBP.AX83.ax83_radial_integrable := @_root_.EBP.AX83.ax83_radial_integrable
 
-theorem EBPTransfer.AX83.ax83_shell_norm_sq : _ := @_root_.EBP.AX83.ax83_shell_norm_sq
+theorem EBPTransfer.AX83.ax83_shell_norm_sq : type_of% @_root_.EBP.AX83.ax83_shell_norm_sq := @_root_.EBP.AX83.ax83_shell_norm_sq
 
-theorem EBPTransfer.AX83.ax83_pair_norm_sq : _ := @_root_.EBP.AX83.ax83_pair_norm_sq
+theorem EBPTransfer.AX83.ax83_pair_norm_sq : type_of% @_root_.EBP.AX83.ax83_pair_norm_sq := @_root_.EBP.AX83.ax83_pair_norm_sq
 
-theorem EBPTransfer.AX83.ax83_pair_shell_norm_sq : _ := @_root_.EBP.AX83.ax83_pair_shell_norm_sq
+theorem EBPTransfer.AX83.ax83_pair_shell_norm_sq : type_of% @_root_.EBP.AX83.ax83_pair_shell_norm_sq := @_root_.EBP.AX83.ax83_pair_shell_norm_sq
 
-theorem EBPTransfer.AX83.ax83_massless_pair_norm : _ := @_root_.EBP.AX83.ax83_massless_pair_norm
+theorem EBPTransfer.AX83.ax83_massless_pair_norm : type_of% @_root_.EBP.AX83.ax83_massless_pair_norm := @_root_.EBP.AX83.ax83_massless_pair_norm
 
-theorem EBPTransfer.AX83.ax83_regulator_massless : _ := @_root_.EBP.AX83.ax83_regulator_massless
+theorem EBPTransfer.AX83.ax83_regulator_massless : type_of% @_root_.EBP.AX83.ax83_regulator_massless := @_root_.EBP.AX83.ax83_regulator_massless
 
-theorem EBPTransfer.AX83.ax83_regulator_half : _ := @_root_.EBP.AX83.ax83_regulator_half
+theorem EBPTransfer.AX83.ax83_regulator_half : type_of% @_root_.EBP.AX83.ax83_regulator_half := @_root_.EBP.AX83.ax83_regulator_half
 
-theorem EBPTransfer.AX83.ax83_massless_weight : _ := @_root_.EBP.AX83.ax83_massless_weight
+theorem EBPTransfer.AX83.ax83_massless_weight : type_of% @_root_.EBP.AX83.ax83_massless_weight := @_root_.EBP.AX83.ax83_massless_weight
 
-theorem EBPTransfer.AX83.ax83_massless_pairing : _ := @_root_.EBP.AX83.ax83_massless_pairing
+theorem EBPTransfer.AX83.ax83_massless_pairing : type_of% @_root_.EBP.AX83.ax83_massless_pairing := @_root_.EBP.AX83.ax83_massless_pairing
 
-theorem EBPTransfer.AX83.ax83_massless_pairing_limit : _ := @_root_.EBP.AX83.ax83_massless_pairing_limit
+theorem EBPTransfer.AX83.ax83_massless_pairing_limit : type_of% @_root_.EBP.AX83.ax83_massless_pairing_limit := @_root_.EBP.AX83.ax83_massless_pairing_limit
 
-theorem EBPTransfer.AX84.ax84_damped_radial : _ := @_root_.EBP.AX84.ax84_damped_radial
+theorem EBPTransfer.AX84.ax84_damped_radial : type_of% @_root_.EBP.AX84.ax84_damped_radial := @_root_.EBP.AX84.ax84_damped_radial
 
-theorem EBPTransfer.AX84.ax84_damped_norm : _ := @_root_.EBP.AX84.ax84_damped_norm
+theorem EBPTransfer.AX84.ax84_damped_norm : type_of% @_root_.EBP.AX84.ax84_damped_norm := @_root_.EBP.AX84.ax84_damped_norm
 
-theorem EBPTransfer.AX84.ax84_damped_measurable : _ := @_root_.EBP.AX84.ax84_damped_measurable
+theorem EBPTransfer.AX84.ax84_damped_measurable : type_of% @_root_.EBP.AX84.ax84_damped_measurable := @_root_.EBP.AX84.ax84_damped_measurable
 
-theorem EBPTransfer.AX84.ax84_exp_domination : _ := @_root_.EBP.AX84.ax84_exp_domination
+theorem EBPTransfer.AX84.ax84_exp_domination : type_of% @_root_.EBP.AX84.ax84_exp_domination := @_root_.EBP.AX84.ax84_exp_domination
 
-theorem EBPTransfer.AX84.ax84_radial_moment_integrable : _ := @_root_.EBP.AX84.ax84_radial_moment_integrable
+theorem EBPTransfer.AX84.ax84_radial_moment_integrable : type_of% @_root_.EBP.AX84.ax84_radial_moment_integrable := @_root_.EBP.AX84.ax84_radial_moment_integrable
 
-theorem EBPTransfer.AX84.ax84_radial_complex_integrable : _ := @_root_.EBP.AX84.ax84_radial_complex_integrable
+theorem EBPTransfer.AX84.ax84_radial_complex_integrable : type_of% @_root_.EBP.AX84.ax84_radial_complex_integrable := @_root_.EBP.AX84.ax84_radial_complex_integrable
 
-theorem EBPTransfer.AX84.ax84_damped_integrable : _ := @_root_.EBP.AX84.ax84_damped_integrable
+theorem EBPTransfer.AX84.ax84_damped_integrable : type_of% @_root_.EBP.AX84.ax84_damped_integrable := @_root_.EBP.AX84.ax84_damped_integrable
 
-theorem EBPTransfer.AX84.ax84_phase_norm : _ := @_root_.EBP.AX84.ax84_phase_norm
+theorem EBPTransfer.AX84.ax84_phase_norm : type_of% @_root_.EBP.AX84.ax84_phase_norm := @_root_.EBP.AX84.ax84_phase_norm
 
-theorem EBPTransfer.AX84.ax84_phase_continuous : _ := @_root_.EBP.AX84.ax84_phase_continuous
+theorem EBPTransfer.AX84.ax84_phase_continuous : type_of% @_root_.EBP.AX84.ax84_phase_continuous := @_root_.EBP.AX84.ax84_phase_continuous
 
-theorem EBPTransfer.AX84.ax84_phase_joint : _ := @_root_.EBP.AX84.ax84_phase_joint
+theorem EBPTransfer.AX84.ax84_phase_joint : type_of% @_root_.EBP.AX84.ax84_phase_joint := @_root_.EBP.AX84.ax84_phase_joint
 
-theorem EBPTransfer.AX84.ax84_frequency_continuous : _ := @_root_.EBP.AX84.ax84_frequency_continuous
+theorem EBPTransfer.AX84.ax84_frequency_continuous : type_of% @_root_.EBP.AX84.ax84_frequency_continuous := @_root_.EBP.AX84.ax84_frequency_continuous
 
-theorem EBPTransfer.AX84.ax84_regulated_norm : _ := @_root_.EBP.AX84.ax84_regulated_norm
+theorem EBPTransfer.AX84.ax84_regulated_norm : type_of% @_root_.EBP.AX84.ax84_regulated_norm := @_root_.EBP.AX84.ax84_regulated_norm
 
-theorem EBPTransfer.AX84.ax84_regulated_measurable : _ := @_root_.EBP.AX84.ax84_regulated_measurable
+theorem EBPTransfer.AX84.ax84_regulated_measurable : type_of% @_root_.EBP.AX84.ax84_regulated_measurable := @_root_.EBP.AX84.ax84_regulated_measurable
 
-theorem EBPTransfer.AX84.ax84_joint_measurable : _ := @_root_.EBP.AX84.ax84_joint_measurable
+theorem EBPTransfer.AX84.ax84_joint_measurable : type_of% @_root_.EBP.AX84.ax84_joint_measurable := @_root_.EBP.AX84.ax84_joint_measurable
 
-theorem EBPTransfer.AX84.ax84_joint_norm : _ := @_root_.EBP.AX84.ax84_joint_norm
+theorem EBPTransfer.AX84.ax84_joint_norm : type_of% @_root_.EBP.AX84.ax84_joint_norm := @_root_.EBP.AX84.ax84_joint_norm
 
-theorem EBPTransfer.AX84.ax84_joint_integrable : _ := @_root_.EBP.AX84.ax84_joint_integrable
+theorem EBPTransfer.AX84.ax84_joint_integrable : type_of% @_root_.EBP.AX84.ax84_joint_integrable := @_root_.EBP.AX84.ax84_joint_integrable
 
-theorem EBPTransfer.AX84.ax84_fourier_phase : _ := @_root_.EBP.AX84.ax84_fourier_phase
+theorem EBPTransfer.AX84.ax84_fourier_phase : type_of% @_root_.EBP.AX84.ax84_fourier_phase := @_root_.EBP.AX84.ax84_fourier_phase
 
-theorem EBPTransfer.AX84.ax84_inner_test : _ := @_root_.EBP.AX84.ax84_inner_test
+theorem EBPTransfer.AX84.ax84_inner_test : type_of% @_root_.EBP.AX84.ax84_inner_test := @_root_.EBP.AX84.ax84_inner_test
 
-theorem EBPTransfer.AX84.ax84_pairing_configuration : _ := @_root_.EBP.AX84.ax84_pairing_configuration
+theorem EBPTransfer.AX84.ax84_pairing_configuration : type_of% @_root_.EBP.AX84.ax84_pairing_configuration := @_root_.EBP.AX84.ax84_pairing_configuration
 
-theorem EBPTransfer.AX84.ax84_configuration_boundary : _ := @_root_.EBP.AX84.ax84_configuration_boundary
+theorem EBPTransfer.AX84.ax84_configuration_boundary : type_of% @_root_.EBP.AX84.ax84_configuration_boundary := @_root_.EBP.AX84.ax84_configuration_boundary
 
-theorem EBPTransfer.AX84.ax84_laplace_integrable : _ := @_root_.EBP.AX84.ax84_laplace_integrable
+theorem EBPTransfer.AX84.ax84_laplace_integrable : type_of% @_root_.EBP.AX84.ax84_laplace_integrable := @_root_.EBP.AX84.ax84_laplace_integrable
 
-theorem EBPTransfer.AX84.ax84_reduced_integrable : _ := @_root_.EBP.AX84.ax84_reduced_integrable
+theorem EBPTransfer.AX84.ax84_reduced_integrable : type_of% @_root_.EBP.AX84.ax84_reduced_integrable := @_root_.EBP.AX84.ax84_reduced_integrable
 
-theorem EBPTransfer.AX84.ax84_reduced_improper : _ := @_root_.EBP.AX84.ax84_reduced_improper
+theorem EBPTransfer.AX84.ax84_reduced_improper : type_of% @_root_.EBP.AX84.ax84_reduced_improper := @_root_.EBP.AX84.ax84_reduced_improper
 
-theorem EBPTransfer.AX84.ax84_kernel_continuous : _ := @_root_.EBP.AX84.ax84_kernel_continuous
+theorem EBPTransfer.AX84.ax84_kernel_continuous : type_of% @_root_.EBP.AX84.ax84_kernel_continuous := @_root_.EBP.AX84.ax84_kernel_continuous
 
-theorem EBPTransfer.AX84.ax84_pair_inner_difference : _ := @_root_.EBP.AX84.ax84_pair_inner_difference
+theorem EBPTransfer.AX84.ax84_pair_inner_difference : type_of% @_root_.EBP.AX84.ax84_pair_inner_difference := @_root_.EBP.AX84.ax84_pair_inner_difference
 
-theorem EBPTransfer.AX84.ax84_pair_phase_difference : _ := @_root_.EBP.AX84.ax84_pair_phase_difference
+theorem EBPTransfer.AX84.ax84_pair_phase_difference : type_of% @_root_.EBP.AX84.ax84_pair_phase_difference := @_root_.EBP.AX84.ax84_pair_phase_difference
 
-theorem EBPTransfer.AX84.ax84_kernel_difference : _ := @_root_.EBP.AX84.ax84_kernel_difference
+theorem EBPTransfer.AX84.ax84_kernel_difference : type_of% @_root_.EBP.AX84.ax84_kernel_difference := @_root_.EBP.AX84.ax84_kernel_difference
 
-theorem EBPTransfer.AX84.ax84_complex_moment_norm : _ := @_root_.EBP.AX84.ax84_complex_moment_norm
+theorem EBPTransfer.AX84.ax84_complex_moment_norm : type_of% @_root_.EBP.AX84.ax84_complex_moment_norm := @_root_.EBP.AX84.ax84_complex_moment_norm
 
-theorem EBPTransfer.AX84.ax84_complex_moment_integrable : _ := @_root_.EBP.AX84.ax84_complex_moment_integrable
+theorem EBPTransfer.AX84.ax84_complex_moment_integrable : type_of% @_root_.EBP.AX84.ax84_complex_moment_integrable := @_root_.EBP.AX84.ax84_complex_moment_integrable
 
-theorem EBPTransfer.AX84.ax84_moment_primitive_integrable : _ := @_root_.EBP.AX84.ax84_moment_primitive_integrable
+theorem EBPTransfer.AX84.ax84_moment_primitive_integrable : type_of% @_root_.EBP.AX84.ax84_moment_primitive_integrable := @_root_.EBP.AX84.ax84_moment_primitive_integrable
 
-theorem EBPTransfer.AX84.ax84_moment_primitive_decay : _ := @_root_.EBP.AX84.ax84_moment_primitive_decay
+theorem EBPTransfer.AX84.ax84_moment_primitive_decay : type_of% @_root_.EBP.AX84.ax84_moment_primitive_decay := @_root_.EBP.AX84.ax84_moment_primitive_decay
 
-theorem EBPTransfer.AX84.ax84_moment_improper : _ := @_root_.EBP.AX84.ax84_moment_improper
+theorem EBPTransfer.AX84.ax84_moment_improper : type_of% @_root_.EBP.AX84.ax84_moment_improper := @_root_.EBP.AX84.ax84_moment_improper
 
-theorem EBPTransfer.AX84.ax84_reduced_improper_all : _ := @_root_.EBP.AX84.ax84_reduced_improper_all
+theorem EBPTransfer.AX84.ax84_reduced_improper_all : type_of% @_root_.EBP.AX84.ax84_reduced_improper_all := @_root_.EBP.AX84.ax84_reduced_improper_all
 
-theorem EBPTransfer.AX84.ax84_punctured_volume : _ := @_root_.EBP.AX84.ax84_punctured_volume
+theorem EBPTransfer.AX84.ax84_punctured_volume : type_of% @_root_.EBP.AX84.ax84_punctured_volume := @_root_.EBP.AX84.ax84_punctured_volume
 
-theorem EBPTransfer.AX84.ax84_polar_full_integral : _ := @_root_.EBP.AX84.ax84_polar_full_integral
+theorem EBPTransfer.AX84.ax84_polar_full_integral : type_of% @_root_.EBP.AX84.ax84_polar_full_integral := @_root_.EBP.AX84.ax84_polar_full_integral
 
-theorem EBPTransfer.AX84.ax84_polar_full_integrable : _ := @_root_.EBP.AX84.ax84_polar_full_integrable
+theorem EBPTransfer.AX84.ax84_polar_full_integrable : type_of% @_root_.EBP.AX84.ax84_polar_full_integrable := @_root_.EBP.AX84.ax84_polar_full_integrable
 
-theorem EBPTransfer.AX84.ax84_polar_iterated : _ := @_root_.EBP.AX84.ax84_polar_iterated
+theorem EBPTransfer.AX84.ax84_polar_iterated : type_of% @_root_.EBP.AX84.ax84_polar_iterated := @_root_.EBP.AX84.ax84_polar_iterated
 
-theorem EBPTransfer.AX85.ax85_phase_factor : _ := @_root_.EBP.AX85.ax85_phase_factor
+theorem EBPTransfer.AX85.ax85_phase_factor : type_of% @_root_.EBP.AX85.ax85_phase_factor := @_root_.EBP.AX85.ax85_phase_factor
 
-theorem EBPTransfer.AX85.ax85_spatial_phase_norm : _ := @_root_.EBP.AX85.ax85_spatial_phase_norm
+theorem EBPTransfer.AX85.ax85_spatial_phase_norm : type_of% @_root_.EBP.AX85.ax85_spatial_phase_norm := @_root_.EBP.AX85.ax85_spatial_phase_norm
 
-theorem EBPTransfer.AX85.ax85_spatial_phase_zero : _ := @_root_.EBP.AX85.ax85_spatial_phase_zero
+theorem EBPTransfer.AX85.ax85_spatial_phase_zero : type_of% @_root_.EBP.AX85.ax85_spatial_phase_zero := @_root_.EBP.AX85.ax85_spatial_phase_zero
 
-theorem EBPTransfer.AX85.ax85_spatial_phase_continuous : _ := @_root_.EBP.AX85.ax85_spatial_phase_continuous
+theorem EBPTransfer.AX85.ax85_spatial_phase_continuous : type_of% @_root_.EBP.AX85.ax85_spatial_phase_continuous := @_root_.EBP.AX85.ax85_spatial_phase_continuous
 
-theorem EBPTransfer.AX85.ax85_spatial_phase_smul : _ := @_root_.EBP.AX85.ax85_spatial_phase_smul
+theorem EBPTransfer.AX85.ax85_spatial_phase_smul : type_of% @_root_.EBP.AX85.ax85_spatial_phase_smul := @_root_.EBP.AX85.ax85_spatial_phase_smul
 
-theorem EBPTransfer.AX85.ax85_difference_integrand : _ := @_root_.EBP.AX85.ax85_difference_integrand
+theorem EBPTransfer.AX85.ax85_difference_integrand : type_of% @_root_.EBP.AX85.ax85_difference_integrand := @_root_.EBP.AX85.ax85_difference_integrand
 
-theorem EBPTransfer.AX85.ax85_difference_integral : _ := @_root_.EBP.AX85.ax85_difference_integral
+theorem EBPTransfer.AX85.ax85_difference_integral : type_of% @_root_.EBP.AX85.ax85_difference_integral := @_root_.EBP.AX85.ax85_difference_integral
 
-theorem EBPTransfer.AX85.ax85_difference_integrable : _ := @_root_.EBP.AX85.ax85_difference_integrable
+theorem EBPTransfer.AX85.ax85_difference_integrable : type_of% @_root_.EBP.AX85.ax85_difference_integrable := @_root_.EBP.AX85.ax85_difference_integrable
 
-theorem EBPTransfer.AX85.ax85_unit_norm : _ := @_root_.EBP.AX85.ax85_unit_norm
+theorem EBPTransfer.AX85.ax85_unit_norm : type_of% @_root_.EBP.AX85.ax85_unit_norm := @_root_.EBP.AX85.ax85_unit_norm
 
-theorem EBPTransfer.AX85.ax85_sphere_radial_norm : _ := @_root_.EBP.AX85.ax85_sphere_radial_norm
+theorem EBPTransfer.AX85.ax85_sphere_radial_norm : type_of% @_root_.EBP.AX85.ax85_sphere_radial_norm := @_root_.EBP.AX85.ax85_sphere_radial_norm
 
-theorem EBPTransfer.AX85.ax85_polar_phase : _ := @_root_.EBP.AX85.ax85_polar_phase
+theorem EBPTransfer.AX85.ax85_polar_phase : type_of% @_root_.EBP.AX85.ax85_polar_phase := @_root_.EBP.AX85.ax85_polar_phase
 
-theorem EBPTransfer.AX85.ax85_polar_angle_reduced : _ := @_root_.EBP.AX85.ax85_polar_angle_reduced
+theorem EBPTransfer.AX85.ax85_polar_angle_reduced : type_of% @_root_.EBP.AX85.ax85_polar_angle_reduced := @_root_.EBP.AX85.ax85_polar_angle_reduced
 
-theorem EBPTransfer.AX85.ax85_geometric_denominator : _ := @_root_.EBP.AX85.ax85_geometric_denominator
+theorem EBPTransfer.AX85.ax85_geometric_denominator : type_of% @_root_.EBP.AX85.ax85_geometric_denominator := @_root_.EBP.AX85.ax85_geometric_denominator
 
-theorem EBPTransfer.AX85.ax85_geometric_denominator_zero : _ := @_root_.EBP.AX85.ax85_geometric_denominator_zero
+theorem EBPTransfer.AX85.ax85_geometric_denominator_zero : type_of% @_root_.EBP.AX85.ax85_geometric_denominator_zero := @_root_.EBP.AX85.ax85_geometric_denominator_zero
 
-theorem EBPTransfer.AX85.ax85_minkowski_square_smul : _ := @_root_.EBP.AX85.ax85_minkowski_square_smul
+theorem EBPTransfer.AX85.ax85_minkowski_square_smul : type_of% @_root_.EBP.AX85.ax85_minkowski_square_smul := @_root_.EBP.AX85.ax85_minkowski_square_smul
 
-theorem EBPTransfer.AX85.ax85_geometric_pole_limit : _ := @_root_.EBP.AX85.ax85_geometric_pole_limit
+theorem EBPTransfer.AX85.ax85_geometric_pole_limit : type_of% @_root_.EBP.AX85.ax85_geometric_pole_limit := @_root_.EBP.AX85.ax85_geometric_pole_limit
 
-theorem EBPTransfer.AX85B.ax85b_sphere_mass_real : _ := @_root_.EBP.AX85B.ax85b_sphere_mass_real
+theorem EBPTransfer.AX85B.ax85b_sphere_mass_real : type_of% @_root_.EBP.AX85B.ax85b_sphere_mass_real := @_root_.EBP.AX85B.ax85b_sphere_mass_real
 
-theorem EBPTransfer.AX85B.ax85b_sphere_mass_complex : _ := @_root_.EBP.AX85B.ax85b_sphere_mass_complex
+theorem EBPTransfer.AX85B.ax85b_sphere_mass_complex : type_of% @_root_.EBP.AX85B.ax85b_sphere_mass_complex := @_root_.EBP.AX85B.ax85b_sphere_mass_complex
 
-theorem EBPTransfer.AX85B.ax85b_angular_zero_space : _ := @_root_.EBP.AX85B.ax85b_angular_zero_space
+theorem EBPTransfer.AX85B.ax85b_angular_zero_space : type_of% @_root_.EBP.AX85B.ax85b_angular_zero_space := @_root_.EBP.AX85B.ax85b_angular_zero_space
 
-theorem EBPTransfer.AX85B.ax85b_angular_scalar_zero_space : _ := @_root_.EBP.AX85B.ax85b_angular_scalar_zero_space
+theorem EBPTransfer.AX85B.ax85b_angular_scalar_zero_space : type_of% @_root_.EBP.AX85B.ax85b_angular_scalar_zero_space := @_root_.EBP.AX85B.ax85b_angular_scalar_zero_space
 
-theorem EBPTransfer.AX85B.ax85b_radius_density : _ := @_root_.EBP.AX85B.ax85b_radius_density
+theorem EBPTransfer.AX85B.ax85b_radius_density : type_of% @_root_.EBP.AX85B.ax85b_radius_density := @_root_.EBP.AX85B.ax85b_radius_density
 
-theorem EBPTransfer.AX85B.ax85b_radial_density_cancel : _ := @_root_.EBP.AX85B.ax85b_radial_density_cancel
+theorem EBPTransfer.AX85B.ax85b_radial_density_cancel : type_of% @_root_.EBP.AX85B.ax85b_radial_density_cancel := @_root_.EBP.AX85B.ax85b_radial_density_cancel
 
-theorem EBPTransfer.AX85B.ax85b_radial_density_integral : _ := @_root_.EBP.AX85B.ax85b_radial_density_integral
+theorem EBPTransfer.AX85B.ax85b_radial_density_integral : type_of% @_root_.EBP.AX85B.ax85b_radial_density_integral := @_root_.EBP.AX85B.ax85b_radial_density_integral
 
-theorem EBPTransfer.AX85B.ax85b_exact_difference : _ := @_root_.EBP.AX85B.ax85b_exact_difference
+theorem EBPTransfer.AX85B.ax85b_exact_difference : type_of% @_root_.EBP.AX85B.ax85b_exact_difference := @_root_.EBP.AX85B.ax85b_exact_difference
 
-theorem EBPTransfer.AX85B.ax85b_exact_pair_kernel : _ := @_root_.EBP.AX85B.ax85b_exact_pair_kernel
+theorem EBPTransfer.AX85B.ax85b_exact_pair_kernel : type_of% @_root_.EBP.AX85B.ax85b_exact_pair_kernel := @_root_.EBP.AX85B.ax85b_exact_pair_kernel
 
-theorem EBPTransfer.AX85B.ax85b_exact_pairing : _ := @_root_.EBP.AX85B.ax85b_exact_pairing
+theorem EBPTransfer.AX85B.ax85b_exact_pairing : type_of% @_root_.EBP.AX85B.ax85b_exact_pairing := @_root_.EBP.AX85B.ax85b_exact_pairing
 
-theorem EBPTransfer.AX85B.ax85b_pole_distribution_boundary : _ := @_root_.EBP.AX85B.ax85b_pole_distribution_boundary
+theorem EBPTransfer.AX85B.ax85b_pole_distribution_boundary : type_of% @_root_.EBP.AX85B.ax85b_pole_distribution_boundary := @_root_.EBP.AX85B.ax85b_pole_distribution_boundary
 
-theorem EBPTransfer.AX85B.ax85b_laplace_norm_lower : _ := @_root_.EBP.AX85B.ax85b_laplace_norm_lower
+theorem EBPTransfer.AX85B.ax85b_laplace_norm_lower : type_of% @_root_.EBP.AX85B.ax85b_laplace_norm_lower := @_root_.EBP.AX85B.ax85b_laplace_norm_lower
 
-theorem EBPTransfer.AX85B.ax85b_pole_factor_lower : _ := @_root_.EBP.AX85B.ax85b_pole_factor_lower
+theorem EBPTransfer.AX85B.ax85b_pole_factor_lower : type_of% @_root_.EBP.AX85B.ax85b_pole_factor_lower := @_root_.EBP.AX85B.ax85b_pole_factor_lower
 
-theorem EBPTransfer.AX85B.ax85b_pole_uniform_bound : _ := @_root_.EBP.AX85B.ax85b_pole_uniform_bound
+theorem EBPTransfer.AX85B.ax85b_pole_uniform_bound : type_of% @_root_.EBP.AX85B.ax85b_pole_uniform_bound := @_root_.EBP.AX85B.ax85b_pole_uniform_bound
 
-theorem EBPTransfer.AX85B.ax85b_pair_pole_limit : _ := @_root_.EBP.AX85B.ax85b_pair_pole_limit
+theorem EBPTransfer.AX85B.ax85b_pair_pole_limit : type_of% @_root_.EBP.AX85B.ax85b_pair_pole_limit := @_root_.EBP.AX85B.ax85b_pair_pole_limit
 
-theorem EBPTransfer.AX85B.ax85b_pair_pole_bound : _ := @_root_.EBP.AX85B.ax85b_pair_pole_bound
+theorem EBPTransfer.AX85B.ax85b_pair_pole_bound : type_of% @_root_.EBP.AX85B.ax85b_pair_pole_bound := @_root_.EBP.AX85B.ax85b_pair_pole_bound
 
-theorem EBPTransfer.AX85B.ax85b_offcone_distribution : _ := @_root_.EBP.AX85B.ax85b_offcone_distribution
+theorem EBPTransfer.AX85B.ax85b_offcone_distribution : type_of% @_root_.EBP.AX85B.ax85b_offcone_distribution := @_root_.EBP.AX85B.ax85b_offcone_distribution
 
-theorem EBPTransfer.AX85C.ax85c_separation_smooth : _ := @_root_.EBP.AX85C.ax85c_separation_smooth
+theorem EBPTransfer.AX85C.ax85c_separation_smooth : type_of% @_root_.EBP.AX85C.ax85c_separation_smooth := @_root_.EBP.AX85C.ax85c_separation_smooth
 
-theorem EBPTransfer.AX85C.ax85c_minkowski_smooth : _ := @_root_.EBP.AX85C.ax85c_minkowski_smooth
+theorem EBPTransfer.AX85C.ax85c_minkowski_smooth : type_of% @_root_.EBP.AX85C.ax85c_minkowski_smooth := @_root_.EBP.AX85C.ax85c_minkowski_smooth
 
-theorem EBPTransfer.AX85C.ax85c_pair_denominator_smooth : _ := @_root_.EBP.AX85C.ax85c_pair_denominator_smooth
+theorem EBPTransfer.AX85C.ax85c_pair_denominator_smooth : type_of% @_root_.EBP.AX85C.ax85c_pair_denominator_smooth := @_root_.EBP.AX85C.ax85c_pair_denominator_smooth
 
-theorem EBPTransfer.AX85C.ax85c_pair_denominator_continuous : _ := @_root_.EBP.AX85C.ax85c_pair_denominator_continuous
+theorem EBPTransfer.AX85C.ax85c_pair_denominator_continuous : type_of% @_root_.EBP.AX85C.ax85c_pair_denominator_continuous := @_root_.EBP.AX85C.ax85c_pair_denominator_continuous
 
-theorem EBPTransfer.AX85C.ax85c_offcone_smooth_at : _ := @_root_.EBP.AX85C.ax85c_offcone_smooth_at
+theorem EBPTransfer.AX85C.ax85c_offcone_smooth_at : type_of% @_root_.EBP.AX85C.ax85c_offcone_smooth_at := @_root_.EBP.AX85C.ax85c_offcone_smooth_at
 
-theorem EBPTransfer.AX85C.ax85c_cutoff_gap : _ := @_root_.EBP.AX85C.ax85c_cutoff_gap
+theorem EBPTransfer.AX85C.ax85c_cutoff_gap : type_of% @_root_.EBP.AX85C.ax85c_cutoff_gap := @_root_.EBP.AX85C.ax85c_cutoff_gap
 
-theorem EBPTransfer.AX85C.ax85c_cut_product_smooth : _ := @_root_.EBP.AX85C.ax85c_cut_product_smooth
+theorem EBPTransfer.AX85C.ax85c_cut_product_smooth : type_of% @_root_.EBP.AX85C.ax85c_cut_product_smooth := @_root_.EBP.AX85C.ax85c_cut_product_smooth
 
-theorem EBPTransfer.AX85C.ax85c_cut_product_eval : _ := @_root_.EBP.AX85C.ax85c_cut_product_eval
+theorem EBPTransfer.AX85C.ax85c_cut_product_eval : type_of% @_root_.EBP.AX85C.ax85c_cut_product_eval := @_root_.EBP.AX85C.ax85c_cut_product_eval
 
-theorem EBPTransfer.AX85C.ax85c_regulator_sequence : _ := @_root_.EBP.AX85C.ax85c_regulator_sequence
+theorem EBPTransfer.AX85C.ax85c_regulator_sequence : type_of% @_root_.EBP.AX85C.ax85c_regulator_sequence := @_root_.EBP.AX85C.ax85c_regulator_sequence
 
-theorem EBPTransfer.AX85C.ax85c_offcone_localized_fourier : _ := @_root_.EBP.AX85C.ax85c_offcone_localized_fourier
+theorem EBPTransfer.AX85C.ax85c_offcone_localized_fourier : type_of% @_root_.EBP.AX85C.ax85c_offcone_localized_fourier := @_root_.EBP.AX85C.ax85c_offcone_localized_fourier
 
-theorem EBPTransfer.AX85C.ax85c_offcone_rapid : _ := @_root_.EBP.AX85C.ax85c_offcone_rapid
+theorem EBPTransfer.AX85C.ax85c_offcone_rapid : type_of% @_root_.EBP.AX85C.ax85c_offcone_rapid := @_root_.EBP.AX85C.ax85c_offcone_rapid
 
-theorem EBPTransfer.AX85C.ax85c_offcone_regular : _ := @_root_.EBP.AX85C.ax85c_offcone_regular
+theorem EBPTransfer.AX85C.ax85c_offcone_regular : type_of% @_root_.EBP.AX85C.ax85c_offcone_regular := @_root_.EBP.AX85C.ax85c_offcone_regular
 
-theorem EBPTransfer.AX85C.ax85c_wavefront_base_null : _ := @_root_.EBP.AX85C.ax85c_wavefront_base_null
+theorem EBPTransfer.AX85C.ax85c_wavefront_base_null : type_of% @_root_.EBP.AX85C.ax85c_wavefront_base_null := @_root_.EBP.AX85C.ax85c_wavefront_base_null
 
-theorem EBPTransfer.AX86.ax86_axial_split_apply : _ := @_root_.EBP.AX86.ax86_axial_split_apply
+theorem EBPTransfer.AX86.ax86_axial_split_apply : type_of% @_root_.EBP.AX86.ax86_axial_split_apply := @_root_.EBP.AX86.ax86_axial_split_apply
 
-theorem EBPTransfer.AX86.ax86_axial_split_preserving : _ := @_root_.EBP.AX86.ax86_axial_split_preserving
+theorem EBPTransfer.AX86.ax86_axial_split_preserving : type_of% @_root_.EBP.AX86.ax86_axial_split_preserving := @_root_.EBP.AX86.ax86_axial_split_preserving
 
-theorem EBPTransfer.AX86.ax86_axial_inner : _ := @_root_.EBP.AX86.ax86_axial_inner
+theorem EBPTransfer.AX86.ax86_axial_inner : type_of% @_root_.EBP.AX86.ax86_axial_inner := @_root_.EBP.AX86.ax86_axial_inner
 
-theorem EBPTransfer.AX86.ax86_axial_norm : _ := @_root_.EBP.AX86.ax86_axial_norm
+theorem EBPTransfer.AX86.ax86_axial_norm : type_of% @_root_.EBP.AX86.ax86_axial_norm := @_root_.EBP.AX86.ax86_axial_norm
 
-theorem EBPTransfer.AX86.ax86_align_unit : _ := @_root_.EBP.AX86.ax86_align_unit
+theorem EBPTransfer.AX86.ax86_align_unit : type_of% @_root_.EBP.AX86.ax86_align_unit := @_root_.EBP.AX86.ax86_align_unit
 
-theorem EBPTransfer.AX86.ax86_height_continuous : _ := @_root_.EBP.AX86.ax86_height_continuous
+theorem EBPTransfer.AX86.ax86_height_continuous : type_of% @_root_.EBP.AX86.ax86_height_continuous := @_root_.EBP.AX86.ax86_height_continuous
 
-theorem EBPTransfer.AX86.ax86_height_bound : _ := @_root_.EBP.AX86.ax86_height_bound
+theorem EBPTransfer.AX86.ax86_height_bound : type_of% @_root_.EBP.AX86.ax86_height_bound := @_root_.EBP.AX86.ax86_height_bound
 
-theorem EBPTransfer.AX86.ax86_cap_measurable : _ := @_root_.EBP.AX86.ax86_cap_measurable
+theorem EBPTransfer.AX86.ax86_cap_measurable : type_of% @_root_.EBP.AX86.ax86_cap_measurable := @_root_.EBP.AX86.ax86_cap_measurable
 
-theorem EBPTransfer.AX86.ax86_solid_measurable : _ := @_root_.EBP.AX86.ax86_solid_measurable
+theorem EBPTransfer.AX86.ax86_solid_measurable : type_of% @_root_.EBP.AX86.ax86_solid_measurable := @_root_.EBP.AX86.ax86_solid_measurable
 
-theorem EBPTransfer.AX86.ax86_direction_restore : _ := @_root_.EBP.AX86.ax86_direction_restore
+theorem EBPTransfer.AX86.ax86_direction_restore : type_of% @_root_.EBP.AX86.ax86_direction_restore := @_root_.EBP.AX86.ax86_direction_restore
 
-theorem EBPTransfer.AX86.ax86_height_factor : _ := @_root_.EBP.AX86.ax86_height_factor
+theorem EBPTransfer.AX86.ax86_height_factor : type_of% @_root_.EBP.AX86.ax86_height_factor := @_root_.EBP.AX86.ax86_height_factor
 
-theorem EBPTransfer.AX86.ax86_cap_cone : _ := @_root_.EBP.AX86.ax86_cap_cone
+theorem EBPTransfer.AX86.ax86_cap_cone : type_of% @_root_.EBP.AX86.ax86_cap_cone := @_root_.EBP.AX86.ax86_cap_cone
 
-theorem EBPTransfer.AX86.ax86_axial_section_nonnegative : _ := @_root_.EBP.AX86.ax86_axial_section_nonnegative
+theorem EBPTransfer.AX86.ax86_axial_section_nonnegative : type_of% @_root_.EBP.AX86.ax86_axial_section_nonnegative := @_root_.EBP.AX86.ax86_axial_section_nonnegative
 
-theorem EBPTransfer.AX86.ax86_axial_slice_ball : _ := @_root_.EBP.AX86.ax86_axial_slice_ball
+theorem EBPTransfer.AX86.ax86_axial_slice_ball : type_of% @_root_.EBP.AX86.ax86_axial_slice_ball := @_root_.EBP.AX86.ax86_axial_slice_ball
 
-theorem EBPTransfer.AX86.ax86_axial_slice_volume : _ := @_root_.EBP.AX86.ax86_axial_slice_volume
+theorem EBPTransfer.AX86.ax86_axial_slice_volume : type_of% @_root_.EBP.AX86.ax86_axial_slice_volume := @_root_.EBP.AX86.ax86_axial_slice_volume
 
-theorem EBPTransfer.AX86.ax86_axial_slice_empty : _ := @_root_.EBP.AX86.ax86_axial_slice_empty
+theorem EBPTransfer.AX86.ax86_axial_slice_empty : type_of% @_root_.EBP.AX86.ax86_axial_slice_empty := @_root_.EBP.AX86.ax86_axial_slice_empty
 
-theorem EBPTransfer.AX86.ax86_solid_slices : _ := @_root_.EBP.AX86.ax86_solid_slices
+theorem EBPTransfer.AX86.ax86_solid_slices : type_of% @_root_.EBP.AX86.ax86_solid_slices := @_root_.EBP.AX86.ax86_solid_slices
 
-theorem EBPTransfer.AX86.ax86_axial_section_low : _ := @_root_.EBP.AX86.ax86_axial_section_low
+theorem EBPTransfer.AX86.ax86_axial_section_low : type_of% @_root_.EBP.AX86.ax86_axial_section_low := @_root_.EBP.AX86.ax86_axial_section_low
 
-theorem EBPTransfer.AX86.ax86_axial_section_high : _ := @_root_.EBP.AX86.ax86_axial_section_high
+theorem EBPTransfer.AX86.ax86_axial_section_high : type_of% @_root_.EBP.AX86.ax86_axial_section_high := @_root_.EBP.AX86.ax86_axial_section_high
 
-theorem EBPTransfer.AX86.ax86_axial_section_integral : _ := @_root_.EBP.AX86.ax86_axial_section_integral
+theorem EBPTransfer.AX86.ax86_axial_section_integral : type_of% @_root_.EBP.AX86.ax86_axial_section_integral := @_root_.EBP.AX86.ax86_axial_section_integral
 
-theorem EBPTransfer.AX86.ax86_positive_cap_area : _ := @_root_.EBP.AX86.ax86_positive_cap_area
+theorem EBPTransfer.AX86.ax86_positive_cap_area : type_of% @_root_.EBP.AX86.ax86_positive_cap_area := @_root_.EBP.AX86.ax86_positive_cap_area
 
-theorem EBPTransfer.AX86.ax86_positive_cap_real : _ := @_root_.EBP.AX86.ax86_positive_cap_real
+theorem EBPTransfer.AX86.ax86_positive_cap_real : type_of% @_root_.EBP.AX86.ax86_positive_cap_real := @_root_.EBP.AX86.ax86_positive_cap_real
 
-theorem EBPTransfer.AX86.ax86_height_antipode : _ := @_root_.EBP.AX86.ax86_height_antipode
+theorem EBPTransfer.AX86.ax86_height_antipode : type_of% @_root_.EBP.AX86.ax86_height_antipode := @_root_.EBP.AX86.ax86_height_antipode
 
-theorem EBPTransfer.AX86.ax86_hemisphere_lower : _ := @_root_.EBP.AX86.ax86_hemisphere_lower
+theorem EBPTransfer.AX86.ax86_hemisphere_lower : type_of% @_root_.EBP.AX86.ax86_hemisphere_lower := @_root_.EBP.AX86.ax86_hemisphere_lower
 
-theorem EBPTransfer.AX86.ax86_positive_closed_cap : _ := @_root_.EBP.AX86.ax86_positive_closed_cap
+theorem EBPTransfer.AX86.ax86_positive_closed_cap : type_of% @_root_.EBP.AX86.ax86_positive_closed_cap := @_root_.EBP.AX86.ax86_positive_closed_cap
 
-theorem EBPTransfer.AX86.ax86_cap_complement : _ := @_root_.EBP.AX86.ax86_cap_complement
+theorem EBPTransfer.AX86.ax86_cap_complement : type_of% @_root_.EBP.AX86.ax86_cap_complement := @_root_.EBP.AX86.ax86_cap_complement
 
-theorem EBPTransfer.AX86.ax86_closed_cap : _ := @_root_.EBP.AX86.ax86_closed_cap
+theorem EBPTransfer.AX86.ax86_closed_cap : type_of% @_root_.EBP.AX86.ax86_closed_cap := @_root_.EBP.AX86.ax86_closed_cap
 
-theorem EBPTransfer.AX86.ax86_height_law : _ := @_root_.EBP.AX86.ax86_height_law
+theorem EBPTransfer.AX86.ax86_height_law : type_of% @_root_.EBP.AX86.ax86_height_law := @_root_.EBP.AX86.ax86_height_law
 
-theorem EBPTransfer.AX86.ax86_height_integral : _ := @_root_.EBP.AX86.ax86_height_integral
+theorem EBPTransfer.AX86.ax86_height_integral : type_of% @_root_.EBP.AX86.ax86_height_integral := @_root_.EBP.AX86.ax86_height_integral
 
-theorem EBPTransfer.AX86.ax86_scalar_angular_marginal : _ := @_root_.EBP.AX86.ax86_scalar_angular_marginal
+theorem EBPTransfer.AX86.ax86_scalar_angular_marginal : type_of% @_root_.EBP.AX86.ax86_scalar_angular_marginal := @_root_.EBP.AX86.ax86_scalar_angular_marginal
 
-theorem EBPTransfer.AX86.ax86_exact_pair_kernel : _ := @_root_.EBP.AX86.ax86_exact_pair_kernel
+theorem EBPTransfer.AX86.ax86_exact_pair_kernel : type_of% @_root_.EBP.AX86.ax86_exact_pair_kernel := @_root_.EBP.AX86.ax86_exact_pair_kernel
 
-theorem EBPTransfer.AX86.ax86_exact_pairing : _ := @_root_.EBP.AX86.ax86_exact_pairing
+theorem EBPTransfer.AX86.ax86_exact_pairing : type_of% @_root_.EBP.AX86.ax86_exact_pairing := @_root_.EBP.AX86.ax86_exact_pairing
 
-theorem EBPTransfer.AX86.ax86_pole_boundary : _ := @_root_.EBP.AX86.ax86_pole_boundary
+theorem EBPTransfer.AX86.ax86_pole_boundary : type_of% @_root_.EBP.AX86.ax86_pole_boundary := @_root_.EBP.AX86.ax86_pole_boundary
 
-theorem EBPTransfer.AX86.ax86_wavefront_base_null : _ := @_root_.EBP.AX86.ax86_wavefront_base_null
+theorem EBPTransfer.AX86.ax86_wavefront_base_null : type_of% @_root_.EBP.AX86.ax86_wavefront_base_null := @_root_.EBP.AX86.ax86_wavefront_base_null
 
-theorem EBPTransfer.AX87.ax87_time_roots_null : _ := @_root_.EBP.AX87.ax87_time_roots_null
+theorem EBPTransfer.AX87.ax87_time_roots_null : type_of% @_root_.EBP.AX87.ax87_time_roots_null := @_root_.EBP.AX87.ax87_time_roots_null
 
-theorem EBPTransfer.AX87.ax87_flat_cone_null : _ := @_root_.EBP.AX87.ax87_flat_cone_null
+theorem EBPTransfer.AX87.ax87_flat_cone_null : type_of% @_root_.EBP.AX87.ax87_flat_cone_null := @_root_.EBP.AX87.ax87_flat_cone_null
 
-theorem EBPTransfer.AX87.ax87_translated_cone_null : _ := @_root_.EBP.AX87.ax87_translated_cone_null
+theorem EBPTransfer.AX87.ax87_translated_cone_null : type_of% @_root_.EBP.AX87.ax87_translated_cone_null := @_root_.EBP.AX87.ax87_translated_cone_null
 
-theorem EBPTransfer.AX87.ax87_flat_pair_cone_null : _ := @_root_.EBP.AX87.ax87_flat_pair_cone_null
+theorem EBPTransfer.AX87.ax87_flat_pair_cone_null : type_of% @_root_.EBP.AX87.ax87_flat_pair_cone_null := @_root_.EBP.AX87.ax87_flat_pair_cone_null
 
-theorem EBPTransfer.AX87.ax87_minkowski_neg : _ := @_root_.EBP.AX87.ax87_minkowski_neg
+theorem EBPTransfer.AX87.ax87_minkowski_neg : type_of% @_root_.EBP.AX87.ax87_minkowski_neg := @_root_.EBP.AX87.ax87_minkowski_neg
 
-theorem EBPTransfer.AX87.ax87_pair_cone_null : _ := @_root_.EBP.AX87.ax87_pair_cone_null
+theorem EBPTransfer.AX87.ax87_pair_cone_null : type_of% @_root_.EBP.AX87.ax87_pair_cone_null := @_root_.EBP.AX87.ax87_pair_cone_null
 
-theorem EBPTransfer.AX87.ax87_denominator_ae_nonzero : _ := @_root_.EBP.AX87.ax87_denominator_ae_nonzero
+theorem EBPTransfer.AX87.ax87_denominator_ae_nonzero : type_of% @_root_.EBP.AX87.ax87_denominator_ae_nonzero := @_root_.EBP.AX87.ax87_denominator_ae_nonzero
 
-theorem EBPTransfer.AX87.ax87_denominator_pole_bound : _ := @_root_.EBP.AX87.ax87_denominator_pole_bound
+theorem EBPTransfer.AX87.ax87_denominator_pole_bound : type_of% @_root_.EBP.AX87.ax87_denominator_pole_bound := @_root_.EBP.AX87.ax87_denominator_pole_bound
 
-theorem EBPTransfer.AX87.ax87_denominator_growth : _ := @_root_.EBP.AX87.ax87_denominator_growth
+theorem EBPTransfer.AX87.ax87_denominator_growth : type_of% @_root_.EBP.AX87.ax87_denominator_growth := @_root_.EBP.AX87.ax87_denominator_growth
 
-theorem EBPTransfer.AX87.ax87_denominator_test_eval : _ := @_root_.EBP.AX87.ax87_denominator_test_eval
+theorem EBPTransfer.AX87.ax87_denominator_test_eval : type_of% @_root_.EBP.AX87.ax87_denominator_test_eval := @_root_.EBP.AX87.ax87_denominator_test_eval
 
-theorem EBPTransfer.AX87.ax87_denominator_boundary : _ := @_root_.EBP.AX87.ax87_denominator_boundary
+theorem EBPTransfer.AX87.ax87_denominator_boundary : type_of% @_root_.EBP.AX87.ax87_denominator_boundary := @_root_.EBP.AX87.ax87_denominator_boundary
 
-theorem EBPTransfer.AX87.ax87_denominator_distribution : _ := @_root_.EBP.AX87.ax87_denominator_distribution
+theorem EBPTransfer.AX87.ax87_denominator_distribution : type_of% @_root_.EBP.AX87.ax87_denominator_distribution := @_root_.EBP.AX87.ax87_denominator_distribution
 
-theorem EBPTransfer.AX87.ax87_pair_ext : _ := @_root_.EBP.AX87.ax87_pair_ext
+theorem EBPTransfer.AX87.ax87_pair_ext : type_of% @_root_.EBP.AX87.ax87_pair_ext := @_root_.EBP.AX87.ax87_pair_ext
 
-theorem EBPTransfer.AX87.ax87_spacetime_ext : _ := @_root_.EBP.AX87.ax87_spacetime_ext
+theorem EBPTransfer.AX87.ax87_spacetime_ext : type_of% @_root_.EBP.AX87.ax87_spacetime_ext := @_root_.EBP.AX87.ax87_spacetime_ext
 
-theorem EBPTransfer.AX87.ax87_antidiagonal_embed : _ := @_root_.EBP.AX87.ax87_antidiagonal_embed
+theorem EBPTransfer.AX87.ax87_antidiagonal_embed : type_of% @_root_.EBP.AX87.ax87_antidiagonal_embed := @_root_.EBP.AX87.ax87_antidiagonal_embed
 
-theorem EBPTransfer.AX87.ax87_antidiagonal_first_ne : _ := @_root_.EBP.AX87.ax87_antidiagonal_first_ne
+theorem EBPTransfer.AX87.ax87_antidiagonal_first_ne : type_of% @_root_.EBP.AX87.ax87_antidiagonal_first_ne := @_root_.EBP.AX87.ax87_antidiagonal_first_ne
 
-theorem EBPTransfer.AX87.ax87_future_time_pos : _ := @_root_.EBP.AX87.ax87_future_time_pos
+theorem EBPTransfer.AX87.ax87_future_time_pos : type_of% @_root_.EBP.AX87.ax87_future_time_pos := @_root_.EBP.AX87.ax87_future_time_pos
 
-theorem EBPTransfer.AX87.ax87_null_time_ne : _ := @_root_.EBP.AX87.ax87_null_time_ne
+theorem EBPTransfer.AX87.ax87_null_time_ne : type_of% @_root_.EBP.AX87.ax87_null_time_ne := @_root_.EBP.AX87.ax87_null_time_ne
 
-theorem EBPTransfer.AX87.ax87_aligned_iff_ray : _ := @_root_.EBP.AX87.ax87_aligned_iff_ray
+theorem EBPTransfer.AX87.ax87_aligned_iff_ray : type_of% @_root_.EBP.AX87.ax87_aligned_iff_ray := @_root_.EBP.AX87.ax87_aligned_iff_ray
 
-theorem EBPTransfer.AX87.ax87_aligned_zero : _ := @_root_.EBP.AX87.ax87_aligned_zero
+theorem EBPTransfer.AX87.ax87_aligned_zero : type_of% @_root_.EBP.AX87.ax87_aligned_zero := @_root_.EBP.AX87.ax87_aligned_zero
 
-theorem EBPTransfer.AX87.ax87_hadamard_upper_of_alignment : _ := @_root_.EBP.AX87.ax87_hadamard_upper_of_alignment
+theorem EBPTransfer.AX87.ax87_hadamard_upper_of_alignment : type_of% @_root_.EBP.AX87.ax87_hadamard_upper_of_alignment := @_root_.EBP.AX87.ax87_hadamard_upper_of_alignment
 
-theorem EBPTransfer.AX87.ax87_conformal_hadamard_of_reference : _ := @_root_.EBP.AX87.ax87_conformal_hadamard_of_reference
+theorem EBPTransfer.AX87.ax87_conformal_hadamard_of_reference : type_of% @_root_.EBP.AX87.ax87_conformal_hadamard_of_reference := @_root_.EBP.AX87.ax87_conformal_hadamard_of_reference
 
-theorem EBPTransfer.AX87B.ax87b_separation_add : _ := @_root_.EBP.AX87B.ax87b_separation_add
+theorem EBPTransfer.AX87B.ax87b_separation_add : type_of% @_root_.EBP.AX87B.ax87b_separation_add := @_root_.EBP.AX87B.ax87b_separation_add
 
-theorem EBPTransfer.AX87B.ax87b_separation_smul : _ := @_root_.EBP.AX87B.ax87b_separation_smul
+theorem EBPTransfer.AX87B.ax87b_separation_smul : type_of% @_root_.EBP.AX87B.ax87b_separation_smul := @_root_.EBP.AX87B.ax87b_separation_smul
 
-theorem EBPTransfer.AX87B.ax87b_separation_embed : _ := @_root_.EBP.AX87B.ax87b_separation_embed
+theorem EBPTransfer.AX87B.ax87b_separation_embed : type_of% @_root_.EBP.AX87B.ax87b_separation_embed := @_root_.EBP.AX87B.ax87b_separation_embed
 
-theorem EBPTransfer.AX87B.ax87b_separation_shift : _ := @_root_.EBP.AX87B.ax87b_separation_shift
+theorem EBPTransfer.AX87B.ax87b_separation_shift : type_of% @_root_.EBP.AX87B.ax87b_separation_shift := @_root_.EBP.AX87B.ax87b_separation_shift
 
-theorem EBPTransfer.AX87B.ax87b_flip_time : _ := @_root_.EBP.AX87B.ax87b_flip_time
+theorem EBPTransfer.AX87B.ax87b_flip_time : type_of% @_root_.EBP.AX87B.ax87b_flip_time := @_root_.EBP.AX87B.ax87b_flip_time
 
-theorem EBPTransfer.AX87B.ax87b_flip_space : _ := @_root_.EBP.AX87B.ax87b_flip_space
+theorem EBPTransfer.AX87B.ax87b_flip_space : type_of% @_root_.EBP.AX87B.ax87b_flip_space := @_root_.EBP.AX87B.ax87b_flip_space
 
-theorem EBPTransfer.AX87B.ax87b_flip_null : _ := @_root_.EBP.AX87B.ax87b_flip_null
+theorem EBPTransfer.AX87B.ax87b_flip_null : type_of% @_root_.EBP.AX87B.ax87b_flip_null := @_root_.EBP.AX87B.ax87b_flip_null
 
-theorem EBPTransfer.AX87B.ax87b_flip_ne : _ := @_root_.EBP.AX87B.ax87b_flip_ne
+theorem EBPTransfer.AX87B.ax87b_flip_ne : type_of% @_root_.EBP.AX87B.ax87b_flip_ne := @_root_.EBP.AX87B.ax87b_flip_ne
 
-theorem EBPTransfer.AX87B.ax87b_scaled_flip_aligned : _ := @_root_.EBP.AX87B.ax87b_scaled_flip_aligned
+theorem EBPTransfer.AX87B.ax87b_scaled_flip_aligned : type_of% @_root_.EBP.AX87B.ax87b_scaled_flip_aligned := @_root_.EBP.AX87B.ax87b_scaled_flip_aligned
 
-theorem EBPTransfer.AX87B.ax87b_wavefront_limit : _ := @_root_.EBP.AX87B.ax87b_wavefront_limit
+theorem EBPTransfer.AX87B.ax87b_wavefront_limit : type_of% @_root_.EBP.AX87B.ax87b_wavefront_limit := @_root_.EBP.AX87B.ax87b_wavefront_limit
 
-theorem EBPTransfer.AX87B.ax87b_diagonal_approximation : _ := @_root_.EBP.AX87B.ax87b_diagonal_approximation
+theorem EBPTransfer.AX87B.ax87b_diagonal_approximation : type_of% @_root_.EBP.AX87B.ax87b_diagonal_approximation := @_root_.EBP.AX87B.ax87b_diagonal_approximation
 
-theorem EBPTransfer.AX87B.ax87b_lower_from_offdiagonal : _ := @_root_.EBP.AX87B.ax87b_lower_from_offdiagonal
+theorem EBPTransfer.AX87B.ax87b_lower_from_offdiagonal : type_of% @_root_.EBP.AX87B.ax87b_lower_from_offdiagonal := @_root_.EBP.AX87B.ax87b_lower_from_offdiagonal
 
-theorem EBPTransfer.AX87B.ax87b_upper_from_offdiagonal : _ := @_root_.EBP.AX87B.ax87b_upper_from_offdiagonal
+theorem EBPTransfer.AX87B.ax87b_upper_from_offdiagonal : type_of% @_root_.EBP.AX87B.ax87b_upper_from_offdiagonal := @_root_.EBP.AX87B.ax87b_upper_from_offdiagonal
 
-theorem EBPTransfer.AX87B.ax87b_aligned_positive_multiple : _ := @_root_.EBP.AX87B.ax87b_aligned_positive_multiple
+theorem EBPTransfer.AX87B.ax87b_aligned_positive_multiple : type_of% @_root_.EBP.AX87B.ax87b_aligned_positive_multiple := @_root_.EBP.AX87B.ax87b_aligned_positive_multiple
 
-theorem EBPTransfer.AX87B.ax87b_embed_smul : _ := @_root_.EBP.AX87B.ax87b_embed_smul
+theorem EBPTransfer.AX87B.ax87b_embed_smul : type_of% @_root_.EBP.AX87B.ax87b_embed_smul := @_root_.EBP.AX87B.ax87b_embed_smul
 
-theorem EBPTransfer.AX87B.ax87b_unique_pair_ray : _ := @_root_.EBP.AX87B.ax87b_unique_pair_ray
+theorem EBPTransfer.AX87B.ax87b_unique_pair_ray : type_of% @_root_.EBP.AX87B.ax87b_unique_pair_ray := @_root_.EBP.AX87B.ax87b_unique_pair_ray
 
-theorem EBPTransfer.AX87B.ax87b_offdiagonal_lower_from_one : _ := @_root_.EBP.AX87B.ax87b_offdiagonal_lower_from_one
+theorem EBPTransfer.AX87B.ax87b_offdiagonal_lower_from_one : type_of% @_root_.EBP.AX87B.ax87b_offdiagonal_lower_from_one := @_root_.EBP.AX87B.ax87b_offdiagonal_lower_from_one
 
-theorem EBPTransfer.AX87B.ax87b_hadamard_of_offdiagonal_alignment_and_singularity : _ := @_root_.EBP.AX87B.ax87b_hadamard_of_offdiagonal_alignment_and_singularity
+theorem EBPTransfer.AX87B.ax87b_hadamard_of_offdiagonal_alignment_and_singularity : type_of% @_root_.EBP.AX87B.ax87b_hadamard_of_offdiagonal_alignment_and_singularity := @_root_.EBP.AX87B.ax87b_hadamard_of_offdiagonal_alignment_and_singularity
 
-theorem EBPTransfer.AX88.ax88_product_eval : _ := @_root_.EBP.AX88.ax88_product_eval
+theorem EBPTransfer.AX88.ax88_product_eval : type_of% @_root_.EBP.AX88.ax88_product_eval := @_root_.EBP.AX88.ax88_product_eval
 
-theorem EBPTransfer.AX88.ax88_product_comm : _ := @_root_.EBP.AX88.ax88_product_comm
+theorem EBPTransfer.AX88.ax88_product_comm : type_of% @_root_.EBP.AX88.ax88_product_comm := @_root_.EBP.AX88.ax88_product_comm
 
-theorem EBPTransfer.AX88.ax88_denominator_comm : _ := @_root_.EBP.AX88.ax88_denominator_comm
+theorem EBPTransfer.AX88.ax88_denominator_comm : type_of% @_root_.EBP.AX88.ax88_denominator_comm := @_root_.EBP.AX88.ax88_denominator_comm
 
-theorem EBPTransfer.AX88.ax88_local_denominator : _ := @_root_.EBP.AX88.ax88_local_denominator
+theorem EBPTransfer.AX88.ax88_local_denominator : type_of% @_root_.EBP.AX88.ax88_local_denominator := @_root_.EBP.AX88.ax88_local_denominator
 
-theorem EBPTransfer.AX88.ax88_continuous_test_unique : _ := @_root_.EBP.AX88.ax88_continuous_test_unique
+theorem EBPTransfer.AX88.ax88_continuous_test_unique : type_of% @_root_.EBP.AX88.ax88_continuous_test_unique := @_root_.EBP.AX88.ax88_continuous_test_unique
 
-theorem EBPTransfer.AX88.ax88_no_localized_continuous_density : _ := @_root_.EBP.AX88.ax88_no_localized_continuous_density
+theorem EBPTransfer.AX88.ax88_no_localized_continuous_density : type_of% @_root_.EBP.AX88.ax88_no_localized_continuous_density := @_root_.EBP.AX88.ax88_no_localized_continuous_density
 
-theorem EBPTransfer.AX89.ax89_inverse_eval : _ := @_root_.EBP.AX89.ax89_inverse_eval
+theorem EBPTransfer.AX89.ax89_inverse_eval : type_of% @_root_.EBP.AX89.ax89_inverse_eval := @_root_.EBP.AX89.ax89_inverse_eval
 
-theorem EBPTransfer.AX89.ax89_inverse_shift : _ := @_root_.EBP.AX89.ax89_inverse_shift
+theorem EBPTransfer.AX89.ax89_inverse_shift : type_of% @_root_.EBP.AX89.ax89_inverse_shift := @_root_.EBP.AX89.ax89_inverse_shift
 
-theorem EBPTransfer.AX89.ax89_inner_fourier_product : _ := @_root_.EBP.AX89.ax89_inner_fourier_product
+theorem EBPTransfer.AX89.ax89_inner_fourier_product : type_of% @_root_.EBP.AX89.ax89_inner_fourier_product := @_root_.EBP.AX89.ax89_inner_fourier_product
 
-theorem EBPTransfer.AX89.ax89_decay_mul : _ := @_root_.EBP.AX89.ax89_decay_mul
+theorem EBPTransfer.AX89.ax89_decay_mul : type_of% @_root_.EBP.AX89.ax89_decay_mul := @_root_.EBP.AX89.ax89_decay_mul
 
-theorem EBPTransfer.AX89.ax89_decay_integrable : _ := @_root_.EBP.AX89.ax89_decay_integrable
+theorem EBPTransfer.AX89.ax89_decay_integrable : type_of% @_root_.EBP.AX89.ax89_decay_integrable := @_root_.EBP.AX89.ax89_decay_integrable
 
-theorem EBPTransfer.AX89.ax89_joint_majorant : _ := @_root_.EBP.AX89.ax89_joint_majorant
+theorem EBPTransfer.AX89.ax89_joint_majorant : type_of% @_root_.EBP.AX89.ax89_joint_majorant := @_root_.EBP.AX89.ax89_joint_majorant
 
-theorem EBPTransfer.AX89.ax89_joint_integrable : _ := @_root_.EBP.AX89.ax89_joint_integrable
+theorem EBPTransfer.AX89.ax89_joint_integrable : type_of% @_root_.EBP.AX89.ax89_joint_integrable := @_root_.EBP.AX89.ax89_joint_integrable
 
-theorem EBPTransfer.AX89.ax89_amp_duality : _ := @_root_.EBP.AX89.ax89_amp_duality
+theorem EBPTransfer.AX89.ax89_amp_duality : type_of% @_root_.EBP.AX89.ax89_amp_duality := @_root_.EBP.AX89.ax89_amp_duality
 
-theorem EBPTransfer.AX89.ax89_density_of_integrable : _ := @_root_.EBP.AX89.ax89_density_of_integrable
+theorem EBPTransfer.AX89.ax89_density_of_integrable : type_of% @_root_.EBP.AX89.ax89_density_of_integrable := @_root_.EBP.AX89.ax89_density_of_integrable
 
-theorem EBPTransfer.AX89.ax89_not_integrable_at_null : _ := @_root_.EBP.AX89.ax89_not_integrable_at_null
+theorem EBPTransfer.AX89.ax89_not_integrable_at_null : type_of% @_root_.EBP.AX89.ax89_not_integrable_at_null := @_root_.EBP.AX89.ax89_not_integrable_at_null
 
-theorem EBPTransfer.AX89.ax89_relocalization : _ := @_root_.EBP.AX89.ax89_relocalization
+theorem EBPTransfer.AX89.ax89_relocalization : type_of% @_root_.EBP.AX89.ax89_relocalization := @_root_.EBP.AX89.ax89_relocalization
 
-theorem EBPTransfer.AX89.ax89_amp_growth : _ := @_root_.EBP.AX89.ax89_amp_growth
+theorem EBPTransfer.AX89.ax89_amp_growth : type_of% @_root_.EBP.AX89.ax89_amp_growth := @_root_.EBP.AX89.ax89_amp_growth
 
-theorem EBPTransfer.AX90.ax90_shell_locally_finite : _ := @_root_.EBP.AX90.ax90_shell_locally_finite
+theorem EBPTransfer.AX90.ax90_shell_locally_finite : type_of% @_root_.EBP.AX90.ax90_shell_locally_finite := @_root_.EBP.AX90.ax90_shell_locally_finite
 
-theorem EBPTransfer.AX90.ax90_amp_measurable : _ := @_root_.EBP.AX90.ax90_amp_measurable
+theorem EBPTransfer.AX90.ax90_amp_measurable : type_of% @_root_.EBP.AX90.ax90_amp_measurable := @_root_.EBP.AX90.ax90_amp_measurable
 
-theorem EBPTransfer.AX90.ax90_decay_product : _ := @_root_.EBP.AX90.ax90_decay_product
+theorem EBPTransfer.AX90.ax90_decay_product : type_of% @_root_.EBP.AX90.ax90_decay_product := @_root_.EBP.AX90.ax90_decay_product
 
-theorem EBPTransfer.AX90.ax90_convolution_integrable : _ := @_root_.EBP.AX90.ax90_convolution_integrable
+theorem EBPTransfer.AX90.ax90_convolution_integrable : type_of% @_root_.EBP.AX90.ax90_convolution_integrable := @_root_.EBP.AX90.ax90_convolution_integrable
 
-theorem EBPTransfer.AX90.ax90_relocalization_rapid : _ := @_root_.EBP.AX90.ax90_relocalization_rapid
+theorem EBPTransfer.AX90.ax90_relocalization_rapid : type_of% @_root_.EBP.AX90.ax90_relocalization_rapid := @_root_.EBP.AX90.ax90_relocalization_rapid
 
-theorem EBPTransfer.AX90.ax90_global_rapid_integrable : _ := @_root_.EBP.AX90.ax90_global_rapid_integrable
+theorem EBPTransfer.AX90.ax90_global_rapid_integrable : type_of% @_root_.EBP.AX90.ax90_global_rapid_integrable := @_root_.EBP.AX90.ax90_global_rapid_integrable
 
-theorem EBPTransfer.AX90.ax90_null_not_global_rapid : _ := @_root_.EBP.AX90.ax90_null_not_global_rapid
+theorem EBPTransfer.AX90.ax90_null_not_global_rapid : type_of% @_root_.EBP.AX90.ax90_null_not_global_rapid := @_root_.EBP.AX90.ax90_null_not_global_rapid
 
-theorem EBPTransfer.AX90.ax90_rapid_union : _ := @_root_.EBP.AX90.ax90_rapid_union
+theorem EBPTransfer.AX90.ax90_rapid_union : type_of% @_root_.EBP.AX90.ax90_rapid_union := @_root_.EBP.AX90.ax90_rapid_union
 
-theorem EBPTransfer.AX90.ax90_rapid_singleton_zero : _ := @_root_.EBP.AX90.ax90_rapid_singleton_zero
+theorem EBPTransfer.AX90.ax90_rapid_singleton_zero : type_of% @_root_.EBP.AX90.ax90_rapid_singleton_zero := @_root_.EBP.AX90.ax90_rapid_singleton_zero
 
-theorem EBPTransfer.AX90.ax90_rapid_nonzero_to_global : _ := @_root_.EBP.AX90.ax90_rapid_nonzero_to_global
+theorem EBPTransfer.AX90.ax90_rapid_nonzero_to_global : type_of% @_root_.EBP.AX90.ax90_rapid_nonzero_to_global := @_root_.EBP.AX90.ax90_rapid_nonzero_to_global
 
-theorem EBPTransfer.AX90.ax90_null_not_uniform_nonzero : _ := @_root_.EBP.AX90.ax90_null_not_uniform_nonzero
+theorem EBPTransfer.AX90.ax90_null_not_uniform_nonzero : type_of% @_root_.EBP.AX90.ax90_null_not_uniform_nonzero := @_root_.EBP.AX90.ax90_null_not_uniform_nonzero
 
-theorem EBPTransfer.AX91.ax91_narrow_open : _ := @_root_.EBP.AX91.ax91_narrow_open
+theorem EBPTransfer.AX91.ax91_narrow_open : type_of% @_root_.EBP.AX91.ax91_narrow_open := @_root_.EBP.AX91.ax91_narrow_open
 
-theorem EBPTransfer.AX91.ax91_narrow_center : _ := @_root_.EBP.AX91.ax91_narrow_center
+theorem EBPTransfer.AX91.ax91_narrow_center : type_of% @_root_.EBP.AX91.ax91_narrow_center := @_root_.EBP.AX91.ax91_narrow_center
 
-theorem EBPTransfer.AX91.ax91_narrow_scale : _ := @_root_.EBP.AX91.ax91_narrow_scale
+theorem EBPTransfer.AX91.ax91_narrow_scale : type_of% @_root_.EBP.AX91.ax91_narrow_scale := @_root_.EBP.AX91.ax91_narrow_scale
 
-theorem EBPTransfer.AX91.ax91_narrow_separation : _ := @_root_.EBP.AX91.ax91_narrow_separation
+theorem EBPTransfer.AX91.ax91_narrow_separation : type_of% @_root_.EBP.AX91.ax91_narrow_separation := @_root_.EBP.AX91.ax91_narrow_separation
 
-theorem EBPTransfer.AX91.ax91_regular_shrink : _ := @_root_.EBP.AX91.ax91_regular_shrink
+theorem EBPTransfer.AX91.ax91_regular_shrink : type_of% @_root_.EBP.AX91.ax91_regular_shrink := @_root_.EBP.AX91.ax91_regular_shrink
 
-theorem EBPTransfer.AX91.ax91_product_assoc : _ := @_root_.EBP.AX91.ax91_product_assoc
+theorem EBPTransfer.AX91.ax91_product_assoc : type_of% @_root_.EBP.AX91.ax91_product_assoc := @_root_.EBP.AX91.ax91_product_assoc
 
-theorem EBPTransfer.AX91.ax91_product_nonzero : _ := @_root_.EBP.AX91.ax91_product_nonzero
+theorem EBPTransfer.AX91.ax91_product_nonzero : type_of% @_root_.EBP.AX91.ax91_product_nonzero := @_root_.EBP.AX91.ax91_product_nonzero
 
-theorem EBPTransfer.AX91.ax91_common_multiple : _ := @_root_.EBP.AX91.ax91_common_multiple
+theorem EBPTransfer.AX91.ax91_common_multiple : type_of% @_root_.EBP.AX91.ax91_common_multiple := @_root_.EBP.AX91.ax91_common_multiple
 
-theorem EBPTransfer.AX91.ax91_rapid_finite_union : _ := @_root_.EBP.AX91.ax91_rapid_finite_union
+theorem EBPTransfer.AX91.ax91_rapid_finite_union : type_of% @_root_.EBP.AX91.ax91_rapid_finite_union := @_root_.EBP.AX91.ax91_rapid_finite_union
 
-theorem EBPTransfer.AX91.ax91_all_regular_common_test : _ := @_root_.EBP.AX91.ax91_all_regular_common_test
+theorem EBPTransfer.AX91.ax91_all_regular_common_test : type_of% @_root_.EBP.AX91.ax91_all_regular_common_test := @_root_.EBP.AX91.ax91_all_regular_common_test
 
-theorem EBPTransfer.AX91.ax91_null_wavefront_exists : _ := @_root_.EBP.AX91.ax91_null_wavefront_exists
+theorem EBPTransfer.AX91.ax91_null_wavefront_exists : type_of% @_root_.EBP.AX91.ax91_null_wavefront_exists := @_root_.EBP.AX91.ax91_null_wavefront_exists
 
-theorem EBPTransfer.AX91.ax91_hadamard_of_alignment_only : _ := @_root_.EBP.AX91.ax91_hadamard_of_alignment_only
+theorem EBPTransfer.AX91.ax91_hadamard_of_alignment_only : type_of% @_root_.EBP.AX91.ax91_hadamard_of_alignment_only := @_root_.EBP.AX91.ax91_hadamard_of_alignment_only
 
-theorem EBPTransfer.AX92.ax92_null_inner_iff_aligned : _ := @_root_.EBP.AX92.ax92_null_inner_iff_aligned
+theorem EBPTransfer.AX92.ax92_null_inner_iff_aligned : type_of% @_root_.EBP.AX92.ax92_null_inner_iff_aligned := @_root_.EBP.AX92.ax92_null_inner_iff_aligned
 
-theorem EBPTransfer.AX92.ax92_wavefront_frequency : _ := @_root_.EBP.AX92.ax92_wavefront_frequency
+theorem EBPTransfer.AX92.ax92_wavefront_frequency : type_of% @_root_.EBP.AX92.ax92_wavefront_frequency := @_root_.EBP.AX92.ax92_wavefront_frequency
 
-theorem EBPTransfer.AX92.ax92_pair_alignment_iff_radial : _ := @_root_.EBP.AX92.ax92_pair_alignment_iff_radial
+theorem EBPTransfer.AX92.ax92_pair_alignment_iff_radial : type_of% @_root_.EBP.AX92.ax92_pair_alignment_iff_radial := @_root_.EBP.AX92.ax92_pair_alignment_iff_radial
 
-theorem EBPTransfer.AX92.ax92_radial_cone_open : _ := @_root_.EBP.AX92.ax92_radial_cone_open
+theorem EBPTransfer.AX92.ax92_radial_cone_open : type_of% @_root_.EBP.AX92.ax92_radial_cone_open := @_root_.EBP.AX92.ax92_radial_cone_open
 
-theorem EBPTransfer.AX92.ax92_radial_cone_zero : _ := @_root_.EBP.AX92.ax92_radial_cone_zero
+theorem EBPTransfer.AX92.ax92_radial_cone_zero : type_of% @_root_.EBP.AX92.ax92_radial_cone_zero := @_root_.EBP.AX92.ax92_radial_cone_zero
 
-theorem EBPTransfer.AX92.ax92_radial_cone_scale : _ := @_root_.EBP.AX92.ax92_radial_cone_scale
+theorem EBPTransfer.AX92.ax92_radial_cone_scale : type_of% @_root_.EBP.AX92.ax92_radial_cone_scale := @_root_.EBP.AX92.ax92_radial_cone_scale
 
-theorem EBPTransfer.AX92.ax92_radial_cone_exists : _ := @_root_.EBP.AX92.ax92_radial_cone_exists
+theorem EBPTransfer.AX92.ax92_radial_cone_exists : type_of% @_root_.EBP.AX92.ax92_radial_cone_exists := @_root_.EBP.AX92.ax92_radial_cone_exists
 
-theorem EBPTransfer.AX92.ax92_radial_cone_uniform : _ := @_root_.EBP.AX92.ax92_radial_cone_uniform
+theorem EBPTransfer.AX92.ax92_radial_cone_uniform : type_of% @_root_.EBP.AX92.ax92_radial_cone_uniform := @_root_.EBP.AX92.ax92_radial_cone_uniform
 
-theorem EBPTransfer.AX92.ax92_regulated_amp_configuration : _ := @_root_.EBP.AX92.ax92_regulated_amp_configuration
+theorem EBPTransfer.AX92.ax92_regulated_amp_configuration : type_of% @_root_.EBP.AX92.ax92_regulated_amp_configuration := @_root_.EBP.AX92.ax92_regulated_amp_configuration
 
-theorem EBPTransfer.AX92.ax92_weight_error : _ := @_root_.EBP.AX92.ax92_weight_error
+theorem EBPTransfer.AX92.ax92_weight_error : type_of% @_root_.EBP.AX92.ax92_weight_error := @_root_.EBP.AX92.ax92_weight_error
 
-theorem EBPTransfer.AX92.ax92_moment_decay : _ := @_root_.EBP.AX92.ax92_moment_decay
+theorem EBPTransfer.AX92.ax92_moment_decay : type_of% @_root_.EBP.AX92.ax92_moment_decay := @_root_.EBP.AX92.ax92_moment_decay
 
-theorem EBPTransfer.AX92.ax92_error_majorant : _ := @_root_.EBP.AX92.ax92_error_majorant
+theorem EBPTransfer.AX92.ax92_error_majorant : type_of% @_root_.EBP.AX92.ax92_error_majorant := @_root_.EBP.AX92.ax92_error_majorant
 
-theorem EBPTransfer.AX92.ax92_regulator_error : _ := @_root_.EBP.AX92.ax92_regulator_error
+theorem EBPTransfer.AX92.ax92_regulator_error : type_of% @_root_.EBP.AX92.ax92_regulator_error := @_root_.EBP.AX92.ax92_regulator_error
 
-theorem EBPTransfer.AX92.ax92_regulator_rapid_transfer : _ := @_root_.EBP.AX92.ax92_regulator_rapid_transfer
+theorem EBPTransfer.AX92.ax92_regulator_rapid_transfer : type_of% @_root_.EBP.AX92.ax92_regulator_rapid_transfer := @_root_.EBP.AX92.ax92_regulator_rapid_transfer
 
-theorem EBPTransfer.AX92.ax92_laplace_real_lower : _ := @_root_.EBP.AX92.ax92_laplace_real_lower
+theorem EBPTransfer.AX92.ax92_laplace_real_lower : type_of% @_root_.EBP.AX92.ax92_laplace_real_lower := @_root_.EBP.AX92.ax92_laplace_real_lower
 
-theorem EBPTransfer.AX92.ax92_normalized_slope_bound : _ := @_root_.EBP.AX92.ax92_normalized_slope_bound
+theorem EBPTransfer.AX92.ax92_normalized_slope_bound : type_of% @_root_.EBP.AX92.ax92_normalized_slope_bound := @_root_.EBP.AX92.ax92_normalized_slope_bound
 
-theorem EBPTransfer.AX92.ax92_scale_denominator_identity : _ := @_root_.EBP.AX92.ax92_scale_denominator_identity
+theorem EBPTransfer.AX92.ax92_scale_denominator_identity : type_of% @_root_.EBP.AX92.ax92_scale_denominator_identity := @_root_.EBP.AX92.ax92_scale_denominator_identity
 
-theorem EBPTransfer.AX92.ax92_scale_ratio_identity : _ := @_root_.EBP.AX92.ax92_scale_ratio_identity
+theorem EBPTransfer.AX92.ax92_scale_ratio_identity : type_of% @_root_.EBP.AX92.ax92_scale_ratio_identity := @_root_.EBP.AX92.ax92_scale_ratio_identity
 
-theorem EBPTransfer.AX92.ax92_scale_denominator_lower : _ := @_root_.EBP.AX92.ax92_scale_denominator_lower
+theorem EBPTransfer.AX92.ax92_scale_denominator_lower : type_of% @_root_.EBP.AX92.ax92_scale_denominator_lower := @_root_.EBP.AX92.ax92_scale_denominator_lower
 
-theorem EBPTransfer.AX92.ax92_scale_denominator_ne : _ := @_root_.EBP.AX92.ax92_scale_denominator_ne
+theorem EBPTransfer.AX92.ax92_scale_denominator_ne : type_of% @_root_.EBP.AX92.ax92_scale_denominator_ne := @_root_.EBP.AX92.ax92_scale_denominator_ne
 
-theorem EBPTransfer.AX92.ax92_normalized_pair_scale : _ := @_root_.EBP.AX92.ax92_normalized_pair_scale
+theorem EBPTransfer.AX92.ax92_normalized_pair_scale : type_of% @_root_.EBP.AX92.ax92_normalized_pair_scale := @_root_.EBP.AX92.ax92_normalized_pair_scale
 
-theorem EBPTransfer.AX92.ax92_haar_dilation : _ := @_root_.EBP.AX92.ax92_haar_dilation
+theorem EBPTransfer.AX92.ax92_haar_dilation : type_of% @_root_.EBP.AX92.ax92_haar_dilation := @_root_.EBP.AX92.ax92_haar_dilation
 
-theorem EBPTransfer.AX92.ax92_scale_rho_integral : _ := @_root_.EBP.AX92.ax92_scale_rho_integral
+theorem EBPTransfer.AX92.ax92_scale_rho_integral : type_of% @_root_.EBP.AX92.ax92_scale_rho_integral := @_root_.EBP.AX92.ax92_scale_rho_integral
 
-theorem EBPTransfer.AX92.ax92_scale_rho_support : _ := @_root_.EBP.AX92.ax92_scale_rho_support
+theorem EBPTransfer.AX92.ax92_scale_rho_support : type_of% @_root_.EBP.AX92.ax92_scale_rho_support := @_root_.EBP.AX92.ax92_scale_rho_support
 
-theorem EBPTransfer.AX92.ax92_haar_dilation_average : _ := @_root_.EBP.AX92.ax92_haar_dilation_average
+theorem EBPTransfer.AX92.ax92_haar_dilation_average : type_of% @_root_.EBP.AX92.ax92_haar_dilation_average := @_root_.EBP.AX92.ax92_haar_dilation_average
 
-theorem EBPTransfer.AX92.ax92_scale_phase : _ := @_root_.EBP.AX92.ax92_scale_phase
+theorem EBPTransfer.AX92.ax92_scale_phase : type_of% @_root_.EBP.AX92.ax92_scale_phase := @_root_.EBP.AX92.ax92_scale_phase
 
-theorem EBPTransfer.AX92.ax92_dilation_radial_cutoff : _ := @_root_.EBP.AX92.ax92_dilation_radial_cutoff
+theorem EBPTransfer.AX92.ax92_dilation_radial_cutoff : type_of% @_root_.EBP.AX92.ax92_dilation_radial_cutoff := @_root_.EBP.AX92.ax92_dilation_radial_cutoff
 
-theorem EBPTransfer.AX92.ax92_radial_regular_of_dilation : _ := @_root_.EBP.AX92.ax92_radial_regular_of_dilation
+theorem EBPTransfer.AX92.ax92_radial_regular_of_dilation : type_of% @_root_.EBP.AX92.ax92_radial_regular_of_dilation := @_root_.EBP.AX92.ax92_radial_regular_of_dilation
 
-theorem EBPTransfer.AX92.ax92_hadamard_of_dilation : _ := @_root_.EBP.AX92.ax92_hadamard_of_dilation
+theorem EBPTransfer.AX92.ax92_hadamard_of_dilation : type_of% @_root_.EBP.AX92.ax92_hadamard_of_dilation := @_root_.EBP.AX92.ax92_hadamard_of_dilation
 
-theorem EBPTransfer.AX93IBP.osc_norm : _ := @_root_.EBP.AX93IBP.osc_norm
+theorem EBPTransfer.AX93IBP.osc_norm : type_of% @_root_.EBP.AX93IBP.osc_norm := @_root_.EBP.AX93IBP.osc_norm
 
-theorem EBPTransfer.AX93IBP.osc_derivative : _ := @_root_.EBP.AX93IBP.osc_derivative
+theorem EBPTransfer.AX93IBP.osc_derivative : type_of% @_root_.EBP.AX93IBP.osc_derivative := @_root_.EBP.AX93IBP.osc_derivative
 
-theorem EBPTransfer.AX93IBP.osc_smooth : _ := @_root_.EBP.AX93IBP.osc_smooth
+theorem EBPTransfer.AX93IBP.osc_smooth : type_of% @_root_.EBP.AX93IBP.osc_smooth := @_root_.EBP.AX93IBP.osc_smooth
 
-theorem EBPTransfer.AX93IBP.step_smooth : _ := @_root_.EBP.AX93IBP.step_smooth
+theorem EBPTransfer.AX93IBP.step_smooth : type_of% @_root_.EBP.AX93IBP.step_smooth := @_root_.EBP.AX93IBP.step_smooth
 
-theorem EBPTransfer.AX93IBP.step_compact : _ := @_root_.EBP.AX93IBP.step_compact
+theorem EBPTransfer.AX93IBP.step_compact : type_of% @_root_.EBP.AX93IBP.step_compact := @_root_.EBP.AX93IBP.step_compact
 
-theorem EBPTransfer.AX93IBP.iterate_smooth : _ := @_root_.EBP.AX93IBP.iterate_smooth
+theorem EBPTransfer.AX93IBP.iterate_smooth : type_of% @_root_.EBP.AX93IBP.iterate_smooth := @_root_.EBP.AX93IBP.iterate_smooth
 
-theorem EBPTransfer.AX93IBP.iterate_compact : _ := @_root_.EBP.AX93IBP.iterate_compact
+theorem EBPTransfer.AX93IBP.iterate_compact : type_of% @_root_.EBP.AX93IBP.iterate_compact := @_root_.EBP.AX93IBP.iterate_compact
 
-theorem EBPTransfer.AX93IBP.oscillatory_integrable : _ := @_root_.EBP.AX93IBP.oscillatory_integrable
+theorem EBPTransfer.AX93IBP.oscillatory_integrable : type_of% @_root_.EBP.AX93IBP.oscillatory_integrable := @_root_.EBP.AX93IBP.oscillatory_integrable
 
-theorem EBPTransfer.AX93IBP.oscillatory_bound : _ := @_root_.EBP.AX93IBP.oscillatory_bound
+theorem EBPTransfer.AX93IBP.oscillatory_bound : type_of% @_root_.EBP.AX93IBP.oscillatory_bound := @_root_.EBP.AX93IBP.oscillatory_bound
 
-theorem EBPTransfer.AX93IBP.oscillatory_ibp : _ := @_root_.EBP.AX93IBP.oscillatory_ibp
+theorem EBPTransfer.AX93IBP.oscillatory_ibp : type_of% @_root_.EBP.AX93IBP.oscillatory_ibp := @_root_.EBP.AX93IBP.oscillatory_ibp
 
-theorem EBPTransfer.AX93IBP.oscillatory_iterate : _ := @_root_.EBP.AX93IBP.oscillatory_iterate
+theorem EBPTransfer.AX93IBP.oscillatory_iterate : type_of% @_root_.EBP.AX93IBP.oscillatory_iterate := @_root_.EBP.AX93IBP.oscillatory_iterate
 
-theorem EBPTransfer.AX93IBP.oscillatory_all_order_bound : _ := @_root_.EBP.AX93IBP.oscillatory_all_order_bound
+theorem EBPTransfer.AX93IBP.oscillatory_all_order_bound : type_of% @_root_.EBP.AX93IBP.oscillatory_all_order_bound := @_root_.EBP.AX93IBP.oscillatory_all_order_bound
 
-theorem EBPTransfer.AX93.ax93_rho_smooth : _ := @_root_.EBP.AX93.ax93_rho_smooth
+theorem EBPTransfer.AX93.ax93_rho_smooth : type_of% @_root_.EBP.AX93.ax93_rho_smooth := @_root_.EBP.AX93.ax93_rho_smooth
 
-theorem EBPTransfer.AX93.ax93_rho_outside : _ := @_root_.EBP.AX93.ax93_rho_outside
+theorem EBPTransfer.AX93.ax93_rho_outside : type_of% @_root_.EBP.AX93.ax93_rho_outside := @_root_.EBP.AX93.ax93_rho_outside
 
-theorem EBPTransfer.AX93.ax93_profile_outside : _ := @_root_.EBP.AX93.ax93_profile_outside
+theorem EBPTransfer.AX93.ax93_profile_outside : type_of% @_root_.EBP.AX93.ax93_profile_outside := @_root_.EBP.AX93.ax93_profile_outside
 
-theorem EBPTransfer.AX93.ax93_profile_compact : _ := @_root_.EBP.AX93.ax93_profile_compact
+theorem EBPTransfer.AX93.ax93_profile_compact : type_of% @_root_.EBP.AX93.ax93_profile_compact := @_root_.EBP.AX93.ax93_profile_compact
 
-theorem EBPTransfer.AX93.ax93_den_smooth : _ := @_root_.EBP.AX93.ax93_den_smooth
+theorem EBPTransfer.AX93.ax93_den_smooth : type_of% @_root_.EBP.AX93.ax93_den_smooth := @_root_.EBP.AX93.ax93_den_smooth
 
-theorem EBPTransfer.AX93.ax93_den_second_smooth : _ := @_root_.EBP.AX93.ax93_den_second_smooth
+theorem EBPTransfer.AX93.ax93_den_second_smooth : type_of% @_root_.EBP.AX93.ax93_den_second_smooth := @_root_.EBP.AX93.ax93_den_second_smooth
 
-theorem EBPTransfer.AX93.ax93_profile_joint_at : _ := @_root_.EBP.AX93.ax93_profile_joint_at
+theorem EBPTransfer.AX93.ax93_profile_joint_at : type_of% @_root_.EBP.AX93.ax93_profile_joint_at := @_root_.EBP.AX93.ax93_profile_joint_at
 
-theorem EBPTransfer.AX93.ax93_jets_joint : _ := @_root_.EBP.AX93.ax93_jets_joint
+theorem EBPTransfer.AX93.ax93_jets_joint : type_of% @_root_.EBP.AX93.ax93_jets_joint := @_root_.EBP.AX93.ax93_jets_joint
 
-theorem EBPTransfer.AX93.ax93_profile_slice_smooth : _ := @_root_.EBP.AX93.ax93_profile_slice_smooth
+theorem EBPTransfer.AX93.ax93_profile_slice_smooth : type_of% @_root_.EBP.AX93.ax93_profile_slice_smooth := @_root_.EBP.AX93.ax93_profile_slice_smooth
 
-theorem EBPTransfer.AX93.ax93_jets_iterate : _ := @_root_.EBP.AX93.ax93_jets_iterate
+theorem EBPTransfer.AX93.ax93_jets_iterate : type_of% @_root_.EBP.AX93.ax93_jets_iterate := @_root_.EBP.AX93.ax93_jets_iterate
 
-theorem EBPTransfer.AX93.ax93_jets_outside : _ := @_root_.EBP.AX93.ax93_jets_outside
+theorem EBPTransfer.AX93.ax93_jets_outside : type_of% @_root_.EBP.AX93.ax93_jets_outside := @_root_.EBP.AX93.ax93_jets_outside
 
-theorem EBPTransfer.AX93.ax93_params_compact : _ := @_root_.EBP.AX93.ax93_params_compact
+theorem EBPTransfer.AX93.ax93_params_compact : type_of% @_root_.EBP.AX93.ax93_params_compact := @_root_.EBP.AX93.ax93_params_compact
 
-theorem EBPTransfer.AX93.ax93_params_unit : _ := @_root_.EBP.AX93.ax93_params_unit
+theorem EBPTransfer.AX93.ax93_params_unit : type_of% @_root_.EBP.AX93.ax93_params_unit := @_root_.EBP.AX93.ax93_params_unit
 
-theorem EBPTransfer.AX93.ax93_uniform_jet_bound : _ := @_root_.EBP.AX93.ax93_uniform_jet_bound
+theorem EBPTransfer.AX93.ax93_uniform_jet_bound : type_of% @_root_.EBP.AX93.ax93_uniform_jet_bound := @_root_.EBP.AX93.ax93_uniform_jet_bound
 
-theorem EBPTransfer.AX93.ax93_compact_integral_bound : _ := @_root_.EBP.AX93.ax93_compact_integral_bound
+theorem EBPTransfer.AX93.ax93_compact_integral_bound : type_of% @_root_.EBP.AX93.ax93_compact_integral_bound := @_root_.EBP.AX93.ax93_compact_integral_bound
 
-theorem EBPTransfer.AX93.ax93_uniform_jet_L1 : _ := @_root_.EBP.AX93.ax93_uniform_jet_L1
+theorem EBPTransfer.AX93.ax93_uniform_jet_L1 : type_of% @_root_.EBP.AX93.ax93_uniform_jet_L1 := @_root_.EBP.AX93.ax93_uniform_jet_L1
 
-theorem EBPTransfer.AX93.ax93_uniform_oscillation : _ := @_root_.EBP.AX93.ax93_uniform_oscillation
+theorem EBPTransfer.AX93.ax93_uniform_oscillation : type_of% @_root_.EBP.AX93.ax93_uniform_oscillation := @_root_.EBP.AX93.ax93_uniform_oscillation
 
-theorem EBPTransfer.AX93.ax93_actual_params_mem : _ := @_root_.EBP.AX93.ax93_actual_params_mem
+theorem EBPTransfer.AX93.ax93_actual_params_mem : type_of% @_root_.EBP.AX93.ax93_actual_params_mem := @_root_.EBP.AX93.ax93_actual_params_mem
 
-theorem EBPTransfer.AX93.ax93_actual_profile_identity : _ := @_root_.EBP.AX93.ax93_actual_profile_identity
+theorem EBPTransfer.AX93.ax93_actual_profile_identity : type_of% @_root_.EBP.AX93.ax93_actual_profile_identity := @_root_.EBP.AX93.ax93_actual_profile_identity
 
-theorem EBPTransfer.AX93.ax93_support_outer : _ := @_root_.EBP.AX93.ax93_support_outer
+theorem EBPTransfer.AX93.ax93_support_outer : type_of% @_root_.EBP.AX93.ax93_support_outer := @_root_.EBP.AX93.ax93_support_outer
 
-theorem EBPTransfer.AX93.ax93_support_frequency : _ := @_root_.EBP.AX93.ax93_support_frequency
+theorem EBPTransfer.AX93.ax93_support_frequency : type_of% @_root_.EBP.AX93.ax93_support_frequency := @_root_.EBP.AX93.ax93_support_frequency
 
-theorem EBPTransfer.AX93.ax93_two_order_decay : _ := @_root_.EBP.AX93.ax93_two_order_decay
+theorem EBPTransfer.AX93.ax93_two_order_decay : type_of% @_root_.EBP.AX93.ax93_two_order_decay := @_root_.EBP.AX93.ax93_two_order_decay
 
-theorem EBPTransfer.AX93.ax93_average_identity : _ := @_root_.EBP.AX93.ax93_average_identity
+theorem EBPTransfer.AX93.ax93_average_identity : type_of% @_root_.EBP.AX93.ax93_average_identity := @_root_.EBP.AX93.ax93_average_identity
 
-theorem EBPTransfer.AX93C.ax93c_joint_continuous : _ := @_root_.EBP.AX93C.ax93c_joint_continuous
+theorem EBPTransfer.AX93C.ax93c_joint_continuous : type_of% @_root_.EBP.AX93C.ax93c_joint_continuous := @_root_.EBP.AX93C.ax93c_joint_continuous
 
-theorem EBPTransfer.AX93C.ax93c_joint_profile : _ := @_root_.EBP.AX93C.ax93c_joint_profile
+theorem EBPTransfer.AX93C.ax93c_joint_profile : type_of% @_root_.EBP.AX93C.ax93c_joint_profile := @_root_.EBP.AX93C.ax93c_joint_profile
 
-theorem EBPTransfer.AX93C.ax93c_joint_zero : _ := @_root_.EBP.AX93C.ax93c_joint_zero
+theorem EBPTransfer.AX93C.ax93c_joint_zero : type_of% @_root_.EBP.AX93C.ax93c_joint_zero := @_root_.EBP.AX93C.ax93c_joint_zero
 
-theorem EBPTransfer.AX93C.ax93c_joint_support : _ := @_root_.EBP.AX93C.ax93c_joint_support
+theorem EBPTransfer.AX93C.ax93c_joint_support : type_of% @_root_.EBP.AX93C.ax93c_joint_support := @_root_.EBP.AX93C.ax93c_joint_support
 
-theorem EBPTransfer.AX93C.ax93c_joint_integrable : _ := @_root_.EBP.AX93C.ax93c_joint_integrable
+theorem EBPTransfer.AX93C.ax93c_joint_integrable : type_of% @_root_.EBP.AX93C.ax93c_joint_integrable := @_root_.EBP.AX93C.ax93c_joint_integrable
 
-theorem EBPTransfer.AX93C.ax93c_averaged_identity : _ := @_root_.EBP.AX93C.ax93c_averaged_identity
+theorem EBPTransfer.AX93C.ax93c_averaged_identity : type_of% @_root_.EBP.AX93C.ax93c_averaged_identity := @_root_.EBP.AX93C.ax93c_averaged_identity
 
-theorem EBPTransfer.AX93C.ax93c_averaged_outside : _ := @_root_.EBP.AX93C.ax93c_averaged_outside
+theorem EBPTransfer.AX93C.ax93c_averaged_outside : type_of% @_root_.EBP.AX93C.ax93c_averaged_outside := @_root_.EBP.AX93C.ax93c_averaged_outside
 
-theorem EBPTransfer.AX93C.ax93c_averaged_integral : _ := @_root_.EBP.AX93C.ax93c_averaged_integral
+theorem EBPTransfer.AX93C.ax93c_averaged_integral : type_of% @_root_.EBP.AX93C.ax93c_averaged_integral := @_root_.EBP.AX93C.ax93c_averaged_integral
 
-theorem EBPTransfer.AX93C.ax93c_averaged_decay : _ := @_root_.EBP.AX93C.ax93c_averaged_decay
+theorem EBPTransfer.AX93C.ax93c_averaged_decay : type_of% @_root_.EBP.AX93C.ax93c_averaged_decay := @_root_.EBP.AX93C.ax93c_averaged_decay
 
-theorem EBPTransfer.AX93C.ax93c_dilation_estimate : _ := @_root_.EBP.AX93C.ax93c_dilation_estimate
+theorem EBPTransfer.AX93C.ax93c_dilation_estimate : type_of% @_root_.EBP.AX93C.ax93c_dilation_estimate := @_root_.EBP.AX93C.ax93c_dilation_estimate
 
-theorem EBPTransfer.AX93C.ax93c_reference_hadamard : _ := @_root_.EBP.AX93C.ax93c_reference_hadamard
+theorem EBPTransfer.AX93C.ax93c_reference_hadamard : type_of% @_root_.EBP.AX93C.ax93c_reference_hadamard := @_root_.EBP.AX93C.ax93c_reference_hadamard
 
-theorem EBPTransfer.AX93C.ax93c_conformal_hadamard : _ := @_root_.EBP.AX93C.ax93c_conformal_hadamard
+theorem EBPTransfer.AX93C.ax93c_conformal_hadamard : type_of% @_root_.EBP.AX93C.ax93c_conformal_hadamard := @_root_.EBP.AX93C.ax93c_conformal_hadamard
 
-theorem EBPTransfer.AX97.ax97_primitive_derivative : _ := @_root_.EBP.AX97.ax97_primitive_derivative
+theorem EBPTransfer.AX97.ax97_primitive_derivative : type_of% @_root_.EBP.AX97.ax97_primitive_derivative := @_root_.EBP.AX97.ax97_primitive_derivative
 
-theorem EBPTransfer.AX97.ax97_primitive_continuous : _ := @_root_.EBP.AX97.ax97_primitive_continuous
+theorem EBPTransfer.AX97.ax97_primitive_continuous : type_of% @_root_.EBP.AX97.ax97_primitive_continuous := @_root_.EBP.AX97.ax97_primitive_continuous
 
-theorem EBPTransfer.AX97.ax97_weighted_test_support : _ := @_root_.EBP.AX97.ax97_weighted_test_support
+theorem EBPTransfer.AX97.ax97_weighted_test_support : type_of% @_root_.EBP.AX97.ax97_weighted_test_support := @_root_.EBP.AX97.ax97_weighted_test_support
 
-theorem EBPTransfer.AX97.ax97_weighted_test_germ : _ := @_root_.EBP.AX97.ax97_weighted_test_germ
+theorem EBPTransfer.AX97.ax97_weighted_test_germ : type_of% @_root_.EBP.AX97.ax97_weighted_test_germ := @_root_.EBP.AX97.ax97_weighted_test_germ
 
-theorem EBPTransfer.AX97.ax97_weighted_test_inverse : _ := @_root_.EBP.AX97.ax97_weighted_test_inverse
+theorem EBPTransfer.AX97.ax97_weighted_test_inverse : type_of% @_root_.EBP.AX97.ax97_weighted_test_inverse := @_root_.EBP.AX97.ax97_weighted_test_inverse
 
-theorem EBPTransfer.AX97.ax97_germLocal_add : _ := @_root_.EBP.AX97.ax97_germLocal_add
+theorem EBPTransfer.AX97.ax97_germLocal_add : type_of% @_root_.EBP.AX97.ax97_germLocal_add := @_root_.EBP.AX97.ax97_germLocal_add
 
-theorem EBPTransfer.AX97.ax97_germLocal_smul : _ := @_root_.EBP.AX97.ax97_germLocal_smul
+theorem EBPTransfer.AX97.ax97_germLocal_smul : type_of% @_root_.EBP.AX97.ax97_germLocal_smul := @_root_.EBP.AX97.ax97_germLocal_smul
 
-theorem EBPTransfer.AX97.ax97_weighted_response_short : _ := @_root_.EBP.AX97.ax97_weighted_response_short
+theorem EBPTransfer.AX97.ax97_weighted_response_short : type_of% @_root_.EBP.AX97.ax97_weighted_response_short := @_root_.EBP.AX97.ax97_weighted_response_short
 
-theorem EBPTransfer.AX97.ax97_weighted_response_nonlocal : _ := @_root_.EBP.AX97.ax97_weighted_response_nonlocal
+theorem EBPTransfer.AX97.ax97_weighted_response_nonlocal : type_of% @_root_.EBP.AX97.ax97_weighted_response_nonlocal := @_root_.EBP.AX97.ax97_weighted_response_nonlocal
 
-theorem EBPTransfer.AX97.ax97_weighted_response_causal : _ := @_root_.EBP.AX97.ax97_weighted_response_causal
+theorem EBPTransfer.AX97.ax97_weighted_response_causal : type_of% @_root_.EBP.AX97.ax97_weighted_response_causal := @_root_.EBP.AX97.ax97_weighted_response_causal
 
-theorem EBPTransfer.AX97.ax97_reducedWickDensity_exact : _ := @_root_.EBP.AX97.ax97_reducedWickDensity_exact
+theorem EBPTransfer.AX97.ax97_reducedWickDensity_exact : type_of% @_root_.EBP.AX97.ax97_reducedWickDensity_exact := @_root_.EBP.AX97.ax97_reducedWickDensity_exact
 
-theorem EBPTransfer.AX98.comm_add_left : _ := @_root_.EBP.AX98.comm_add_left
+theorem EBPTransfer.AX98.comm_add_left : type_of% @_root_.EBP.AX98.comm_add_left := @_root_.EBP.AX98.comm_add_left
 
-theorem EBPTransfer.AX98.comm_add_right : _ := @_root_.EBP.AX98.comm_add_right
+theorem EBPTransfer.AX98.comm_add_right : type_of% @_root_.EBP.AX98.comm_add_right := @_root_.EBP.AX98.comm_add_right
 
-theorem EBPTransfer.AX98.comm_jacobi : _ := @_root_.EBP.AX98.comm_jacobi
+theorem EBPTransfer.AX98.comm_jacobi : type_of% @_root_.EBP.AX98.comm_jacobi := @_root_.EBP.AX98.comm_jacobi
 
-theorem EBPTransfer.AX99.ax99_germ_sub : _ := @_root_.EBP.AX99.ax99_germ_sub
+theorem EBPTransfer.AX99.ax99_germ_sub : type_of% @_root_.EBP.AX99.ax99_germ_sub := @_root_.EBP.AX99.ax99_germ_sub
 
-theorem EBPTransfer.AX99.ax99_germ_zero : _ := @_root_.EBP.AX99.ax99_germ_zero
+theorem EBPTransfer.AX99.ax99_germ_zero : type_of% @_root_.EBP.AX99.ax99_germ_zero := @_root_.EBP.AX99.ax99_germ_zero
 
-theorem EBPTransfer.AX99.ax99_germ_separated : _ := @_root_.EBP.AX99.ax99_germ_separated
+theorem EBPTransfer.AX99.ax99_germ_separated : type_of% @_root_.EBP.AX99.ax99_germ_separated := @_root_.EBP.AX99.ax99_germ_separated
 
-theorem EBPTransfer.AX99.ax99_contact_representation : _ := @_root_.EBP.AX99.ax99_contact_representation
+theorem EBPTransfer.AX99.ax99_contact_representation : type_of% @_root_.EBP.AX99.ax99_contact_representation := @_root_.EBP.AX99.ax99_contact_representation
 
-theorem EBPTransfer.AX99.ax99_contact_representation_sub : _ := @_root_.EBP.AX99.ax99_contact_representation_sub
+theorem EBPTransfer.AX99.ax99_contact_representation_sub : type_of% @_root_.EBP.AX99.ax99_contact_representation_sub := @_root_.EBP.AX99.ax99_contact_representation_sub
 
-theorem EBPTransfer.AX99.ax99_weighted_tail : _ := @_root_.EBP.AX99.ax99_weighted_tail
+theorem EBPTransfer.AX99.ax99_weighted_tail : type_of% @_root_.EBP.AX99.ax99_weighted_tail := @_root_.EBP.AX99.ax99_weighted_tail
 
-theorem EBPTransfer.AX99.ax99_germ_scalar_iff : _ := @_root_.EBP.AX99.ax99_germ_scalar_iff
+theorem EBPTransfer.AX99.ax99_germ_scalar_iff : type_of% @_root_.EBP.AX99.ax99_germ_scalar_iff := @_root_.EBP.AX99.ax99_germ_scalar_iff
 
-theorem EBPTransfer.AX106.ax106_integral_local_bound : _ := @_root_.EBP.AX106.ax106_integral_local_bound
+theorem EBPTransfer.AX106.ax106_integral_local_bound : type_of% @_root_.EBP.AX106.ax106_integral_local_bound := @_root_.EBP.AX106.ax106_integral_local_bound
 
-theorem EBPTransfer.AX106.ax106_integral_fderiv : _ := @_root_.EBP.AX106.ax106_integral_fderiv
+theorem EBPTransfer.AX106.ax106_integral_fderiv : type_of% @_root_.EBP.AX106.ax106_integral_fderiv := @_root_.EBP.AX106.ax106_integral_fderiv
 
-theorem EBPTransfer.AX106.ax106_integral_finite : _ := @_root_.EBP.AX106.ax106_integral_finite
+theorem EBPTransfer.AX106.ax106_integral_finite : type_of% @_root_.EBP.AX106.ax106_integral_finite := @_root_.EBP.AX106.ax106_integral_finite
 
-theorem EBPTransfer.AX106.ax106_integral_smooth : _ := @_root_.EBP.AX106.ax106_integral_smooth
+theorem EBPTransfer.AX106.ax106_integral_smooth : type_of% @_root_.EBP.AX106.ax106_integral_smooth := @_root_.EBP.AX106.ax106_integral_smooth
 
-theorem EBPTransfer.AX106.ax106_last_smooth : _ := @_root_.EBP.AX106.ax106_last_smooth
+theorem EBPTransfer.AX106.ax106_last_smooth : type_of% @_root_.EBP.AX106.ax106_last_smooth := @_root_.EBP.AX106.ax106_last_smooth
 
-theorem EBPTransfer.AX106.ax106_last_derivative : _ := @_root_.EBP.AX106.ax106_last_derivative
+theorem EBPTransfer.AX106.ax106_last_derivative : type_of% @_root_.EBP.AX106.ax106_last_derivative := @_root_.EBP.AX106.ax106_last_derivative
 
-theorem EBPTransfer.AX106.ax106_divide_smooth : _ := @_root_.EBP.AX106.ax106_divide_smooth
+theorem EBPTransfer.AX106.ax106_divide_smooth : type_of% @_root_.EBP.AX106.ax106_divide_smooth := @_root_.EBP.AX106.ax106_divide_smooth
 
-theorem EBPTransfer.AX106.ax106_divide_exact : _ := @_root_.EBP.AX106.ax106_divide_exact
+theorem EBPTransfer.AX106.ax106_divide_exact : type_of% @_root_.EBP.AX106.ax106_divide_exact := @_root_.EBP.AX106.ax106_divide_exact
 
-theorem EBPTransfer.AX106.ax106_surface_smooth : _ := @_root_.EBP.AX106.ax106_surface_smooth
+theorem EBPTransfer.AX106.ax106_surface_smooth : type_of% @_root_.EBP.AX106.ax106_surface_smooth := @_root_.EBP.AX106.ax106_surface_smooth
 
-theorem EBPTransfer.AX106.ax106_surface_exact : _ := @_root_.EBP.AX106.ax106_surface_exact
+theorem EBPTransfer.AX106.ax106_surface_exact : type_of% @_root_.EBP.AX106.ax106_surface_exact := @_root_.EBP.AX106.ax106_surface_exact
 
-theorem EBPTransfer.AX106.ax106_cone_smooth : _ := @_root_.EBP.AX106.ax106_cone_smooth
+theorem EBPTransfer.AX106.ax106_cone_smooth : type_of% @_root_.EBP.AX106.ax106_cone_smooth := @_root_.EBP.AX106.ax106_cone_smooth
 
-theorem EBPTransfer.AX106.ax106_sigmaFactor_smooth : _ := @_root_.EBP.AX106.ax106_sigmaFactor_smooth
+theorem EBPTransfer.AX106.ax106_sigmaFactor_smooth : type_of% @_root_.EBP.AX106.ax106_sigmaFactor_smooth := @_root_.EBP.AX106.ax106_sigmaFactor_smooth
 
-theorem EBPTransfer.AX106.ax106_sigmaFactor_exact : _ := @_root_.EBP.AX106.ax106_sigmaFactor_exact
+theorem EBPTransfer.AX106.ax106_sigmaFactor_exact : type_of% @_root_.EBP.AX106.ax106_sigmaFactor_exact := @_root_.EBP.AX106.ax106_sigmaFactor_exact
 
-theorem EBPTransfer.AX106.ax106_chartWeight_smooth : _ := @_root_.EBP.AX106.ax106_chartWeight_smooth
+theorem EBPTransfer.AX106.ax106_chartWeight_smooth : type_of% @_root_.EBP.AX106.ax106_chartWeight_smooth := @_root_.EBP.AX106.ax106_chartWeight_smooth
 
-theorem EBPTransfer.AX106.ax106_chartNumerator_smooth : _ := @_root_.EBP.AX106.ax106_chartNumerator_smooth
+theorem EBPTransfer.AX106.ax106_chartNumerator_smooth : type_of% @_root_.EBP.AX106.ax106_chartNumerator_smooth := @_root_.EBP.AX106.ax106_chartNumerator_smooth
 
-theorem EBPTransfer.AX106.ax106_chartRemainder_smoothAt : _ := @_root_.EBP.AX106.ax106_chartRemainder_smoothAt
+theorem EBPTransfer.AX106.ax106_chartRemainder_smoothAt : type_of% @_root_.EBP.AX106.ax106_chartRemainder_smoothAt := @_root_.EBP.AX106.ax106_chartRemainder_smoothAt
 
-theorem EBPTransfer.AX106.ax106_chart_multiplier : _ := @_root_.EBP.AX106.ax106_chart_multiplier
+theorem EBPTransfer.AX106.ax106_chart_multiplier : type_of% @_root_.EBP.AX106.ax106_chart_multiplier := @_root_.EBP.AX106.ax106_chart_multiplier
 
-theorem EBPTransfer.AX106.ax106_chart_pole_exact : _ := @_root_.EBP.AX106.ax106_chart_pole_exact
+theorem EBPTransfer.AX106.ax106_chart_pole_exact : type_of% @_root_.EBP.AX106.ax106_chart_pole_exact := @_root_.EBP.AX106.ax106_chart_pole_exact
 
-theorem EBPTransfer.AX108.ax108_clamp_continuous : _ := @_root_.EBP.AX108.ax108_clamp_continuous
+theorem EBPTransfer.AX108.ax108_clamp_continuous : type_of% @_root_.EBP.AX108.ax108_clamp_continuous := @_root_.EBP.AX108.ax108_clamp_continuous
 
-theorem EBPTransfer.AX108.ax108_extend_continuous : _ := @_root_.EBP.AX108.ax108_extend_continuous
+theorem EBPTransfer.AX108.ax108_extend_continuous : type_of% @_root_.EBP.AX108.ax108_extend_continuous := @_root_.EBP.AX108.ax108_extend_continuous
 
-theorem EBPTransfer.AX108.ax108_integrate_add : _ := @_root_.EBP.AX108.ax108_integrate_add
+theorem EBPTransfer.AX108.ax108_integrate_add : type_of% @_root_.EBP.AX108.ax108_integrate_add := @_root_.EBP.AX108.ax108_integrate_add
 
-theorem EBPTransfer.AX108.ax108_integrate_smul : _ := @_root_.EBP.AX108.ax108_integrate_smul
+theorem EBPTransfer.AX108.ax108_integrate_smul : type_of% @_root_.EBP.AX108.ax108_integrate_smul := @_root_.EBP.AX108.ax108_integrate_smul
 
-theorem EBPTransfer.AX108.ax108_integrate_norm : _ := @_root_.EBP.AX108.ax108_integrate_norm
+theorem EBPTransfer.AX108.ax108_integrate_norm : type_of% @_root_.EBP.AX108.ax108_integrate_norm := @_root_.EBP.AX108.ax108_integrate_norm
 
-theorem EBPTransfer.AX114.ax114_scale_weight_inverse : _ := @_root_.EBP.AX114.ax114_scale_weight_inverse
+theorem EBPTransfer.AX114.ax114_scale_weight_inverse : type_of% @_root_.EBP.AX114.ax114_scale_weight_inverse := @_root_.EBP.AX114.ax114_scale_weight_inverse
 
-theorem EBPTransfer.AX118.ax118_z_re : _ := @_root_.EBP.AX118.ax118_z_re
+theorem EBPTransfer.AX118.ax118_z_re : type_of% @_root_.EBP.AX118.ax118_z_re := @_root_.EBP.AX118.ax118_z_re
 
-theorem EBPTransfer.AX118.ax118_z_im : _ := @_root_.EBP.AX118.ax118_z_im
+theorem EBPTransfer.AX118.ax118_z_im : type_of% @_root_.EBP.AX118.ax118_z_im := @_root_.EBP.AX118.ax118_z_im
 
-theorem EBPTransfer.AX118.ax118_z_ne_of_lag : _ := @_root_.EBP.AX118.ax118_z_ne_of_lag
+theorem EBPTransfer.AX118.ax118_z_ne_of_lag : type_of% @_root_.EBP.AX118.ax118_z_ne_of_lag := @_root_.EBP.AX118.ax118_z_ne_of_lag
 
-theorem EBPTransfer.AX118.ax118_z_continuous : _ := @_root_.EBP.AX118.ax118_z_continuous
+theorem EBPTransfer.AX118.ax118_z_continuous : type_of% @_root_.EBP.AX118.ax118_z_continuous := @_root_.EBP.AX118.ax118_z_continuous
 
-theorem EBPTransfer.AX118.ax118_z_zero : _ := @_root_.EBP.AX118.ax118_z_zero
+theorem EBPTransfer.AX118.ax118_z_zero : type_of% @_root_.EBP.AX118.ax118_z_zero := @_root_.EBP.AX118.ax118_z_zero
 
-theorem EBPTransfer.AX118.ax118_exp_derivative : _ := @_root_.EBP.AX118.ax118_exp_derivative
+theorem EBPTransfer.AX118.ax118_exp_derivative : type_of% @_root_.EBP.AX118.ax118_exp_derivative := @_root_.EBP.AX118.ax118_exp_derivative
 
-theorem EBPTransfer.AX118.ax118_exp_norm : _ := @_root_.EBP.AX118.ax118_exp_norm
+theorem EBPTransfer.AX118.ax118_exp_norm : type_of% @_root_.EBP.AX118.ax118_exp_norm := @_root_.EBP.AX118.ax118_exp_norm
 
-theorem EBPTransfer.AX118.ax118_monomial_decay : _ := @_root_.EBP.AX118.ax118_monomial_decay
+theorem EBPTransfer.AX118.ax118_monomial_decay : type_of% @_root_.EBP.AX118.ax118_monomial_decay := @_root_.EBP.AX118.ax118_monomial_decay
 
-theorem EBPTransfer.AX118.ax118_moment_poly0_derivative : _ := @_root_.EBP.AX118.ax118_moment_poly0_derivative
+theorem EBPTransfer.AX118.ax118_moment_poly0_derivative : type_of% @_root_.EBP.AX118.ax118_moment_poly0_derivative := @_root_.EBP.AX118.ax118_moment_poly0_derivative
 
-theorem EBPTransfer.AX118.ax118_moment0_derivative : _ := @_root_.EBP.AX118.ax118_moment0_derivative
+theorem EBPTransfer.AX118.ax118_moment0_derivative : type_of% @_root_.EBP.AX118.ax118_moment0_derivative := @_root_.EBP.AX118.ax118_moment0_derivative
 
-theorem EBPTransfer.AX118.ax118_moment0_decay : _ := @_root_.EBP.AX118.ax118_moment0_decay
+theorem EBPTransfer.AX118.ax118_moment0_decay : type_of% @_root_.EBP.AX118.ax118_moment0_decay := @_root_.EBP.AX118.ax118_moment0_decay
 
-theorem EBPTransfer.AX118.ax118_moment_poly2_derivative : _ := @_root_.EBP.AX118.ax118_moment_poly2_derivative
+theorem EBPTransfer.AX118.ax118_moment_poly2_derivative : type_of% @_root_.EBP.AX118.ax118_moment_poly2_derivative := @_root_.EBP.AX118.ax118_moment_poly2_derivative
 
-theorem EBPTransfer.AX118.ax118_moment2_derivative : _ := @_root_.EBP.AX118.ax118_moment2_derivative
+theorem EBPTransfer.AX118.ax118_moment2_derivative : type_of% @_root_.EBP.AX118.ax118_moment2_derivative := @_root_.EBP.AX118.ax118_moment2_derivative
 
-theorem EBPTransfer.AX118.ax118_moment2_decay : _ := @_root_.EBP.AX118.ax118_moment2_decay
+theorem EBPTransfer.AX118.ax118_moment2_decay : type_of% @_root_.EBP.AX118.ax118_moment2_decay := @_root_.EBP.AX118.ax118_moment2_decay
 
-theorem EBPTransfer.AX118.ax118_moment_poly4_derivative : _ := @_root_.EBP.AX118.ax118_moment_poly4_derivative
+theorem EBPTransfer.AX118.ax118_moment_poly4_derivative : type_of% @_root_.EBP.AX118.ax118_moment_poly4_derivative := @_root_.EBP.AX118.ax118_moment_poly4_derivative
 
-theorem EBPTransfer.AX118.ax118_moment4_derivative : _ := @_root_.EBP.AX118.ax118_moment4_derivative
+theorem EBPTransfer.AX118.ax118_moment4_derivative : type_of% @_root_.EBP.AX118.ax118_moment4_derivative := @_root_.EBP.AX118.ax118_moment4_derivative
 
-theorem EBPTransfer.AX118.ax118_moment4_decay : _ := @_root_.EBP.AX118.ax118_moment4_decay
+theorem EBPTransfer.AX118.ax118_moment4_decay : type_of% @_root_.EBP.AX118.ax118_moment4_decay := @_root_.EBP.AX118.ax118_moment4_decay
 
-theorem EBPTransfer.AX118.ax118_spin2_primitive : _ := @_root_.EBP.AX118.ax118_spin2_primitive
+theorem EBPTransfer.AX118.ax118_spin2_primitive : type_of% @_root_.EBP.AX118.ax118_spin2_primitive := @_root_.EBP.AX118.ax118_spin2_primitive
 
-theorem EBPTransfer.AX118.ax118_spin2_finite : _ := @_root_.EBP.AX118.ax118_spin2_finite
+theorem EBPTransfer.AX118.ax118_spin2_finite : type_of% @_root_.EBP.AX118.ax118_spin2_finite := @_root_.EBP.AX118.ax118_spin2_finite
 
-theorem EBPTransfer.AX118.ax118_spin2_boundary_exact : _ := @_root_.EBP.AX118.ax118_spin2_boundary_exact
+theorem EBPTransfer.AX118.ax118_spin2_boundary_exact : type_of% @_root_.EBP.AX118.ax118_spin2_boundary_exact := @_root_.EBP.AX118.ax118_spin2_boundary_exact
 
-theorem EBPTransfer.AX118.ax118_spin2_decay : _ := @_root_.EBP.AX118.ax118_spin2_decay
+theorem EBPTransfer.AX118.ax118_spin2_decay : type_of% @_root_.EBP.AX118.ax118_spin2_decay := @_root_.EBP.AX118.ax118_spin2_decay
 
-theorem EBPTransfer.AX118.ax118_spin2_cutoff : _ := @_root_.EBP.AX118.ax118_spin2_cutoff
+theorem EBPTransfer.AX118.ax118_spin2_cutoff : type_of% @_root_.EBP.AX118.ax118_spin2_cutoff := @_root_.EBP.AX118.ax118_spin2_cutoff
 
-theorem EBPTransfer.AX118.ax118_spin2_regulated_cutoff : _ := @_root_.EBP.AX118.ax118_spin2_regulated_cutoff
+theorem EBPTransfer.AX118.ax118_spin2_regulated_cutoff : type_of% @_root_.EBP.AX118.ax118_spin2_regulated_cutoff := @_root_.EBP.AX118.ax118_spin2_regulated_cutoff
 
-theorem EBPTransfer.AX118.ax118_spin2_boundary_continuous : _ := @_root_.EBP.AX118.ax118_spin2_boundary_continuous
+theorem EBPTransfer.AX118.ax118_spin2_boundary_continuous : type_of% @_root_.EBP.AX118.ax118_spin2_boundary_continuous := @_root_.EBP.AX118.ax118_spin2_boundary_continuous
 
-theorem EBPTransfer.AX118.ax118_spin2_abel_limit : _ := @_root_.EBP.AX118.ax118_spin2_abel_limit
+theorem EBPTransfer.AX118.ax118_spin2_abel_limit : type_of% @_root_.EBP.AX118.ax118_spin2_abel_limit := @_root_.EBP.AX118.ax118_spin2_abel_limit
 
-theorem EBPTransfer.AX118.ax118_I_cube : _ := @_root_.EBP.AX118.ax118_I_cube
+theorem EBPTransfer.AX118.ax118_I_cube : type_of% @_root_.EBP.AX118.ax118_I_cube := @_root_.EBP.AX118.ax118_I_cube
 
-theorem EBPTransfer.AX118.ax118_I_fourth : _ := @_root_.EBP.AX118.ax118_I_fourth
+theorem EBPTransfer.AX118.ax118_I_fourth : type_of% @_root_.EBP.AX118.ax118_I_fourth := @_root_.EBP.AX118.ax118_I_fourth
 
-theorem EBPTransfer.AX118.ax118_I_fifth : _ := @_root_.EBP.AX118.ax118_I_fifth
+theorem EBPTransfer.AX118.ax118_I_fifth : type_of% @_root_.EBP.AX118.ax118_I_fifth := @_root_.EBP.AX118.ax118_I_fifth
 
-theorem EBPTransfer.AX118.ax118_boundary_zero_exp : _ := @_root_.EBP.AX118.ax118_boundary_zero_exp
+theorem EBPTransfer.AX118.ax118_boundary_zero_exp : type_of% @_root_.EBP.AX118.ax118_boundary_zero_exp := @_root_.EBP.AX118.ax118_boundary_zero_exp
 
-theorem EBPTransfer.AX118.ax118_boundary_zero_factor : _ := @_root_.EBP.AX118.ax118_boundary_zero_factor
+theorem EBPTransfer.AX118.ax118_boundary_zero_factor : type_of% @_root_.EBP.AX118.ax118_boundary_zero_factor := @_root_.EBP.AX118.ax118_boundary_zero_factor
 
-theorem EBPTransfer.AX118.ax118_spin2_boundary_tail : _ := @_root_.EBP.AX118.ax118_spin2_boundary_tail
+theorem EBPTransfer.AX118.ax118_spin2_boundary_tail : type_of% @_root_.EBP.AX118.ax118_spin2_boundary_tail := @_root_.EBP.AX118.ax118_spin2_boundary_tail
 
-theorem EBPTransfer.AX118.ax118_regulated_tail_limit : _ := @_root_.EBP.AX118.ax118_regulated_tail_limit
+theorem EBPTransfer.AX118.ax118_regulated_tail_limit : type_of% @_root_.EBP.AX118.ax118_regulated_tail_limit := @_root_.EBP.AX118.ax118_regulated_tail_limit
 
-theorem EBPTransfer.AX118.ax118_regulated_spectral_im_cutoff : _ := @_root_.EBP.AX118.ax118_regulated_spectral_im_cutoff
+theorem EBPTransfer.AX118.ax118_regulated_spectral_im_cutoff : type_of% @_root_.EBP.AX118.ax118_regulated_spectral_im_cutoff := @_root_.EBP.AX118.ax118_regulated_spectral_im_cutoff
 
-theorem EBPTransfer.AX118.ax118_clipped_z_continuous : _ := @_root_.EBP.AX118.ax118_clipped_z_continuous
+theorem EBPTransfer.AX118.ax118_clipped_z_continuous : type_of% @_root_.EBP.AX118.ax118_clipped_z_continuous := @_root_.EBP.AX118.ax118_clipped_z_continuous
 
-theorem EBPTransfer.AX118.ax118_clipped_z_nonzero : _ := @_root_.EBP.AX118.ax118_clipped_z_nonzero
+theorem EBPTransfer.AX118.ax118_clipped_z_nonzero : type_of% @_root_.EBP.AX118.ax118_clipped_z_nonzero := @_root_.EBP.AX118.ax118_clipped_z_nonzero
 
-theorem EBPTransfer.AX118.ax118_clipped_z_exact : _ := @_root_.EBP.AX118.ax118_clipped_z_exact
+theorem EBPTransfer.AX118.ax118_clipped_z_exact : type_of% @_root_.EBP.AX118.ax118_clipped_z_exact := @_root_.EBP.AX118.ax118_clipped_z_exact
 
-theorem EBPTransfer.AX118.ax118_clipped_tail_continuous : _ := @_root_.EBP.AX118.ax118_clipped_tail_continuous
+theorem EBPTransfer.AX118.ax118_clipped_tail_continuous : type_of% @_root_.EBP.AX118.ax118_clipped_tail_continuous := @_root_.EBP.AX118.ax118_clipped_tail_continuous
 
-theorem EBPTransfer.AX118.ax118_clipped_tail_exact : _ := @_root_.EBP.AX118.ax118_clipped_tail_exact
+theorem EBPTransfer.AX118.ax118_clipped_tail_exact : type_of% @_root_.EBP.AX118.ax118_clipped_tail_exact := @_root_.EBP.AX118.ax118_clipped_tail_exact
 
-theorem EBPTransfer.AX118.ax118_clipped_tail_zero : _ := @_root_.EBP.AX118.ax118_clipped_tail_zero
+theorem EBPTransfer.AX118.ax118_clipped_tail_zero : type_of% @_root_.EBP.AX118.ax118_clipped_tail_zero := @_root_.EBP.AX118.ax118_clipped_tail_zero
 
-theorem EBPTransfer.AX118.ax118_clipped_pair_continuous : _ := @_root_.EBP.AX118.ax118_clipped_pair_continuous
+theorem EBPTransfer.AX118.ax118_clipped_pair_continuous : type_of% @_root_.EBP.AX118.ax118_clipped_pair_continuous := @_root_.EBP.AX118.ax118_clipped_pair_continuous
 
-theorem EBPTransfer.AX118.ax118_clipped_pair_exact : _ := @_root_.EBP.AX118.ax118_clipped_pair_exact
+theorem EBPTransfer.AX118.ax118_clipped_pair_exact : type_of% @_root_.EBP.AX118.ax118_clipped_pair_exact := @_root_.EBP.AX118.ax118_clipped_pair_exact
 
-theorem EBPTransfer.AX118.ax118_clipped_pair_zero : _ := @_root_.EBP.AX118.ax118_clipped_pair_zero
+theorem EBPTransfer.AX118.ax118_clipped_pair_zero : type_of% @_root_.EBP.AX118.ax118_clipped_pair_zero := @_root_.EBP.AX118.ax118_clipped_pair_zero
 
-theorem EBPTransfer.AX118.ax118_weak_abel_limit : _ := @_root_.EBP.AX118.ax118_weak_abel_limit
+theorem EBPTransfer.AX118.ax118_weak_abel_limit : type_of% @_root_.EBP.AX118.ax118_weak_abel_limit := @_root_.EBP.AX118.ax118_weak_abel_limit
 
-theorem EBPTransfer.AX118.ax118_weighted_weak_retarded : _ := @_root_.EBP.AX118.ax118_weighted_weak_retarded
+theorem EBPTransfer.AX118.ax118_weighted_weak_retarded : type_of% @_root_.EBP.AX118.ax118_weighted_weak_retarded := @_root_.EBP.AX118.ax118_weighted_weak_retarded
 
-theorem EBPTransfer.AX118.ax118_angular_cross_primitive : _ := @_root_.EBP.AX118.ax118_angular_cross_primitive
+theorem EBPTransfer.AX118.ax118_angular_cross_primitive : type_of% @_root_.EBP.AX118.ax118_angular_cross_primitive := @_root_.EBP.AX118.ax118_angular_cross_primitive
 
-theorem EBPTransfer.AX118.ax118_angular_cross_integral : _ := @_root_.EBP.AX118.ax118_angular_cross_integral
+theorem EBPTransfer.AX118.ax118_angular_cross_integral : type_of% @_root_.EBP.AX118.ax118_angular_cross_integral := @_root_.EBP.AX118.ax118_angular_cross_integral
 
-theorem EBPTransfer.AX118.ax118_angular_sin_integral : _ := @_root_.EBP.AX118.ax118_angular_sin_integral
+theorem EBPTransfer.AX118.ax118_angular_sin_integral : type_of% @_root_.EBP.AX118.ax118_angular_sin_integral := @_root_.EBP.AX118.ax118_angular_sin_integral
 
-theorem EBPTransfer.AX118.ax118_angular_product_expansion : _ := @_root_.EBP.AX118.ax118_angular_product_expansion
+theorem EBPTransfer.AX118.ax118_angular_product_expansion : type_of% @_root_.EBP.AX118.ax118_angular_product_expansion := @_root_.EBP.AX118.ax118_angular_product_expansion
 
-theorem EBPTransfer.AX118.ax118_angular_bilinear_integral : _ := @_root_.EBP.AX118.ax118_angular_bilinear_integral
+theorem EBPTransfer.AX118.ax118_angular_bilinear_integral : type_of% @_root_.EBP.AX118.ax118_angular_bilinear_integral := @_root_.EBP.AX118.ax118_angular_bilinear_integral
 
-theorem EBPTransfer.AX118.ax118_polarized_density_factor : _ := @_root_.EBP.AX118.ax118_polarized_density_factor
+theorem EBPTransfer.AX118.ax118_polarized_density_factor : type_of% @_root_.EBP.AX118.ax118_polarized_density_factor := @_root_.EBP.AX118.ax118_polarized_density_factor
 
-theorem EBPTransfer.AX118.ax118_polarized_density_exact : _ := @_root_.EBP.AX118.ax118_polarized_density_exact
+theorem EBPTransfer.AX118.ax118_polarized_density_exact : type_of% @_root_.EBP.AX118.ax118_polarized_density_exact := @_root_.EBP.AX118.ax118_polarized_density_exact
 
-theorem EBPTransfer.AX118.ax118_metric_coefficient_ne : _ := @_root_.EBP.AX118.ax118_metric_coefficient_ne
+theorem EBPTransfer.AX118.ax118_metric_coefficient_ne : type_of% @_root_.EBP.AX118.ax118_metric_coefficient_ne := @_root_.EBP.AX118.ax118_metric_coefficient_ne
 
-theorem EBPTransfer.AX118.ax118_tail_k_even : _ := @_root_.EBP.AX118.ax118_tail_k_even
+theorem EBPTransfer.AX118.ax118_tail_k_even : type_of% @_root_.EBP.AX118.ax118_tail_k_even := @_root_.EBP.AX118.ax118_tail_k_even
 
-theorem EBPTransfer.AX118.ax118_tail_abs_k : _ := @_root_.EBP.AX118.ax118_tail_abs_k
+theorem EBPTransfer.AX118.ax118_tail_abs_k : type_of% @_root_.EBP.AX118.ax118_tail_abs_k := @_root_.EBP.AX118.ax118_tail_abs_k
 
-theorem EBPTransfer.AX118.ax118_physical_threshold_limit : _ := @_root_.EBP.AX118.ax118_physical_threshold_limit
+theorem EBPTransfer.AX118.ax118_physical_threshold_limit : type_of% @_root_.EBP.AX118.ax118_physical_threshold_limit := @_root_.EBP.AX118.ax118_physical_threshold_limit
 
-theorem EBPTransfer.AX128.ricci_direct : _ := @_root_.EBP.AX128.ricci_direct
+theorem EBPTransfer.AX128.ricci_direct : type_of% @_root_.EBP.AX128.ricci_direct := @_root_.EBP.AX128.ricci_direct
 
-theorem EBPTransfer.AX128.acceleration_from_ricci : _ := @_root_.EBP.AX128.acceleration_from_ricci
+theorem EBPTransfer.AX128.acceleration_from_ricci : type_of% @_root_.EBP.AX128.acceleration_from_ricci := @_root_.EBP.AX128.acceleration_from_ricci
 
-theorem EBPTransfer.AX128.ricci_from_acceleration : _ := @_root_.EBP.AX128.ricci_from_acceleration
+theorem EBPTransfer.AX128.ricci_from_acceleration : type_of% @_root_.EBP.AX128.ricci_from_acceleration := @_root_.EBP.AX128.ricci_from_acceleration
 
-theorem EBPTransfer.AX128.energy_derivative : _ := @_root_.EBP.AX128.energy_derivative
+theorem EBPTransfer.AX128.energy_derivative : type_of% @_root_.EBP.AX128.energy_derivative := @_root_.EBP.AX128.energy_derivative
 
-theorem EBPTransfer.AX128.energy_from_curvature : _ := @_root_.EBP.AX128.energy_from_curvature
+theorem EBPTransfer.AX128.energy_from_curvature : type_of% @_root_.EBP.AX128.energy_from_curvature := @_root_.EBP.AX128.energy_from_curvature
 
-theorem EBPTransfer.AX128.energy_constant_open : _ := @_root_.EBP.AX128.energy_constant_open
+theorem EBPTransfer.AX128.energy_constant_open : type_of% @_root_.EBP.AX128.energy_constant_open := @_root_.EBP.AX128.energy_constant_open
 
-theorem EBPTransfer.AX128.energy_to_first_integral : _ := @_root_.EBP.AX128.energy_to_first_integral
+theorem EBPTransfer.AX128.energy_to_first_integral : type_of% @_root_.EBP.AX128.energy_to_first_integral := @_root_.EBP.AX128.energy_to_first_integral
 
-theorem EBPTransfer.AX128.curvature_from_energy : _ := @_root_.EBP.AX128.curvature_from_energy
+theorem EBPTransfer.AX128.curvature_from_energy : type_of% @_root_.EBP.AX128.curvature_from_energy := @_root_.EBP.AX128.curvature_from_energy
 
-theorem EBPTransfer.AX128.euler_from_energy : _ := @_root_.EBP.AX128.euler_from_energy
+theorem EBPTransfer.AX128.euler_from_energy : type_of% @_root_.EBP.AX128.euler_from_energy := @_root_.EBP.AX128.euler_from_energy
 
-theorem EBPTransfer.AX128.euler_trace_from_energy : _ := @_root_.EBP.AX128.euler_trace_from_energy
+theorem EBPTransfer.AX128.euler_trace_from_energy : type_of% @_root_.EBP.AX128.euler_trace_from_energy := @_root_.EBP.AX128.euler_trace_from_energy
 
-theorem EBPTransfer.AX128.constant_scalar_curvature_obstruction : _ := @_root_.EBP.AX128.constant_scalar_curvature_obstruction
+theorem EBPTransfer.AX128.constant_scalar_curvature_obstruction : type_of% @_root_.EBP.AX128.constant_scalar_curvature_obstruction := @_root_.EBP.AX128.constant_scalar_curvature_obstruction
 
-theorem EBPTransfer.AX128.constant_scalar_curvature_escape : _ := @_root_.EBP.AX128.constant_scalar_curvature_escape
+theorem EBPTransfer.AX128.constant_scalar_curvature_escape : type_of% @_root_.EBP.AX128.constant_scalar_curvature_escape := @_root_.EBP.AX128.constant_scalar_curvature_escape
 
-theorem EBPTransfer.AX128.escape_cosmological_balance : _ := @_root_.EBP.AX128.escape_cosmological_balance
+theorem EBPTransfer.AX128.escape_cosmological_balance : type_of% @_root_.EBP.AX128.escape_cosmological_balance := @_root_.EBP.AX128.escape_cosmological_balance
 
-theorem EBPTransfer.AX128.zero_energy_trace_balance_iff : _ := @_root_.EBP.AX128.zero_energy_trace_balance_iff
+theorem EBPTransfer.AX128.zero_energy_trace_balance_iff : type_of% @_root_.EBP.AX128.zero_energy_trace_balance_iff := @_root_.EBP.AX128.zero_energy_trace_balance_iff
 
-theorem EBPTransfer.AX128.trace_compensation : _ := @_root_.EBP.AX128.trace_compensation
+theorem EBPTransfer.AX128.trace_compensation : type_of% @_root_.EBP.AX128.trace_compensation := @_root_.EBP.AX128.trace_compensation
 
-theorem EBPTransfer.AX128.trace_compensation_iff : _ := @_root_.EBP.AX128.trace_compensation_iff
+theorem EBPTransfer.AX128.trace_compensation_iff : type_of% @_root_.EBP.AX128.trace_compensation_iff := @_root_.EBP.AX128.trace_compensation_iff
 
-theorem EBPTransfer.AX128.trace_difference : _ := @_root_.EBP.AX128.trace_difference
+theorem EBPTransfer.AX128.trace_difference : type_of% @_root_.EBP.AX128.trace_difference := @_root_.EBP.AX128.trace_difference
 
-theorem EBPTransfer.AX128.trace_constant_scheme_cancel : _ := @_root_.EBP.AX128.trace_constant_scheme_cancel
+theorem EBPTransfer.AX128.trace_constant_scheme_cancel : type_of% @_root_.EBP.AX128.trace_constant_scheme_cancel := @_root_.EBP.AX128.trace_constant_scheme_cancel
 
-theorem EBPTransfer.AX128.trace_two_point_rigidity : _ := @_root_.EBP.AX128.trace_two_point_rigidity
+theorem EBPTransfer.AX128.trace_two_point_rigidity : type_of% @_root_.EBP.AX128.trace_two_point_rigidity := @_root_.EBP.AX128.trace_two_point_rigidity
 
-theorem EBPTransfer.AX128.varying_matter_required : _ := @_root_.EBP.AX128.varying_matter_required
+theorem EBPTransfer.AX128.varying_matter_required : type_of% @_root_.EBP.AX128.varying_matter_required := @_root_.EBP.AX128.varying_matter_required
 
-theorem EBPTransfer.AX128.no_constant_matter_escape : _ := @_root_.EBP.AX128.no_constant_matter_escape
+theorem EBPTransfer.AX128.no_constant_matter_escape : type_of% @_root_.EBP.AX128.no_constant_matter_escape := @_root_.EBP.AX128.no_constant_matter_escape
 
-theorem EBPTransfer.AX128.twoDet_swap : _ := @_root_.EBP.AX128.twoDet_swap
+theorem EBPTransfer.AX128.twoDet_swap : type_of% @_root_.EBP.AX128.twoDet_swap := @_root_.EBP.AX128.twoDet_swap
 
-theorem EBPTransfer.AX128.twoDet_column_add : _ := @_root_.EBP.AX128.twoDet_column_add
+theorem EBPTransfer.AX128.twoDet_column_add : type_of% @_root_.EBP.AX128.twoDet_column_add := @_root_.EBP.AX128.twoDet_column_add
 
-theorem EBPTransfer.AX128.twoDet_column_scale : _ := @_root_.EBP.AX128.twoDet_column_scale
+theorem EBPTransfer.AX128.twoDet_column_scale : type_of% @_root_.EBP.AX128.twoDet_column_scale := @_root_.EBP.AX128.twoDet_column_scale
 
-theorem EBPTransfer.AX128.one_parameter_obstruction : _ := @_root_.EBP.AX128.one_parameter_obstruction
+theorem EBPTransfer.AX128.one_parameter_obstruction : type_of% @_root_.EBP.AX128.one_parameter_obstruction := @_root_.EBP.AX128.one_parameter_obstruction
 
-theorem EBPTransfer.AX128.threeDet_last_add : _ := @_root_.EBP.AX128.threeDet_last_add
+theorem EBPTransfer.AX128.threeDet_last_add : type_of% @_root_.EBP.AX128.threeDet_last_add := @_root_.EBP.AX128.threeDet_last_add
 
-theorem EBPTransfer.AX128.threeDet_last_scale : _ := @_root_.EBP.AX128.threeDet_last_scale
+theorem EBPTransfer.AX128.threeDet_last_scale : type_of% @_root_.EBP.AX128.threeDet_last_scale := @_root_.EBP.AX128.threeDet_last_scale
 
-theorem EBPTransfer.AX128.threeDet_span : _ := @_root_.EBP.AX128.threeDet_span
+theorem EBPTransfer.AX128.threeDet_span : type_of% @_root_.EBP.AX128.threeDet_span := @_root_.EBP.AX128.threeDet_span
 
-theorem EBPTransfer.AX128.two_parameter_obstruction : _ := @_root_.EBP.AX128.two_parameter_obstruction
+theorem EBPTransfer.AX128.two_parameter_obstruction : type_of% @_root_.EBP.AX128.two_parameter_obstruction := @_root_.EBP.AX128.two_parameter_obstruction
 
-theorem EBPTransfer.AX128.two_profile_obstruction : _ := @_root_.EBP.AX128.two_profile_obstruction
+theorem EBPTransfer.AX128.two_profile_obstruction : type_of% @_root_.EBP.AX128.two_profile_obstruction := @_root_.EBP.AX128.two_profile_obstruction
 
-theorem EBPTransfer.AX128.affine_profile_obstruction : _ := @_root_.EBP.AX128.affine_profile_obstruction
+theorem EBPTransfer.AX128.affine_profile_obstruction : type_of% @_root_.EBP.AX128.affine_profile_obstruction := @_root_.EBP.AX128.affine_profile_obstruction
 
-theorem EBPTransfer.AX128.renormalization_profile_obstruction : _ := @_root_.EBP.AX128.renormalization_profile_obstruction
+theorem EBPTransfer.AX128.renormalization_profile_obstruction : type_of% @_root_.EBP.AX128.renormalization_profile_obstruction := @_root_.EBP.AX128.renormalization_profile_obstruction
 
-theorem EBPTransfer.AX128.response_abel : _ := @_root_.EBP.AX128.response_abel
+theorem EBPTransfer.AX128.response_abel : type_of% @_root_.EBP.AX128.response_abel := @_root_.EBP.AX128.response_abel
 
-theorem EBPTransfer.AX128.response_causal : _ := @_root_.EBP.AX128.response_causal
+theorem EBPTransfer.AX128.response_causal : type_of% @_root_.EBP.AX128.response_causal := @_root_.EBP.AX128.response_causal
 
-theorem EBPTransfer.AX128.response_separated : _ := @_root_.EBP.AX128.response_separated
+theorem EBPTransfer.AX128.response_separated : type_of% @_root_.EBP.AX128.response_separated := @_root_.EBP.AX128.response_separated
 
-theorem EBPTransfer.AX128.response_contact_difference : _ := @_root_.EBP.AX128.response_contact_difference
+theorem EBPTransfer.AX128.response_contact_difference : type_of% @_root_.EBP.AX128.response_contact_difference := @_root_.EBP.AX128.response_contact_difference
 
-theorem EBPTransfer.AX128.response_scheme_equivalence : _ := @_root_.EBP.AX128.response_scheme_equivalence
+theorem EBPTransfer.AX128.response_scheme_equivalence : type_of% @_root_.EBP.AX128.response_scheme_equivalence := @_root_.EBP.AX128.response_scheme_equivalence
 
-theorem EBPTransfer.AX128.response_scheme_separated : _ := @_root_.EBP.AX128.response_scheme_separated
+theorem EBPTransfer.AX128.response_scheme_separated : type_of% @_root_.EBP.AX128.response_scheme_separated := @_root_.EBP.AX128.response_scheme_separated
 
-theorem EBPTransfer.AX128.response_short_witness : _ := @_root_.EBP.AX128.response_short_witness
+theorem EBPTransfer.AX128.response_short_witness : type_of% @_root_.EBP.AX128.response_short_witness := @_root_.EBP.AX128.response_short_witness
 
-theorem EBPTransfer.AX128.response_not_local : _ := @_root_.EBP.AX128.response_not_local
+theorem EBPTransfer.AX128.response_not_local : type_of% @_root_.EBP.AX128.response_not_local := @_root_.EBP.AX128.response_not_local
 
-theorem EBPTransfer.AX128.response_all_schemes : _ := @_root_.EBP.AX128.response_all_schemes
+theorem EBPTransfer.AX128.response_all_schemes : type_of% @_root_.EBP.AX128.response_all_schemes := @_root_.EBP.AX128.response_all_schemes
 
-theorem EBPTransfer.AX128.any_abel_extension_agrees : _ := @_root_.EBP.AX128.any_abel_extension_agrees
+theorem EBPTransfer.AX128.any_abel_extension_agrees : type_of% @_root_.EBP.AX128.any_abel_extension_agrees := @_root_.EBP.AX128.any_abel_extension_agrees
 
-theorem EBPTransfer.AX128.metric_response_realized : _ := @_root_.EBP.AX128.metric_response_realized
+theorem EBPTransfer.AX128.metric_response_realized : type_of% @_root_.EBP.AX128.metric_response_realized := @_root_.EBP.AX128.metric_response_realized
 
-theorem EBPTransfer.AX128.metric_response_no_contact : _ := @_root_.EBP.AX128.metric_response_no_contact
+theorem EBPTransfer.AX128.metric_response_no_contact : type_of% @_root_.EBP.AX128.metric_response_no_contact := @_root_.EBP.AX128.metric_response_no_contact
 
-theorem EBPTransfer.AX128.metric_response_locality_in_scale : _ := @_root_.EBP.AX128.metric_response_locality_in_scale
+theorem EBPTransfer.AX128.metric_response_locality_in_scale : type_of% @_root_.EBP.AX128.metric_response_locality_in_scale := @_root_.EBP.AX128.metric_response_locality_in_scale
 
-theorem EBPTransfer.AX128.metric_response_no_local_gravity : _ := @_root_.EBP.AX128.metric_response_no_local_gravity
+theorem EBPTransfer.AX128.metric_response_no_local_gravity : type_of% @_root_.EBP.AX128.metric_response_no_local_gravity := @_root_.EBP.AX128.metric_response_no_local_gravity
 
-theorem EBPTransfer.AX128.metric_response_history_obstruction : _ := @_root_.EBP.AX128.metric_response_history_obstruction
+theorem EBPTransfer.AX128.metric_response_history_obstruction : type_of% @_root_.EBP.AX128.metric_response_history_obstruction := @_root_.EBP.AX128.metric_response_history_obstruction
 
-theorem EBPTransfer.AX128.physical_interface_history : _ := @_root_.EBP.AX128.physical_interface_history
+theorem EBPTransfer.AX128.physical_interface_history : type_of% @_root_.EBP.AX128.physical_interface_history := @_root_.EBP.AX128.physical_interface_history
 
-theorem EBPTransfer.AX128.positive_temperate_extension : _ := @_root_.EBP.AX128.positive_temperate_extension
+theorem EBPTransfer.AX128.positive_temperate_extension : type_of% @_root_.EBP.AX128.positive_temperate_extension := @_root_.EBP.AX128.positive_temperate_extension
 
-theorem EBPTransfer.AX128.scale_weight_temperate : _ := @_root_.EBP.AX128.scale_weight_temperate
+theorem EBPTransfer.AX128.scale_weight_temperate : type_of% @_root_.EBP.AX128.scale_weight_temperate := @_root_.EBP.AX128.scale_weight_temperate
 
-theorem EBPTransfer.AX128.scale_inverse_temperate : _ := @_root_.EBP.AX128.scale_inverse_temperate
+theorem EBPTransfer.AX128.scale_inverse_temperate : type_of% @_root_.EBP.AX128.scale_inverse_temperate := @_root_.EBP.AX128.scale_inverse_temperate
 
-theorem EBPTransfer.AX128.nonperiodic_hadamard_reference : _ := @_root_.EBP.AX128.nonperiodic_hadamard_reference
+theorem EBPTransfer.AX128.nonperiodic_hadamard_reference : type_of% @_root_.EBP.AX128.nonperiodic_hadamard_reference := @_root_.EBP.AX128.nonperiodic_hadamard_reference
 
-theorem EBPTransfer.AX128.nonperiodic_reference_and_response : _ := @_root_.EBP.AX128.nonperiodic_reference_and_response
+theorem EBPTransfer.AX128.nonperiodic_reference_and_response : type_of% @_root_.EBP.AX128.nonperiodic_reference_and_response := @_root_.EBP.AX128.nonperiodic_reference_and_response
 
-theorem EBPTransfer.AX128.mass_pair_cross_bound : _ := @_root_.EBP.AX128.mass_pair_cross_bound
+theorem EBPTransfer.AX128.mass_pair_cross_bound : type_of% @_root_.EBP.AX128.mass_pair_cross_bound := @_root_.EBP.AX128.mass_pair_cross_bound
 
-theorem EBPTransfer.AX128.massive_pair_threshold : _ := @_root_.EBP.AX128.massive_pair_threshold
+theorem EBPTransfer.AX128.massive_pair_threshold : type_of% @_root_.EBP.AX128.massive_pair_threshold := @_root_.EBP.AX128.massive_pair_threshold
 
-theorem EBPTransfer.AX128.massive_threshold_exclusion : _ := @_root_.EBP.AX128.massive_threshold_exclusion
+theorem EBPTransfer.AX128.massive_threshold_exclusion : type_of% @_root_.EBP.AX128.massive_threshold_exclusion := @_root_.EBP.AX128.massive_threshold_exclusion
 
-theorem EBPTransfer.AX128.massive_threshold_attained : _ := @_root_.EBP.AX128.massive_threshold_attained
+theorem EBPTransfer.AX128.massive_threshold_attained : type_of% @_root_.EBP.AX128.massive_threshold_attained := @_root_.EBP.AX128.massive_threshold_attained
 
-theorem EBPTransfer.AX128.massive_transverse_strict_threshold : _ := @_root_.EBP.AX128.massive_transverse_strict_threshold
+theorem EBPTransfer.AX128.massive_transverse_strict_threshold : type_of% @_root_.EBP.AX128.massive_transverse_strict_threshold := @_root_.EBP.AX128.massive_transverse_strict_threshold
 
-theorem EBPTransfer.AX128.wick_norm_symmetric : _ := @_root_.EBP.AX128.wick_norm_symmetric
+theorem EBPTransfer.AX128.wick_norm_symmetric : type_of% @_root_.EBP.AX128.wick_norm_symmetric := @_root_.EBP.AX128.wick_norm_symmetric
 
-theorem EBPTransfer.AX128.wick_norm_positive : _ := @_root_.EBP.AX128.wick_norm_positive
+theorem EBPTransfer.AX128.wick_norm_positive : type_of% @_root_.EBP.AX128.wick_norm_positive := @_root_.EBP.AX128.wick_norm_positive
 
-theorem EBPTransfer.AX128.wick_norm_orthogonal : _ := @_root_.EBP.AX128.wick_norm_orthogonal
+theorem EBPTransfer.AX128.wick_norm_orthogonal : type_of% @_root_.EBP.AX128.wick_norm_orthogonal := @_root_.EBP.AX128.wick_norm_orthogonal
 
-theorem EBPTransfer.AX128.wick_density_normalization : _ := @_root_.EBP.AX128.wick_density_normalization
+theorem EBPTransfer.AX128.wick_density_normalization : type_of% @_root_.EBP.AX128.wick_density_normalization := @_root_.EBP.AX128.wick_density_normalization
 
-theorem EBPTransfer.AX128.wick_cutoff_factor : _ := @_root_.EBP.AX128.wick_cutoff_factor
+theorem EBPTransfer.AX128.wick_cutoff_factor : type_of% @_root_.EBP.AX128.wick_cutoff_factor := @_root_.EBP.AX128.wick_cutoff_factor
 
-theorem EBPTransfer.AX128.wick_cutoff_limit : _ := @_root_.EBP.AX128.wick_cutoff_limit
+theorem EBPTransfer.AX128.wick_cutoff_limit : type_of% @_root_.EBP.AX128.wick_cutoff_limit := @_root_.EBP.AX128.wick_cutoff_limit
 
-theorem EBPTransfer.AX128.wick_regulator_limit : _ := @_root_.EBP.AX128.wick_regulator_limit
+theorem EBPTransfer.AX128.wick_regulator_limit : type_of% @_root_.EBP.AX128.wick_regulator_limit := @_root_.EBP.AX128.wick_regulator_limit
 
-theorem EBPTransfer.AX128.wick_metric_abel : _ := @_root_.EBP.AX128.wick_metric_abel
+theorem EBPTransfer.AX128.wick_metric_abel : type_of% @_root_.EBP.AX128.wick_metric_abel := @_root_.EBP.AX128.wick_metric_abel
 
-theorem EBPTransfer.AX128.wick_metric_causal : _ := @_root_.EBP.AX128.wick_metric_causal
+theorem EBPTransfer.AX128.wick_metric_causal : type_of% @_root_.EBP.AX128.wick_metric_causal := @_root_.EBP.AX128.wick_metric_causal
 
-theorem EBPTransfer.AX128.wick_metric_diagonal_nonlocal : _ := @_root_.EBP.AX128.wick_metric_diagonal_nonlocal
+theorem EBPTransfer.AX128.wick_metric_diagonal_nonlocal : type_of% @_root_.EBP.AX128.wick_metric_diagonal_nonlocal := @_root_.EBP.AX128.wick_metric_diagonal_nonlocal
 
-theorem EBPTransfer.AX128.wick_metric_orthogonal_contact : _ := @_root_.EBP.AX128.wick_metric_orthogonal_contact
+theorem EBPTransfer.AX128.wick_metric_orthogonal_contact : type_of% @_root_.EBP.AX128.wick_metric_orthogonal_contact := @_root_.EBP.AX128.wick_metric_orthogonal_contact
 
-theorem EBPTransfer.AX128.wick_metric_history_obstruction : _ := @_root_.EBP.AX128.wick_metric_history_obstruction
+theorem EBPTransfer.AX128.wick_metric_history_obstruction : type_of% @_root_.EBP.AX128.wick_metric_history_obstruction := @_root_.EBP.AX128.wick_metric_history_obstruction
 
-theorem EBPTransfer.AX128.trace_affine_iff : _ := @_root_.EBP.AX128.trace_affine_iff
+theorem EBPTransfer.AX128.trace_affine_iff : type_of% @_root_.EBP.AX128.trace_affine_iff := @_root_.EBP.AX128.trace_affine_iff
 
-theorem EBPTransfer.AX128.affine_slope_unique : _ := @_root_.EBP.AX128.affine_slope_unique
+theorem EBPTransfer.AX128.affine_slope_unique : type_of% @_root_.EBP.AX128.affine_slope_unique := @_root_.EBP.AX128.affine_slope_unique
 
-theorem EBPTransfer.AX128.affine_intercept_unique : _ := @_root_.EBP.AX128.affine_intercept_unique
+theorem EBPTransfer.AX128.affine_intercept_unique : type_of% @_root_.EBP.AX128.affine_intercept_unique := @_root_.EBP.AX128.affine_intercept_unique
 
-theorem EBPTransfer.AX128.affine_anchor_sufficient : _ := @_root_.EBP.AX128.affine_anchor_sufficient
+theorem EBPTransfer.AX128.affine_anchor_sufficient : type_of% @_root_.EBP.AX128.affine_anchor_sufficient := @_root_.EBP.AX128.affine_anchor_sufficient
 
-theorem EBPTransfer.AX128.affine_anchor_necessary : _ := @_root_.EBP.AX128.affine_anchor_necessary
+theorem EBPTransfer.AX128.affine_anchor_necessary : type_of% @_root_.EBP.AX128.affine_anchor_necessary := @_root_.EBP.AX128.affine_anchor_necessary
 
-theorem EBPTransfer.AX128.affine_anchor_iff : _ := @_root_.EBP.AX128.affine_anchor_iff
+theorem EBPTransfer.AX128.affine_anchor_iff : type_of% @_root_.EBP.AX128.affine_anchor_iff := @_root_.EBP.AX128.affine_anchor_iff
 
-theorem EBPTransfer.AX128.trace_parameters_from_affine : _ := @_root_.EBP.AX128.trace_parameters_from_affine
+theorem EBPTransfer.AX128.trace_parameters_from_affine : type_of% @_root_.EBP.AX128.trace_parameters_from_affine := @_root_.EBP.AX128.trace_parameters_from_affine
 
-theorem EBPTransfer.AX128.trace_affine_from_parameters : _ := @_root_.EBP.AX128.trace_affine_from_parameters
+theorem EBPTransfer.AX128.trace_affine_from_parameters : type_of% @_root_.EBP.AX128.trace_affine_from_parameters := @_root_.EBP.AX128.trace_affine_from_parameters
 
-theorem EBPTransfer.AX128.trace_profile_exact_criterion : _ := @_root_.EBP.AX128.trace_profile_exact_criterion
+theorem EBPTransfer.AX128.trace_profile_exact_criterion : type_of% @_root_.EBP.AX128.trace_profile_exact_criterion := @_root_.EBP.AX128.trace_profile_exact_criterion
 
-theorem EBPTransfer.AX128.trace_constant_D_criterion : _ := @_root_.EBP.AX128.trace_constant_D_criterion
+theorem EBPTransfer.AX128.trace_constant_D_criterion : type_of% @_root_.EBP.AX128.trace_constant_D_criterion := @_root_.EBP.AX128.trace_constant_D_criterion
 
-theorem EBPTransfer.AX128.trace_scheme_unique : _ := @_root_.EBP.AX128.trace_scheme_unique
+theorem EBPTransfer.AX128.trace_scheme_unique : type_of% @_root_.EBP.AX128.trace_scheme_unique := @_root_.EBP.AX128.trace_scheme_unique
 
-theorem EBPTransfer.AX128.observation_add : _ := @_root_.EBP.AX128.observation_add
+theorem EBPTransfer.AX128.observation_add : type_of% @_root_.EBP.AX128.observation_add := @_root_.EBP.AX128.observation_add
 
-theorem EBPTransfer.AX128.observation_sub : _ := @_root_.EBP.AX128.observation_sub
+theorem EBPTransfer.AX128.observation_sub : type_of% @_root_.EBP.AX128.observation_sub := @_root_.EBP.AX128.observation_sub
 
-theorem EBPTransfer.AX128.observation_scale : _ := @_root_.EBP.AX128.observation_scale
+theorem EBPTransfer.AX128.observation_scale : type_of% @_root_.EBP.AX128.observation_scale := @_root_.EBP.AX128.observation_scale
 
-theorem EBPTransfer.AX128.observation_tangent : _ := @_root_.EBP.AX128.observation_tangent
+theorem EBPTransfer.AX128.observation_tangent : type_of% @_root_.EBP.AX128.observation_tangent := @_root_.EBP.AX128.observation_tangent
 
-theorem EBPTransfer.AX128.tangent_annihilator : _ := @_root_.EBP.AX128.tangent_annihilator
+theorem EBPTransfer.AX128.tangent_annihilator : type_of% @_root_.EBP.AX128.tangent_annihilator := @_root_.EBP.AX128.tangent_annihilator
 
-theorem EBPTransfer.AX128.finite_rank_obstruction : _ := @_root_.EBP.AX128.finite_rank_obstruction
+theorem EBPTransfer.AX128.finite_rank_obstruction : type_of% @_root_.EBP.AX128.finite_rank_obstruction := @_root_.EBP.AX128.finite_rank_obstruction
 
-theorem EBPTransfer.AX128.finite_rank_residual_invariant : _ := @_root_.EBP.AX128.finite_rank_residual_invariant
+theorem EBPTransfer.AX128.finite_rank_residual_invariant : type_of% @_root_.EBP.AX128.finite_rank_residual_invariant := @_root_.EBP.AX128.finite_rank_residual_invariant
 
-theorem EBPTransfer.AX128.observation_absolute_bound : _ := @_root_.EBP.AX128.observation_absolute_bound
+theorem EBPTransfer.AX128.observation_absolute_bound : type_of% @_root_.EBP.AX128.observation_absolute_bound := @_root_.EBP.AX128.observation_absolute_bound
 
-theorem EBPTransfer.AX128.observation_uniform_bound : _ := @_root_.EBP.AX128.observation_uniform_bound
+theorem EBPTransfer.AX128.observation_uniform_bound : type_of% @_root_.EBP.AX128.observation_uniform_bound := @_root_.EBP.AX128.observation_uniform_bound
 
-theorem EBPTransfer.AX128.finite_rank_robust_obstruction : _ := @_root_.EBP.AX128.finite_rank_robust_obstruction
+theorem EBPTransfer.AX128.finite_rank_robust_obstruction : type_of% @_root_.EBP.AX128.finite_rank_robust_obstruction := @_root_.EBP.AX128.finite_rank_robust_obstruction
 
-theorem EBPTransfer.AX129.comm_add_left : _ := @_root_.EBP.AX129.comm_add_left
+theorem EBPTransfer.AX129.comm_add_left : type_of% @_root_.EBP.AX129.comm_add_left := @_root_.EBP.AX129.comm_add_left
 
-theorem EBPTransfer.AX129.comm_add_right : _ := @_root_.EBP.AX129.comm_add_right
+theorem EBPTransfer.AX129.comm_add_right : type_of% @_root_.EBP.AX129.comm_add_right := @_root_.EBP.AX129.comm_add_right
 
-theorem EBPTransfer.AX129.comm_product_left : _ := @_root_.EBP.AX129.comm_product_left
+theorem EBPTransfer.AX129.comm_product_left : type_of% @_root_.EBP.AX129.comm_product_left := @_root_.EBP.AX129.comm_product_left
 
-theorem EBPTransfer.AX129.comm_product_right : _ := @_root_.EBP.AX129.comm_product_right
+theorem EBPTransfer.AX129.comm_product_right : type_of% @_root_.EBP.AX129.comm_product_right := @_root_.EBP.AX129.comm_product_right
 
-theorem EBPTransfer.AX129.comm_jacobi : _ := @_root_.EBP.AX129.comm_jacobi
+theorem EBPTransfer.AX129.comm_jacobi : type_of% @_root_.EBP.AX129.comm_jacobi := @_root_.EBP.AX129.comm_jacobi
 
-theorem EBPTransfer.AX129.comm_identity : _ := @_root_.EBP.AX129.comm_identity
+theorem EBPTransfer.AX129.comm_identity : type_of% @_root_.EBP.AX129.comm_identity := @_root_.EBP.AX129.comm_identity
 
-theorem EBPTransfer.AX129.comm_reverse : _ := @_root_.EBP.AX129.comm_reverse
+theorem EBPTransfer.AX129.comm_reverse : type_of% @_root_.EBP.AX129.comm_reverse := @_root_.EBP.AX129.comm_reverse
 
-theorem EBPTransfer.AX129.first_order_conjugation : _ := @_root_.EBP.AX129.first_order_conjugation
+theorem EBPTransfer.AX129.first_order_conjugation : type_of% @_root_.EBP.AX129.first_order_conjugation := @_root_.EBP.AX129.first_order_conjugation
 
-theorem EBPTransfer.AX129.first_order_moving_observable : _ := @_root_.EBP.AX129.first_order_moving_observable
+theorem EBPTransfer.AX129.first_order_moving_observable : type_of% @_root_.EBP.AX129.first_order_moving_observable := @_root_.EBP.AX129.first_order_moving_observable
 
-theorem EBPTransfer.AX129.ordered_two_vertices : _ := @_root_.EBP.AX129.ordered_two_vertices
+theorem EBPTransfer.AX129.ordered_two_vertices : type_of% @_root_.EBP.AX129.ordered_two_vertices := @_root_.EBP.AX129.ordered_two_vertices
 
-theorem EBPTransfer.AX129.expectation_polynomial : _ := @_root_.EBP.AX129.expectation_polynomial
+theorem EBPTransfer.AX129.expectation_polynomial : type_of% @_root_.EBP.AX129.expectation_polynomial := @_root_.EBP.AX129.expectation_polynomial
 
-theorem EBPTransfer.AX129.expectation_at_zero : _ := @_root_.EBP.AX129.expectation_at_zero
+theorem EBPTransfer.AX129.expectation_at_zero : type_of% @_root_.EBP.AX129.expectation_at_zero := @_root_.EBP.AX129.expectation_at_zero
 
-theorem EBPTransfer.AX129.slope_linear_vertex : _ := @_root_.EBP.AX129.slope_linear_vertex
+theorem EBPTransfer.AX129.slope_linear_vertex : type_of% @_root_.EBP.AX129.slope_linear_vertex := @_root_.EBP.AX129.slope_linear_vertex
 
-theorem EBPTransfer.AX129.slope_linear_observable : _ := @_root_.EBP.AX129.slope_linear_observable
+theorem EBPTransfer.AX129.slope_linear_observable : type_of% @_root_.EBP.AX129.slope_linear_observable := @_root_.EBP.AX129.slope_linear_observable
 
-theorem EBPTransfer.AX129.slope_contact : _ := @_root_.EBP.AX129.slope_contact
+theorem EBPTransfer.AX129.slope_contact : type_of% @_root_.EBP.AX129.slope_contact := @_root_.EBP.AX129.slope_contact
 
-theorem EBPTransfer.AX129.slope_fixed_observable : _ := @_root_.EBP.AX129.slope_fixed_observable
+theorem EBPTransfer.AX129.slope_fixed_observable : type_of% @_root_.EBP.AX129.slope_fixed_observable := @_root_.EBP.AX129.slope_fixed_observable
 
-theorem EBPTransfer.AX129.slope_central_vertex : _ := @_root_.EBP.AX129.slope_central_vertex
+theorem EBPTransfer.AX129.slope_central_vertex : type_of% @_root_.EBP.AX129.slope_central_vertex := @_root_.EBP.AX129.slope_central_vertex
 
-theorem EBPTransfer.AX129.slope_metric_vertex : _ := @_root_.EBP.AX129.slope_metric_vertex
+theorem EBPTransfer.AX129.slope_metric_vertex : type_of% @_root_.EBP.AX129.slope_metric_vertex := @_root_.EBP.AX129.slope_metric_vertex
 
-theorem EBPTransfer.AX129.slope_kubo_sign : _ := @_root_.EBP.AX129.slope_kubo_sign
+theorem EBPTransfer.AX129.slope_kubo_sign : type_of% @_root_.EBP.AX129.slope_kubo_sign := @_root_.EBP.AX129.slope_kubo_sign
 
-theorem EBPTransfer.AX129.expectation_difference_quotient : _ := @_root_.EBP.AX129.expectation_difference_quotient
+theorem EBPTransfer.AX129.expectation_difference_quotient : type_of% @_root_.EBP.AX129.expectation_difference_quotient := @_root_.EBP.AX129.expectation_difference_quotient
 
-theorem EBPTransfer.AX129.expectation_first_variation : _ := @_root_.EBP.AX129.expectation_first_variation
+theorem EBPTransfer.AX129.expectation_first_variation : type_of% @_root_.EBP.AX129.expectation_first_variation := @_root_.EBP.AX129.expectation_first_variation
 
-theorem EBPTransfer.AX129.connected_pair_subtract : _ := @_root_.EBP.AX129.connected_pair_subtract
+theorem EBPTransfer.AX129.connected_pair_subtract : type_of% @_root_.EBP.AX129.connected_pair_subtract := @_root_.EBP.AX129.connected_pair_subtract
 
-theorem EBPTransfer.AX129.connected_pair_exchange_left : _ := @_root_.EBP.AX129.connected_pair_exchange_left
+theorem EBPTransfer.AX129.connected_pair_exchange_left : type_of% @_root_.EBP.AX129.connected_pair_exchange_left := @_root_.EBP.AX129.connected_pair_exchange_left
 
-theorem EBPTransfer.AX129.connected_pair_exchange_right : _ := @_root_.EBP.AX129.connected_pair_exchange_right
+theorem EBPTransfer.AX129.connected_pair_exchange_right : type_of% @_root_.EBP.AX129.connected_pair_exchange_right := @_root_.EBP.AX129.connected_pair_exchange_right
 
-theorem EBPTransfer.AX129.connected_pair_conjugate : _ := @_root_.EBP.AX129.connected_pair_conjugate
+theorem EBPTransfer.AX129.connected_pair_conjugate : type_of% @_root_.EBP.AX129.connected_pair_conjugate := @_root_.EBP.AX129.connected_pair_conjugate
 
-theorem EBPTransfer.AX129.connected_pair_left_weight : _ := @_root_.EBP.AX129.connected_pair_left_weight
+theorem EBPTransfer.AX129.connected_pair_left_weight : type_of% @_root_.EBP.AX129.connected_pair_left_weight := @_root_.EBP.AX129.connected_pair_left_weight
 
-theorem EBPTransfer.AX129.connected_pair_right_weight : _ := @_root_.EBP.AX129.connected_pair_right_weight
+theorem EBPTransfer.AX129.connected_pair_right_weight : type_of% @_root_.EBP.AX129.connected_pair_right_weight := @_root_.EBP.AX129.connected_pair_right_weight
 
-theorem EBPTransfer.AX129.hermitian_commutator_im : _ := @_root_.EBP.AX129.hermitian_commutator_im
+theorem EBPTransfer.AX129.hermitian_commutator_im : type_of% @_root_.EBP.AX129.hermitian_commutator_im := @_root_.EBP.AX129.hermitian_commutator_im
 
-theorem EBPTransfer.AX129.hermitian_commutator_weight : _ := @_root_.EBP.AX129.hermitian_commutator_weight
+theorem EBPTransfer.AX129.hermitian_commutator_weight : type_of% @_root_.EBP.AX129.hermitian_commutator_weight := @_root_.EBP.AX129.hermitian_commutator_weight
 
-theorem EBPTransfer.AX129.hermitian_connected_commutator : _ := @_root_.EBP.AX129.hermitian_connected_commutator
+theorem EBPTransfer.AX129.hermitian_connected_commutator : type_of% @_root_.EBP.AX129.hermitian_connected_commutator := @_root_.EBP.AX129.hermitian_connected_commutator
 
-theorem EBPTransfer.AX129.tt_determinant_exact : _ := @_root_.EBP.AX129.tt_determinant_exact
+theorem EBPTransfer.AX129.tt_determinant_exact : type_of% @_root_.EBP.AX129.tt_determinant_exact := @_root_.EBP.AX129.tt_determinant_exact
 
-theorem EBPTransfer.AX129.tt_determinant_derivative : _ := @_root_.EBP.AX129.tt_determinant_derivative
+theorem EBPTransfer.AX129.tt_determinant_derivative : type_of% @_root_.EBP.AX129.tt_determinant_derivative := @_root_.EBP.AX129.tt_determinant_derivative
 
-theorem EBPTransfer.AX129.tt_volume_first_variation : _ := @_root_.EBP.AX129.tt_volume_first_variation
+theorem EBPTransfer.AX129.tt_volume_first_variation : type_of% @_root_.EBP.AX129.tt_volume_first_variation := @_root_.EBP.AX129.tt_volume_first_variation
 
-theorem EBPTransfer.AX129.tt_volume_positive_near : _ := @_root_.EBP.AX129.tt_volume_positive_near
+theorem EBPTransfer.AX129.tt_volume_positive_near : type_of% @_root_.EBP.AX129.tt_volume_positive_near := @_root_.EBP.AX129.tt_volume_positive_near
 
-theorem EBPTransfer.AX129.tt_inverse_xx_first : _ := @_root_.EBP.AX129.tt_inverse_xx_first
+theorem EBPTransfer.AX129.tt_inverse_xx_first : type_of% @_root_.EBP.AX129.tt_inverse_xx_first := @_root_.EBP.AX129.tt_inverse_xx_first
 
-theorem EBPTransfer.AX129.tt_inverse_yy_first : _ := @_root_.EBP.AX129.tt_inverse_yy_first
+theorem EBPTransfer.AX129.tt_inverse_yy_first : type_of% @_root_.EBP.AX129.tt_inverse_yy_first := @_root_.EBP.AX129.tt_inverse_yy_first
 
-theorem EBPTransfer.AX129.tt_inverse_xy_first : _ := @_root_.EBP.AX129.tt_inverse_xy_first
+theorem EBPTransfer.AX129.tt_inverse_xy_first : type_of% @_root_.EBP.AX129.tt_inverse_xy_first := @_root_.EBP.AX129.tt_inverse_xy_first
 
-theorem EBPTransfer.AX129.tt_kinetic_first_variation : _ := @_root_.EBP.AX129.tt_kinetic_first_variation
+theorem EBPTransfer.AX129.tt_kinetic_first_variation : type_of% @_root_.EBP.AX129.tt_kinetic_first_variation := @_root_.EBP.AX129.tt_kinetic_first_variation
 
-theorem EBPTransfer.AX129.tt_vertex_trace_free : _ := @_root_.EBP.AX129.tt_vertex_trace_free
+theorem EBPTransfer.AX129.tt_vertex_trace_free : type_of% @_root_.EBP.AX129.tt_vertex_trace_free := @_root_.EBP.AX129.tt_vertex_trace_free
 
-theorem EBPTransfer.AX129.tt_vertex_bilinear : _ := @_root_.EBP.AX129.tt_vertex_bilinear
+theorem EBPTransfer.AX129.tt_vertex_bilinear : type_of% @_root_.EBP.AX129.tt_vertex_bilinear := @_root_.EBP.AX129.tt_vertex_bilinear
 
-theorem EBPTransfer.AX129.tt_vertex_scaling : _ := @_root_.EBP.AX129.tt_vertex_scaling
+theorem EBPTransfer.AX129.tt_vertex_scaling : type_of% @_root_.EBP.AX129.tt_vertex_scaling := @_root_.EBP.AX129.tt_vertex_scaling
 
-theorem EBPTransfer.AX129.tt_vertex_metric_conformal : _ := @_root_.EBP.AX129.tt_vertex_metric_conformal
+theorem EBPTransfer.AX129.tt_vertex_metric_conformal : type_of% @_root_.EBP.AX129.tt_vertex_metric_conformal := @_root_.EBP.AX129.tt_vertex_metric_conformal
 
-theorem EBPTransfer.AX129.spectral_commutator_exact : _ := @_root_.EBP.AX129.spectral_commutator_exact
+theorem EBPTransfer.AX129.spectral_commutator_exact : type_of% @_root_.EBP.AX129.spectral_commutator_exact := @_root_.EBP.AX129.spectral_commutator_exact
 
-theorem EBPTransfer.AX129.spectral_commutator_real : _ := @_root_.EBP.AX129.spectral_commutator_real
+theorem EBPTransfer.AX129.spectral_commutator_real : type_of% @_root_.EBP.AX129.spectral_commutator_real := @_root_.EBP.AX129.spectral_commutator_real
 
-theorem EBPTransfer.AX129.spectral_commutator_cutoff_limit : _ := @_root_.EBP.AX129.spectral_commutator_cutoff_limit
+theorem EBPTransfer.AX129.spectral_commutator_cutoff_limit : type_of% @_root_.EBP.AX129.spectral_commutator_cutoff_limit := @_root_.EBP.AX129.spectral_commutator_cutoff_limit
 
-theorem EBPTransfer.AX129.spectral_limit_abel : _ := @_root_.EBP.AX129.spectral_limit_abel
+theorem EBPTransfer.AX129.spectral_limit_abel : type_of% @_root_.EBP.AX129.spectral_limit_abel := @_root_.EBP.AX129.spectral_limit_abel
 
-theorem EBPTransfer.AX129.spectral_limit_contact_independent : _ := @_root_.EBP.AX129.spectral_limit_contact_independent
+theorem EBPTransfer.AX129.spectral_limit_contact_independent : type_of% @_root_.EBP.AX129.spectral_limit_contact_independent := @_root_.EBP.AX129.spectral_limit_contact_independent
 
-theorem EBPTransfer.AX129.pair_radius_on_shell : _ := @_root_.EBP.AX129.pair_radius_on_shell
+theorem EBPTransfer.AX129.pair_radius_on_shell : type_of% @_root_.EBP.AX129.pair_radius_on_shell := @_root_.EBP.AX129.pair_radius_on_shell
 
-theorem EBPTransfer.AX129.pair_radius_threshold : _ := @_root_.EBP.AX129.pair_radius_threshold
+theorem EBPTransfer.AX129.pair_radius_threshold : type_of% @_root_.EBP.AX129.pair_radius_threshold := @_root_.EBP.AX129.pair_radius_threshold
 
-theorem EBPTransfer.AX129.pair_radius_positive : _ := @_root_.EBP.AX129.pair_radius_positive
+theorem EBPTransfer.AX129.pair_radius_positive : type_of% @_root_.EBP.AX129.pair_radius_positive := @_root_.EBP.AX129.pair_radius_positive
 
-theorem EBPTransfer.AX129.pair_radius_mass_even : _ := @_root_.EBP.AX129.pair_radius_mass_even
+theorem EBPTransfer.AX129.pair_radius_mass_even : type_of% @_root_.EBP.AX129.pair_radius_mass_even := @_root_.EBP.AX129.pair_radius_mass_even
 
-theorem EBPTransfer.AX129.pair_radius_scaling : _ := @_root_.EBP.AX129.pair_radius_scaling
+theorem EBPTransfer.AX129.pair_radius_scaling : type_of% @_root_.EBP.AX129.pair_radius_scaling := @_root_.EBP.AX129.pair_radius_scaling
 
-theorem EBPTransfer.AX129.invariant_positive_above : _ := @_root_.EBP.AX129.invariant_positive_above
+theorem EBPTransfer.AX129.invariant_positive_above : type_of% @_root_.EBP.AX129.invariant_positive_above := @_root_.EBP.AX129.invariant_positive_above
 
-theorem EBPTransfer.AX129.pair_speed_sq : _ := @_root_.EBP.AX129.pair_speed_sq
+theorem EBPTransfer.AX129.pair_speed_sq : type_of% @_root_.EBP.AX129.pair_speed_sq := @_root_.EBP.AX129.pair_speed_sq
 
-theorem EBPTransfer.AX129.pair_speed_positive : _ := @_root_.EBP.AX129.pair_speed_positive
+theorem EBPTransfer.AX129.pair_speed_positive : type_of% @_root_.EBP.AX129.pair_speed_positive := @_root_.EBP.AX129.pair_speed_positive
 
-theorem EBPTransfer.AX129.pair_speed_le_one : _ := @_root_.EBP.AX129.pair_speed_le_one
+theorem EBPTransfer.AX129.pair_speed_le_one : type_of% @_root_.EBP.AX129.pair_speed_le_one := @_root_.EBP.AX129.pair_speed_le_one
 
-theorem EBPTransfer.AX129.pair_speed_massless : _ := @_root_.EBP.AX129.pair_speed_massless
+theorem EBPTransfer.AX129.pair_speed_massless : type_of% @_root_.EBP.AX129.pair_speed_massless := @_root_.EBP.AX129.pair_speed_massless
 
-theorem EBPTransfer.AX129.pair_speed_mass_even : _ := @_root_.EBP.AX129.pair_speed_mass_even
+theorem EBPTransfer.AX129.pair_speed_mass_even : type_of% @_root_.EBP.AX129.pair_speed_mass_even := @_root_.EBP.AX129.pair_speed_mass_even
 
-theorem EBPTransfer.AX129.pair_speed_on_shell : _ := @_root_.EBP.AX129.pair_speed_on_shell
+theorem EBPTransfer.AX129.pair_speed_on_shell : type_of% @_root_.EBP.AX129.pair_speed_on_shell := @_root_.EBP.AX129.pair_speed_on_shell
 
-theorem EBPTransfer.AX129.pair_phase_below : _ := @_root_.EBP.AX129.pair_phase_below
+theorem EBPTransfer.AX129.pair_phase_below : type_of% @_root_.EBP.AX129.pair_phase_below := @_root_.EBP.AX129.pair_phase_below
 
-theorem EBPTransfer.AX129.pair_phase_above : _ := @_root_.EBP.AX129.pair_phase_above
+theorem EBPTransfer.AX129.pair_phase_above : type_of% @_root_.EBP.AX129.pair_phase_above := @_root_.EBP.AX129.pair_phase_above
 
-theorem EBPTransfer.AX129.pair_phase_nonnegative : _ := @_root_.EBP.AX129.pair_phase_nonnegative
+theorem EBPTransfer.AX129.pair_phase_nonnegative : type_of% @_root_.EBP.AX129.pair_phase_nonnegative := @_root_.EBP.AX129.pair_phase_nonnegative
 
-theorem EBPTransfer.AX129.pair_phase_bounded : _ := @_root_.EBP.AX129.pair_phase_bounded
+theorem EBPTransfer.AX129.pair_phase_bounded : type_of% @_root_.EBP.AX129.pair_phase_bounded := @_root_.EBP.AX129.pair_phase_bounded
 
-theorem EBPTransfer.AX129.pair_phase_pos_iff : _ := @_root_.EBP.AX129.pair_phase_pos_iff
+theorem EBPTransfer.AX129.pair_phase_pos_iff : type_of% @_root_.EBP.AX129.pair_phase_pos_iff := @_root_.EBP.AX129.pair_phase_pos_iff
 
-theorem EBPTransfer.AX129.pair_phase_mass_even : _ := @_root_.EBP.AX129.pair_phase_mass_even
+theorem EBPTransfer.AX129.pair_phase_mass_even : type_of% @_root_.EBP.AX129.pair_phase_mass_even := @_root_.EBP.AX129.pair_phase_mass_even
 
-theorem EBPTransfer.AX129.pair_phase_massless : _ := @_root_.EBP.AX129.pair_phase_massless
+theorem EBPTransfer.AX129.pair_phase_massless : type_of% @_root_.EBP.AX129.pair_phase_massless := @_root_.EBP.AX129.pair_phase_massless
 
-theorem EBPTransfer.AX129.pair_speed_mass_monotone : _ := @_root_.EBP.AX129.pair_speed_mass_monotone
+theorem EBPTransfer.AX129.pair_speed_mass_monotone : type_of% @_root_.EBP.AX129.pair_speed_mass_monotone := @_root_.EBP.AX129.pair_speed_mass_monotone
 
-theorem EBPTransfer.AX129.pair_phase_mass_monotone : _ := @_root_.EBP.AX129.pair_phase_mass_monotone
+theorem EBPTransfer.AX129.pair_phase_mass_monotone : type_of% @_root_.EBP.AX129.pair_phase_mass_monotone := @_root_.EBP.AX129.pair_phase_mass_monotone
 
-theorem EBPTransfer.AX129.massive_angular_exact : _ := @_root_.EBP.AX129.massive_angular_exact
+theorem EBPTransfer.AX129.massive_angular_exact : type_of% @_root_.EBP.AX129.massive_angular_exact := @_root_.EBP.AX129.massive_angular_exact
 
-theorem EBPTransfer.AX129.massive_tt_below : _ := @_root_.EBP.AX129.massive_tt_below
+theorem EBPTransfer.AX129.massive_tt_below : type_of% @_root_.EBP.AX129.massive_tt_below := @_root_.EBP.AX129.massive_tt_below
 
-theorem EBPTransfer.AX129.massive_tt_threshold : _ := @_root_.EBP.AX129.massive_tt_threshold
+theorem EBPTransfer.AX129.massive_tt_threshold : type_of% @_root_.EBP.AX129.massive_tt_threshold := @_root_.EBP.AX129.massive_tt_threshold
 
-theorem EBPTransfer.AX129.massive_tt_massless : _ := @_root_.EBP.AX129.massive_tt_massless
+theorem EBPTransfer.AX129.massive_tt_massless : type_of% @_root_.EBP.AX129.massive_tt_massless := @_root_.EBP.AX129.massive_tt_massless
 
-theorem EBPTransfer.AX129.massive_tt_mass_even : _ := @_root_.EBP.AX129.massive_tt_mass_even
+theorem EBPTransfer.AX129.massive_tt_mass_even : type_of% @_root_.EBP.AX129.massive_tt_mass_even := @_root_.EBP.AX129.massive_tt_mass_even
 
-theorem EBPTransfer.AX129.massive_tt_swap : _ := @_root_.EBP.AX129.massive_tt_swap
+theorem EBPTransfer.AX129.massive_tt_swap : type_of% @_root_.EBP.AX129.massive_tt_swap := @_root_.EBP.AX129.massive_tt_swap
 
-theorem EBPTransfer.AX129.massive_tt_orthogonal : _ := @_root_.EBP.AX129.massive_tt_orthogonal
+theorem EBPTransfer.AX129.massive_tt_orthogonal : type_of% @_root_.EBP.AX129.massive_tt_orthogonal := @_root_.EBP.AX129.massive_tt_orthogonal
 
-theorem EBPTransfer.AX129.massive_tt_nonnegative : _ := @_root_.EBP.AX129.massive_tt_nonnegative
+theorem EBPTransfer.AX129.massive_tt_nonnegative : type_of% @_root_.EBP.AX129.massive_tt_nonnegative := @_root_.EBP.AX129.massive_tt_nonnegative
 
-theorem EBPTransfer.AX129.massive_tt_positive : _ := @_root_.EBP.AX129.massive_tt_positive
+theorem EBPTransfer.AX129.massive_tt_positive : type_of% @_root_.EBP.AX129.massive_tt_positive := @_root_.EBP.AX129.massive_tt_positive
 
-theorem EBPTransfer.AX129.massive_tt_positive_iff : _ := @_root_.EBP.AX129.massive_tt_positive_iff
+theorem EBPTransfer.AX129.massive_tt_positive_iff : type_of% @_root_.EBP.AX129.massive_tt_positive_iff := @_root_.EBP.AX129.massive_tt_positive_iff
 
-theorem EBPTransfer.AX129.massive_tt_upper : _ := @_root_.EBP.AX129.massive_tt_upper
+theorem EBPTransfer.AX129.massive_tt_upper : type_of% @_root_.EBP.AX129.massive_tt_upper := @_root_.EBP.AX129.massive_tt_upper
 
-theorem EBPTransfer.AX129.massive_tt_add_left : _ := @_root_.EBP.AX129.massive_tt_add_left
+theorem EBPTransfer.AX129.massive_tt_add_left : type_of% @_root_.EBP.AX129.massive_tt_add_left := @_root_.EBP.AX129.massive_tt_add_left
 
-theorem EBPTransfer.AX129.massive_tt_scale_left : _ := @_root_.EBP.AX129.massive_tt_scale_left
+theorem EBPTransfer.AX129.massive_tt_scale_left : type_of% @_root_.EBP.AX129.massive_tt_scale_left := @_root_.EBP.AX129.massive_tt_scale_left
 
-theorem EBPTransfer.AX129.massive_tt_add_right : _ := @_root_.EBP.AX129.massive_tt_add_right
+theorem EBPTransfer.AX129.massive_tt_add_right : type_of% @_root_.EBP.AX129.massive_tt_add_right := @_root_.EBP.AX129.massive_tt_add_right
 
-theorem EBPTransfer.AX129.massive_tt_scale_right : _ := @_root_.EBP.AX129.massive_tt_scale_right
+theorem EBPTransfer.AX129.massive_tt_scale_right : type_of% @_root_.EBP.AX129.massive_tt_scale_right := @_root_.EBP.AX129.massive_tt_scale_right
 
-theorem EBPTransfer.AX129.trace_vertex_on_shell : _ := @_root_.EBP.AX129.trace_vertex_on_shell
+theorem EBPTransfer.AX129.trace_vertex_on_shell : type_of% @_root_.EBP.AX129.trace_vertex_on_shell := @_root_.EBP.AX129.trace_vertex_on_shell
 
-theorem EBPTransfer.AX129.trace_vertex_conformal : _ := @_root_.EBP.AX129.trace_vertex_conformal
+theorem EBPTransfer.AX129.trace_vertex_conformal : type_of% @_root_.EBP.AX129.trace_vertex_conformal := @_root_.EBP.AX129.trace_vertex_conformal
 
-theorem EBPTransfer.AX129.trace_vertex_minimal : _ := @_root_.EBP.AX129.trace_vertex_minimal
+theorem EBPTransfer.AX129.trace_vertex_minimal : type_of% @_root_.EBP.AX129.trace_vertex_minimal := @_root_.EBP.AX129.trace_vertex_minimal
 
-theorem EBPTransfer.AX129.trace_vertex_massless : _ := @_root_.EBP.AX129.trace_vertex_massless
+theorem EBPTransfer.AX129.trace_vertex_massless : type_of% @_root_.EBP.AX129.trace_vertex_massless := @_root_.EBP.AX129.trace_vertex_massless
 
-theorem EBPTransfer.AX129.trace_vertex_unique_zero : _ := @_root_.EBP.AX129.trace_vertex_unique_zero
+theorem EBPTransfer.AX129.trace_vertex_unique_zero : type_of% @_root_.EBP.AX129.trace_vertex_unique_zero := @_root_.EBP.AX129.trace_vertex_unique_zero
 
-theorem EBPTransfer.AX129.trace_weight_nonnegative : _ := @_root_.EBP.AX129.trace_weight_nonnegative
+theorem EBPTransfer.AX129.trace_weight_nonnegative : type_of% @_root_.EBP.AX129.trace_weight_nonnegative := @_root_.EBP.AX129.trace_weight_nonnegative
 
-theorem EBPTransfer.AX129.trace_weight_below : _ := @_root_.EBP.AX129.trace_weight_below
+theorem EBPTransfer.AX129.trace_weight_below : type_of% @_root_.EBP.AX129.trace_weight_below := @_root_.EBP.AX129.trace_weight_below
 
-theorem EBPTransfer.AX129.trace_weight_zero_above : _ := @_root_.EBP.AX129.trace_weight_zero_above
+theorem EBPTransfer.AX129.trace_weight_zero_above : type_of% @_root_.EBP.AX129.trace_weight_zero_above := @_root_.EBP.AX129.trace_weight_zero_above
 
-theorem EBPTransfer.AX129.trace_weight_conformal_massless : _ := @_root_.EBP.AX129.trace_weight_conformal_massless
+theorem EBPTransfer.AX129.trace_weight_conformal_massless : type_of% @_root_.EBP.AX129.trace_weight_conformal_massless := @_root_.EBP.AX129.trace_weight_conformal_massless
 
-theorem EBPTransfer.AX129.trace_weight_conformal_massive : _ := @_root_.EBP.AX129.trace_weight_conformal_massive
+theorem EBPTransfer.AX129.trace_weight_conformal_massive : type_of% @_root_.EBP.AX129.trace_weight_conformal_massive := @_root_.EBP.AX129.trace_weight_conformal_massive
 
-theorem EBPTransfer.AX129.trace_weight_minimal_positive : _ := @_root_.EBP.AX129.trace_weight_minimal_positive
+theorem EBPTransfer.AX129.trace_weight_minimal_positive : type_of% @_root_.EBP.AX129.trace_weight_minimal_positive := @_root_.EBP.AX129.trace_weight_minimal_positive
 
-theorem EBPTransfer.AX129.jet_mon_actual : _ := @_root_.EBP.AX129.jet_mon_actual
+theorem EBPTransfer.AX129.jet_mon_actual : type_of% @_root_.EBP.AX129.jet_mon_actual := @_root_.EBP.AX129.jet_mon_actual
 
-theorem EBPTransfer.AX129.jet_poly_actual : _ := @_root_.EBP.AX129.jet_poly_actual
+theorem EBPTransfer.AX129.jet_poly_actual : type_of% @_root_.EBP.AX129.jet_poly_actual := @_root_.EBP.AX129.jet_poly_actual
 
-theorem EBPTransfer.AX129.jet_mon_variation : _ := @_root_.EBP.AX129.jet_mon_variation
+theorem EBPTransfer.AX129.jet_mon_variation : type_of% @_root_.EBP.AX129.jet_mon_variation := @_root_.EBP.AX129.jet_mon_variation
 
-theorem EBPTransfer.AX129.jet_poly_variation : _ := @_root_.EBP.AX129.jet_poly_variation
+theorem EBPTransfer.AX129.jet_poly_variation : type_of% @_root_.EBP.AX129.jet_poly_variation := @_root_.EBP.AX129.jet_poly_variation
 
-theorem EBPTransfer.AX129.jet_mon_slope_zero : _ := @_root_.EBP.AX129.jet_mon_slope_zero
+theorem EBPTransfer.AX129.jet_mon_slope_zero : type_of% @_root_.EBP.AX129.jet_mon_slope_zero := @_root_.EBP.AX129.jet_mon_slope_zero
 
-theorem EBPTransfer.AX129.jet_mon_slope_add : _ := @_root_.EBP.AX129.jet_mon_slope_add
+theorem EBPTransfer.AX129.jet_mon_slope_add : type_of% @_root_.EBP.AX129.jet_mon_slope_add := @_root_.EBP.AX129.jet_mon_slope_add
 
-theorem EBPTransfer.AX129.jet_mon_slope_scale : _ := @_root_.EBP.AX129.jet_mon_slope_scale
+theorem EBPTransfer.AX129.jet_mon_slope_scale : type_of% @_root_.EBP.AX129.jet_mon_slope_scale := @_root_.EBP.AX129.jet_mon_slope_scale
 
-theorem EBPTransfer.AX129.jet_poly_slope_zero : _ := @_root_.EBP.AX129.jet_poly_slope_zero
+theorem EBPTransfer.AX129.jet_poly_slope_zero : type_of% @_root_.EBP.AX129.jet_poly_slope_zero := @_root_.EBP.AX129.jet_poly_slope_zero
 
-theorem EBPTransfer.AX129.jet_poly_slope_add : _ := @_root_.EBP.AX129.jet_poly_slope_add
+theorem EBPTransfer.AX129.jet_poly_slope_add : type_of% @_root_.EBP.AX129.jet_poly_slope_add := @_root_.EBP.AX129.jet_poly_slope_add
 
-theorem EBPTransfer.AX129.jet_poly_slope_scale : _ := @_root_.EBP.AX129.jet_poly_slope_scale
+theorem EBPTransfer.AX129.jet_poly_slope_scale : type_of% @_root_.EBP.AX129.jet_poly_slope_scale := @_root_.EBP.AX129.jet_poly_slope_scale
 
-theorem EBPTransfer.AX129.jet_poly_slope_sub : _ := @_root_.EBP.AX129.jet_poly_slope_sub
+theorem EBPTransfer.AX129.jet_poly_slope_sub : type_of% @_root_.EBP.AX129.jet_poly_slope_sub := @_root_.EBP.AX129.jet_poly_slope_sub
 
-theorem EBPTransfer.AX129.jet_mon_slope_congr : _ := @_root_.EBP.AX129.jet_mon_slope_congr
+theorem EBPTransfer.AX129.jet_mon_slope_congr : type_of% @_root_.EBP.AX129.jet_mon_slope_congr := @_root_.EBP.AX129.jet_mon_slope_congr
 
-theorem EBPTransfer.AX129.jet_poly_slope_congr : _ := @_root_.EBP.AX129.jet_poly_slope_congr
+theorem EBPTransfer.AX129.jet_poly_slope_congr : type_of% @_root_.EBP.AX129.jet_poly_slope_congr := @_root_.EBP.AX129.jet_poly_slope_congr
 
-theorem EBPTransfer.AX129.index_le_sum : _ := @_root_.EBP.AX129.index_le_sum
+theorem EBPTransfer.AX129.index_le_sum : type_of% @_root_.EBP.AX129.index_le_sum := @_root_.EBP.AX129.index_le_sum
 
-theorem EBPTransfer.AX129.stationary_remainder_order : _ := @_root_.EBP.AX129.stationary_remainder_order
+theorem EBPTransfer.AX129.stationary_remainder_order : type_of% @_root_.EBP.AX129.stationary_remainder_order := @_root_.EBP.AX129.stationary_remainder_order
 
-theorem EBPTransfer.AX129.stationary_slope_principal : _ := @_root_.EBP.AX129.stationary_slope_principal
+theorem EBPTransfer.AX129.stationary_slope_principal : type_of% @_root_.EBP.AX129.stationary_slope_principal := @_root_.EBP.AX129.stationary_slope_principal
 
-theorem EBPTransfer.AX129.stationary_slope_add : _ := @_root_.EBP.AX129.stationary_slope_add
+theorem EBPTransfer.AX129.stationary_slope_add : type_of% @_root_.EBP.AX129.stationary_slope_add := @_root_.EBP.AX129.stationary_slope_add
 
-theorem EBPTransfer.AX129.stationary_slope_scale : _ := @_root_.EBP.AX129.stationary_slope_scale
+theorem EBPTransfer.AX129.stationary_slope_scale : type_of% @_root_.EBP.AX129.stationary_slope_scale := @_root_.EBP.AX129.stationary_slope_scale
 
-theorem EBPTransfer.AX129.actual_jet_affine : _ := @_root_.EBP.AX129.actual_jet_affine
+theorem EBPTransfer.AX129.actual_jet_affine : type_of% @_root_.EBP.AX129.actual_jet_affine := @_root_.EBP.AX129.actual_jet_affine
 
-theorem EBPTransfer.AX129.affine_jet_variation : _ := @_root_.EBP.AX129.affine_jet_variation
+theorem EBPTransfer.AX129.affine_jet_variation : type_of% @_root_.EBP.AX129.affine_jet_variation := @_root_.EBP.AX129.affine_jet_variation
 
-theorem EBPTransfer.AX129.stationary_affine_variation : _ := @_root_.EBP.AX129.stationary_affine_variation
+theorem EBPTransfer.AX129.stationary_affine_variation : type_of% @_root_.EBP.AX129.stationary_affine_variation := @_root_.EBP.AX129.stationary_affine_variation
 
-theorem EBPTransfer.AX129.stationary_general_variation : _ := @_root_.EBP.AX129.stationary_general_variation
+theorem EBPTransfer.AX129.stationary_general_variation : type_of% @_root_.EBP.AX129.stationary_general_variation := @_root_.EBP.AX129.stationary_general_variation
 
-theorem EBPTransfer.AX129.stationary_branch_tangent : _ := @_root_.EBP.AX129.stationary_branch_tangent
+theorem EBPTransfer.AX129.stationary_branch_tangent : type_of% @_root_.EBP.AX129.stationary_branch_tangent := @_root_.EBP.AX129.stationary_branch_tangent
 
-theorem EBPTransfer.AX129.stationary_branch_obstruction : _ := @_root_.EBP.AX129.stationary_branch_obstruction
+theorem EBPTransfer.AX129.stationary_branch_obstruction : type_of% @_root_.EBP.AX129.stationary_branch_obstruction := @_root_.EBP.AX129.stationary_branch_obstruction
 
-theorem EBPTransfer.AX129.jet_mon_slope_vanish : _ := @_root_.EBP.AX129.jet_mon_slope_vanish
+theorem EBPTransfer.AX129.jet_mon_slope_vanish : type_of% @_root_.EBP.AX129.jet_mon_slope_vanish := @_root_.EBP.AX129.jet_mon_slope_vanish
 
-theorem EBPTransfer.AX129.jet_poly_slope_vanish : _ := @_root_.EBP.AX129.jet_poly_slope_vanish
+theorem EBPTransfer.AX129.jet_poly_slope_vanish : type_of% @_root_.EBP.AX129.jet_poly_slope_vanish := @_root_.EBP.AX129.jet_poly_slope_vanish
 
-theorem EBPTransfer.AX129.stationary_highest_jet_test : _ := @_root_.EBP.AX129.stationary_highest_jet_test
+theorem EBPTransfer.AX129.stationary_highest_jet_test : type_of% @_root_.EBP.AX129.stationary_highest_jet_test := @_root_.EBP.AX129.stationary_highest_jet_test
 
-theorem EBPTransfer.AX129.stationary_highest_jet_obstruction : _ := @_root_.EBP.AX129.stationary_highest_jet_obstruction
+theorem EBPTransfer.AX129.stationary_highest_jet_obstruction : type_of% @_root_.EBP.AX129.stationary_highest_jet_obstruction := @_root_.EBP.AX129.stationary_highest_jet_obstruction
 
-theorem EBPTransfer.AX129.moving_stationary_variation : _ := @_root_.EBP.AX129.moving_stationary_variation
+theorem EBPTransfer.AX129.moving_stationary_variation : type_of% @_root_.EBP.AX129.moving_stationary_variation := @_root_.EBP.AX129.moving_stationary_variation
 
-theorem EBPTransfer.AX129.density_measure_temperate : _ := @_root_.EBP.AX129.density_measure_temperate
+theorem EBPTransfer.AX129.density_measure_temperate : type_of% @_root_.EBP.AX129.density_measure_temperate := @_root_.EBP.AX129.density_measure_temperate
 
-theorem EBPTransfer.AX129.phase_measurable : _ := @_root_.EBP.AX129.phase_measurable
+theorem EBPTransfer.AX129.phase_measurable : type_of% @_root_.EBP.AX129.phase_measurable := @_root_.EBP.AX129.phase_measurable
 
-theorem EBPTransfer.AX129.massive_tt_measurable : _ := @_root_.EBP.AX129.massive_tt_measurable
+theorem EBPTransfer.AX129.massive_tt_measurable : type_of% @_root_.EBP.AX129.massive_tt_measurable := @_root_.EBP.AX129.massive_tt_measurable
 
-theorem EBPTransfer.AX129.trace_weight_measurable : _ := @_root_.EBP.AX129.trace_weight_measurable
+theorem EBPTransfer.AX129.trace_weight_measurable : type_of% @_root_.EBP.AX129.trace_weight_measurable := @_root_.EBP.AX129.trace_weight_measurable
 
-theorem EBPTransfer.AX129.massive_energy_measurable : _ := @_root_.EBP.AX129.massive_energy_measurable
+theorem EBPTransfer.AX129.massive_energy_measurable : type_of% @_root_.EBP.AX129.massive_energy_measurable := @_root_.EBP.AX129.massive_energy_measurable
 
-theorem EBPTransfer.AX129.trace_energy_measurable : _ := @_root_.EBP.AX129.trace_energy_measurable
+theorem EBPTransfer.AX129.trace_energy_measurable : type_of% @_root_.EBP.AX129.trace_energy_measurable := @_root_.EBP.AX129.trace_energy_measurable
 
-theorem EBPTransfer.AX129.massive_energy_nonnegative : _ := @_root_.EBP.AX129.massive_energy_nonnegative
+theorem EBPTransfer.AX129.massive_energy_nonnegative : type_of% @_root_.EBP.AX129.massive_energy_nonnegative := @_root_.EBP.AX129.massive_energy_nonnegative
 
-theorem EBPTransfer.AX129.trace_energy_nonnegative : _ := @_root_.EBP.AX129.trace_energy_nonnegative
+theorem EBPTransfer.AX129.trace_energy_nonnegative : type_of% @_root_.EBP.AX129.trace_energy_nonnegative := @_root_.EBP.AX129.trace_energy_nonnegative
 
-theorem EBPTransfer.AX129.massive_energy_even : _ := @_root_.EBP.AX129.massive_energy_even
+theorem EBPTransfer.AX129.massive_energy_even : type_of% @_root_.EBP.AX129.massive_energy_even := @_root_.EBP.AX129.massive_energy_even
 
-theorem EBPTransfer.AX129.massive_energy_gap : _ := @_root_.EBP.AX129.massive_energy_gap
+theorem EBPTransfer.AX129.massive_energy_gap : type_of% @_root_.EBP.AX129.massive_energy_gap := @_root_.EBP.AX129.massive_energy_gap
 
-theorem EBPTransfer.AX129.trace_energy_gap : _ := @_root_.EBP.AX129.trace_energy_gap
+theorem EBPTransfer.AX129.trace_energy_gap : type_of% @_root_.EBP.AX129.trace_energy_gap := @_root_.EBP.AX129.trace_energy_gap
 
-theorem EBPTransfer.AX129.massive_energy_positive : _ := @_root_.EBP.AX129.massive_energy_positive
+theorem EBPTransfer.AX129.massive_energy_positive : type_of% @_root_.EBP.AX129.massive_energy_positive := @_root_.EBP.AX129.massive_energy_positive
 
-theorem EBPTransfer.AX129.massive_energy_growth : _ := @_root_.EBP.AX129.massive_energy_growth
+theorem EBPTransfer.AX129.massive_energy_growth : type_of% @_root_.EBP.AX129.massive_energy_growth := @_root_.EBP.AX129.massive_energy_growth
 
-theorem EBPTransfer.AX129.trace_energy_growth : _ := @_root_.EBP.AX129.trace_energy_growth
+theorem EBPTransfer.AX129.trace_energy_growth : type_of% @_root_.EBP.AX129.trace_energy_growth := @_root_.EBP.AX129.trace_energy_growth
 
-theorem EBPTransfer.AX129.massive_energy_measure_temperate : _ := @_root_.EBP.AX129.massive_energy_measure_temperate
+theorem EBPTransfer.AX129.massive_energy_measure_temperate : type_of% @_root_.EBP.AX129.massive_energy_measure_temperate := @_root_.EBP.AX129.massive_energy_measure_temperate
 
-theorem EBPTransfer.AX129.trace_energy_measure_temperate : _ := @_root_.EBP.AX129.trace_energy_measure_temperate
+theorem EBPTransfer.AX129.trace_energy_measure_temperate : type_of% @_root_.EBP.AX129.trace_energy_measure_temperate := @_root_.EBP.AX129.trace_energy_measure_temperate
 
-theorem EBPTransfer.AX129.signed_density_eval : _ := @_root_.EBP.AX129.signed_density_eval
+theorem EBPTransfer.AX129.signed_density_eval : type_of% @_root_.EBP.AX129.signed_density_eval := @_root_.EBP.AX129.signed_density_eval
 
-theorem EBPTransfer.AX129.massive_tt_spectrum_eval : _ := @_root_.EBP.AX129.massive_tt_spectrum_eval
+theorem EBPTransfer.AX129.massive_tt_spectrum_eval : type_of% @_root_.EBP.AX129.massive_tt_spectrum_eval := @_root_.EBP.AX129.massive_tt_spectrum_eval
 
-theorem EBPTransfer.AX129.massive_scalar_spectrum_eval : _ := @_root_.EBP.AX129.massive_scalar_spectrum_eval
+theorem EBPTransfer.AX129.massive_scalar_spectrum_eval : type_of% @_root_.EBP.AX129.massive_scalar_spectrum_eval := @_root_.EBP.AX129.massive_scalar_spectrum_eval
 
-theorem EBPTransfer.AX129.density_measure_integral_zero : _ := @_root_.EBP.AX129.density_measure_integral_zero
+theorem EBPTransfer.AX129.density_measure_integral_zero : type_of% @_root_.EBP.AX129.density_measure_integral_zero := @_root_.EBP.AX129.density_measure_integral_zero
 
-theorem EBPTransfer.AX129.massive_tt_spectral_gap : _ := @_root_.EBP.AX129.massive_tt_spectral_gap
+theorem EBPTransfer.AX129.massive_tt_spectral_gap : type_of% @_root_.EBP.AX129.massive_tt_spectral_gap := @_root_.EBP.AX129.massive_tt_spectral_gap
 
-theorem EBPTransfer.AX129.massive_scalar_spectral_gap : _ := @_root_.EBP.AX129.massive_scalar_spectral_gap
+theorem EBPTransfer.AX129.massive_scalar_spectral_gap : type_of% @_root_.EBP.AX129.massive_scalar_spectral_gap := @_root_.EBP.AX129.massive_scalar_spectral_gap
 
-theorem EBPTransfer.AX129.stationary_slope_flow_sum : _ := @_root_.EBP.AX129.stationary_slope_flow_sum
+theorem EBPTransfer.AX129.stationary_slope_flow_sum : type_of% @_root_.EBP.AX129.stationary_slope_flow_sum := @_root_.EBP.AX129.stationary_slope_flow_sum
 
-theorem EBPTransfer.AX129.moving_stationary_tangent : _ := @_root_.EBP.AX129.moving_stationary_tangent
+theorem EBPTransfer.AX129.moving_stationary_tangent : type_of% @_root_.EBP.AX129.moving_stationary_tangent := @_root_.EBP.AX129.moving_stationary_tangent
 
-theorem EBPTransfer.AX129.lower_flow_add : _ := @_root_.EBP.AX129.lower_flow_add
+theorem EBPTransfer.AX129.lower_flow_add : type_of% @_root_.EBP.AX129.lower_flow_add := @_root_.EBP.AX129.lower_flow_add
 
-theorem EBPTransfer.AX129.lower_flow_scale : _ := @_root_.EBP.AX129.lower_flow_scale
+theorem EBPTransfer.AX129.lower_flow_scale : type_of% @_root_.EBP.AX129.lower_flow_scale := @_root_.EBP.AX129.lower_flow_scale
 
-theorem EBPTransfer.AX129.lower_flow_vanish : _ := @_root_.EBP.AX129.lower_flow_vanish
+theorem EBPTransfer.AX129.lower_flow_vanish : type_of% @_root_.EBP.AX129.lower_flow_vanish := @_root_.EBP.AX129.lower_flow_vanish
 
-theorem EBPTransfer.AX129.lower_flow_one : _ := @_root_.EBP.AX129.lower_flow_one
+theorem EBPTransfer.AX129.lower_flow_one : type_of% @_root_.EBP.AX129.lower_flow_one := @_root_.EBP.AX129.lower_flow_one
 
-theorem EBPTransfer.AX129.lower_flow_two : _ := @_root_.EBP.AX129.lower_flow_two
+theorem EBPTransfer.AX129.lower_flow_two : type_of% @_root_.EBP.AX129.lower_flow_two := @_root_.EBP.AX129.lower_flow_two
 
-theorem EBPTransfer.AX129.moving_highest_jet_obstruction : _ := @_root_.EBP.AX129.moving_highest_jet_obstruction
+theorem EBPTransfer.AX129.moving_highest_jet_obstruction : type_of% @_root_.EBP.AX129.moving_highest_jet_obstruction := @_root_.EBP.AX129.moving_highest_jet_obstruction
 
-theorem EBPTransfer.AX129.complex_observation_add : _ := @_root_.EBP.AX129.complex_observation_add
+theorem EBPTransfer.AX129.complex_observation_add : type_of% @_root_.EBP.AX129.complex_observation_add := @_root_.EBP.AX129.complex_observation_add
 
-theorem EBPTransfer.AX129.complex_observation_scale : _ := @_root_.EBP.AX129.complex_observation_scale
+theorem EBPTransfer.AX129.complex_observation_scale : type_of% @_root_.EBP.AX129.complex_observation_scale := @_root_.EBP.AX129.complex_observation_scale
 
-theorem EBPTransfer.AX129.complex_observation_zero : _ := @_root_.EBP.AX129.complex_observation_zero
+theorem EBPTransfer.AX129.complex_observation_zero : type_of% @_root_.EBP.AX129.complex_observation_zero := @_root_.EBP.AX129.complex_observation_zero
 
-theorem EBPTransfer.AX129.complex_observation_lower : _ := @_root_.EBP.AX129.complex_observation_lower
+theorem EBPTransfer.AX129.complex_observation_lower : type_of% @_root_.EBP.AX129.complex_observation_lower := @_root_.EBP.AX129.complex_observation_lower
 
-theorem EBPTransfer.AX129.complex_observation_annihilator : _ := @_root_.EBP.AX129.complex_observation_annihilator
+theorem EBPTransfer.AX129.complex_observation_annihilator : type_of% @_root_.EBP.AX129.complex_observation_annihilator := @_root_.EBP.AX129.complex_observation_annihilator
 
-theorem EBPTransfer.AX129.moving_coefficient_observation_obstruction : _ := @_root_.EBP.AX129.moving_coefficient_observation_obstruction
+theorem EBPTransfer.AX129.moving_coefficient_observation_obstruction : type_of% @_root_.EBP.AX129.moving_coefficient_observation_obstruction := @_root_.EBP.AX129.moving_coefficient_observation_obstruction
 
-theorem EBPTransfer.AX129.finite_gap_regular_branch_obstruction : _ := @_root_.EBP.AX129.finite_gap_regular_branch_obstruction
+theorem EBPTransfer.AX129.finite_gap_regular_branch_obstruction : type_of% @_root_.EBP.AX129.finite_gap_regular_branch_obstruction := @_root_.EBP.AX129.finite_gap_regular_branch_obstruction
 
-theorem EBPTransfer.AX129.potential_variation : _ := @_root_.EBP.AX129.potential_variation
+theorem EBPTransfer.AX129.potential_variation : type_of% @_root_.EBP.AX129.potential_variation := @_root_.EBP.AX129.potential_variation
 
-theorem EBPTransfer.AX129.potential_variation_zero_iff : _ := @_root_.EBP.AX129.potential_variation_zero_iff
+theorem EBPTransfer.AX129.potential_variation_zero_iff : type_of% @_root_.EBP.AX129.potential_variation_zero_iff := @_root_.EBP.AX129.potential_variation_zero_iff
 
-theorem EBPTransfer.AX129.potential_variation_homothety : _ := @_root_.EBP.AX129.potential_variation_homothety
+theorem EBPTransfer.AX129.potential_variation_homothety : type_of% @_root_.EBP.AX129.potential_variation_homothety := @_root_.EBP.AX129.potential_variation_homothety
 
-theorem EBPTransfer.AX129.potential_variation_add : _ := @_root_.EBP.AX129.potential_variation_add
+theorem EBPTransfer.AX129.potential_variation_add : type_of% @_root_.EBP.AX129.potential_variation_add := @_root_.EBP.AX129.potential_variation_add
 
-theorem EBPTransfer.AX129.potential_variation_scale : _ := @_root_.EBP.AX129.potential_variation_scale
+theorem EBPTransfer.AX129.potential_variation_scale : type_of% @_root_.EBP.AX129.potential_variation_scale := @_root_.EBP.AX129.potential_variation_scale
 
-theorem EBPTransfer.AX129.X_variation : _ := @_root_.EBP.AX129.X_variation
+theorem EBPTransfer.AX129.X_variation : type_of% @_root_.EBP.AX129.X_variation := @_root_.EBP.AX129.X_variation
 
-theorem EBPTransfer.AX129.Y_variation : _ := @_root_.EBP.AX129.Y_variation
+theorem EBPTransfer.AX129.Y_variation : type_of% @_root_.EBP.AX129.Y_variation := @_root_.EBP.AX129.Y_variation
 
-theorem EBPTransfer.AX129.curvature_sum_variation : _ := @_root_.EBP.AX129.curvature_sum_variation
+theorem EBPTransfer.AX129.curvature_sum_variation : type_of% @_root_.EBP.AX129.curvature_sum_variation := @_root_.EBP.AX129.curvature_sum_variation
 
-theorem EBPTransfer.AX129.scalar_curvature_variation : _ := @_root_.EBP.AX129.scalar_curvature_variation
+theorem EBPTransfer.AX129.scalar_curvature_variation : type_of% @_root_.EBP.AX129.scalar_curvature_variation := @_root_.EBP.AX129.scalar_curvature_variation
 
-theorem EBPTransfer.AX129.euler_variation : _ := @_root_.EBP.AX129.euler_variation
+theorem EBPTransfer.AX129.euler_variation : type_of% @_root_.EBP.AX129.euler_variation := @_root_.EBP.AX129.euler_variation
 
-theorem EBPTransfer.AX129.ricci_square_variation : _ := @_root_.EBP.AX129.ricci_square_variation
+theorem EBPTransfer.AX129.ricci_square_variation : type_of% @_root_.EBP.AX129.ricci_square_variation := @_root_.EBP.AX129.ricci_square_variation
 
-theorem EBPTransfer.AX129.riemann_square_variation : _ := @_root_.EBP.AX129.riemann_square_variation
+theorem EBPTransfer.AX129.riemann_square_variation : type_of% @_root_.EBP.AX129.riemann_square_variation := @_root_.EBP.AX129.riemann_square_variation
 
-theorem EBPTransfer.AX129.constant_scalar_tangent : _ := @_root_.EBP.AX129.constant_scalar_tangent
+theorem EBPTransfer.AX129.constant_scalar_tangent : type_of% @_root_.EBP.AX129.constant_scalar_tangent := @_root_.EBP.AX129.constant_scalar_tangent
 
-theorem EBPTransfer.AX129.euler_constant_ricci_tangent : _ := @_root_.EBP.AX129.euler_constant_ricci_tangent
+theorem EBPTransfer.AX129.euler_constant_ricci_tangent : type_of% @_root_.EBP.AX129.euler_constant_ricci_tangent := @_root_.EBP.AX129.euler_constant_ricci_tangent
 
-theorem EBPTransfer.AX129.euler_and_ricci_tangent_rigidity : _ := @_root_.EBP.AX129.euler_and_ricci_tangent_rigidity
+theorem EBPTransfer.AX129.euler_and_ricci_tangent_rigidity : type_of% @_root_.EBP.AX129.euler_and_ricci_tangent_rigidity := @_root_.EBP.AX129.euler_and_ricci_tangent_rigidity
 
-theorem EBPTransfer.AX129.trace_residual_variation : _ := @_root_.EBP.AX129.trace_residual_variation
+theorem EBPTransfer.AX129.trace_residual_variation : type_of% @_root_.EBP.AX129.trace_residual_variation := @_root_.EBP.AX129.trace_residual_variation
 
-theorem EBPTransfer.AX129.trace_linearized_balance : _ := @_root_.EBP.AX129.trace_linearized_balance
+theorem EBPTransfer.AX129.trace_linearized_balance : type_of% @_root_.EBP.AX129.trace_linearized_balance := @_root_.EBP.AX129.trace_linearized_balance
 
-theorem EBPTransfer.AX129.trace_linearized_compensation : _ := @_root_.EBP.AX129.trace_linearized_compensation
+theorem EBPTransfer.AX129.trace_linearized_compensation : type_of% @_root_.EBP.AX129.trace_linearized_compensation := @_root_.EBP.AX129.trace_linearized_compensation
 
-theorem EBPTransfer.AX129.inverse_path_tangent : _ := @_root_.EBP.AX129.inverse_path_tangent
+theorem EBPTransfer.AX129.inverse_path_tangent : type_of% @_root_.EBP.AX129.inverse_path_tangent := @_root_.EBP.AX129.inverse_path_tangent
 
-theorem EBPTransfer.AX129.inverse_path_derivative : _ := @_root_.EBP.AX129.inverse_path_derivative
+theorem EBPTransfer.AX129.inverse_path_derivative : type_of% @_root_.EBP.AX129.inverse_path_derivative := @_root_.EBP.AX129.inverse_path_derivative
 
-theorem EBPTransfer.AX129.conjugated_observable_derivative : _ := @_root_.EBP.AX129.conjugated_observable_derivative
+theorem EBPTransfer.AX129.conjugated_observable_derivative : type_of% @_root_.EBP.AX129.conjugated_observable_derivative := @_root_.EBP.AX129.conjugated_observable_derivative
 
-theorem EBPTransfer.AX129.conjugated_inverse_derivative : _ := @_root_.EBP.AX129.conjugated_inverse_derivative
+theorem EBPTransfer.AX129.conjugated_inverse_derivative : type_of% @_root_.EBP.AX129.conjugated_inverse_derivative := @_root_.EBP.AX129.conjugated_inverse_derivative
 
-theorem EBPTransfer.AX129.expectation_inverse_derivative : _ := @_root_.EBP.AX129.expectation_inverse_derivative
+theorem EBPTransfer.AX129.expectation_inverse_derivative : type_of% @_root_.EBP.AX129.expectation_inverse_derivative := @_root_.EBP.AX129.expectation_inverse_derivative
 
-theorem EBPTransfer.AX129.expectation_contact_only : _ := @_root_.EBP.AX129.expectation_contact_only
+theorem EBPTransfer.AX129.expectation_contact_only : type_of% @_root_.EBP.AX129.expectation_contact_only := @_root_.EBP.AX129.expectation_contact_only
 
-theorem EBPTransfer.AX129.interaction_picture_variation : _ := @_root_.EBP.AX129.interaction_picture_variation
+theorem EBPTransfer.AX129.interaction_picture_variation : type_of% @_root_.EBP.AX129.interaction_picture_variation := @_root_.EBP.AX129.interaction_picture_variation
 
-theorem EBPTransfer.AX129.interaction_picture_expectation : _ := @_root_.EBP.AX129.interaction_picture_expectation
+theorem EBPTransfer.AX129.interaction_picture_expectation : type_of% @_root_.EBP.AX129.interaction_picture_expectation := @_root_.EBP.AX129.interaction_picture_expectation
 
-theorem EBPTransfer.AX129.ward_trace_reduction : _ := @_root_.EBP.AX129.ward_trace_reduction
+theorem EBPTransfer.AX129.ward_trace_reduction : type_of% @_root_.EBP.AX129.ward_trace_reduction := @_root_.EBP.AX129.ward_trace_reduction
 
-theorem EBPTransfer.AX129.ward_residual_derivative : _ := @_root_.EBP.AX129.ward_residual_derivative
+theorem EBPTransfer.AX129.ward_residual_derivative : type_of% @_root_.EBP.AX129.ward_residual_derivative := @_root_.EBP.AX129.ward_residual_derivative
 
-theorem EBPTransfer.AX129.trace_family_derivative : _ := @_root_.EBP.AX129.trace_family_derivative
+theorem EBPTransfer.AX129.trace_family_derivative : type_of% @_root_.EBP.AX129.trace_family_derivative := @_root_.EBP.AX129.trace_family_derivative
 
-theorem EBPTransfer.AX129.ward_family_tangent : _ := @_root_.EBP.AX129.ward_family_tangent
+theorem EBPTransfer.AX129.ward_family_tangent : type_of% @_root_.EBP.AX129.ward_family_tangent := @_root_.EBP.AX129.ward_family_tangent
 
-theorem EBPTransfer.AX129.ward_tangent_reduced : _ := @_root_.EBP.AX129.ward_tangent_reduced
+theorem EBPTransfer.AX129.ward_tangent_reduced : type_of% @_root_.EBP.AX129.ward_tangent_reduced := @_root_.EBP.AX129.ward_tangent_reduced
 
-theorem EBPTransfer.AX129.ward_tangent_pressure : _ := @_root_.EBP.AX129.ward_tangent_pressure
+theorem EBPTransfer.AX129.ward_tangent_pressure : type_of% @_root_.EBP.AX129.ward_tangent_pressure := @_root_.EBP.AX129.ward_tangent_pressure
 
-theorem EBPTransfer.AX129.ward_tangent_hubble : _ := @_root_.EBP.AX129.ward_tangent_hubble
+theorem EBPTransfer.AX129.ward_tangent_hubble : type_of% @_root_.EBP.AX129.ward_tangent_hubble := @_root_.EBP.AX129.ward_tangent_hubble
 
-theorem EBPTransfer.AX129.ward_tangent_homogeneous_difference : _ := @_root_.EBP.AX129.ward_tangent_homogeneous_difference
+theorem EBPTransfer.AX129.ward_tangent_homogeneous_difference : type_of% @_root_.EBP.AX129.ward_tangent_homogeneous_difference := @_root_.EBP.AX129.ward_tangent_homogeneous_difference
 
-theorem EBPTransfer.AX129.ward_tangent_weighted_difference : _ := @_root_.EBP.AX129.ward_tangent_weighted_difference
+theorem EBPTransfer.AX129.ward_tangent_weighted_difference : type_of% @_root_.EBP.AX129.ward_tangent_weighted_difference := @_root_.EBP.AX129.ward_tangent_weighted_difference
 
-theorem EBPTransfer.AX129.ward_tangent_difference_classification : _ := @_root_.EBP.AX129.ward_tangent_difference_classification
+theorem EBPTransfer.AX129.ward_tangent_difference_classification : type_of% @_root_.EBP.AX129.ward_tangent_difference_classification := @_root_.EBP.AX129.ward_tangent_difference_classification
 
-theorem EBPTransfer.AX129.finite_contacts_local : _ := @_root_.EBP.AX129.finite_contacts_local
+theorem EBPTransfer.AX129.finite_contacts_local : type_of% @_root_.EBP.AX129.finite_contacts_local := @_root_.EBP.AX129.finite_contacts_local
 
-theorem EBPTransfer.AX129.finite_weighted_contacts_local : _ := @_root_.EBP.AX129.finite_weighted_contacts_local
+theorem EBPTransfer.AX129.finite_weighted_contacts_local : type_of% @_root_.EBP.AX129.finite_weighted_contacts_local := @_root_.EBP.AX129.finite_weighted_contacts_local
 
-theorem EBPTransfer.AX129.wick_finite_counterterms_nonlocal : _ := @_root_.EBP.AX129.wick_finite_counterterms_nonlocal
+theorem EBPTransfer.AX129.wick_finite_counterterms_nonlocal : type_of% @_root_.EBP.AX129.wick_finite_counterterms_nonlocal := @_root_.EBP.AX129.wick_finite_counterterms_nonlocal
 
-theorem EBPTransfer.AX129.wick_finite_counterterms_obstruction : _ := @_root_.EBP.AX129.wick_finite_counterterms_obstruction
+theorem EBPTransfer.AX129.wick_finite_counterterms_obstruction : type_of% @_root_.EBP.AX129.wick_finite_counterterms_obstruction := @_root_.EBP.AX129.wick_finite_counterterms_obstruction
 
-theorem EBPTransfer.AX130.determinant_path_differentiable : _ := @_root_.EBP.AX130.determinant_path_differentiable
+theorem EBPTransfer.AX130.determinant_path_differentiable : type_of% @_root_.EBP.AX130.determinant_path_differentiable := @_root_.EBP.AX130.determinant_path_differentiable
 
-theorem EBPTransfer.AX130.determinant_path_continuous : _ := @_root_.EBP.AX130.determinant_path_continuous
+theorem EBPTransfer.AX130.determinant_path_continuous : type_of% @_root_.EBP.AX130.determinant_path_continuous := @_root_.EBP.AX130.determinant_path_continuous
 
-theorem EBPTransfer.AX130.determinant_path_regular : _ := @_root_.EBP.AX130.determinant_path_regular
+theorem EBPTransfer.AX130.determinant_path_regular : type_of% @_root_.EBP.AX130.determinant_path_regular := @_root_.EBP.AX130.determinant_path_regular
 
-theorem EBPTransfer.AX130.updated_column_differentiable : _ := @_root_.EBP.AX130.updated_column_differentiable
+theorem EBPTransfer.AX130.updated_column_differentiable : type_of% @_root_.EBP.AX130.updated_column_differentiable := @_root_.EBP.AX130.updated_column_differentiable
 
-theorem EBPTransfer.AX130.cramer_path_differentiable : _ := @_root_.EBP.AX130.cramer_path_differentiable
+theorem EBPTransfer.AX130.cramer_path_differentiable : type_of% @_root_.EBP.AX130.cramer_path_differentiable := @_root_.EBP.AX130.cramer_path_differentiable
 
-theorem EBPTransfer.AX130.recovered_coefficient_differentiable : _ := @_root_.EBP.AX130.recovered_coefficient_differentiable
+theorem EBPTransfer.AX130.recovered_coefficient_differentiable : type_of% @_root_.EBP.AX130.recovered_coefficient_differentiable := @_root_.EBP.AX130.recovered_coefficient_differentiable
 
-theorem EBPTransfer.AX130.cramer_of_solution : _ := @_root_.EBP.AX130.cramer_of_solution
+theorem EBPTransfer.AX130.cramer_of_solution : type_of% @_root_.EBP.AX130.cramer_of_solution := @_root_.EBP.AX130.cramer_of_solution
 
-theorem EBPTransfer.AX130.recovered_coefficient_eq : _ := @_root_.EBP.AX130.recovered_coefficient_eq
+theorem EBPTransfer.AX130.recovered_coefficient_eq : type_of% @_root_.EBP.AX130.recovered_coefficient_eq := @_root_.EBP.AX130.recovered_coefficient_eq
 
-theorem EBPTransfer.AX130.sampled_solution_unique : _ := @_root_.EBP.AX130.sampled_solution_unique
+theorem EBPTransfer.AX130.sampled_solution_unique : type_of% @_root_.EBP.AX130.sampled_solution_unique := @_root_.EBP.AX130.sampled_solution_unique
 
-theorem EBPTransfer.AX130.sampled_solution_exists : _ := @_root_.EBP.AX130.sampled_solution_exists
+theorem EBPTransfer.AX130.sampled_solution_exists : type_of% @_root_.EBP.AX130.sampled_solution_exists := @_root_.EBP.AX130.sampled_solution_exists
 
-theorem EBPTransfer.AX130.sampled_solution_iff : _ := @_root_.EBP.AX130.sampled_solution_iff
+theorem EBPTransfer.AX130.sampled_solution_iff : type_of% @_root_.EBP.AX130.sampled_solution_iff := @_root_.EBP.AX130.sampled_solution_iff
 
-theorem EBPTransfer.AX130.sampled_branch_regular : _ := @_root_.EBP.AX130.sampled_branch_regular
+theorem EBPTransfer.AX130.sampled_branch_regular : type_of% @_root_.EBP.AX130.sampled_branch_regular := @_root_.EBP.AX130.sampled_branch_regular
 
-theorem EBPTransfer.AX130.sampled_branch_derivative : _ := @_root_.EBP.AX130.sampled_branch_derivative
+theorem EBPTransfer.AX130.sampled_branch_derivative : type_of% @_root_.EBP.AX130.sampled_branch_derivative := @_root_.EBP.AX130.sampled_branch_derivative
 
-theorem EBPTransfer.AX130.sampled_branch_germ_unique : _ := @_root_.EBP.AX130.sampled_branch_germ_unique
+theorem EBPTransfer.AX130.sampled_branch_germ_unique : type_of% @_root_.EBP.AX130.sampled_branch_germ_unique := @_root_.EBP.AX130.sampled_branch_germ_unique
 
-theorem EBPTransfer.AX130.sampled_branch_value_at_zero : _ := @_root_.EBP.AX130.sampled_branch_value_at_zero
+theorem EBPTransfer.AX130.sampled_branch_value_at_zero : type_of% @_root_.EBP.AX130.sampled_branch_value_at_zero := @_root_.EBP.AX130.sampled_branch_value_at_zero
 
-theorem EBPTransfer.AX130.sampled_tangent_equation : _ := @_root_.EBP.AX130.sampled_tangent_equation
+theorem EBPTransfer.AX130.sampled_tangent_equation : type_of% @_root_.EBP.AX130.sampled_tangent_equation := @_root_.EBP.AX130.sampled_tangent_equation
 
-theorem EBPTransfer.AX130.sampled_tangent_unique : _ := @_root_.EBP.AX130.sampled_tangent_unique
+theorem EBPTransfer.AX130.sampled_tangent_unique : type_of% @_root_.EBP.AX130.sampled_tangent_unique := @_root_.EBP.AX130.sampled_tangent_unique
 
-theorem EBPTransfer.AX130.flow_value_at_zero : _ := @_root_.EBP.AX130.flow_value_at_zero
+theorem EBPTransfer.AX130.flow_value_at_zero : type_of% @_root_.EBP.AX130.flow_value_at_zero := @_root_.EBP.AX130.flow_value_at_zero
 
-theorem EBPTransfer.AX130.flow_branch_derivative : _ := @_root_.EBP.AX130.flow_branch_derivative
+theorem EBPTransfer.AX130.flow_branch_derivative : type_of% @_root_.EBP.AX130.flow_branch_derivative := @_root_.EBP.AX130.flow_branch_derivative
 
-theorem EBPTransfer.AX130.stationary_sample_system : _ := @_root_.EBP.AX130.stationary_sample_system
+theorem EBPTransfer.AX130.stationary_sample_system : type_of% @_root_.EBP.AX130.stationary_sample_system := @_root_.EBP.AX130.stationary_sample_system
 
-theorem EBPTransfer.AX130.stationary_coefficients_recovered : _ := @_root_.EBP.AX130.stationary_coefficients_recovered
+theorem EBPTransfer.AX130.stationary_coefficients_recovered : type_of% @_root_.EBP.AX130.stationary_coefficients_recovered := @_root_.EBP.AX130.stationary_coefficients_recovered
 
-theorem EBPTransfer.AX130.stationary_recovered_equation : _ := @_root_.EBP.AX130.stationary_recovered_equation
+theorem EBPTransfer.AX130.stationary_recovered_equation : type_of% @_root_.EBP.AX130.stationary_recovered_equation := @_root_.EBP.AX130.stationary_recovered_equation
 
-theorem EBPTransfer.AX130.flow_sample_at_zero : _ := @_root_.EBP.AX130.flow_sample_at_zero
+theorem EBPTransfer.AX130.flow_sample_at_zero : type_of% @_root_.EBP.AX130.flow_sample_at_zero := @_root_.EBP.AX130.flow_sample_at_zero
 
-theorem EBPTransfer.AX130.flow_sample_regular : _ := @_root_.EBP.AX130.flow_sample_regular
+theorem EBPTransfer.AX130.flow_sample_regular : type_of% @_root_.EBP.AX130.flow_sample_regular := @_root_.EBP.AX130.flow_sample_regular
 
-theorem EBPTransfer.AX130.sampled_stationary_branch_differentiable : _ := @_root_.EBP.AX130.sampled_stationary_branch_differentiable
+theorem EBPTransfer.AX130.sampled_stationary_branch_differentiable : type_of% @_root_.EBP.AX130.sampled_stationary_branch_differentiable := @_root_.EBP.AX130.sampled_stationary_branch_differentiable
 
-theorem EBPTransfer.AX130.sampled_stationary_branch_exists : _ := @_root_.EBP.AX130.sampled_stationary_branch_exists
+theorem EBPTransfer.AX130.sampled_stationary_branch_exists : type_of% @_root_.EBP.AX130.sampled_stationary_branch_exists := @_root_.EBP.AX130.sampled_stationary_branch_exists
 
-theorem EBPTransfer.AX130.sampled_stationary_branch_tangent : _ := @_root_.EBP.AX130.sampled_stationary_branch_tangent
+theorem EBPTransfer.AX130.sampled_stationary_branch_tangent : type_of% @_root_.EBP.AX130.sampled_stationary_branch_tangent := @_root_.EBP.AX130.sampled_stationary_branch_tangent
 
-theorem EBPTransfer.AX130.finite_gap_sampled_branch_obstruction : _ := @_root_.EBP.AX130.finite_gap_sampled_branch_obstruction
+theorem EBPTransfer.AX130.finite_gap_sampled_branch_obstruction : type_of% @_root_.EBP.AX130.finite_gap_sampled_branch_obstruction := @_root_.EBP.AX130.finite_gap_sampled_branch_obstruction
 
-theorem EBPTransfer.AX130.lag_time_difference : _ := @_root_.EBP.AX130.lag_time_difference
+theorem EBPTransfer.AX130.lag_time_difference : type_of% @_root_.EBP.AX130.lag_time_difference := @_root_.EBP.AX130.lag_time_difference
 
-theorem EBPTransfer.AX130.lag_time_diagonal : _ := @_root_.EBP.AX130.lag_time_diagonal
+theorem EBPTransfer.AX130.lag_time_diagonal : type_of% @_root_.EBP.AX130.lag_time_diagonal := @_root_.EBP.AX130.lag_time_diagonal
 
-theorem EBPTransfer.AX130.lag_time_future : _ := @_root_.EBP.AX130.lag_time_future
+theorem EBPTransfer.AX130.lag_time_future : type_of% @_root_.EBP.AX130.lag_time_future := @_root_.EBP.AX130.lag_time_future
 
-theorem EBPTransfer.AX130.lag_time_past : _ := @_root_.EBP.AX130.lag_time_past
+theorem EBPTransfer.AX130.lag_time_past : type_of% @_root_.EBP.AX130.lag_time_past := @_root_.EBP.AX130.lag_time_past
 
-theorem EBPTransfer.AX130.lag_time_nonzero : _ := @_root_.EBP.AX130.lag_time_nonzero
+theorem EBPTransfer.AX130.lag_time_nonzero : type_of% @_root_.EBP.AX130.lag_time_nonzero := @_root_.EBP.AX130.lag_time_nonzero
 
-theorem EBPTransfer.AX130.history_pulse_reflect : _ := @_root_.EBP.AX130.history_pulse_reflect
+theorem EBPTransfer.AX130.history_pulse_reflect : type_of% @_root_.EBP.AX130.history_pulse_reflect := @_root_.EBP.AX130.history_pulse_reflect
 
-theorem EBPTransfer.AX130.history_pulse_support : _ := @_root_.EBP.AX130.history_pulse_support
+theorem EBPTransfer.AX130.history_pulse_support : type_of% @_root_.EBP.AX130.history_pulse_support := @_root_.EBP.AX130.history_pulse_support
 
-theorem EBPTransfer.AX130.history_pulse_zero_future : _ := @_root_.EBP.AX130.history_pulse_zero_future
+theorem EBPTransfer.AX130.history_pulse_zero_future : type_of% @_root_.EBP.AX130.history_pulse_zero_future := @_root_.EBP.AX130.history_pulse_zero_future
 
-theorem EBPTransfer.AX130.history_pulse_diagonal : _ := @_root_.EBP.AX130.history_pulse_diagonal
+theorem EBPTransfer.AX130.history_pulse_diagonal : type_of% @_root_.EBP.AX130.history_pulse_diagonal := @_root_.EBP.AX130.history_pulse_diagonal
 
-theorem EBPTransfer.AX130.history_pulse_diagonal_support : _ := @_root_.EBP.AX130.history_pulse_diagonal_support
+theorem EBPTransfer.AX130.history_pulse_diagonal_support : type_of% @_root_.EBP.AX130.history_pulse_diagonal_support := @_root_.EBP.AX130.history_pulse_diagonal_support
 
-theorem EBPTransfer.AX130.history_pulse_diagonal_germ : _ := @_root_.EBP.AX130.history_pulse_diagonal_germ
+theorem EBPTransfer.AX130.history_pulse_diagonal_germ : type_of% @_root_.EBP.AX130.history_pulse_diagonal_germ := @_root_.EBP.AX130.history_pulse_diagonal_germ
 
-theorem EBPTransfer.AX130.history_pulse_future_germ : _ := @_root_.EBP.AX130.history_pulse_future_germ
+theorem EBPTransfer.AX130.history_pulse_future_germ : type_of% @_root_.EBP.AX130.history_pulse_future_germ := @_root_.EBP.AX130.history_pulse_future_germ
 
-theorem EBPTransfer.AX130.retarded_history_future : _ := @_root_.EBP.AX130.retarded_history_future
+theorem EBPTransfer.AX130.retarded_history_future : type_of% @_root_.EBP.AX130.retarded_history_future := @_root_.EBP.AX130.retarded_history_future
 
-theorem EBPTransfer.AX130.retarded_bump_diagonal_negative : _ := @_root_.EBP.AX130.retarded_bump_diagonal_negative
+theorem EBPTransfer.AX130.retarded_bump_diagonal_negative : type_of% @_root_.EBP.AX130.retarded_bump_diagonal_negative := @_root_.EBP.AX130.retarded_bump_diagonal_negative
 
-theorem EBPTransfer.AX130.retarded_bump_diagonal_nonzero : _ := @_root_.EBP.AX130.retarded_bump_diagonal_nonzero
+theorem EBPTransfer.AX130.retarded_bump_diagonal_nonzero : type_of% @_root_.EBP.AX130.retarded_bump_diagonal_nonzero := @_root_.EBP.AX130.retarded_bump_diagonal_nonzero
 
-theorem EBPTransfer.AX130.history_matrix_future_zero : _ := @_root_.EBP.AX130.history_matrix_future_zero
+theorem EBPTransfer.AX130.history_matrix_future_zero : type_of% @_root_.EBP.AX130.history_matrix_future_zero := @_root_.EBP.AX130.history_matrix_future_zero
 
-theorem EBPTransfer.AX130.history_matrix_diagonal : _ := @_root_.EBP.AX130.history_matrix_diagonal
+theorem EBPTransfer.AX130.history_matrix_diagonal : type_of% @_root_.EBP.AX130.history_matrix_diagonal := @_root_.EBP.AX130.history_matrix_diagonal
 
-theorem EBPTransfer.AX130.history_matrix_triangular : _ := @_root_.EBP.AX130.history_matrix_triangular
+theorem EBPTransfer.AX130.history_matrix_triangular : type_of% @_root_.EBP.AX130.history_matrix_triangular := @_root_.EBP.AX130.history_matrix_triangular
 
-theorem EBPTransfer.AX130.history_matrix_det_ne_zero : _ := @_root_.EBP.AX130.history_matrix_det_ne_zero
+theorem EBPTransfer.AX130.history_matrix_det_ne_zero : type_of% @_root_.EBP.AX130.history_matrix_det_ne_zero := @_root_.EBP.AX130.history_matrix_det_ne_zero
 
-theorem EBPTransfer.AX130.history_matrix_full_rank : _ := @_root_.EBP.AX130.history_matrix_full_rank
+theorem EBPTransfer.AX130.history_matrix_full_rank : type_of% @_root_.EBP.AX130.history_matrix_full_rank := @_root_.EBP.AX130.history_matrix_full_rank
 
-theorem EBPTransfer.AX130.rank_factorization_bound : _ := @_root_.EBP.AX130.rank_factorization_bound
+theorem EBPTransfer.AX130.rank_factorization_bound : type_of% @_root_.EBP.AX130.rank_factorization_bound := @_root_.EBP.AX130.rank_factorization_bound
 
-theorem EBPTransfer.AX130.full_rank_no_smaller_factor : _ := @_root_.EBP.AX130.full_rank_no_smaller_factor
+theorem EBPTransfer.AX130.full_rank_no_smaller_factor : type_of% @_root_.EBP.AX130.full_rank_no_smaller_factor := @_root_.EBP.AX130.full_rank_no_smaller_factor
 
-theorem EBPTransfer.AX130.history_matrix_no_finite_profiles : _ := @_root_.EBP.AX130.history_matrix_no_finite_profiles
+theorem EBPTransfer.AX130.history_matrix_no_finite_profiles : type_of% @_root_.EBP.AX130.history_matrix_no_finite_profiles := @_root_.EBP.AX130.history_matrix_no_finite_profiles
 
-theorem EBPTransfer.AX130.local_history_spacing : _ := @_root_.EBP.AX130.local_history_spacing
+theorem EBPTransfer.AX130.local_history_spacing : type_of% @_root_.EBP.AX130.local_history_spacing := @_root_.EBP.AX130.local_history_spacing
 
-theorem EBPTransfer.AX130.coefficient_from_fin_succ : _ := @_root_.EBP.AX130.coefficient_from_fin_succ
+theorem EBPTransfer.AX130.coefficient_from_fin_succ : type_of% @_root_.EBP.AX130.coefficient_from_fin_succ := @_root_.EBP.AX130.coefficient_from_fin_succ
 
-theorem EBPTransfer.AX130.lower_flow_sample : _ := @_root_.EBP.AX130.lower_flow_sample
+theorem EBPTransfer.AX130.lower_flow_sample : type_of% @_root_.EBP.AX130.lower_flow_sample := @_root_.EBP.AX130.lower_flow_sample
 
-theorem EBPTransfer.AX130.tangent_correction_sample : _ := @_root_.EBP.AX130.tangent_correction_sample
+theorem EBPTransfer.AX130.tangent_correction_sample : type_of% @_root_.EBP.AX130.tangent_correction_sample := @_root_.EBP.AX130.tangent_correction_sample
 
-theorem EBPTransfer.AX130.tangent_residual_samples_zero : _ := @_root_.EBP.AX130.tangent_residual_samples_zero
+theorem EBPTransfer.AX130.tangent_residual_samples_zero : type_of% @_root_.EBP.AX130.tangent_residual_samples_zero := @_root_.EBP.AX130.tangent_residual_samples_zero
 
-theorem EBPTransfer.AX130.tangent_correction_unique : _ := @_root_.EBP.AX130.tangent_correction_unique
+theorem EBPTransfer.AX130.tangent_correction_unique : type_of% @_root_.EBP.AX130.tangent_correction_unique := @_root_.EBP.AX130.tangent_correction_unique
 
-theorem EBPTransfer.AX130.tangent_correction_lower_equal : _ := @_root_.EBP.AX130.tangent_correction_lower_equal
+theorem EBPTransfer.AX130.tangent_correction_lower_equal : type_of% @_root_.EBP.AX130.tangent_correction_lower_equal := @_root_.EBP.AX130.tangent_correction_lower_equal
 
-theorem EBPTransfer.AX130.tangent_residual_iff : _ := @_root_.EBP.AX130.tangent_residual_iff
+theorem EBPTransfer.AX130.tangent_residual_iff : type_of% @_root_.EBP.AX130.tangent_residual_iff := @_root_.EBP.AX130.tangent_residual_iff
 
-theorem EBPTransfer.AX130.tangent_residual_obstruction : _ := @_root_.EBP.AX130.tangent_residual_obstruction
+theorem EBPTransfer.AX130.tangent_residual_obstruction : type_of% @_root_.EBP.AX130.tangent_residual_obstruction := @_root_.EBP.AX130.tangent_residual_obstruction
 
-theorem EBPTransfer.AX130.finite_gap_residual_obstruction : _ := @_root_.EBP.AX130.finite_gap_residual_obstruction
+theorem EBPTransfer.AX130.finite_gap_residual_obstruction : type_of% @_root_.EBP.AX130.finite_gap_residual_obstruction := @_root_.EBP.AX130.finite_gap_residual_obstruction
 
-theorem EBPTransfer.AX130.tangent_correction_zero_of_samples : _ := @_root_.EBP.AX130.tangent_correction_zero_of_samples
+theorem EBPTransfer.AX130.tangent_correction_zero_of_samples : type_of% @_root_.EBP.AX130.tangent_correction_zero_of_samples := @_root_.EBP.AX130.tangent_correction_zero_of_samples
 
-theorem EBPTransfer.AX130.tangent_high_jet_residual : _ := @_root_.EBP.AX130.tangent_high_jet_residual
+theorem EBPTransfer.AX130.tangent_high_jet_residual : type_of% @_root_.EBP.AX130.tangent_high_jet_residual := @_root_.EBP.AX130.tangent_high_jet_residual
 
-theorem EBPTransfer.AX130.inverse_pair_unique : _ := @_root_.EBP.AX130.inverse_pair_unique
+theorem EBPTransfer.AX130.inverse_pair_unique : type_of% @_root_.EBP.AX130.inverse_pair_unique := @_root_.EBP.AX130.inverse_pair_unique
 
-theorem EBPTransfer.AX130.resolvent_left : _ := @_root_.EBP.AX130.resolvent_left
+theorem EBPTransfer.AX130.resolvent_left : type_of% @_root_.EBP.AX130.resolvent_left := @_root_.EBP.AX130.resolvent_left
 
-theorem EBPTransfer.AX130.resolvent_right : _ := @_root_.EBP.AX130.resolvent_right
+theorem EBPTransfer.AX130.resolvent_right : type_of% @_root_.EBP.AX130.resolvent_right := @_root_.EBP.AX130.resolvent_right
 
-theorem EBPTransfer.AX130.resolvent_symmetric_product : _ := @_root_.EBP.AX130.resolvent_symmetric_product
+theorem EBPTransfer.AX130.resolvent_symmetric_product : type_of% @_root_.EBP.AX130.resolvent_symmetric_product := @_root_.EBP.AX130.resolvent_symmetric_product
 
-theorem EBPTransfer.AX130.resolvent_affine : _ := @_root_.EBP.AX130.resolvent_affine
+theorem EBPTransfer.AX130.resolvent_affine : type_of% @_root_.EBP.AX130.resolvent_affine := @_root_.EBP.AX130.resolvent_affine
 
-theorem EBPTransfer.AX130.born_second_left : _ := @_root_.EBP.AX130.born_second_left
+theorem EBPTransfer.AX130.born_second_left : type_of% @_root_.EBP.AX130.born_second_left := @_root_.EBP.AX130.born_second_left
 
-theorem EBPTransfer.AX130.born_second_right : _ := @_root_.EBP.AX130.born_second_right
+theorem EBPTransfer.AX130.born_second_right : type_of% @_root_.EBP.AX130.born_second_right := @_root_.EBP.AX130.born_second_right
 
-theorem EBPTransfer.AX130.born_polynomial_zero : _ := @_root_.EBP.AX130.born_polynomial_zero
+theorem EBPTransfer.AX130.born_polynomial_zero : type_of% @_root_.EBP.AX130.born_polynomial_zero := @_root_.EBP.AX130.born_polynomial_zero
 
-theorem EBPTransfer.AX130.born_polynomial_succ : _ := @_root_.EBP.AX130.born_polynomial_succ
+theorem EBPTransfer.AX130.born_polynomial_succ : type_of% @_root_.EBP.AX130.born_polynomial_succ := @_root_.EBP.AX130.born_polynomial_succ
 
-theorem EBPTransfer.AX130.born_remainder_exact : _ := @_root_.EBP.AX130.born_remainder_exact
+theorem EBPTransfer.AX130.born_remainder_exact : type_of% @_root_.EBP.AX130.born_remainder_exact := @_root_.EBP.AX130.born_remainder_exact
 
-theorem EBPTransfer.AX130.born_first_exact : _ := @_root_.EBP.AX130.born_first_exact
+theorem EBPTransfer.AX130.born_first_exact : type_of% @_root_.EBP.AX130.born_first_exact := @_root_.EBP.AX130.born_first_exact
 
-theorem EBPTransfer.AX130.inverse_path_actual_derivative : _ := @_root_.EBP.AX130.inverse_path_actual_derivative
+theorem EBPTransfer.AX130.inverse_path_actual_derivative : type_of% @_root_.EBP.AX130.inverse_path_actual_derivative := @_root_.EBP.AX130.inverse_path_actual_derivative
 
-theorem EBPTransfer.AX130.inverse_path_deriv_value : _ := @_root_.EBP.AX130.inverse_path_deriv_value
+theorem EBPTransfer.AX130.inverse_path_deriv_value : type_of% @_root_.EBP.AX130.inverse_path_deriv_value := @_root_.EBP.AX130.inverse_path_deriv_value
 
-theorem EBPTransfer.AX130.inverse_path_expectation_derivative : _ := @_root_.EBP.AX130.inverse_path_expectation_derivative
+theorem EBPTransfer.AX130.inverse_path_expectation_derivative : type_of% @_root_.EBP.AX130.inverse_path_expectation_derivative := @_root_.EBP.AX130.inverse_path_expectation_derivative
 
-theorem EBPTransfer.AX130.inverse_path_moving_source : _ := @_root_.EBP.AX130.inverse_path_moving_source
+theorem EBPTransfer.AX130.inverse_path_moving_source : type_of% @_root_.EBP.AX130.inverse_path_moving_source := @_root_.EBP.AX130.inverse_path_moving_source
 
-theorem EBPTransfer.AX130.inverse_path_linearized_equation : _ := @_root_.EBP.AX130.inverse_path_linearized_equation
+theorem EBPTransfer.AX130.inverse_path_linearized_equation : type_of% @_root_.EBP.AX130.inverse_path_linearized_equation := @_root_.EBP.AX130.inverse_path_linearized_equation
 
-theorem EBPTransfer.AX130.inverse_path_right_linearized_equation : _ := @_root_.EBP.AX130.inverse_path_right_linearized_equation
+theorem EBPTransfer.AX130.inverse_path_right_linearized_equation : type_of% @_root_.EBP.AX130.inverse_path_right_linearized_equation := @_root_.EBP.AX130.inverse_path_right_linearized_equation
 
-theorem EBPTransfer.AX130.inverse_path_tangent_unique : _ := @_root_.EBP.AX130.inverse_path_tangent_unique
+theorem EBPTransfer.AX130.inverse_path_tangent_unique : type_of% @_root_.EBP.AX130.inverse_path_tangent_unique := @_root_.EBP.AX130.inverse_path_tangent_unique
 
-theorem EBPTransfer.AX130.born_norm_bound : _ := @_root_.EBP.AX130.born_norm_bound
+theorem EBPTransfer.AX130.born_norm_bound : type_of% @_root_.EBP.AX130.born_norm_bound := @_root_.EBP.AX130.born_norm_bound
 
-theorem EBPTransfer.AX130.quadratic_commutator : _ := @_root_.EBP.AX130.quadratic_commutator
+theorem EBPTransfer.AX130.quadratic_commutator : type_of% @_root_.EBP.AX130.quadratic_commutator := @_root_.EBP.AX130.quadratic_commutator
 
-theorem EBPTransfer.AX130.quadratic_central_commutator : _ := @_root_.EBP.AX130.quadratic_central_commutator
+theorem EBPTransfer.AX130.quadratic_central_commutator : type_of% @_root_.EBP.AX130.quadratic_central_commutator := @_root_.EBP.AX130.quadratic_central_commutator
 
-theorem EBPTransfer.AX130.quadratic_expectation_commutator : _ := @_root_.EBP.AX130.quadratic_expectation_commutator
+theorem EBPTransfer.AX130.quadratic_expectation_commutator : type_of% @_root_.EBP.AX130.quadratic_expectation_commutator := @_root_.EBP.AX130.quadratic_expectation_commutator
 
-theorem EBPTransfer.AX130.normalized_central_pair : _ := @_root_.EBP.AX130.normalized_central_pair
+theorem EBPTransfer.AX130.normalized_central_pair : type_of% @_root_.EBP.AX130.normalized_central_pair := @_root_.EBP.AX130.normalized_central_pair
 
-theorem EBPTransfer.AX130.quadratic_wick_difference : _ := @_root_.EBP.AX130.quadratic_wick_difference
+theorem EBPTransfer.AX130.quadratic_wick_difference : type_of% @_root_.EBP.AX130.quadratic_wick_difference := @_root_.EBP.AX130.quadratic_wick_difference
 
-theorem EBPTransfer.AX130.quadratic_commutator_local : _ := @_root_.EBP.AX130.quadratic_commutator_local
+theorem EBPTransfer.AX130.quadratic_commutator_local : type_of% @_root_.EBP.AX130.quadratic_commutator_local := @_root_.EBP.AX130.quadratic_commutator_local
 
-theorem EBPTransfer.AX130.quadratic_identity_subtractions : _ := @_root_.EBP.AX130.quadratic_identity_subtractions
+theorem EBPTransfer.AX130.quadratic_identity_subtractions : type_of% @_root_.EBP.AX130.quadratic_identity_subtractions := @_root_.EBP.AX130.quadratic_identity_subtractions
 
-theorem EBPTransfer.AX130.quadratic_connected_expectation : _ := @_root_.EBP.AX130.quadratic_connected_expectation
+theorem EBPTransfer.AX130.quadratic_connected_expectation : type_of% @_root_.EBP.AX130.quadratic_connected_expectation := @_root_.EBP.AX130.quadratic_connected_expectation
 
-theorem EBPTransfer.AX130.comm_smul_left : _ := @_root_.EBP.AX130.comm_smul_left
+theorem EBPTransfer.AX130.comm_smul_left : type_of% @_root_.EBP.AX130.comm_smul_left := @_root_.EBP.AX130.comm_smul_left
 
-theorem EBPTransfer.AX130.comm_smul_right : _ := @_root_.EBP.AX130.comm_smul_right
+theorem EBPTransfer.AX130.comm_smul_right : type_of% @_root_.EBP.AX130.comm_smul_right := @_root_.EBP.AX130.comm_smul_right
 
-theorem EBPTransfer.AX130.comm_sum_left : _ := @_root_.EBP.AX130.comm_sum_left
+theorem EBPTransfer.AX130.comm_sum_left : type_of% @_root_.EBP.AX130.comm_sum_left := @_root_.EBP.AX130.comm_sum_left
 
-theorem EBPTransfer.AX130.comm_sum_right : _ := @_root_.EBP.AX130.comm_sum_right
+theorem EBPTransfer.AX130.comm_sum_right : type_of% @_root_.EBP.AX130.comm_sum_right := @_root_.EBP.AX130.comm_sum_right
 
-theorem EBPTransfer.AX130.quadratic_vertex_commutator : _ := @_root_.EBP.AX130.quadratic_vertex_commutator
+theorem EBPTransfer.AX130.quadratic_vertex_commutator : type_of% @_root_.EBP.AX130.quadratic_vertex_commutator := @_root_.EBP.AX130.quadratic_vertex_commutator
 
-theorem EBPTransfer.AX130.quadratic_vertex_local : _ := @_root_.EBP.AX130.quadratic_vertex_local
+theorem EBPTransfer.AX130.quadratic_vertex_local : type_of% @_root_.EBP.AX130.quadratic_vertex_local := @_root_.EBP.AX130.quadratic_vertex_local
 
-theorem EBPTransfer.AX130.abel_right_of_two_sided : _ := @_root_.EBP.AX130.abel_right_of_two_sided
+theorem EBPTransfer.AX130.abel_right_of_two_sided : type_of% @_root_.EBP.AX130.abel_right_of_two_sided := @_root_.EBP.AX130.abel_right_of_two_sided
 
-theorem EBPTransfer.AX130.physical_right_tail : _ := @_root_.EBP.AX130.physical_right_tail
+theorem EBPTransfer.AX130.physical_right_tail : type_of% @_root_.EBP.AX130.physical_right_tail := @_root_.EBP.AX130.physical_right_tail
 
-theorem EBPTransfer.AX130.physical_right_response_agrees : _ := @_root_.EBP.AX130.physical_right_response_agrees
+theorem EBPTransfer.AX130.physical_right_response_agrees : type_of% @_root_.EBP.AX130.physical_right_response_agrees := @_root_.EBP.AX130.physical_right_response_agrees
 
-theorem EBPTransfer.AX130.physical_right_contact_independent : _ := @_root_.EBP.AX130.physical_right_contact_independent
+theorem EBPTransfer.AX130.physical_right_contact_independent : type_of% @_root_.EBP.AX130.physical_right_contact_independent := @_root_.EBP.AX130.physical_right_contact_independent
 
-theorem EBPTransfer.AX130.regulated_expectation_cutoff_derivative : _ := @_root_.EBP.AX130.regulated_expectation_cutoff_derivative
+theorem EBPTransfer.AX130.regulated_expectation_cutoff_derivative : type_of% @_root_.EBP.AX130.regulated_expectation_cutoff_derivative := @_root_.EBP.AX130.regulated_expectation_cutoff_derivative
 
-theorem EBPTransfer.AX130.regulated_expectation_cutoff_value : _ := @_root_.EBP.AX130.regulated_expectation_cutoff_value
+theorem EBPTransfer.AX130.regulated_expectation_cutoff_value : type_of% @_root_.EBP.AX130.regulated_expectation_cutoff_value := @_root_.EBP.AX130.regulated_expectation_cutoff_value
 
-theorem EBPTransfer.AX130.two_regulator_physical_interface : _ := @_root_.EBP.AX130.two_regulator_physical_interface
+theorem EBPTransfer.AX130.two_regulator_physical_interface : type_of% @_root_.EBP.AX130.two_regulator_physical_interface := @_root_.EBP.AX130.two_regulator_physical_interface
 
-theorem EBPTransfer.AX130.separated_physical_wick_match : _ := @_root_.EBP.AX130.separated_physical_wick_match
+theorem EBPTransfer.AX130.separated_physical_wick_match : type_of% @_root_.EBP.AX130.separated_physical_wick_match := @_root_.EBP.AX130.separated_physical_wick_match
 
-theorem EBPTransfer.AX130.physical_history_upper_zero : _ := @_root_.EBP.AX130.physical_history_upper_zero
+theorem EBPTransfer.AX130.physical_history_upper_zero : type_of% @_root_.EBP.AX130.physical_history_upper_zero := @_root_.EBP.AX130.physical_history_upper_zero
 
-theorem EBPTransfer.AX130.physical_history_lower_triangular : _ := @_root_.EBP.AX130.physical_history_lower_triangular
+theorem EBPTransfer.AX130.physical_history_lower_triangular : type_of% @_root_.EBP.AX130.physical_history_lower_triangular := @_root_.EBP.AX130.physical_history_lower_triangular
 
-theorem EBPTransfer.AX130.constant_multiplier_distribution : _ := @_root_.EBP.AX130.constant_multiplier_distribution
+theorem EBPTransfer.AX130.constant_multiplier_distribution : type_of% @_root_.EBP.AX130.constant_multiplier_distribution := @_root_.EBP.AX130.constant_multiplier_distribution
 
-theorem EBPTransfer.AX130.constant_response_value : _ := @_root_.EBP.AX130.constant_response_value
+theorem EBPTransfer.AX130.constant_response_value : type_of% @_root_.EBP.AX130.constant_response_value := @_root_.EBP.AX130.constant_response_value
 
-theorem EBPTransfer.AX130.physical_history_diagonal : _ := @_root_.EBP.AX130.physical_history_diagonal
+theorem EBPTransfer.AX130.physical_history_diagonal : type_of% @_root_.EBP.AX130.physical_history_diagonal := @_root_.EBP.AX130.physical_history_diagonal
 
-theorem EBPTransfer.AX130.physical_history_det_ne_zero : _ := @_root_.EBP.AX130.physical_history_det_ne_zero
+theorem EBPTransfer.AX130.physical_history_det_ne_zero : type_of% @_root_.EBP.AX130.physical_history_det_ne_zero := @_root_.EBP.AX130.physical_history_det_ne_zero
 
-theorem EBPTransfer.AX130.physical_history_full_rank : _ := @_root_.EBP.AX130.physical_history_full_rank
+theorem EBPTransfer.AX130.physical_history_full_rank : type_of% @_root_.EBP.AX130.physical_history_full_rank := @_root_.EBP.AX130.physical_history_full_rank
 
-theorem EBPTransfer.AX130.wick_history_full_rank : _ := @_root_.EBP.AX130.wick_history_full_rank
+theorem EBPTransfer.AX130.wick_history_full_rank : type_of% @_root_.EBP.AX130.wick_history_full_rank := @_root_.EBP.AX130.wick_history_full_rank
 
-theorem EBPTransfer.AX130.full_rank_transverse_column : _ := @_root_.EBP.AX130.full_rank_transverse_column
+theorem EBPTransfer.AX130.full_rank_transverse_column : type_of% @_root_.EBP.AX130.full_rank_transverse_column := @_root_.EBP.AX130.full_rank_transverse_column
 
-theorem EBPTransfer.AX130.physical_history_transverse_column : _ := @_root_.EBP.AX130.physical_history_transverse_column
+theorem EBPTransfer.AX130.physical_history_transverse_column : type_of% @_root_.EBP.AX130.physical_history_transverse_column := @_root_.EBP.AX130.physical_history_transverse_column
 
-theorem EBPTransfer.AX130.invertible_observation_transfer : _ := @_root_.EBP.AX130.invertible_observation_transfer
+theorem EBPTransfer.AX130.invertible_observation_transfer : type_of% @_root_.EBP.AX130.invertible_observation_transfer := @_root_.EBP.AX130.invertible_observation_transfer
 
-theorem EBPTransfer.AX130.transferred_observation_rank : _ := @_root_.EBP.AX130.transferred_observation_rank
+theorem EBPTransfer.AX130.transferred_observation_rank : type_of% @_root_.EBP.AX130.transferred_observation_rank := @_root_.EBP.AX130.transferred_observation_rank
 
-theorem EBPTransfer.AX130.transferred_observation_transverse : _ := @_root_.EBP.AX130.transferred_observation_transverse
+theorem EBPTransfer.AX130.transferred_observation_transverse : type_of% @_root_.EBP.AX130.transferred_observation_transverse := @_root_.EBP.AX130.transferred_observation_transverse
 
-theorem EBPTransfer.AX130.normalized_flow_relation : _ := @_root_.EBP.AX130.normalized_flow_relation
+theorem EBPTransfer.AX130.normalized_flow_relation : type_of% @_root_.EBP.AX130.normalized_flow_relation := @_root_.EBP.AX130.normalized_flow_relation
 
-theorem EBPTransfer.AX130.minimal_lower_flow_coefficients_zero : _ := @_root_.EBP.AX130.minimal_lower_flow_coefficients_zero
+theorem EBPTransfer.AX130.minimal_lower_flow_coefficients_zero : type_of% @_root_.EBP.AX130.minimal_lower_flow_coefficients_zero := @_root_.EBP.AX130.minimal_lower_flow_coefficients_zero
 
-theorem EBPTransfer.AX130.minimal_lower_flow_independent : _ := @_root_.EBP.AX130.minimal_lower_flow_independent
+theorem EBPTransfer.AX130.minimal_lower_flow_independent : type_of% @_root_.EBP.AX130.minimal_lower_flow_independent := @_root_.EBP.AX130.minimal_lower_flow_independent
 
-theorem EBPTransfer.AX130.evaluation_rows_span : _ := @_root_.EBP.AX130.evaluation_rows_span
+theorem EBPTransfer.AX130.evaluation_rows_span : type_of% @_root_.EBP.AX130.evaluation_rows_span := @_root_.EBP.AX130.evaluation_rows_span
 
-theorem EBPTransfer.AX130.evaluation_rows_sample : _ := @_root_.EBP.AX130.evaluation_rows_sample
+theorem EBPTransfer.AX130.evaluation_rows_sample : type_of% @_root_.EBP.AX130.evaluation_rows_sample := @_root_.EBP.AX130.evaluation_rows_sample
 
-theorem EBPTransfer.AX130.minimal_stationary_sample : _ := @_root_.EBP.AX130.minimal_stationary_sample
+theorem EBPTransfer.AX130.minimal_stationary_sample : type_of% @_root_.EBP.AX130.minimal_stationary_sample := @_root_.EBP.AX130.minimal_stationary_sample
 
-theorem EBPTransfer.AX130.minimal_stationary_branch_exists : _ := @_root_.EBP.AX130.minimal_stationary_branch_exists
+theorem EBPTransfer.AX130.minimal_stationary_branch_exists : type_of% @_root_.EBP.AX130.minimal_stationary_branch_exists := @_root_.EBP.AX130.minimal_stationary_branch_exists
 
-theorem EBPTransfer.AX130.minimal_stationary_residual_obstruction : _ := @_root_.EBP.AX130.minimal_stationary_residual_obstruction
+theorem EBPTransfer.AX130.minimal_stationary_residual_obstruction : type_of% @_root_.EBP.AX130.minimal_stationary_residual_obstruction := @_root_.EBP.AX130.minimal_stationary_residual_obstruction
 
-theorem EBPTransfer.AX130.local_wick_arbitrary_rank : _ := @_root_.EBP.AX130.local_wick_arbitrary_rank
+theorem EBPTransfer.AX130.local_wick_arbitrary_rank : type_of% @_root_.EBP.AX130.local_wick_arbitrary_rank := @_root_.EBP.AX130.local_wick_arbitrary_rank
 
-theorem EBPTransfer.AX130.local_wick_transverse_history : _ := @_root_.EBP.AX130.local_wick_transverse_history
+theorem EBPTransfer.AX130.local_wick_transverse_history : type_of% @_root_.EBP.AX130.local_wick_transverse_history := @_root_.EBP.AX130.local_wick_transverse_history
 
-theorem EBPTransfer.AX130.rank_transfer_tangent_obstruction : _ := @_root_.EBP.AX130.rank_transfer_tangent_obstruction
+theorem EBPTransfer.AX130.rank_transfer_tangent_obstruction : type_of% @_root_.EBP.AX130.rank_transfer_tangent_obstruction := @_root_.EBP.AX130.rank_transfer_tangent_obstruction
 
-theorem EBPTransfer.AX131.profile_smooth : _ := @_root_.EBP.AX131.profile_smooth
+theorem EBPTransfer.AX131.profile_smooth : type_of% @_root_.EBP.AX131.profile_smooth := @_root_.EBP.AX131.profile_smooth
 
-theorem EBPTransfer.AX131.profile_eq_of_values : _ := @_root_.EBP.AX131.profile_eq_of_values
+theorem EBPTransfer.AX131.profile_eq_of_values : type_of% @_root_.EBP.AX131.profile_eq_of_values := @_root_.EBP.AX131.profile_eq_of_values
 
-theorem EBPTransfer.AX131.jet_map_eval : _ := @_root_.EBP.AX131.jet_map_eval
+theorem EBPTransfer.AX131.jet_map_eval : type_of% @_root_.EBP.AX131.jet_map_eval := @_root_.EBP.AX131.jet_map_eval
 
-theorem EBPTransfer.AX131.jet_map_zero_order : _ := @_root_.EBP.AX131.jet_map_zero_order
+theorem EBPTransfer.AX131.jet_map_zero_order : type_of% @_root_.EBP.AX131.jet_map_zero_order := @_root_.EBP.AX131.jet_map_zero_order
 
-theorem EBPTransfer.AX131.jet_map_succ_eval : _ := @_root_.EBP.AX131.jet_map_succ_eval
+theorem EBPTransfer.AX131.jet_map_succ_eval : type_of% @_root_.EBP.AX131.jet_map_succ_eval := @_root_.EBP.AX131.jet_map_succ_eval
 
-theorem EBPTransfer.AX131.jet_map_comp : _ := @_root_.EBP.AX131.jet_map_comp
+theorem EBPTransfer.AX131.jet_map_comp : type_of% @_root_.EBP.AX131.jet_map_comp := @_root_.EBP.AX131.jet_map_comp
 
-theorem EBPTransfer.AX131.jet_map_derivative : _ := @_root_.EBP.AX131.jet_map_derivative
+theorem EBPTransfer.AX131.jet_map_derivative : type_of% @_root_.EBP.AX131.jet_map_derivative := @_root_.EBP.AX131.jet_map_derivative
 
-theorem EBPTransfer.AX131.mul_profile_eval : _ := @_root_.EBP.AX131.mul_profile_eval
+theorem EBPTransfer.AX131.mul_profile_eval : type_of% @_root_.EBP.AX131.mul_profile_eval := @_root_.EBP.AX131.mul_profile_eval
 
-theorem EBPTransfer.AX131.mul_profile_comp : _ := @_root_.EBP.AX131.mul_profile_comp
+theorem EBPTransfer.AX131.mul_profile_comp : type_of% @_root_.EBP.AX131.mul_profile_comp := @_root_.EBP.AX131.mul_profile_comp
 
-theorem EBPTransfer.AX131.mul_inverse_left : _ := @_root_.EBP.AX131.mul_inverse_left
+theorem EBPTransfer.AX131.mul_inverse_left : type_of% @_root_.EBP.AX131.mul_inverse_left := @_root_.EBP.AX131.mul_inverse_left
 
-theorem EBPTransfer.AX131.mul_inverse_right : _ := @_root_.EBP.AX131.mul_inverse_right
+theorem EBPTransfer.AX131.mul_inverse_right : type_of% @_root_.EBP.AX131.mul_inverse_right := @_root_.EBP.AX131.mul_inverse_right
 
-theorem EBPTransfer.AX131.mul_profile_injective : _ := @_root_.EBP.AX131.mul_profile_injective
+theorem EBPTransfer.AX131.mul_profile_injective : type_of% @_root_.EBP.AX131.mul_profile_injective := @_root_.EBP.AX131.mul_profile_injective
 
-theorem EBPTransfer.AX131.mul_profile_surjective : _ := @_root_.EBP.AX131.mul_profile_surjective
+theorem EBPTransfer.AX131.mul_profile_surjective : type_of% @_root_.EBP.AX131.mul_profile_surjective := @_root_.EBP.AX131.mul_profile_surjective
 
-theorem EBPTransfer.AX131.ode_map_eval : _ := @_root_.EBP.AX131.ode_map_eval
+theorem EBPTransfer.AX131.ode_map_eval : type_of% @_root_.EBP.AX131.ode_map_eval := @_root_.EBP.AX131.ode_map_eval
 
-theorem EBPTransfer.AX131.ode_map_zero_iff : _ := @_root_.EBP.AX131.ode_map_zero_iff
+theorem EBPTransfer.AX131.ode_map_zero_iff : type_of% @_root_.EBP.AX131.ode_map_zero_iff := @_root_.EBP.AX131.ode_map_zero_iff
 
-theorem EBPTransfer.AX131.ode_map_eq_iff : _ := @_root_.EBP.AX131.ode_map_eq_iff
+theorem EBPTransfer.AX131.ode_map_eq_iff : type_of% @_root_.EBP.AX131.ode_map_eq_iff := @_root_.EBP.AX131.ode_map_eq_iff
 
-theorem EBPTransfer.AX131.ode_map_shift : _ := @_root_.EBP.AX131.ode_map_shift
+theorem EBPTransfer.AX131.ode_map_shift : type_of% @_root_.EBP.AX131.ode_map_shift := @_root_.EBP.AX131.ode_map_shift
 
-theorem EBPTransfer.AX131.ode_map_change_potential : _ := @_root_.EBP.AX131.ode_map_change_potential
+theorem EBPTransfer.AX131.ode_map_change_potential : type_of% @_root_.EBP.AX131.ode_map_change_potential := @_root_.EBP.AX131.ode_map_change_potential
 
-theorem EBPTransfer.AX131.fundamental_bounded_exists : _ := @_root_.EBP.AX131.fundamental_bounded_exists
+theorem EBPTransfer.AX131.fundamental_bounded_exists : type_of% @_root_.EBP.AX131.fundamental_bounded_exists := @_root_.EBP.AX131.fundamental_bounded_exists
 
-theorem EBPTransfer.AX131.fundamental_periodic_exists : _ := @_root_.EBP.AX131.fundamental_periodic_exists
+theorem EBPTransfer.AX131.fundamental_periodic_exists : type_of% @_root_.EBP.AX131.fundamental_periodic_exists := @_root_.EBP.AX131.fundamental_periodic_exists
 
-theorem EBPTransfer.AX131.fundamental_wronskian : _ := @_root_.EBP.AX131.fundamental_wronskian
+theorem EBPTransfer.AX131.fundamental_wronskian : type_of% @_root_.EBP.AX131.fundamental_wronskian := @_root_.EBP.AX131.fundamental_wronskian
 
-theorem EBPTransfer.AX131.fundamental_homogeneous_representation : _ := @_root_.EBP.AX131.fundamental_homogeneous_representation
+theorem EBPTransfer.AX131.fundamental_homogeneous_representation : type_of% @_root_.EBP.AX131.fundamental_homogeneous_representation := @_root_.EBP.AX131.fundamental_homogeneous_representation
 
-theorem EBPTransfer.AX131.fundamental_zero_initial_unique : _ := @_root_.EBP.AX131.fundamental_zero_initial_unique
+theorem EBPTransfer.AX131.fundamental_zero_initial_unique : type_of% @_root_.EBP.AX131.fundamental_zero_initial_unique := @_root_.EBP.AX131.fundamental_zero_initial_unique
 
-theorem EBPTransfer.AX131.ode_same_source_unique : _ := @_root_.EBP.AX131.ode_same_source_unique
+theorem EBPTransfer.AX131.ode_same_source_unique : type_of% @_root_.EBP.AX131.ode_same_source_unique := @_root_.EBP.AX131.ode_same_source_unique
 
-theorem EBPTransfer.AX131.green_profile_formula : _ := @_root_.EBP.AX131.green_profile_formula
+theorem EBPTransfer.AX131.green_profile_formula : type_of% @_root_.EBP.AX131.green_profile_formula := @_root_.EBP.AX131.green_profile_formula
 
-theorem EBPTransfer.AX131.green_profile_equation : _ := @_root_.EBP.AX131.green_profile_equation
+theorem EBPTransfer.AX131.green_profile_equation : type_of% @_root_.EBP.AX131.green_profile_equation := @_root_.EBP.AX131.green_profile_equation
 
-theorem EBPTransfer.AX131.green_profile_initial : _ := @_root_.EBP.AX131.green_profile_initial
+theorem EBPTransfer.AX131.green_profile_initial : type_of% @_root_.EBP.AX131.green_profile_initial := @_root_.EBP.AX131.green_profile_initial
 
-theorem EBPTransfer.AX131.green_primitive_derivative : _ := @_root_.EBP.AX131.green_primitive_derivative
+theorem EBPTransfer.AX131.green_primitive_derivative : type_of% @_root_.EBP.AX131.green_primitive_derivative := @_root_.EBP.AX131.green_primitive_derivative
 
-theorem EBPTransfer.AX131.green_profile_derivative : _ := @_root_.EBP.AX131.green_profile_derivative
+theorem EBPTransfer.AX131.green_profile_derivative : type_of% @_root_.EBP.AX131.green_profile_derivative := @_root_.EBP.AX131.green_profile_derivative
 
-theorem EBPTransfer.AX131.green_profile_initial_derivative : _ := @_root_.EBP.AX131.green_profile_initial_derivative
+theorem EBPTransfer.AX131.green_profile_initial_derivative : type_of% @_root_.EBP.AX131.green_profile_initial_derivative := @_root_.EBP.AX131.green_profile_initial_derivative
 
-theorem EBPTransfer.AX131.green_profile_second_derivative : _ := @_root_.EBP.AX131.green_profile_second_derivative
+theorem EBPTransfer.AX131.green_profile_second_derivative : type_of% @_root_.EBP.AX131.green_profile_second_derivative := @_root_.EBP.AX131.green_profile_second_derivative
 
-theorem EBPTransfer.AX131.green_profile_add : _ := @_root_.EBP.AX131.green_profile_add
+theorem EBPTransfer.AX131.green_profile_add : type_of% @_root_.EBP.AX131.green_profile_add := @_root_.EBP.AX131.green_profile_add
 
-theorem EBPTransfer.AX131.green_profile_smul : _ := @_root_.EBP.AX131.green_profile_smul
+theorem EBPTransfer.AX131.green_profile_smul : type_of% @_root_.EBP.AX131.green_profile_smul := @_root_.EBP.AX131.green_profile_smul
 
-theorem EBPTransfer.AX131.green_right_inverse : _ := @_root_.EBP.AX131.green_right_inverse
+theorem EBPTransfer.AX131.green_right_inverse : type_of% @_root_.EBP.AX131.green_right_inverse := @_root_.EBP.AX131.green_right_inverse
 
-theorem EBPTransfer.AX131.green_left_inverse_zero_initial : _ := @_root_.EBP.AX131.green_left_inverse_zero_initial
+theorem EBPTransfer.AX131.green_left_inverse_zero_initial : type_of% @_root_.EBP.AX131.green_left_inverse_zero_initial := @_root_.EBP.AX131.green_left_inverse_zero_initial
 
-theorem EBPTransfer.AX131.green_map_injective : _ := @_root_.EBP.AX131.green_map_injective
+theorem EBPTransfer.AX131.green_map_injective : type_of% @_root_.EBP.AX131.green_map_injective := @_root_.EBP.AX131.green_map_injective
 
-theorem EBPTransfer.AX131.ode_map_surjective : _ := @_root_.EBP.AX131.ode_map_surjective
+theorem EBPTransfer.AX131.ode_map_surjective : type_of% @_root_.EBP.AX131.ode_map_surjective := @_root_.EBP.AX131.ode_map_surjective
 
-theorem EBPTransfer.AX131.green_map_eq_zero : _ := @_root_.EBP.AX131.green_map_eq_zero
+theorem EBPTransfer.AX131.green_map_eq_zero : type_of% @_root_.EBP.AX131.green_map_eq_zero := @_root_.EBP.AX131.green_map_eq_zero
 
-theorem EBPTransfer.AX131.green_independent_fundamental : _ := @_root_.EBP.AX131.green_independent_fundamental
+theorem EBPTransfer.AX131.green_independent_fundamental : type_of% @_root_.EBP.AX131.green_independent_fundamental := @_root_.EBP.AX131.green_independent_fundamental
 
-theorem EBPTransfer.AX131.green_causal_zero_value : _ := @_root_.EBP.AX131.green_causal_zero_value
+theorem EBPTransfer.AX131.green_causal_zero_value : type_of% @_root_.EBP.AX131.green_causal_zero_value := @_root_.EBP.AX131.green_causal_zero_value
 
-theorem EBPTransfer.AX131.green_causal_agreement : _ := @_root_.EBP.AX131.green_causal_agreement
+theorem EBPTransfer.AX131.green_causal_agreement : type_of% @_root_.EBP.AX131.green_causal_agreement := @_root_.EBP.AX131.green_causal_agreement
 
-theorem EBPTransfer.AX131.green_homogeneous_remainder : _ := @_root_.EBP.AX131.green_homogeneous_remainder
+theorem EBPTransfer.AX131.green_homogeneous_remainder : type_of% @_root_.EBP.AX131.green_homogeneous_remainder := @_root_.EBP.AX131.green_homogeneous_remainder
 
-theorem EBPTransfer.AX131.finite_profiles_map : _ := @_root_.EBP.AX131.finite_profiles_map
+theorem EBPTransfer.AX131.finite_profiles_map : type_of% @_root_.EBP.AX131.finite_profiles_map := @_root_.EBP.AX131.finite_profiles_map
 
-theorem EBPTransfer.AX131.finite_profiles_add : _ := @_root_.EBP.AX131.finite_profiles_add
+theorem EBPTransfer.AX131.finite_profiles_add : type_of% @_root_.EBP.AX131.finite_profiles_add := @_root_.EBP.AX131.finite_profiles_add
 
-theorem EBPTransfer.AX131.finite_profiles_scale : _ := @_root_.EBP.AX131.finite_profiles_scale
+theorem EBPTransfer.AX131.finite_profiles_scale : type_of% @_root_.EBP.AX131.finite_profiles_scale := @_root_.EBP.AX131.finite_profiles_scale
 
-theorem EBPTransfer.AX131.finite_profiles_zero : _ := @_root_.EBP.AX131.finite_profiles_zero
+theorem EBPTransfer.AX131.finite_profiles_zero : type_of% @_root_.EBP.AX131.finite_profiles_zero := @_root_.EBP.AX131.finite_profiles_zero
 
-theorem EBPTransfer.AX131.finite_profiles_sub : _ := @_root_.EBP.AX131.finite_profiles_sub
+theorem EBPTransfer.AX131.finite_profiles_sub : type_of% @_root_.EBP.AX131.finite_profiles_sub := @_root_.EBP.AX131.finite_profiles_sub
 
-theorem EBPTransfer.AX131.finite_profiles_linear_combination : _ := @_root_.EBP.AX131.finite_profiles_linear_combination
+theorem EBPTransfer.AX131.finite_profiles_linear_combination : type_of% @_root_.EBP.AX131.finite_profiles_linear_combination := @_root_.EBP.AX131.finite_profiles_linear_combination
 
-theorem EBPTransfer.AX131.finite_profiles_observation_factor : _ := @_root_.EBP.AX131.finite_profiles_observation_factor
+theorem EBPTransfer.AX131.finite_profiles_observation_factor : type_of% @_root_.EBP.AX131.finite_profiles_observation_factor := @_root_.EBP.AX131.finite_profiles_observation_factor
 
-theorem EBPTransfer.AX131.finite_profiles_rank_bound : _ := @_root_.EBP.AX131.finite_profiles_rank_bound
+theorem EBPTransfer.AX131.finite_profiles_rank_bound : type_of% @_root_.EBP.AX131.finite_profiles_rank_bound := @_root_.EBP.AX131.finite_profiles_rank_bound
 
-theorem EBPTransfer.AX131.observation_pullback : _ := @_root_.EBP.AX131.observation_pullback
+theorem EBPTransfer.AX131.observation_pullback : type_of% @_root_.EBP.AX131.observation_pullback := @_root_.EBP.AX131.observation_pullback
 
-theorem EBPTransfer.AX131.observation_left_inverse : _ := @_root_.EBP.AX131.observation_left_inverse
+theorem EBPTransfer.AX131.observation_left_inverse : type_of% @_root_.EBP.AX131.observation_left_inverse := @_root_.EBP.AX131.observation_left_inverse
 
-theorem EBPTransfer.AX131.observation_rank_left_inverse : _ := @_root_.EBP.AX131.observation_rank_left_inverse
+theorem EBPTransfer.AX131.observation_rank_left_inverse : type_of% @_root_.EBP.AX131.observation_rank_left_inverse := @_root_.EBP.AX131.observation_rank_left_inverse
 
-theorem EBPTransfer.AX131.full_rank_excludes_profiles : _ := @_root_.EBP.AX131.full_rank_excludes_profiles
+theorem EBPTransfer.AX131.full_rank_excludes_profiles : type_of% @_root_.EBP.AX131.full_rank_excludes_profiles := @_root_.EBP.AX131.full_rank_excludes_profiles
 
-theorem EBPTransfer.AX131.full_rank_transverse_profile : _ := @_root_.EBP.AX131.full_rank_transverse_profile
+theorem EBPTransfer.AX131.full_rank_transverse_profile : type_of% @_root_.EBP.AX131.full_rank_transverse_profile := @_root_.EBP.AX131.full_rank_transverse_profile
 
-theorem EBPTransfer.AX131.full_rank_transfer_excludes_profiles : _ := @_root_.EBP.AX131.full_rank_transfer_excludes_profiles
+theorem EBPTransfer.AX131.full_rank_transfer_excludes_profiles : type_of% @_root_.EBP.AX131.full_rank_transfer_excludes_profiles := @_root_.EBP.AX131.full_rank_transfer_excludes_profiles
 
-theorem EBPTransfer.AX131.full_rank_transfer_chain : _ := @_root_.EBP.AX131.full_rank_transfer_chain
+theorem EBPTransfer.AX131.full_rank_transfer_chain : type_of% @_root_.EBP.AX131.full_rank_transfer_chain := @_root_.EBP.AX131.full_rank_transfer_chain
 
-theorem EBPTransfer.AX131.full_rank_transfer_left_inverse : _ := @_root_.EBP.AX131.full_rank_transfer_left_inverse
+theorem EBPTransfer.AX131.full_rank_transfer_left_inverse : type_of% @_root_.EBP.AX131.full_rank_transfer_left_inverse := @_root_.EBP.AX131.full_rank_transfer_left_inverse
 
-theorem EBPTransfer.AX131.full_rank_no_nonzero_relation : _ := @_root_.EBP.AX131.full_rank_no_nonzero_relation
+theorem EBPTransfer.AX131.full_rank_no_nonzero_relation : type_of% @_root_.EBP.AX131.full_rank_no_nonzero_relation := @_root_.EBP.AX131.full_rank_no_nonzero_relation
 
-theorem EBPTransfer.AX131.full_rank_relation_transfer : _ := @_root_.EBP.AX131.full_rank_relation_transfer
+theorem EBPTransfer.AX131.full_rank_relation_transfer : type_of% @_root_.EBP.AX131.full_rank_relation_transfer := @_root_.EBP.AX131.full_rank_relation_transfer
 
-theorem EBPTransfer.AX131.time_observation_eval : _ := @_root_.EBP.AX131.time_observation_eval
+theorem EBPTransfer.AX131.time_observation_eval : type_of% @_root_.EBP.AX131.time_observation_eval := @_root_.EBP.AX131.time_observation_eval
 
-theorem EBPTransfer.AX131.green_source_observation : _ := @_root_.EBP.AX131.green_source_observation
+theorem EBPTransfer.AX131.green_source_observation : type_of% @_root_.EBP.AX131.green_source_observation := @_root_.EBP.AX131.green_source_observation
 
-theorem EBPTransfer.AX131.green_source_rank : _ := @_root_.EBP.AX131.green_source_rank
+theorem EBPTransfer.AX131.green_source_rank : type_of% @_root_.EBP.AX131.green_source_rank := @_root_.EBP.AX131.green_source_rank
 
-theorem EBPTransfer.AX131.green_source_transverse : _ := @_root_.EBP.AX131.green_source_transverse
+theorem EBPTransfer.AX131.green_source_transverse : type_of% @_root_.EBP.AX131.green_source_transverse := @_root_.EBP.AX131.green_source_transverse
 
-theorem EBPTransfer.AX131.forced_profiles_transverse : _ := @_root_.EBP.AX131.forced_profiles_transverse
+theorem EBPTransfer.AX131.forced_profiles_transverse : type_of% @_root_.EBP.AX131.forced_profiles_transverse := @_root_.EBP.AX131.forced_profiles_transverse
 
-theorem EBPTransfer.AX131.green_source_independence : _ := @_root_.EBP.AX131.green_source_independence
+theorem EBPTransfer.AX131.green_source_independence : type_of% @_root_.EBP.AX131.green_source_independence := @_root_.EBP.AX131.green_source_independence
 
-theorem EBPTransfer.AX131.forced_homogeneous_addition_rank : _ := @_root_.EBP.AX131.forced_homogeneous_addition_rank
+theorem EBPTransfer.AX131.forced_homogeneous_addition_rank : type_of% @_root_.EBP.AX131.forced_homogeneous_addition_rank := @_root_.EBP.AX131.forced_homogeneous_addition_rank
 
-theorem EBPTransfer.AX131.forced_homogeneous_addition_transverse : _ := @_root_.EBP.AX131.forced_homogeneous_addition_transverse
+theorem EBPTransfer.AX131.forced_homogeneous_addition_transverse : type_of% @_root_.EBP.AX131.forced_homogeneous_addition_transverse := @_root_.EBP.AX131.forced_homogeneous_addition_transverse
 
-theorem EBPTransfer.AX131.weighted_green_right_inverse : _ := @_root_.EBP.AX131.weighted_green_right_inverse
+theorem EBPTransfer.AX131.weighted_green_right_inverse : type_of% @_root_.EBP.AX131.weighted_green_right_inverse := @_root_.EBP.AX131.weighted_green_right_inverse
 
-theorem EBPTransfer.AX131.weighted_green_transverse : _ := @_root_.EBP.AX131.weighted_green_transverse
+theorem EBPTransfer.AX131.weighted_green_transverse : type_of% @_root_.EBP.AX131.weighted_green_transverse := @_root_.EBP.AX131.weighted_green_transverse
 
-theorem EBPTransfer.AX131.weighted_green_injective : _ := @_root_.EBP.AX131.weighted_green_injective
+theorem EBPTransfer.AX131.weighted_green_injective : type_of% @_root_.EBP.AX131.weighted_green_injective := @_root_.EBP.AX131.weighted_green_injective
 
-theorem EBPTransfer.AX131.profile_product_first_jet : _ := @_root_.EBP.AX131.profile_product_first_jet
+theorem EBPTransfer.AX131.profile_product_first_jet : type_of% @_root_.EBP.AX131.profile_product_first_jet := @_root_.EBP.AX131.profile_product_first_jet
 
-theorem EBPTransfer.AX131.profile_product_second_jet : _ := @_root_.EBP.AX131.profile_product_second_jet
+theorem EBPTransfer.AX131.profile_product_second_jet : type_of% @_root_.EBP.AX131.profile_product_second_jet := @_root_.EBP.AX131.profile_product_second_jet
 
-theorem EBPTransfer.AX131.sourced_tensor_rescale_jet : _ := @_root_.EBP.AX131.sourced_tensor_rescale_jet
+theorem EBPTransfer.AX131.sourced_tensor_rescale_jet : type_of% @_root_.EBP.AX131.sourced_tensor_rescale_jet := @_root_.EBP.AX131.sourced_tensor_rescale_jet
 
-theorem EBPTransfer.AX131.scale_potential_eval : _ := @_root_.EBP.AX131.scale_potential_eval
+theorem EBPTransfer.AX131.scale_potential_eval : type_of% @_root_.EBP.AX131.scale_potential_eval := @_root_.EBP.AX131.scale_potential_eval
 
-theorem EBPTransfer.AX131.tensor_potential_eval : _ := @_root_.EBP.AX131.tensor_potential_eval
+theorem EBPTransfer.AX131.tensor_potential_eval : type_of% @_root_.EBP.AX131.tensor_potential_eval := @_root_.EBP.AX131.tensor_potential_eval
 
-theorem EBPTransfer.AX131.tensor_amplitude_eval : _ := @_root_.EBP.AX131.tensor_amplitude_eval
+theorem EBPTransfer.AX131.tensor_amplitude_eval : type_of% @_root_.EBP.AX131.tensor_amplitude_eval := @_root_.EBP.AX131.tensor_amplitude_eval
 
-theorem EBPTransfer.AX131.tensor_operator_conjugacy : _ := @_root_.EBP.AX131.tensor_operator_conjugacy
+theorem EBPTransfer.AX131.tensor_operator_conjugacy : type_of% @_root_.EBP.AX131.tensor_operator_conjugacy := @_root_.EBP.AX131.tensor_operator_conjugacy
 
-theorem EBPTransfer.AX131.tensor_operator_source_iff : _ := @_root_.EBP.AX131.tensor_operator_source_iff
+theorem EBPTransfer.AX131.tensor_operator_source_iff : type_of% @_root_.EBP.AX131.tensor_operator_source_iff := @_root_.EBP.AX131.tensor_operator_source_iff
 
-theorem EBPTransfer.AX131.tensor_green_rescaled : _ := @_root_.EBP.AX131.tensor_green_rescaled
+theorem EBPTransfer.AX131.tensor_green_rescaled : type_of% @_root_.EBP.AX131.tensor_green_rescaled := @_root_.EBP.AX131.tensor_green_rescaled
 
-theorem EBPTransfer.AX131.tensor_green_equation : _ := @_root_.EBP.AX131.tensor_green_equation
+theorem EBPTransfer.AX131.tensor_green_equation : type_of% @_root_.EBP.AX131.tensor_green_equation := @_root_.EBP.AX131.tensor_green_equation
 
-theorem EBPTransfer.AX131.tensor_green_injective : _ := @_root_.EBP.AX131.tensor_green_injective
+theorem EBPTransfer.AX131.tensor_green_injective : type_of% @_root_.EBP.AX131.tensor_green_injective := @_root_.EBP.AX131.tensor_green_injective
 
-theorem EBPTransfer.AX131.tensor_green_initial : _ := @_root_.EBP.AX131.tensor_green_initial
+theorem EBPTransfer.AX131.tensor_green_initial : type_of% @_root_.EBP.AX131.tensor_green_initial := @_root_.EBP.AX131.tensor_green_initial
 
-theorem EBPTransfer.AX131.tensor_green_initial_derivative : _ := @_root_.EBP.AX131.tensor_green_initial_derivative
+theorem EBPTransfer.AX131.tensor_green_initial_derivative : type_of% @_root_.EBP.AX131.tensor_green_initial_derivative := @_root_.EBP.AX131.tensor_green_initial_derivative
 
-theorem EBPTransfer.AX131.tensor_green_unique : _ := @_root_.EBP.AX131.tensor_green_unique
+theorem EBPTransfer.AX131.tensor_green_unique : type_of% @_root_.EBP.AX131.tensor_green_unique := @_root_.EBP.AX131.tensor_green_unique
 
-theorem EBPTransfer.AX131.tensor_green_causal : _ := @_root_.EBP.AX131.tensor_green_causal
+theorem EBPTransfer.AX131.tensor_green_causal : type_of% @_root_.EBP.AX131.tensor_green_causal := @_root_.EBP.AX131.tensor_green_causal
 
-theorem EBPTransfer.AX131.tensor_stress_weight_nonzero : _ := @_root_.EBP.AX131.tensor_stress_weight_nonzero
+theorem EBPTransfer.AX131.tensor_stress_weight_nonzero : type_of% @_root_.EBP.AX131.tensor_stress_weight_nonzero := @_root_.EBP.AX131.tensor_stress_weight_nonzero
 
-theorem EBPTransfer.AX131.tensor_stress_transfer_equation : _ := @_root_.EBP.AX131.tensor_stress_transfer_equation
+theorem EBPTransfer.AX131.tensor_stress_transfer_equation : type_of% @_root_.EBP.AX131.tensor_stress_transfer_equation := @_root_.EBP.AX131.tensor_stress_transfer_equation
 
-theorem EBPTransfer.AX131.tensor_stress_left_inverse : _ := @_root_.EBP.AX131.tensor_stress_left_inverse
+theorem EBPTransfer.AX131.tensor_stress_left_inverse : type_of% @_root_.EBP.AX131.tensor_stress_left_inverse := @_root_.EBP.AX131.tensor_stress_left_inverse
 
-theorem EBPTransfer.AX131.tensor_stress_transfer_injective : _ := @_root_.EBP.AX131.tensor_stress_transfer_injective
+theorem EBPTransfer.AX131.tensor_stress_transfer_injective : type_of% @_root_.EBP.AX131.tensor_stress_transfer_injective := @_root_.EBP.AX131.tensor_stress_transfer_injective
 
-theorem EBPTransfer.AX131.tensor_stress_transfer_rank : _ := @_root_.EBP.AX131.tensor_stress_transfer_rank
+theorem EBPTransfer.AX131.tensor_stress_transfer_rank : type_of% @_root_.EBP.AX131.tensor_stress_transfer_rank := @_root_.EBP.AX131.tensor_stress_transfer_rank
 
-theorem EBPTransfer.AX131.tensor_stress_transverse : _ := @_root_.EBP.AX131.tensor_stress_transverse
+theorem EBPTransfer.AX131.tensor_stress_transverse : type_of% @_root_.EBP.AX131.tensor_stress_transverse := @_root_.EBP.AX131.tensor_stress_transverse
 
-theorem EBPTransfer.AX131.trace_potential_eval : _ := @_root_.EBP.AX131.trace_potential_eval
+theorem EBPTransfer.AX131.trace_potential_eval : type_of% @_root_.EBP.AX131.trace_potential_eval := @_root_.EBP.AX131.trace_potential_eval
 
-theorem EBPTransfer.AX131.trace_map_eval : _ := @_root_.EBP.AX131.trace_map_eval
+theorem EBPTransfer.AX131.trace_map_eval : type_of% @_root_.EBP.AX131.trace_map_eval := @_root_.EBP.AX131.trace_map_eval
 
-theorem EBPTransfer.AX131.potential_map_eval : _ := @_root_.EBP.AX131.potential_map_eval
+theorem EBPTransfer.AX131.potential_map_eval : type_of% @_root_.EBP.AX131.potential_map_eval := @_root_.EBP.AX131.potential_map_eval
 
-theorem EBPTransfer.AX131.potential_map_weighted : _ := @_root_.EBP.AX131.potential_map_weighted
+theorem EBPTransfer.AX131.potential_map_weighted : type_of% @_root_.EBP.AX131.potential_map_weighted := @_root_.EBP.AX131.potential_map_weighted
 
-theorem EBPTransfer.AX131.trace_potential_relation : _ := @_root_.EBP.AX131.trace_potential_relation
+theorem EBPTransfer.AX131.trace_potential_relation : type_of% @_root_.EBP.AX131.trace_potential_relation := @_root_.EBP.AX131.trace_potential_relation
 
-theorem EBPTransfer.AX131.trace_flat_potential_identity : _ := @_root_.EBP.AX131.trace_flat_potential_identity
+theorem EBPTransfer.AX131.trace_flat_potential_identity : type_of% @_root_.EBP.AX131.trace_flat_potential_identity := @_root_.EBP.AX131.trace_flat_potential_identity
 
-theorem EBPTransfer.AX131.trace_curvature_jet : _ := @_root_.EBP.AX131.trace_curvature_jet
+theorem EBPTransfer.AX131.trace_curvature_jet : type_of% @_root_.EBP.AX131.trace_curvature_jet := @_root_.EBP.AX131.trace_curvature_jet
 
-theorem EBPTransfer.AX131.trace_curvature_derivative : _ := @_root_.EBP.AX131.trace_curvature_derivative
+theorem EBPTransfer.AX131.trace_curvature_derivative : type_of% @_root_.EBP.AX131.trace_curvature_derivative := @_root_.EBP.AX131.trace_curvature_derivative
 
-theorem EBPTransfer.AX131.trace_einstein_variation : _ := @_root_.EBP.AX131.trace_einstein_variation
+theorem EBPTransfer.AX131.trace_einstein_variation : type_of% @_root_.EBP.AX131.trace_einstein_variation := @_root_.EBP.AX131.trace_einstein_variation
 
-theorem EBPTransfer.AX131.potential_jet_trace_coupling : _ := @_root_.EBP.AX131.potential_jet_trace_coupling
+theorem EBPTransfer.AX131.potential_jet_trace_coupling : type_of% @_root_.EBP.AX131.potential_jet_trace_coupling := @_root_.EBP.AX131.potential_jet_trace_coupling
 
-theorem EBPTransfer.AX131.flat_curvature_trace_potential : _ := @_root_.EBP.AX131.flat_curvature_trace_potential
+theorem EBPTransfer.AX131.flat_curvature_trace_potential : type_of% @_root_.EBP.AX131.flat_curvature_trace_potential := @_root_.EBP.AX131.flat_curvature_trace_potential
 
-theorem EBPTransfer.AX131.potential_zero_trace_mode : _ := @_root_.EBP.AX131.potential_zero_trace_mode
+theorem EBPTransfer.AX131.potential_zero_trace_mode : type_of% @_root_.EBP.AX131.potential_zero_trace_mode := @_root_.EBP.AX131.potential_zero_trace_mode
 
-theorem EBPTransfer.AX131.scalar_scale_equation : _ := @_root_.EBP.AX131.scalar_scale_equation
+theorem EBPTransfer.AX131.scalar_scale_equation : type_of% @_root_.EBP.AX131.scalar_scale_equation := @_root_.EBP.AX131.scalar_scale_equation
 
-theorem EBPTransfer.AX131.scalar_scale_zero_value : _ := @_root_.EBP.AX131.scalar_scale_zero_value
+theorem EBPTransfer.AX131.scalar_scale_zero_value : type_of% @_root_.EBP.AX131.scalar_scale_zero_value := @_root_.EBP.AX131.scalar_scale_zero_value
 
-theorem EBPTransfer.AX131.scalar_scale_zero_derivative : _ := @_root_.EBP.AX131.scalar_scale_zero_derivative
+theorem EBPTransfer.AX131.scalar_scale_zero_derivative : type_of% @_root_.EBP.AX131.scalar_scale_zero_derivative := @_root_.EBP.AX131.scalar_scale_zero_derivative
 
-theorem EBPTransfer.AX131.scalar_scale_recovery : _ := @_root_.EBP.AX131.scalar_scale_recovery
+theorem EBPTransfer.AX131.scalar_scale_recovery : type_of% @_root_.EBP.AX131.scalar_scale_recovery := @_root_.EBP.AX131.scalar_scale_recovery
 
-theorem EBPTransfer.AX131.scalar_potential_transfer_recover_scale : _ := @_root_.EBP.AX131.scalar_potential_transfer_recover_scale
+theorem EBPTransfer.AX131.scalar_potential_transfer_recover_scale : type_of% @_root_.EBP.AX131.scalar_potential_transfer_recover_scale := @_root_.EBP.AX131.scalar_potential_transfer_recover_scale
 
-theorem EBPTransfer.AX131.scalar_potential_transfer_left_inverse : _ := @_root_.EBP.AX131.scalar_potential_transfer_left_inverse
+theorem EBPTransfer.AX131.scalar_potential_transfer_left_inverse : type_of% @_root_.EBP.AX131.scalar_potential_transfer_left_inverse := @_root_.EBP.AX131.scalar_potential_transfer_left_inverse
 
-theorem EBPTransfer.AX131.scalar_potential_transfer_injective : _ := @_root_.EBP.AX131.scalar_potential_transfer_injective
+theorem EBPTransfer.AX131.scalar_potential_transfer_injective : type_of% @_root_.EBP.AX131.scalar_potential_transfer_injective := @_root_.EBP.AX131.scalar_potential_transfer_injective
 
-theorem EBPTransfer.AX131.scalar_potential_transfer_rank : _ := @_root_.EBP.AX131.scalar_potential_transfer_rank
+theorem EBPTransfer.AX131.scalar_potential_transfer_rank : type_of% @_root_.EBP.AX131.scalar_potential_transfer_rank := @_root_.EBP.AX131.scalar_potential_transfer_rank
 
-theorem EBPTransfer.AX131.scalar_potential_transfer_transverse : _ := @_root_.EBP.AX131.scalar_potential_transfer_transverse
+theorem EBPTransfer.AX131.scalar_potential_transfer_transverse : type_of% @_root_.EBP.AX131.scalar_potential_transfer_transverse := @_root_.EBP.AX131.scalar_potential_transfer_transverse
 
-theorem EBPTransfer.AX131.scalar_stress_weight_eval : _ := @_root_.EBP.AX131.scalar_stress_weight_eval
+theorem EBPTransfer.AX131.scalar_stress_weight_eval : type_of% @_root_.EBP.AX131.scalar_stress_weight_eval := @_root_.EBP.AX131.scalar_stress_weight_eval
 
-theorem EBPTransfer.AX131.scalar_stress_weight_nonzero : _ := @_root_.EBP.AX131.scalar_stress_weight_nonzero
+theorem EBPTransfer.AX131.scalar_stress_weight_nonzero : type_of% @_root_.EBP.AX131.scalar_stress_weight_nonzero := @_root_.EBP.AX131.scalar_stress_weight_nonzero
 
-theorem EBPTransfer.AX131.scalar_stress_left_inverse : _ := @_root_.EBP.AX131.scalar_stress_left_inverse
+theorem EBPTransfer.AX131.scalar_stress_left_inverse : type_of% @_root_.EBP.AX131.scalar_stress_left_inverse := @_root_.EBP.AX131.scalar_stress_left_inverse
 
-theorem EBPTransfer.AX131.scalar_stress_transfer_injective : _ := @_root_.EBP.AX131.scalar_stress_transfer_injective
+theorem EBPTransfer.AX131.scalar_stress_transfer_injective : type_of% @_root_.EBP.AX131.scalar_stress_transfer_injective := @_root_.EBP.AX131.scalar_stress_transfer_injective
 
-theorem EBPTransfer.AX131.scalar_stress_rank : _ := @_root_.EBP.AX131.scalar_stress_rank
+theorem EBPTransfer.AX131.scalar_stress_rank : type_of% @_root_.EBP.AX131.scalar_stress_rank := @_root_.EBP.AX131.scalar_stress_rank
 
-theorem EBPTransfer.AX131.scalar_stress_transverse : _ := @_root_.EBP.AX131.scalar_stress_transverse
+theorem EBPTransfer.AX131.scalar_stress_transverse : type_of% @_root_.EBP.AX131.scalar_stress_transverse := @_root_.EBP.AX131.scalar_stress_transverse
 
-theorem EBPTransfer.AX131.companion_field_zero : _ := @_root_.EBP.AX131.companion_field_zero
+theorem EBPTransfer.AX131.companion_field_zero : type_of% @_root_.EBP.AX131.companion_field_zero := @_root_.EBP.AX131.companion_field_zero
 
-theorem EBPTransfer.AX131.companion_field_add : _ := @_root_.EBP.AX131.companion_field_add
+theorem EBPTransfer.AX131.companion_field_add : type_of% @_root_.EBP.AX131.companion_field_add := @_root_.EBP.AX131.companion_field_add
 
-theorem EBPTransfer.AX131.companion_field_scale : _ := @_root_.EBP.AX131.companion_field_scale
+theorem EBPTransfer.AX131.companion_field_scale : type_of% @_root_.EBP.AX131.companion_field_scale := @_root_.EBP.AX131.companion_field_scale
 
-theorem EBPTransfer.AX131.companion_field_sub : _ := @_root_.EBP.AX131.companion_field_sub
+theorem EBPTransfer.AX131.companion_field_sub : type_of% @_root_.EBP.AX131.companion_field_sub := @_root_.EBP.AX131.companion_field_sub
 
-theorem EBPTransfer.AX131.companion_field_norm : _ := @_root_.EBP.AX131.companion_field_norm
+theorem EBPTransfer.AX131.companion_field_norm : type_of% @_root_.EBP.AX131.companion_field_norm := @_root_.EBP.AX131.companion_field_norm
 
-theorem EBPTransfer.AX131.companion_field_lipschitz : _ := @_root_.EBP.AX131.companion_field_lipschitz
+theorem EBPTransfer.AX131.companion_field_lipschitz : type_of% @_root_.EBP.AX131.companion_field_lipschitz := @_root_.EBP.AX131.companion_field_lipschitz
 
-theorem EBPTransfer.AX131.jet_vector_derivative : _ := @_root_.EBP.AX131.jet_vector_derivative
+theorem EBPTransfer.AX131.jet_vector_derivative : type_of% @_root_.EBP.AX131.jet_vector_derivative := @_root_.EBP.AX131.jet_vector_derivative
 
-theorem EBPTransfer.AX131.clipped_time_mem : _ := @_root_.EBP.AX131.clipped_time_mem
+theorem EBPTransfer.AX131.clipped_time_mem : type_of% @_root_.EBP.AX131.clipped_time_mem := @_root_.EBP.AX131.clipped_time_mem
 
-theorem EBPTransfer.AX131.clipped_time_identity : _ := @_root_.EBP.AX131.clipped_time_identity
+theorem EBPTransfer.AX131.clipped_time_identity : type_of% @_root_.EBP.AX131.clipped_time_identity := @_root_.EBP.AX131.clipped_time_identity
 
-theorem EBPTransfer.AX131.companion_local_bound : _ := @_root_.EBP.AX131.companion_local_bound
+theorem EBPTransfer.AX131.companion_local_bound : type_of% @_root_.EBP.AX131.companion_local_bound := @_root_.EBP.AX131.companion_local_bound
 
-theorem EBPTransfer.AX131.high_order_zero_initial_unique : _ := @_root_.EBP.AX131.high_order_zero_initial_unique
+theorem EBPTransfer.AX131.high_order_zero_initial_unique : type_of% @_root_.EBP.AX131.high_order_zero_initial_unique := @_root_.EBP.AX131.high_order_zero_initial_unique
 
-theorem EBPTransfer.AX131.truncated_jet_add : _ := @_root_.EBP.AX131.truncated_jet_add
+theorem EBPTransfer.AX131.truncated_jet_add : type_of% @_root_.EBP.AX131.truncated_jet_add := @_root_.EBP.AX131.truncated_jet_add
 
-theorem EBPTransfer.AX131.truncated_jet_scale : _ := @_root_.EBP.AX131.truncated_jet_scale
+theorem EBPTransfer.AX131.truncated_jet_scale : type_of% @_root_.EBP.AX131.truncated_jet_scale := @_root_.EBP.AX131.truncated_jet_scale
 
-theorem EBPTransfer.AX131.truncated_jet_actual : _ := @_root_.EBP.AX131.truncated_jet_actual
+theorem EBPTransfer.AX131.truncated_jet_actual : type_of% @_root_.EBP.AX131.truncated_jet_actual := @_root_.EBP.AX131.truncated_jet_actual
 
-theorem EBPTransfer.AX131.truncated_slope_expansion : _ := @_root_.EBP.AX131.truncated_slope_expansion
+theorem EBPTransfer.AX131.truncated_slope_expansion : type_of% @_root_.EBP.AX131.truncated_slope_expansion := @_root_.EBP.AX131.truncated_slope_expansion
 
-theorem EBPTransfer.AX131.jet_mon_continuous : _ := @_root_.EBP.AX131.jet_mon_continuous
+theorem EBPTransfer.AX131.jet_mon_continuous : type_of% @_root_.EBP.AX131.jet_mon_continuous := @_root_.EBP.AX131.jet_mon_continuous
 
-theorem EBPTransfer.AX131.jet_mon_slope_continuous : _ := @_root_.EBP.AX131.jet_mon_slope_continuous
+theorem EBPTransfer.AX131.jet_mon_slope_continuous : type_of% @_root_.EBP.AX131.jet_mon_slope_continuous := @_root_.EBP.AX131.jet_mon_slope_continuous
 
-theorem EBPTransfer.AX131.jet_poly_slope_continuous : _ := @_root_.EBP.AX131.jet_poly_slope_continuous
+theorem EBPTransfer.AX131.jet_poly_slope_continuous : type_of% @_root_.EBP.AX131.jet_poly_slope_continuous := @_root_.EBP.AX131.jet_poly_slope_continuous
 
-theorem EBPTransfer.AX131.slope_coefficient_continuous : _ := @_root_.EBP.AX131.slope_coefficient_continuous
+theorem EBPTransfer.AX131.slope_coefficient_continuous : type_of% @_root_.EBP.AX131.slope_coefficient_continuous := @_root_.EBP.AX131.slope_coefficient_continuous
 
-theorem EBPTransfer.AX131.lower_slope_actual_expansion : _ := @_root_.EBP.AX131.lower_slope_actual_expansion
+theorem EBPTransfer.AX131.lower_slope_actual_expansion : type_of% @_root_.EBP.AX131.lower_slope_actual_expansion := @_root_.EBP.AX131.lower_slope_actual_expansion
 
-theorem EBPTransfer.AX131.stationary_slope_coefficients : _ := @_root_.EBP.AX131.stationary_slope_coefficients
+theorem EBPTransfer.AX131.stationary_slope_coefficients : type_of% @_root_.EBP.AX131.stationary_slope_coefficients := @_root_.EBP.AX131.stationary_slope_coefficients
 
-theorem EBPTransfer.AX131.stationary_homogeneous_jet_equation : _ := @_root_.EBP.AX131.stationary_homogeneous_jet_equation
+theorem EBPTransfer.AX131.stationary_homogeneous_jet_equation : type_of% @_root_.EBP.AX131.stationary_homogeneous_jet_equation := @_root_.EBP.AX131.stationary_homogeneous_jet_equation
 
-theorem EBPTransfer.AX131.stationary_zero_initial_unique : _ := @_root_.EBP.AX131.stationary_zero_initial_unique
+theorem EBPTransfer.AX131.stationary_zero_initial_unique : type_of% @_root_.EBP.AX131.stationary_zero_initial_unique := @_root_.EBP.AX131.stationary_zero_initial_unique
 
-theorem EBPTransfer.AX131.tangent_pair_add : _ := @_root_.EBP.AX131.tangent_pair_add
+theorem EBPTransfer.AX131.tangent_pair_add : type_of% @_root_.EBP.AX131.tangent_pair_add := @_root_.EBP.AX131.tangent_pair_add
 
-theorem EBPTransfer.AX131.tangent_pair_scale : _ := @_root_.EBP.AX131.tangent_pair_scale
+theorem EBPTransfer.AX131.tangent_pair_scale : type_of% @_root_.EBP.AX131.tangent_pair_scale := @_root_.EBP.AX131.tangent_pair_scale
 
-theorem EBPTransfer.AX131.tangent_jet_data_zero_unique : _ := @_root_.EBP.AX131.tangent_jet_data_zero_unique
+theorem EBPTransfer.AX131.tangent_jet_data_zero_unique : type_of% @_root_.EBP.AX131.tangent_jet_data_zero_unique := @_root_.EBP.AX131.tangent_jet_data_zero_unique
 
-theorem EBPTransfer.AX131.tangent_jet_data_injective : _ := @_root_.EBP.AX131.tangent_jet_data_injective
+theorem EBPTransfer.AX131.tangent_jet_data_injective : type_of% @_root_.EBP.AX131.tangent_jet_data_injective := @_root_.EBP.AX131.tangent_jet_data_injective
 
-theorem EBPTransfer.AX131.tangent_pairs_finite_dimensional : _ := @_root_.EBP.AX131.tangent_pairs_finite_dimensional
+theorem EBPTransfer.AX131.tangent_pairs_finite_dimensional : type_of% @_root_.EBP.AX131.tangent_pairs_finite_dimensional := @_root_.EBP.AX131.tangent_pairs_finite_dimensional
 
-theorem EBPTransfer.AX131.tangent_pairs_dimension_bound : _ := @_root_.EBP.AX131.tangent_pairs_dimension_bound
+theorem EBPTransfer.AX131.tangent_pairs_dimension_bound : type_of% @_root_.EBP.AX131.tangent_pairs_dimension_bound := @_root_.EBP.AX131.tangent_pairs_dimension_bound
 
-theorem EBPTransfer.AX131.tangent_pairs_spanning_profiles : _ := @_root_.EBP.AX131.tangent_pairs_spanning_profiles
+theorem EBPTransfer.AX131.tangent_pairs_spanning_profiles : type_of% @_root_.EBP.AX131.tangent_pairs_spanning_profiles := @_root_.EBP.AX131.tangent_pairs_spanning_profiles
 
-theorem EBPTransfer.AX131.tangent_pair_of_lower_flow : _ := @_root_.EBP.AX131.tangent_pair_of_lower_flow
+theorem EBPTransfer.AX131.tangent_pair_of_lower_flow : type_of% @_root_.EBP.AX131.tangent_pair_of_lower_flow := @_root_.EBP.AX131.tangent_pair_of_lower_flow
 
-theorem EBPTransfer.AX131.full_rank_excludes_stationary_tangent : _ := @_root_.EBP.AX131.full_rank_excludes_stationary_tangent
+theorem EBPTransfer.AX131.full_rank_excludes_stationary_tangent : type_of% @_root_.EBP.AX131.full_rank_excludes_stationary_tangent := @_root_.EBP.AX131.full_rank_excludes_stationary_tangent
 
-theorem EBPTransfer.AX131.scalar_stationary_tangent_obstruction : _ := @_root_.EBP.AX131.scalar_stationary_tangent_obstruction
+theorem EBPTransfer.AX131.scalar_stationary_tangent_obstruction : type_of% @_root_.EBP.AX131.scalar_stationary_tangent_obstruction := @_root_.EBP.AX131.scalar_stationary_tangent_obstruction
 
-theorem EBPTransfer.AX131.scalar_stress_stationary_tangent_obstruction : _ := @_root_.EBP.AX131.scalar_stress_stationary_tangent_obstruction
+theorem EBPTransfer.AX131.scalar_stress_stationary_tangent_obstruction : type_of% @_root_.EBP.AX131.scalar_stress_stationary_tangent_obstruction := @_root_.EBP.AX131.scalar_stress_stationary_tangent_obstruction
 
-theorem EBPTransfer.AX131.feedback_source_recovery : _ := @_root_.EBP.AX131.feedback_source_recovery
+theorem EBPTransfer.AX131.feedback_source_recovery : type_of% @_root_.EBP.AX131.feedback_source_recovery := @_root_.EBP.AX131.feedback_source_recovery
 
-theorem EBPTransfer.AX131.feedback_source_unique : _ := @_root_.EBP.AX131.feedback_source_unique
+theorem EBPTransfer.AX131.feedback_source_unique : type_of% @_root_.EBP.AX131.feedback_source_unique := @_root_.EBP.AX131.feedback_source_unique
 
-theorem EBPTransfer.AX131.feedback_equation_add : _ := @_root_.EBP.AX131.feedback_equation_add
+theorem EBPTransfer.AX131.feedback_equation_add : type_of% @_root_.EBP.AX131.feedback_equation_add := @_root_.EBP.AX131.feedback_equation_add
 
-theorem EBPTransfer.AX131.feedback_equation_scale : _ := @_root_.EBP.AX131.feedback_equation_scale
+theorem EBPTransfer.AX131.feedback_equation_scale : type_of% @_root_.EBP.AX131.feedback_equation_scale := @_root_.EBP.AX131.feedback_equation_scale
 
-theorem EBPTransfer.AX131.feedback_observation_matrix : _ := @_root_.EBP.AX131.feedback_observation_matrix
+theorem EBPTransfer.AX131.feedback_observation_matrix : type_of% @_root_.EBP.AX131.feedback_observation_matrix := @_root_.EBP.AX131.feedback_observation_matrix
 
-theorem EBPTransfer.AX131.feedback_observation_rank : _ := @_root_.EBP.AX131.feedback_observation_rank
+theorem EBPTransfer.AX131.feedback_observation_rank : type_of% @_root_.EBP.AX131.feedback_observation_rank := @_root_.EBP.AX131.feedback_observation_rank
 
-theorem EBPTransfer.AX131.feedback_transverse : _ := @_root_.EBP.AX131.feedback_transverse
+theorem EBPTransfer.AX131.feedback_transverse : type_of% @_root_.EBP.AX131.feedback_transverse := @_root_.EBP.AX131.feedback_transverse
 
-theorem EBPTransfer.AX131.feedback_relation_transfer : _ := @_root_.EBP.AX131.feedback_relation_transfer
+theorem EBPTransfer.AX131.feedback_relation_transfer : type_of% @_root_.EBP.AX131.feedback_relation_transfer := @_root_.EBP.AX131.feedback_relation_transfer
 
-theorem EBPTransfer.AX131.spectral_vertex_apply : _ := @_root_.EBP.AX131.spectral_vertex_apply
+theorem EBPTransfer.AX131.spectral_vertex_apply : type_of% @_root_.EBP.AX131.spectral_vertex_apply := @_root_.EBP.AX131.spectral_vertex_apply
 
-theorem EBPTransfer.AX131.spectral_vertex_vacuum : _ := @_root_.EBP.AX131.spectral_vertex_vacuum
+theorem EBPTransfer.AX131.spectral_vertex_vacuum : type_of% @_root_.EBP.AX131.spectral_vertex_vacuum := @_root_.EBP.AX131.spectral_vertex_vacuum
 
-theorem EBPTransfer.AX131.vacuum_eval_identity : _ := @_root_.EBP.AX131.vacuum_eval_identity
+theorem EBPTransfer.AX131.vacuum_eval_identity : type_of% @_root_.EBP.AX131.vacuum_eval_identity := @_root_.EBP.AX131.vacuum_eval_identity
 
-theorem EBPTransfer.AX131.spectral_vertex_centered : _ := @_root_.EBP.AX131.spectral_vertex_centered
+theorem EBPTransfer.AX131.spectral_vertex_centered : type_of% @_root_.EBP.AX131.spectral_vertex_centered := @_root_.EBP.AX131.spectral_vertex_centered
 
-theorem EBPTransfer.AX131.spectral_vertex_pair : _ := @_root_.EBP.AX131.spectral_vertex_pair
+theorem EBPTransfer.AX131.spectral_vertex_pair : type_of% @_root_.EBP.AX131.spectral_vertex_pair := @_root_.EBP.AX131.spectral_vertex_pair
 
-theorem EBPTransfer.AX131.spectral_vertex_commutator : _ := @_root_.EBP.AX131.spectral_vertex_commutator
+theorem EBPTransfer.AX131.spectral_vertex_commutator : type_of% @_root_.EBP.AX131.spectral_vertex_commutator := @_root_.EBP.AX131.spectral_vertex_commutator
 
-theorem EBPTransfer.AX131.spectral_vertex_triple_centered : _ := @_root_.EBP.AX131.spectral_vertex_triple_centered
+theorem EBPTransfer.AX131.spectral_vertex_triple_centered : type_of% @_root_.EBP.AX131.spectral_vertex_triple_centered := @_root_.EBP.AX131.spectral_vertex_triple_centered
 
-theorem EBPTransfer.AX131.spectral_vertex_four_point : _ := @_root_.EBP.AX131.spectral_vertex_four_point
+theorem EBPTransfer.AX131.spectral_vertex_four_point : type_of% @_root_.EBP.AX131.spectral_vertex_four_point := @_root_.EBP.AX131.spectral_vertex_four_point
 
-theorem EBPTransfer.AX131.phase_profile_zero : _ := @_root_.EBP.AX131.phase_profile_zero
+theorem EBPTransfer.AX131.phase_profile_zero : type_of% @_root_.EBP.AX131.phase_profile_zero := @_root_.EBP.AX131.phase_profile_zero
 
-theorem EBPTransfer.AX131.phase_profile_add : _ := @_root_.EBP.AX131.phase_profile_add
+theorem EBPTransfer.AX131.phase_profile_add : type_of% @_root_.EBP.AX131.phase_profile_add := @_root_.EBP.AX131.phase_profile_add
 
-theorem EBPTransfer.AX131.phase_profile_inverse : _ := @_root_.EBP.AX131.phase_profile_inverse
+theorem EBPTransfer.AX131.phase_profile_inverse : type_of% @_root_.EBP.AX131.phase_profile_inverse := @_root_.EBP.AX131.phase_profile_inverse
 
-theorem EBPTransfer.AX131.pair_density_profile_eval : _ := @_root_.EBP.AX131.pair_density_profile_eval
+theorem EBPTransfer.AX131.pair_density_profile_eval : type_of% @_root_.EBP.AX131.pair_density_profile_eval := @_root_.EBP.AX131.pair_density_profile_eval
 
-theorem EBPTransfer.AX131.cutoff_pair_integral : _ := @_root_.EBP.AX131.cutoff_pair_integral
+theorem EBPTransfer.AX131.cutoff_pair_integral : type_of% @_root_.EBP.AX131.cutoff_pair_integral := @_root_.EBP.AX131.cutoff_pair_integral
 
-theorem EBPTransfer.AX131.cutoff_vertex_centered : _ := @_root_.EBP.AX131.cutoff_vertex_centered
+theorem EBPTransfer.AX131.cutoff_vertex_centered : type_of% @_root_.EBP.AX131.cutoff_vertex_centered := @_root_.EBP.AX131.cutoff_vertex_centered
 
-theorem EBPTransfer.AX131.cutoff_vertex_pair : _ := @_root_.EBP.AX131.cutoff_vertex_pair
+theorem EBPTransfer.AX131.cutoff_vertex_pair : type_of% @_root_.EBP.AX131.cutoff_vertex_pair := @_root_.EBP.AX131.cutoff_vertex_pair
 
-theorem EBPTransfer.AX131.cutoff_vertex_commutator : _ := @_root_.EBP.AX131.cutoff_vertex_commutator
+theorem EBPTransfer.AX131.cutoff_vertex_commutator : type_of% @_root_.EBP.AX131.cutoff_vertex_commutator := @_root_.EBP.AX131.cutoff_vertex_commutator
 
-theorem EBPTransfer.AX131.cutoff_vertex_equal_time_commutator : _ := @_root_.EBP.AX131.cutoff_vertex_equal_time_commutator
+theorem EBPTransfer.AX131.cutoff_vertex_equal_time_commutator : type_of% @_root_.EBP.AX131.cutoff_vertex_equal_time_commutator := @_root_.EBP.AX131.cutoff_vertex_equal_time_commutator
 
-theorem EBPTransfer.AX131.cutoff_vertex_commutator_reverse : _ := @_root_.EBP.AX131.cutoff_vertex_commutator_reverse
+theorem EBPTransfer.AX131.cutoff_vertex_commutator_reverse : type_of% @_root_.EBP.AX131.cutoff_vertex_commutator_reverse := @_root_.EBP.AX131.cutoff_vertex_commutator_reverse
 
-theorem EBPTransfer.AX131.cutoff_vertex_variation : _ := @_root_.EBP.AX131.cutoff_vertex_variation
+theorem EBPTransfer.AX131.cutoff_vertex_variation : type_of% @_root_.EBP.AX131.cutoff_vertex_variation := @_root_.EBP.AX131.cutoff_vertex_variation
 
-theorem EBPTransfer.AX131.padded_stationary_top : _ := @_root_.EBP.AX131.padded_stationary_top
+theorem EBPTransfer.AX131.padded_stationary_top : type_of% @_root_.EBP.AX131.padded_stationary_top := @_root_.EBP.AX131.padded_stationary_top
 
-theorem EBPTransfer.AX131.padded_stationary_lower : _ := @_root_.EBP.AX131.padded_stationary_lower
+theorem EBPTransfer.AX131.padded_stationary_lower : type_of% @_root_.EBP.AX131.padded_stationary_lower := @_root_.EBP.AX131.padded_stationary_lower
 
-theorem EBPTransfer.AX131.padded_stationary_upper : _ := @_root_.EBP.AX131.padded_stationary_upper
+theorem EBPTransfer.AX131.padded_stationary_upper : type_of% @_root_.EBP.AX131.padded_stationary_upper := @_root_.EBP.AX131.padded_stationary_upper
 
-theorem EBPTransfer.AX131.padded_stationary_sum : _ := @_root_.EBP.AX131.padded_stationary_sum
+theorem EBPTransfer.AX131.padded_stationary_sum : type_of% @_root_.EBP.AX131.padded_stationary_sum := @_root_.EBP.AX131.padded_stationary_sum
 
-theorem EBPTransfer.AX131.padded_stationary_extended_sum : _ := @_root_.EBP.AX131.padded_stationary_extended_sum
+theorem EBPTransfer.AX131.padded_stationary_extended_sum : type_of% @_root_.EBP.AX131.padded_stationary_extended_sum := @_root_.EBP.AX131.padded_stationary_extended_sum
 
-theorem EBPTransfer.AX131.full_flow_sample_relation : _ := @_root_.EBP.AX131.full_flow_sample_relation
+theorem EBPTransfer.AX131.full_flow_sample_relation : type_of% @_root_.EBP.AX131.full_flow_sample_relation := @_root_.EBP.AX131.full_flow_sample_relation
 
-theorem EBPTransfer.AX131.full_flow_sample_excludes_bounded_order : _ := @_root_.EBP.AX131.full_flow_sample_excludes_bounded_order
+theorem EBPTransfer.AX131.full_flow_sample_excludes_bounded_order : type_of% @_root_.EBP.AX131.full_flow_sample_excludes_bounded_order := @_root_.EBP.AX131.full_flow_sample_excludes_bounded_order
 
-theorem EBPTransfer.AX131.bounded_order_forces_sample_singular : _ := @_root_.EBP.AX131.bounded_order_forces_sample_singular
+theorem EBPTransfer.AX131.bounded_order_forces_sample_singular : type_of% @_root_.EBP.AX131.bounded_order_forces_sample_singular := @_root_.EBP.AX131.bounded_order_forces_sample_singular
 
-theorem EBPTransfer.AX131.bounded_order_open_exclusion : _ := @_root_.EBP.AX131.bounded_order_open_exclusion
+theorem EBPTransfer.AX131.bounded_order_open_exclusion : type_of% @_root_.EBP.AX131.bounded_order_open_exclusion := @_root_.EBP.AX131.bounded_order_open_exclusion
 
-theorem EBPTransfer.AX131.reduced_commutator_of_hermiticity : _ := @_root_.EBP.AX131.reduced_commutator_of_hermiticity
+theorem EBPTransfer.AX131.reduced_commutator_of_hermiticity : type_of% @_root_.EBP.AX131.reduced_commutator_of_hermiticity := @_root_.EBP.AX131.reduced_commutator_of_hermiticity
 
-theorem EBPTransfer.AX131.reduced_commutator_exact : _ := @_root_.EBP.AX131.reduced_commutator_exact
+theorem EBPTransfer.AX131.reduced_commutator_exact : type_of% @_root_.EBP.AX131.reduced_commutator_exact := @_root_.EBP.AX131.reduced_commutator_exact
 
-theorem EBPTransfer.AX131.reduced_commutator_real : _ := @_root_.EBP.AX131.reduced_commutator_real
+theorem EBPTransfer.AX131.reduced_commutator_real : type_of% @_root_.EBP.AX131.reduced_commutator_real := @_root_.EBP.AX131.reduced_commutator_real
 
-theorem EBPTransfer.AX131.reduced_commutator_cutoff_limit : _ := @_root_.EBP.AX131.reduced_commutator_cutoff_limit
+theorem EBPTransfer.AX131.reduced_commutator_cutoff_limit : type_of% @_root_.EBP.AX131.reduced_commutator_cutoff_limit := @_root_.EBP.AX131.reduced_commutator_cutoff_limit
 
-theorem EBPTransfer.AX131.reduced_variation_exact : _ := @_root_.EBP.AX131.reduced_variation_exact
+theorem EBPTransfer.AX131.reduced_variation_exact : type_of% @_root_.EBP.AX131.reduced_variation_exact := @_root_.EBP.AX131.reduced_variation_exact
 
-theorem EBPTransfer.AX131.feedback_iterate_add : _ := @_root_.EBP.AX131.feedback_iterate_add
+theorem EBPTransfer.AX131.feedback_iterate_add : type_of% @_root_.EBP.AX131.feedback_iterate_add := @_root_.EBP.AX131.feedback_iterate_add
 
-theorem EBPTransfer.AX131.feedback_iterate_scale : _ := @_root_.EBP.AX131.feedback_iterate_scale
+theorem EBPTransfer.AX131.feedback_iterate_scale : type_of% @_root_.EBP.AX131.feedback_iterate_scale := @_root_.EBP.AX131.feedback_iterate_scale
 
-theorem EBPTransfer.AX131.feedback_iterate_increment : _ := @_root_.EBP.AX131.feedback_iterate_increment
+theorem EBPTransfer.AX131.feedback_iterate_increment : type_of% @_root_.EBP.AX131.feedback_iterate_increment := @_root_.EBP.AX131.feedback_iterate_increment
 
-theorem EBPTransfer.AX131.feedback_iterate_residual : _ := @_root_.EBP.AX131.feedback_iterate_residual
+theorem EBPTransfer.AX131.feedback_iterate_residual : type_of% @_root_.EBP.AX131.feedback_iterate_residual := @_root_.EBP.AX131.feedback_iterate_residual
 
-theorem EBPTransfer.AX131.feedback_iterate_exact : _ := @_root_.EBP.AX131.feedback_iterate_exact
+theorem EBPTransfer.AX131.feedback_iterate_exact : type_of% @_root_.EBP.AX131.feedback_iterate_exact := @_root_.EBP.AX131.feedback_iterate_exact
 
-theorem EBPTransfer.AX131.feedback_nilpotent_source_recovery : _ := @_root_.EBP.AX131.feedback_nilpotent_source_recovery
+theorem EBPTransfer.AX131.feedback_nilpotent_source_recovery : type_of% @_root_.EBP.AX131.feedback_nilpotent_source_recovery := @_root_.EBP.AX131.feedback_nilpotent_source_recovery
 
-theorem EBPTransfer.AX132.trace_observable_zero_mass : _ := @_root_.EBP.AX132.trace_observable_zero_mass
+theorem EBPTransfer.AX132.trace_observable_zero_mass : type_of% @_root_.EBP.AX132.trace_observable_zero_mass := @_root_.EBP.AX132.trace_observable_zero_mass
 
-theorem EBPTransfer.AX132.trace_observable_mass_even : _ := @_root_.EBP.AX132.trace_observable_mass_even
+theorem EBPTransfer.AX132.trace_observable_mass_even : type_of% @_root_.EBP.AX132.trace_observable_mass_even := @_root_.EBP.AX132.trace_observable_mass_even
 
-theorem EBPTransfer.AX132.trace_commutator : _ := @_root_.EBP.AX132.trace_commutator
+theorem EBPTransfer.AX132.trace_commutator : type_of% @_root_.EBP.AX132.trace_commutator := @_root_.EBP.AX132.trace_commutator
 
-theorem EBPTransfer.AX132.trace_commutator_scheme : _ := @_root_.EBP.AX132.trace_commutator_scheme
+theorem EBPTransfer.AX132.trace_commutator_scheme : type_of% @_root_.EBP.AX132.trace_commutator_scheme := @_root_.EBP.AX132.trace_commutator_scheme
 
-theorem EBPTransfer.AX132.trace_commutator_massless : _ := @_root_.EBP.AX132.trace_commutator_massless
+theorem EBPTransfer.AX132.trace_commutator_massless : type_of% @_root_.EBP.AX132.trace_commutator_massless := @_root_.EBP.AX132.trace_commutator_massless
 
-theorem EBPTransfer.AX132.trace_commutator_local : _ := @_root_.EBP.AX132.trace_commutator_local
+theorem EBPTransfer.AX132.trace_commutator_local : type_of% @_root_.EBP.AX132.trace_commutator_local := @_root_.EBP.AX132.trace_commutator_local
 
-theorem EBPTransfer.AX132.trace_expectation : _ := @_root_.EBP.AX132.trace_expectation
+theorem EBPTransfer.AX132.trace_expectation : type_of% @_root_.EBP.AX132.trace_expectation := @_root_.EBP.AX132.trace_expectation
 
-theorem EBPTransfer.AX132.trace_commutator_expectation : _ := @_root_.EBP.AX132.trace_commutator_expectation
+theorem EBPTransfer.AX132.trace_commutator_expectation : type_of% @_root_.EBP.AX132.trace_commutator_expectation := @_root_.EBP.AX132.trace_commutator_expectation
 
-theorem EBPTransfer.AX132.trace_expectation_nonzero_iff : _ := @_root_.EBP.AX132.trace_expectation_nonzero_iff
+theorem EBPTransfer.AX132.trace_expectation_nonzero_iff : type_of% @_root_.EBP.AX132.trace_expectation_nonzero_iff := @_root_.EBP.AX132.trace_expectation_nonzero_iff
 
-theorem EBPTransfer.AX132.trace_square_wick : _ := @_root_.EBP.AX132.trace_square_wick
+theorem EBPTransfer.AX132.trace_square_wick : type_of% @_root_.EBP.AX132.trace_square_wick := @_root_.EBP.AX132.trace_square_wick
 
-theorem EBPTransfer.AX132.trace_square_factor : _ := @_root_.EBP.AX132.trace_square_factor
+theorem EBPTransfer.AX132.trace_square_factor : type_of% @_root_.EBP.AX132.trace_square_factor := @_root_.EBP.AX132.trace_square_factor
 
-theorem EBPTransfer.AX132.trace_square_nonzero : _ := @_root_.EBP.AX132.trace_square_nonzero
+theorem EBPTransfer.AX132.trace_square_nonzero : type_of% @_root_.EBP.AX132.trace_square_nonzero := @_root_.EBP.AX132.trace_square_nonzero
 
-theorem EBPTransfer.AX132.scalar_density_formula : _ := @_root_.EBP.AX132.scalar_density_formula
+theorem EBPTransfer.AX132.scalar_density_formula : type_of% @_root_.EBP.AX132.scalar_density_formula := @_root_.EBP.AX132.scalar_density_formula
 
-theorem EBPTransfer.AX132.scalar_density_measurable : _ := @_root_.EBP.AX132.scalar_density_measurable
+theorem EBPTransfer.AX132.scalar_density_measurable : type_of% @_root_.EBP.AX132.scalar_density_measurable := @_root_.EBP.AX132.scalar_density_measurable
 
-theorem EBPTransfer.AX132.scalar_density_nonnegative : _ := @_root_.EBP.AX132.scalar_density_nonnegative
+theorem EBPTransfer.AX132.scalar_density_nonnegative : type_of% @_root_.EBP.AX132.scalar_density_nonnegative := @_root_.EBP.AX132.scalar_density_nonnegative
 
-theorem EBPTransfer.AX132.scalar_density_upper : _ := @_root_.EBP.AX132.scalar_density_upper
+theorem EBPTransfer.AX132.scalar_density_upper : type_of% @_root_.EBP.AX132.scalar_density_upper := @_root_.EBP.AX132.scalar_density_upper
 
-theorem EBPTransfer.AX132.scalar_density_massless : _ := @_root_.EBP.AX132.scalar_density_massless
+theorem EBPTransfer.AX132.scalar_density_massless : type_of% @_root_.EBP.AX132.scalar_density_massless := @_root_.EBP.AX132.scalar_density_massless
 
-theorem EBPTransfer.AX132.scalar_density_gap : _ := @_root_.EBP.AX132.scalar_density_gap
+theorem EBPTransfer.AX132.scalar_density_gap : type_of% @_root_.EBP.AX132.scalar_density_gap := @_root_.EBP.AX132.scalar_density_gap
 
-theorem EBPTransfer.AX132.scalar_density_positive : _ := @_root_.EBP.AX132.scalar_density_positive
+theorem EBPTransfer.AX132.scalar_density_positive : type_of% @_root_.EBP.AX132.scalar_density_positive := @_root_.EBP.AX132.scalar_density_positive
 
-theorem EBPTransfer.AX132.scalar_density_positive_iff : _ := @_root_.EBP.AX132.scalar_density_positive_iff
+theorem EBPTransfer.AX132.scalar_density_positive_iff : type_of% @_root_.EBP.AX132.scalar_density_positive_iff := @_root_.EBP.AX132.scalar_density_positive_iff
 
-theorem EBPTransfer.AX132.scalar_density_zero_iff : _ := @_root_.EBP.AX132.scalar_density_zero_iff
+theorem EBPTransfer.AX132.scalar_density_zero_iff : type_of% @_root_.EBP.AX132.scalar_density_zero_iff := @_root_.EBP.AX132.scalar_density_zero_iff
 
-theorem EBPTransfer.AX132.scalar_density_even : _ := @_root_.EBP.AX132.scalar_density_even
+theorem EBPTransfer.AX132.scalar_density_even : type_of% @_root_.EBP.AX132.scalar_density_even := @_root_.EBP.AX132.scalar_density_even
 
-theorem EBPTransfer.AX132.scalar_density_spatial_even : _ := @_root_.EBP.AX132.scalar_density_spatial_even
+theorem EBPTransfer.AX132.scalar_density_spatial_even : type_of% @_root_.EBP.AX132.scalar_density_spatial_even := @_root_.EBP.AX132.scalar_density_spatial_even
 
-theorem EBPTransfer.AX132.scalar_density_mass_even : _ := @_root_.EBP.AX132.scalar_density_mass_even
+theorem EBPTransfer.AX132.scalar_density_mass_even : type_of% @_root_.EBP.AX132.scalar_density_mass_even := @_root_.EBP.AX132.scalar_density_mass_even
 
-theorem EBPTransfer.AX132.phase_defect_nonnegative : _ := @_root_.EBP.AX132.phase_defect_nonnegative
+theorem EBPTransfer.AX132.phase_defect_nonnegative : type_of% @_root_.EBP.AX132.phase_defect_nonnegative := @_root_.EBP.AX132.phase_defect_nonnegative
 
-theorem EBPTransfer.AX132.phase_defect_le_one : _ := @_root_.EBP.AX132.phase_defect_le_one
+theorem EBPTransfer.AX132.phase_defect_le_one : type_of% @_root_.EBP.AX132.phase_defect_le_one := @_root_.EBP.AX132.phase_defect_le_one
 
-theorem EBPTransfer.AX132.phase_defect_gap : _ := @_root_.EBP.AX132.phase_defect_gap
+theorem EBPTransfer.AX132.phase_defect_gap : type_of% @_root_.EBP.AX132.phase_defect_gap := @_root_.EBP.AX132.phase_defect_gap
 
-theorem EBPTransfer.AX132.phase_defect_measurable : _ := @_root_.EBP.AX132.phase_defect_measurable
+theorem EBPTransfer.AX132.phase_defect_measurable : type_of% @_root_.EBP.AX132.phase_defect_measurable := @_root_.EBP.AX132.phase_defect_measurable
 
-theorem EBPTransfer.AX132.phase_defect_rationalized : _ := @_root_.EBP.AX132.phase_defect_rationalized
+theorem EBPTransfer.AX132.phase_defect_rationalized : type_of% @_root_.EBP.AX132.phase_defect_rationalized := @_root_.EBP.AX132.phase_defect_rationalized
 
-theorem EBPTransfer.AX132.phase_defect_tail_bound : _ := @_root_.EBP.AX132.phase_defect_tail_bound
+theorem EBPTransfer.AX132.phase_defect_tail_bound : type_of% @_root_.EBP.AX132.phase_defect_tail_bound := @_root_.EBP.AX132.phase_defect_tail_bound
 
-theorem EBPTransfer.AX132.phase_defect_inverse_square : _ := @_root_.EBP.AX132.phase_defect_inverse_square
+theorem EBPTransfer.AX132.phase_defect_inverse_square : type_of% @_root_.EBP.AX132.phase_defect_inverse_square := @_root_.EBP.AX132.phase_defect_inverse_square
 
-theorem EBPTransfer.AX132.scalar_density_defect : _ := @_root_.EBP.AX132.scalar_density_defect
+theorem EBPTransfer.AX132.scalar_density_defect : type_of% @_root_.EBP.AX132.scalar_density_defect := @_root_.EBP.AX132.scalar_density_defect
 
-theorem EBPTransfer.AX132.scalar_density_tail_error : _ := @_root_.EBP.AX132.scalar_density_tail_error
+theorem EBPTransfer.AX132.scalar_density_tail_error : type_of% @_root_.EBP.AX132.scalar_density_tail_error := @_root_.EBP.AX132.scalar_density_tail_error
 
-theorem EBPTransfer.AX132.scalar_density_temperate : _ := @_root_.EBP.AX132.scalar_density_temperate
+theorem EBPTransfer.AX132.scalar_density_temperate : type_of% @_root_.EBP.AX132.scalar_density_temperate := @_root_.EBP.AX132.scalar_density_temperate
 
-theorem EBPTransfer.AX132.massless_scalar_spectrum_zero : _ := @_root_.EBP.AX132.massless_scalar_spectrum_zero
+theorem EBPTransfer.AX132.massless_scalar_spectrum_zero : type_of% @_root_.EBP.AX132.massless_scalar_spectrum_zero := @_root_.EBP.AX132.massless_scalar_spectrum_zero
 
-theorem EBPTransfer.AX132.nonconformal_massless_positive : _ := @_root_.EBP.AX132.nonconformal_massless_positive
+theorem EBPTransfer.AX132.nonconformal_massless_positive : type_of% @_root_.EBP.AX132.nonconformal_massless_positive := @_root_.EBP.AX132.nonconformal_massless_positive
 
-theorem EBPTransfer.AX132.scalar_abel_principal_zero : _ := @_root_.EBP.AX132.scalar_abel_principal_zero
+theorem EBPTransfer.AX132.scalar_abel_principal_zero : type_of% @_root_.EBP.AX132.scalar_abel_principal_zero := @_root_.EBP.AX132.scalar_abel_principal_zero
 
-theorem EBPTransfer.AX132.scalar_abel_principal_limit : _ := @_root_.EBP.AX132.scalar_abel_principal_limit
+theorem EBPTransfer.AX132.scalar_abel_principal_limit : type_of% @_root_.EBP.AX132.scalar_abel_principal_limit := @_root_.EBP.AX132.scalar_abel_principal_limit
 
-theorem EBPTransfer.AX132.scalar_boundary_negative : _ := @_root_.EBP.AX132.scalar_boundary_negative
+theorem EBPTransfer.AX132.scalar_boundary_negative : type_of% @_root_.EBP.AX132.scalar_boundary_negative := @_root_.EBP.AX132.scalar_boundary_negative
 
-theorem EBPTransfer.AX132.scalar_boundary_local_negative : _ := @_root_.EBP.AX132.scalar_boundary_local_negative
+theorem EBPTransfer.AX132.scalar_boundary_local_negative : type_of% @_root_.EBP.AX132.scalar_boundary_local_negative := @_root_.EBP.AX132.scalar_boundary_local_negative
 
-theorem EBPTransfer.AX132.scalar_boundary_massless : _ := @_root_.EBP.AX132.scalar_boundary_massless
+theorem EBPTransfer.AX132.scalar_boundary_massless : type_of% @_root_.EBP.AX132.scalar_boundary_massless := @_root_.EBP.AX132.scalar_boundary_massless
 
-theorem EBPTransfer.AX132.scalar_boundary_continuous_separated : _ := @_root_.EBP.AX132.scalar_boundary_continuous_separated
+theorem EBPTransfer.AX132.scalar_boundary_continuous_separated : type_of% @_root_.EBP.AX132.scalar_boundary_continuous_separated := @_root_.EBP.AX132.scalar_boundary_continuous_separated
 
-theorem EBPTransfer.AX132.scalar_boundary_scheme_difference : _ := @_root_.EBP.AX132.scalar_boundary_scheme_difference
+theorem EBPTransfer.AX132.scalar_boundary_scheme_difference : type_of% @_root_.EBP.AX132.scalar_boundary_scheme_difference := @_root_.EBP.AX132.scalar_boundary_scheme_difference
 
-theorem EBPTransfer.AX132.scalar_represents_pair : _ := @_root_.EBP.AX132.scalar_represents_pair
+theorem EBPTransfer.AX132.scalar_represents_pair : type_of% @_root_.EBP.AX132.scalar_represents_pair := @_root_.EBP.AX132.scalar_represents_pair
 
-theorem EBPTransfer.AX132.scalar_diagonal_integral : _ := @_root_.EBP.AX132.scalar_diagonal_integral
+theorem EBPTransfer.AX132.scalar_diagonal_integral : type_of% @_root_.EBP.AX132.scalar_diagonal_integral := @_root_.EBP.AX132.scalar_diagonal_integral
 
-theorem EBPTransfer.AX132.scalar_diagonal_negative : _ := @_root_.EBP.AX132.scalar_diagonal_negative
+theorem EBPTransfer.AX132.scalar_diagonal_negative : type_of% @_root_.EBP.AX132.scalar_diagonal_negative := @_root_.EBP.AX132.scalar_diagonal_negative
 
-theorem EBPTransfer.AX132.scalar_diagonal_nonzero : _ := @_root_.EBP.AX132.scalar_diagonal_nonzero
+theorem EBPTransfer.AX132.scalar_diagonal_nonzero : type_of% @_root_.EBP.AX132.scalar_diagonal_nonzero := @_root_.EBP.AX132.scalar_diagonal_nonzero
 
-theorem EBPTransfer.AX132.scalar_causal_diagonal_det : _ := @_root_.EBP.AX132.scalar_causal_diagonal_det
+theorem EBPTransfer.AX132.scalar_causal_diagonal_det : type_of% @_root_.EBP.AX132.scalar_causal_diagonal_det := @_root_.EBP.AX132.scalar_causal_diagonal_det
 
-theorem EBPTransfer.AX132.scalar_causal_diagonal_rank : _ := @_root_.EBP.AX132.scalar_causal_diagonal_rank
+theorem EBPTransfer.AX132.scalar_causal_diagonal_rank : type_of% @_root_.EBP.AX132.scalar_causal_diagonal_rank := @_root_.EBP.AX132.scalar_causal_diagonal_rank
 
-theorem EBPTransfer.AX132.scalar_separated_rank : _ := @_root_.EBP.AX132.scalar_separated_rank
+theorem EBPTransfer.AX132.scalar_separated_rank : type_of% @_root_.EBP.AX132.scalar_separated_rank := @_root_.EBP.AX132.scalar_separated_rank
 
-theorem EBPTransfer.AX132.scalar_contact_diagonal : _ := @_root_.EBP.AX132.scalar_contact_diagonal
+theorem EBPTransfer.AX132.scalar_contact_diagonal : type_of% @_root_.EBP.AX132.scalar_contact_diagonal := @_root_.EBP.AX132.scalar_contact_diagonal
 
-theorem EBPTransfer.AX132.scalar_contact_future : _ := @_root_.EBP.AX132.scalar_contact_future
+theorem EBPTransfer.AX132.scalar_contact_future : type_of% @_root_.EBP.AX132.scalar_contact_future := @_root_.EBP.AX132.scalar_contact_future
 
-theorem EBPTransfer.AX132.scalar_contact_rank : _ := @_root_.EBP.AX132.scalar_contact_rank
+theorem EBPTransfer.AX132.scalar_contact_rank : type_of% @_root_.EBP.AX132.scalar_contact_rank := @_root_.EBP.AX132.scalar_contact_rank
 
-theorem EBPTransfer.AX132.scalar_causal_no_finite_factor : _ := @_root_.EBP.AX132.scalar_causal_no_finite_factor
+theorem EBPTransfer.AX132.scalar_causal_no_finite_factor : type_of% @_root_.EBP.AX132.scalar_causal_no_finite_factor := @_root_.EBP.AX132.scalar_causal_no_finite_factor
 
-theorem EBPTransfer.AX132.scalar_history_observation_rank : _ := @_root_.EBP.AX132.scalar_history_observation_rank
+theorem EBPTransfer.AX132.scalar_history_observation_rank : type_of% @_root_.EBP.AX132.scalar_history_observation_rank := @_root_.EBP.AX132.scalar_history_observation_rank
 
-theorem EBPTransfer.AX132.scalar_history_stationary_obstruction : _ := @_root_.EBP.AX132.scalar_history_stationary_obstruction
+theorem EBPTransfer.AX132.scalar_history_stationary_obstruction : type_of% @_root_.EBP.AX132.scalar_history_stationary_obstruction := @_root_.EBP.AX132.scalar_history_stationary_obstruction
 
-theorem EBPTransfer.AX132.massive_boundary_stationary_obstruction : _ := @_root_.EBP.AX132.massive_boundary_stationary_obstruction
+theorem EBPTransfer.AX132.massive_boundary_stationary_obstruction : type_of% @_root_.EBP.AX132.massive_boundary_stationary_obstruction := @_root_.EBP.AX132.massive_boundary_stationary_obstruction
 
-theorem EBPTransfer.AX133.defect_nonnegative : _ := @_root_.EBP.AX133.defect_nonnegative
+theorem EBPTransfer.AX133.defect_nonnegative : type_of% @_root_.EBP.AX133.defect_nonnegative := @_root_.EBP.AX133.defect_nonnegative
 
-theorem EBPTransfer.AX133.defect_upper : _ := @_root_.EBP.AX133.defect_upper
+theorem EBPTransfer.AX133.defect_upper : type_of% @_root_.EBP.AX133.defect_upper := @_root_.EBP.AX133.defect_upper
 
-theorem EBPTransfer.AX133.defect_measurable : _ := @_root_.EBP.AX133.defect_measurable
+theorem EBPTransfer.AX133.defect_measurable : type_of% @_root_.EBP.AX133.defect_measurable := @_root_.EBP.AX133.defect_measurable
 
-theorem EBPTransfer.AX133.defect_constant_nonnegative : _ := @_root_.EBP.AX133.defect_constant_nonnegative
+theorem EBPTransfer.AX133.defect_constant_nonnegative : type_of% @_root_.EBP.AX133.defect_constant_nonnegative := @_root_.EBP.AX133.defect_constant_nonnegative
 
-theorem EBPTransfer.AX133.defect_constant_positive : _ := @_root_.EBP.AX133.defect_constant_positive
+theorem EBPTransfer.AX133.defect_constant_positive : type_of% @_root_.EBP.AX133.defect_constant_positive := @_root_.EBP.AX133.defect_constant_positive
 
-theorem EBPTransfer.AX133.defect_even : _ := @_root_.EBP.AX133.defect_even
+theorem EBPTransfer.AX133.defect_even : type_of% @_root_.EBP.AX133.defect_even := @_root_.EBP.AX133.defect_even
 
-theorem EBPTransfer.AX133.defect_mass_even : _ := @_root_.EBP.AX133.defect_mass_even
+theorem EBPTransfer.AX133.defect_mass_even : type_of% @_root_.EBP.AX133.defect_mass_even := @_root_.EBP.AX133.defect_mass_even
 
-theorem EBPTransfer.AX133.defect_space_even : _ := @_root_.EBP.AX133.defect_space_even
+theorem EBPTransfer.AX133.defect_space_even : type_of% @_root_.EBP.AX133.defect_space_even := @_root_.EBP.AX133.defect_space_even
 
-theorem EBPTransfer.AX133.defect_massless : _ := @_root_.EBP.AX133.defect_massless
+theorem EBPTransfer.AX133.defect_massless : type_of% @_root_.EBP.AX133.defect_massless := @_root_.EBP.AX133.defect_massless
 
-theorem EBPTransfer.AX133.defect_gap : _ := @_root_.EBP.AX133.defect_gap
+theorem EBPTransfer.AX133.defect_gap : type_of% @_root_.EBP.AX133.defect_gap := @_root_.EBP.AX133.defect_gap
 
-theorem EBPTransfer.AX133.defect_weighted_bound : _ := @_root_.EBP.AX133.defect_weighted_bound
+theorem EBPTransfer.AX133.defect_weighted_bound : type_of% @_root_.EBP.AX133.defect_weighted_bound := @_root_.EBP.AX133.defect_weighted_bound
 
-theorem EBPTransfer.AX133.defect_envelope_bound : _ := @_root_.EBP.AX133.defect_envelope_bound
+theorem EBPTransfer.AX133.defect_envelope_bound : type_of% @_root_.EBP.AX133.defect_envelope_bound := @_root_.EBP.AX133.defect_envelope_bound
 
-theorem EBPTransfer.AX133.defect_envelope_nonnegative : _ := @_root_.EBP.AX133.defect_envelope_nonnegative
+theorem EBPTransfer.AX133.defect_envelope_nonnegative : type_of% @_root_.EBP.AX133.defect_envelope_nonnegative := @_root_.EBP.AX133.defect_envelope_nonnegative
 
-theorem EBPTransfer.AX133.defect_envelope_integrable : _ := @_root_.EBP.AX133.defect_envelope_integrable
+theorem EBPTransfer.AX133.defect_envelope_integrable : type_of% @_root_.EBP.AX133.defect_envelope_integrable := @_root_.EBP.AX133.defect_envelope_integrable
 
-theorem EBPTransfer.AX133.defect_integrable : _ := @_root_.EBP.AX133.defect_integrable
+theorem EBPTransfer.AX133.defect_integrable : type_of% @_root_.EBP.AX133.defect_integrable := @_root_.EBP.AX133.defect_integrable
 
-theorem EBPTransfer.AX133.defect_integrable_positive_energy : _ := @_root_.EBP.AX133.defect_integrable_positive_energy
+theorem EBPTransfer.AX133.defect_integrable_positive_energy : type_of% @_root_.EBP.AX133.defect_integrable_positive_energy := @_root_.EBP.AX133.defect_integrable_positive_energy
 
-theorem EBPTransfer.AX133.defect_mass_nonnegative : _ := @_root_.EBP.AX133.defect_mass_nonnegative
+theorem EBPTransfer.AX133.defect_mass_nonnegative : type_of% @_root_.EBP.AX133.defect_mass_nonnegative := @_root_.EBP.AX133.defect_mass_nonnegative
 
-theorem EBPTransfer.AX133.defect_mass_finite_bound : _ := @_root_.EBP.AX133.defect_mass_finite_bound
+theorem EBPTransfer.AX133.defect_mass_finite_bound : type_of% @_root_.EBP.AX133.defect_mass_finite_bound := @_root_.EBP.AX133.defect_mass_finite_bound
 
-theorem EBPTransfer.AX133.damped_sine_exact : _ := @_root_.EBP.AX133.damped_sine_exact
+theorem EBPTransfer.AX133.damped_sine_exact : type_of% @_root_.EBP.AX133.damped_sine_exact := @_root_.EBP.AX133.damped_sine_exact
 
-theorem EBPTransfer.AX133.damped_sine_zero_regulator : _ := @_root_.EBP.AX133.damped_sine_zero_regulator
+theorem EBPTransfer.AX133.damped_sine_zero_regulator : type_of% @_root_.EBP.AX133.damped_sine_zero_regulator := @_root_.EBP.AX133.damped_sine_zero_regulator
 
-theorem EBPTransfer.AX133.damped_sine_zero_lag : _ := @_root_.EBP.AX133.damped_sine_zero_lag
+theorem EBPTransfer.AX133.damped_sine_zero_lag : type_of% @_root_.EBP.AX133.damped_sine_zero_lag := @_root_.EBP.AX133.damped_sine_zero_lag
 
-theorem EBPTransfer.AX133.damped_sine_odd : _ := @_root_.EBP.AX133.damped_sine_odd
+theorem EBPTransfer.AX133.damped_sine_odd : type_of% @_root_.EBP.AX133.damped_sine_odd := @_root_.EBP.AX133.damped_sine_odd
 
-theorem EBPTransfer.AX133.damped_sine_bound : _ := @_root_.EBP.AX133.damped_sine_bound
+theorem EBPTransfer.AX133.damped_sine_bound : type_of% @_root_.EBP.AX133.damped_sine_bound := @_root_.EBP.AX133.damped_sine_bound
 
-theorem EBPTransfer.AX133.damped_sine_frequency_continuous : _ := @_root_.EBP.AX133.damped_sine_frequency_continuous
+theorem EBPTransfer.AX133.damped_sine_frequency_continuous : type_of% @_root_.EBP.AX133.damped_sine_frequency_continuous := @_root_.EBP.AX133.damped_sine_frequency_continuous
 
-theorem EBPTransfer.AX133.damped_sine_parameter_continuous : _ := @_root_.EBP.AX133.damped_sine_parameter_continuous
+theorem EBPTransfer.AX133.damped_sine_parameter_continuous : type_of% @_root_.EBP.AX133.damped_sine_parameter_continuous := @_root_.EBP.AX133.damped_sine_parameter_continuous
 
-theorem EBPTransfer.AX133.defect_integrand_bound : _ := @_root_.EBP.AX133.defect_integrand_bound
+theorem EBPTransfer.AX133.defect_integrand_bound : type_of% @_root_.EBP.AX133.defect_integrand_bound := @_root_.EBP.AX133.defect_integrand_bound
 
-theorem EBPTransfer.AX133.defect_integrand_measurable : _ := @_root_.EBP.AX133.defect_integrand_measurable
+theorem EBPTransfer.AX133.defect_integrand_measurable : type_of% @_root_.EBP.AX133.defect_integrand_measurable := @_root_.EBP.AX133.defect_integrand_measurable
 
-theorem EBPTransfer.AX133.defect_integrand_integrable : _ := @_root_.EBP.AX133.defect_integrand_integrable
+theorem EBPTransfer.AX133.defect_integrand_integrable : type_of% @_root_.EBP.AX133.defect_integrand_integrable := @_root_.EBP.AX133.defect_integrand_integrable
 
-theorem EBPTransfer.AX133.defect_response_continuous : _ := @_root_.EBP.AX133.defect_response_continuous
+theorem EBPTransfer.AX133.defect_response_continuous : type_of% @_root_.EBP.AX133.defect_response_continuous := @_root_.EBP.AX133.defect_response_continuous
 
-theorem EBPTransfer.AX133.defect_response_norm : _ := @_root_.EBP.AX133.defect_response_norm
+theorem EBPTransfer.AX133.defect_response_norm : type_of% @_root_.EBP.AX133.defect_response_norm := @_root_.EBP.AX133.defect_response_norm
 
-theorem EBPTransfer.AX133.scalar_remainder_continuous : _ := @_root_.EBP.AX133.scalar_remainder_continuous
+theorem EBPTransfer.AX133.scalar_remainder_continuous : type_of% @_root_.EBP.AX133.scalar_remainder_continuous := @_root_.EBP.AX133.scalar_remainder_continuous
 
-theorem EBPTransfer.AX133.scalar_remainder_bound : _ := @_root_.EBP.AX133.scalar_remainder_bound
+theorem EBPTransfer.AX133.scalar_remainder_bound : type_of% @_root_.EBP.AX133.scalar_remainder_bound := @_root_.EBP.AX133.scalar_remainder_bound
 
-theorem EBPTransfer.AX133.scalar_remainder_upper : _ := @_root_.EBP.AX133.scalar_remainder_upper
+theorem EBPTransfer.AX133.scalar_remainder_upper : type_of% @_root_.EBP.AX133.scalar_remainder_upper := @_root_.EBP.AX133.scalar_remainder_upper
 
-theorem EBPTransfer.AX133.scalar_remainder_lower : _ := @_root_.EBP.AX133.scalar_remainder_lower
+theorem EBPTransfer.AX133.scalar_remainder_lower : type_of% @_root_.EBP.AX133.scalar_remainder_lower := @_root_.EBP.AX133.scalar_remainder_lower
 
-theorem EBPTransfer.AX133.defect_response_zero_lag : _ := @_root_.EBP.AX133.defect_response_zero_lag
+theorem EBPTransfer.AX133.defect_response_zero_lag : type_of% @_root_.EBP.AX133.defect_response_zero_lag := @_root_.EBP.AX133.defect_response_zero_lag
 
-theorem EBPTransfer.AX133.scalar_remainder_zero : _ := @_root_.EBP.AX133.scalar_remainder_zero
+theorem EBPTransfer.AX133.scalar_remainder_zero : type_of% @_root_.EBP.AX133.scalar_remainder_zero := @_root_.EBP.AX133.scalar_remainder_zero
 
-theorem EBPTransfer.AX133.defect_response_odd : _ := @_root_.EBP.AX133.defect_response_odd
+theorem EBPTransfer.AX133.defect_response_odd : type_of% @_root_.EBP.AX133.defect_response_odd := @_root_.EBP.AX133.defect_response_odd
 
-theorem EBPTransfer.AX133.scalar_remainder_odd : _ := @_root_.EBP.AX133.scalar_remainder_odd
+theorem EBPTransfer.AX133.scalar_remainder_odd : type_of% @_root_.EBP.AX133.scalar_remainder_odd := @_root_.EBP.AX133.scalar_remainder_odd
 
-theorem EBPTransfer.AX133.scalar_remainder_massless : _ := @_root_.EBP.AX133.scalar_remainder_massless
+theorem EBPTransfer.AX133.scalar_remainder_massless : type_of% @_root_.EBP.AX133.scalar_remainder_massless := @_root_.EBP.AX133.scalar_remainder_massless
 
-theorem EBPTransfer.AX133.defect_response_abel : _ := @_root_.EBP.AX133.defect_response_abel
+theorem EBPTransfer.AX133.defect_response_abel : type_of% @_root_.EBP.AX133.defect_response_abel := @_root_.EBP.AX133.defect_response_abel
 
-theorem EBPTransfer.AX133.bare_damped_integrable : _ := @_root_.EBP.AX133.bare_damped_integrable
+theorem EBPTransfer.AX133.bare_damped_integrable : type_of% @_root_.EBP.AX133.bare_damped_integrable := @_root_.EBP.AX133.bare_damped_integrable
 
-theorem EBPTransfer.AX133.scalar_damped_integrable : _ := @_root_.EBP.AX133.scalar_damped_integrable
+theorem EBPTransfer.AX133.scalar_damped_integrable : type_of% @_root_.EBP.AX133.scalar_damped_integrable := @_root_.EBP.AX133.scalar_damped_integrable
 
-theorem EBPTransfer.AX133.bare_damped_improper : _ := @_root_.EBP.AX133.bare_damped_improper
+theorem EBPTransfer.AX133.bare_damped_improper : type_of% @_root_.EBP.AX133.bare_damped_improper := @_root_.EBP.AX133.bare_damped_improper
 
-theorem EBPTransfer.AX133.bare_damped_value : _ := @_root_.EBP.AX133.bare_damped_value
+theorem EBPTransfer.AX133.bare_damped_value : type_of% @_root_.EBP.AX133.bare_damped_value := @_root_.EBP.AX133.bare_damped_value
 
-theorem EBPTransfer.AX133.scalar_spectral_subtraction : _ := @_root_.EBP.AX133.scalar_spectral_subtraction
+theorem EBPTransfer.AX133.scalar_spectral_subtraction : type_of% @_root_.EBP.AX133.scalar_spectral_subtraction := @_root_.EBP.AX133.scalar_spectral_subtraction
 
-theorem EBPTransfer.AX133.scalar_damped_integral_split : _ := @_root_.EBP.AX133.scalar_damped_integral_split
+theorem EBPTransfer.AX133.scalar_damped_integral_split : type_of% @_root_.EBP.AX133.scalar_damped_integral_split := @_root_.EBP.AX133.scalar_damped_integral_split
 
-theorem EBPTransfer.AX133.scalar_regulated_exact : _ := @_root_.EBP.AX133.scalar_regulated_exact
+theorem EBPTransfer.AX133.scalar_regulated_exact : type_of% @_root_.EBP.AX133.scalar_regulated_exact := @_root_.EBP.AX133.scalar_regulated_exact
 
-theorem EBPTransfer.AX133.scalar_regulated_cutoff : _ := @_root_.EBP.AX133.scalar_regulated_cutoff
+theorem EBPTransfer.AX133.scalar_regulated_cutoff : type_of% @_root_.EBP.AX133.scalar_regulated_cutoff := @_root_.EBP.AX133.scalar_regulated_cutoff
 
-theorem EBPTransfer.AX133.scalar_regulated_boundary : _ := @_root_.EBP.AX133.scalar_regulated_boundary
+theorem EBPTransfer.AX133.scalar_regulated_boundary : type_of% @_root_.EBP.AX133.scalar_regulated_boundary := @_root_.EBP.AX133.scalar_regulated_boundary
 
-theorem EBPTransfer.AX133.scalar_regulated_abel : _ := @_root_.EBP.AX133.scalar_regulated_abel
+theorem EBPTransfer.AX133.scalar_regulated_abel : type_of% @_root_.EBP.AX133.scalar_regulated_abel := @_root_.EBP.AX133.scalar_regulated_abel
 
-theorem EBPTransfer.AX133.scalar_regulated_abel_right : _ := @_root_.EBP.AX133.scalar_regulated_abel_right
+theorem EBPTransfer.AX133.scalar_regulated_abel_right : type_of% @_root_.EBP.AX133.scalar_regulated_abel_right := @_root_.EBP.AX133.scalar_regulated_abel_right
 
-theorem EBPTransfer.AX133.scalar_improper_abel_right : _ := @_root_.EBP.AX133.scalar_improper_abel_right
+theorem EBPTransfer.AX133.scalar_improper_abel_right : type_of% @_root_.EBP.AX133.scalar_improper_abel_right := @_root_.EBP.AX133.scalar_improper_abel_right
 
-theorem EBPTransfer.AX133.exact_scalar_boundary_continuous : _ := @_root_.EBP.AX133.exact_scalar_boundary_continuous
+theorem EBPTransfer.AX133.exact_scalar_boundary_continuous : type_of% @_root_.EBP.AX133.exact_scalar_boundary_continuous := @_root_.EBP.AX133.exact_scalar_boundary_continuous
 
-theorem EBPTransfer.AX133.exact_scalar_boundary_negative : _ := @_root_.EBP.AX133.exact_scalar_boundary_negative
+theorem EBPTransfer.AX133.exact_scalar_boundary_negative : type_of% @_root_.EBP.AX133.exact_scalar_boundary_negative := @_root_.EBP.AX133.exact_scalar_boundary_negative
 
-theorem EBPTransfer.AX133.exact_scalar_boundary_local_negative : _ := @_root_.EBP.AX133.exact_scalar_boundary_local_negative
+theorem EBPTransfer.AX133.exact_scalar_boundary_local_negative : type_of% @_root_.EBP.AX133.exact_scalar_boundary_local_negative := @_root_.EBP.AX133.exact_scalar_boundary_local_negative
 
-theorem EBPTransfer.AX133.exact_scalar_boundary_massless : _ := @_root_.EBP.AX133.exact_scalar_boundary_massless
+theorem EBPTransfer.AX133.exact_scalar_boundary_massless : type_of% @_root_.EBP.AX133.exact_scalar_boundary_massless := @_root_.EBP.AX133.exact_scalar_boundary_massless
 
-theorem EBPTransfer.AX133.scalar_clipped_continuous : _ := @_root_.EBP.AX133.scalar_clipped_continuous
+theorem EBPTransfer.AX133.scalar_clipped_continuous : type_of% @_root_.EBP.AX133.scalar_clipped_continuous := @_root_.EBP.AX133.scalar_clipped_continuous
 
-theorem EBPTransfer.AX133.scalar_clipped_exact : _ := @_root_.EBP.AX133.scalar_clipped_exact
+theorem EBPTransfer.AX133.scalar_clipped_exact : type_of% @_root_.EBP.AX133.scalar_clipped_exact := @_root_.EBP.AX133.scalar_clipped_exact
 
-theorem EBPTransfer.AX133.scalar_clipped_zero : _ := @_root_.EBP.AX133.scalar_clipped_zero
+theorem EBPTransfer.AX133.scalar_clipped_zero : type_of% @_root_.EBP.AX133.scalar_clipped_zero := @_root_.EBP.AX133.scalar_clipped_zero
 
-theorem EBPTransfer.AX133.scalar_clipped_pair_continuous : _ := @_root_.EBP.AX133.scalar_clipped_pair_continuous
+theorem EBPTransfer.AX133.scalar_clipped_pair_continuous : type_of% @_root_.EBP.AX133.scalar_clipped_pair_continuous := @_root_.EBP.AX133.scalar_clipped_pair_continuous
 
-theorem EBPTransfer.AX133.scalar_clipped_pair_exact : _ := @_root_.EBP.AX133.scalar_clipped_pair_exact
+theorem EBPTransfer.AX133.scalar_clipped_pair_exact : type_of% @_root_.EBP.AX133.scalar_clipped_pair_exact := @_root_.EBP.AX133.scalar_clipped_pair_exact
 
-theorem EBPTransfer.AX133.scalar_clipped_pair_zero : _ := @_root_.EBP.AX133.scalar_clipped_pair_zero
+theorem EBPTransfer.AX133.scalar_clipped_pair_zero : type_of% @_root_.EBP.AX133.scalar_clipped_pair_zero := @_root_.EBP.AX133.scalar_clipped_pair_zero
 
-theorem EBPTransfer.AX133.scalar_weak_abel : _ := @_root_.EBP.AX133.scalar_weak_abel
+theorem EBPTransfer.AX133.scalar_weak_abel : type_of% @_root_.EBP.AX133.scalar_weak_abel := @_root_.EBP.AX133.scalar_weak_abel
 
-theorem EBPTransfer.AX133.scalar_weak_abel_right : _ := @_root_.EBP.AX133.scalar_weak_abel_right
+theorem EBPTransfer.AX133.scalar_weak_abel_right : type_of% @_root_.EBP.AX133.scalar_weak_abel_right := @_root_.EBP.AX133.scalar_weak_abel_right
 
-theorem EBPTransfer.AX133.scalar_improper_weak_abel_right : _ := @_root_.EBP.AX133.scalar_improper_weak_abel_right
+theorem EBPTransfer.AX133.scalar_improper_weak_abel_right : type_of% @_root_.EBP.AX133.scalar_improper_weak_abel_right := @_root_.EBP.AX133.scalar_improper_weak_abel_right
 
-theorem EBPTransfer.AX133.retarded_positive_nonnegative : _ := @_root_.EBP.AX133.retarded_positive_nonnegative
+theorem EBPTransfer.AX133.retarded_positive_nonnegative : type_of% @_root_.EBP.AX133.retarded_positive_nonnegative := @_root_.EBP.AX133.retarded_positive_nonnegative
 
-theorem EBPTransfer.AX133.retarded_positive_measurable : _ := @_root_.EBP.AX133.retarded_positive_measurable
+theorem EBPTransfer.AX133.retarded_positive_measurable : type_of% @_root_.EBP.AX133.retarded_positive_measurable := @_root_.EBP.AX133.retarded_positive_measurable
 
-theorem EBPTransfer.AX133.retarded_positive_bound : _ := @_root_.EBP.AX133.retarded_positive_bound
+theorem EBPTransfer.AX133.retarded_positive_bound : type_of% @_root_.EBP.AX133.retarded_positive_bound := @_root_.EBP.AX133.retarded_positive_bound
 
-theorem EBPTransfer.AX133.retarded_positive_zero : _ := @_root_.EBP.AX133.retarded_positive_zero
+theorem EBPTransfer.AX133.retarded_positive_zero : type_of% @_root_.EBP.AX133.retarded_positive_zero := @_root_.EBP.AX133.retarded_positive_zero
 
-theorem EBPTransfer.AX133.retarded_positive_difference : _ := @_root_.EBP.AX133.retarded_positive_difference
+theorem EBPTransfer.AX133.retarded_positive_difference : type_of% @_root_.EBP.AX133.retarded_positive_difference := @_root_.EBP.AX133.retarded_positive_difference
 
-theorem EBPTransfer.AX133.retarded_positive_temperate : _ := @_root_.EBP.AX133.retarded_positive_temperate
+theorem EBPTransfer.AX133.retarded_positive_temperate : type_of% @_root_.EBP.AX133.retarded_positive_temperate := @_root_.EBP.AX133.retarded_positive_temperate
 
-theorem EBPTransfer.AX133.retarded_positive_eval : _ := @_root_.EBP.AX133.retarded_positive_eval
+theorem EBPTransfer.AX133.retarded_positive_eval : type_of% @_root_.EBP.AX133.retarded_positive_eval := @_root_.EBP.AX133.retarded_positive_eval
 
-theorem EBPTransfer.AX133.retarded_positive_causal : _ := @_root_.EBP.AX133.retarded_positive_causal
+theorem EBPTransfer.AX133.retarded_positive_causal : type_of% @_root_.EBP.AX133.retarded_positive_causal := @_root_.EBP.AX133.retarded_positive_causal
 
-theorem EBPTransfer.AX133.retarded_positive_represents : _ := @_root_.EBP.AX133.retarded_positive_represents
+theorem EBPTransfer.AX133.retarded_positive_represents : type_of% @_root_.EBP.AX133.retarded_positive_represents := @_root_.EBP.AX133.retarded_positive_represents
 
-theorem EBPTransfer.AX133.bounded_retarded_causal : _ := @_root_.EBP.AX133.bounded_retarded_causal
+theorem EBPTransfer.AX133.bounded_retarded_causal : type_of% @_root_.EBP.AX133.bounded_retarded_causal := @_root_.EBP.AX133.bounded_retarded_causal
 
-theorem EBPTransfer.AX133.bounded_retarded_represents : _ := @_root_.EBP.AX133.bounded_retarded_represents
+theorem EBPTransfer.AX133.bounded_retarded_represents : type_of% @_root_.EBP.AX133.bounded_retarded_represents := @_root_.EBP.AX133.bounded_retarded_represents
 
-theorem EBPTransfer.AX133.remainder_distribution_causal : _ := @_root_.EBP.AX133.remainder_distribution_causal
+theorem EBPTransfer.AX133.remainder_distribution_causal : type_of% @_root_.EBP.AX133.remainder_distribution_causal := @_root_.EBP.AX133.remainder_distribution_causal
 
-theorem EBPTransfer.AX133.remainder_distribution_represents : _ := @_root_.EBP.AX133.remainder_distribution_represents
+theorem EBPTransfer.AX133.remainder_distribution_represents : type_of% @_root_.EBP.AX133.remainder_distribution_represents := @_root_.EBP.AX133.remainder_distribution_represents
 
-theorem EBPTransfer.AX133.flat_scalar_response_causal : _ := @_root_.EBP.AX133.flat_scalar_response_causal
+theorem EBPTransfer.AX133.flat_scalar_response_causal : type_of% @_root_.EBP.AX133.flat_scalar_response_causal := @_root_.EBP.AX133.flat_scalar_response_causal
 
-theorem EBPTransfer.AX133.flat_scalar_response_represents : _ := @_root_.EBP.AX133.flat_scalar_response_represents
+theorem EBPTransfer.AX133.flat_scalar_response_represents : type_of% @_root_.EBP.AX133.flat_scalar_response_represents := @_root_.EBP.AX133.flat_scalar_response_represents
 
-theorem EBPTransfer.AX133.flat_scalar_representation : _ := @_root_.EBP.AX133.flat_scalar_representation
+theorem EBPTransfer.AX133.flat_scalar_representation : type_of% @_root_.EBP.AX133.flat_scalar_representation := @_root_.EBP.AX133.flat_scalar_representation
 
-theorem EBPTransfer.AX133.flat_scalar_weak_identification : _ := @_root_.EBP.AX133.flat_scalar_weak_identification
+theorem EBPTransfer.AX133.flat_scalar_weak_identification : type_of% @_root_.EBP.AX133.flat_scalar_weak_identification := @_root_.EBP.AX133.flat_scalar_weak_identification
 
-theorem EBPTransfer.AX133.flat_scalar_physical_abel : _ := @_root_.EBP.AX133.flat_scalar_physical_abel
+theorem EBPTransfer.AX133.flat_scalar_physical_abel : type_of% @_root_.EBP.AX133.flat_scalar_physical_abel := @_root_.EBP.AX133.flat_scalar_physical_abel
 
-theorem EBPTransfer.AX133.scalar_physical_representation : _ := @_root_.EBP.AX133.scalar_physical_representation
+theorem EBPTransfer.AX133.scalar_physical_representation : type_of% @_root_.EBP.AX133.scalar_physical_representation := @_root_.EBP.AX133.scalar_physical_representation
 
-theorem EBPTransfer.AX133.scalar_physical_agrees : _ := @_root_.EBP.AX133.scalar_physical_agrees
+theorem EBPTransfer.AX133.scalar_physical_agrees : type_of% @_root_.EBP.AX133.scalar_physical_agrees := @_root_.EBP.AX133.scalar_physical_agrees
 
-theorem EBPTransfer.AX133.small_separated_lags : _ := @_root_.EBP.AX133.small_separated_lags
+theorem EBPTransfer.AX133.small_separated_lags : type_of% @_root_.EBP.AX133.small_separated_lags := @_root_.EBP.AX133.small_separated_lags
 
-theorem EBPTransfer.AX133.flat_scalar_local_diagonal : _ := @_root_.EBP.AX133.flat_scalar_local_diagonal
+theorem EBPTransfer.AX133.flat_scalar_local_diagonal : type_of% @_root_.EBP.AX133.flat_scalar_local_diagonal := @_root_.EBP.AX133.flat_scalar_local_diagonal
 
-theorem EBPTransfer.AX133.flat_scalar_arbitrary_rank : _ := @_root_.EBP.AX133.flat_scalar_arbitrary_rank
+theorem EBPTransfer.AX133.flat_scalar_arbitrary_rank : type_of% @_root_.EBP.AX133.flat_scalar_arbitrary_rank := @_root_.EBP.AX133.flat_scalar_arbitrary_rank
 
-theorem EBPTransfer.AX133.flat_scalar_contact_arbitrary_rank : _ := @_root_.EBP.AX133.flat_scalar_contact_arbitrary_rank
+theorem EBPTransfer.AX133.flat_scalar_contact_arbitrary_rank : type_of% @_root_.EBP.AX133.flat_scalar_contact_arbitrary_rank := @_root_.EBP.AX133.flat_scalar_contact_arbitrary_rank
 
-theorem EBPTransfer.AX133.flat_scalar_no_finite_profiles : _ := @_root_.EBP.AX133.flat_scalar_no_finite_profiles
+theorem EBPTransfer.AX133.flat_scalar_no_finite_profiles : type_of% @_root_.EBP.AX133.flat_scalar_no_finite_profiles := @_root_.EBP.AX133.flat_scalar_no_finite_profiles
 
-theorem EBPTransfer.AX133.flat_scalar_distribution_nonzero : _ := @_root_.EBP.AX133.flat_scalar_distribution_nonzero
+theorem EBPTransfer.AX133.flat_scalar_distribution_nonzero : type_of% @_root_.EBP.AX133.flat_scalar_distribution_nonzero := @_root_.EBP.AX133.flat_scalar_distribution_nonzero
 
-theorem EBPTransfer.AX133.flat_scalar_not_contact : _ := @_root_.EBP.AX133.flat_scalar_not_contact
+theorem EBPTransfer.AX133.flat_scalar_not_contact : type_of% @_root_.EBP.AX133.flat_scalar_not_contact := @_root_.EBP.AX133.flat_scalar_not_contact
 
-theorem EBPTransfer.AX133.scalar_physical_arbitrary_rank : _ := @_root_.EBP.AX133.scalar_physical_arbitrary_rank
+theorem EBPTransfer.AX133.scalar_physical_arbitrary_rank : type_of% @_root_.EBP.AX133.scalar_physical_arbitrary_rank := @_root_.EBP.AX133.scalar_physical_arbitrary_rank
 
-theorem EBPTransfer.AX133.flat_scalar_stationary_transfer : _ := @_root_.EBP.AX133.flat_scalar_stationary_transfer
+theorem EBPTransfer.AX133.flat_scalar_stationary_transfer : type_of% @_root_.EBP.AX133.flat_scalar_stationary_transfer := @_root_.EBP.AX133.flat_scalar_stationary_transfer
 
-theorem EBPTransfer.AX133.real_log_locally_integrable : _ := @_root_.EBP.AX133.real_log_locally_integrable
+theorem EBPTransfer.AX133.real_log_locally_integrable : type_of% @_root_.EBP.AX133.real_log_locally_integrable := @_root_.EBP.AX133.real_log_locally_integrable
 
-theorem EBPTransfer.AX133.complex_log_locally_integrable : _ := @_root_.EBP.AX133.complex_log_locally_integrable
+theorem EBPTransfer.AX133.complex_log_locally_integrable : type_of% @_root_.EBP.AX133.complex_log_locally_integrable := @_root_.EBP.AX133.complex_log_locally_integrable
 
-theorem EBPTransfer.AX133.log_retarded_locally_integrable : _ := @_root_.EBP.AX133.log_retarded_locally_integrable
+theorem EBPTransfer.AX133.log_retarded_locally_integrable : type_of% @_root_.EBP.AX133.log_retarded_locally_integrable := @_root_.EBP.AX133.log_retarded_locally_integrable
 
-theorem EBPTransfer.AX133.remainder_retarded_locally_integrable : _ := @_root_.EBP.AX133.remainder_retarded_locally_integrable
+theorem EBPTransfer.AX133.remainder_retarded_locally_integrable : type_of% @_root_.EBP.AX133.remainder_retarded_locally_integrable := @_root_.EBP.AX133.remainder_retarded_locally_integrable
 
-theorem EBPTransfer.AX133.retarded_positive_product_integrable : _ := @_root_.EBP.AX133.retarded_positive_product_integrable
+theorem EBPTransfer.AX133.retarded_positive_product_integrable : type_of% @_root_.EBP.AX133.retarded_positive_product_integrable := @_root_.EBP.AX133.retarded_positive_product_integrable
 
-theorem EBPTransfer.AX133.bounded_retarded_full_eval : _ := @_root_.EBP.AX133.bounded_retarded_full_eval
+theorem EBPTransfer.AX133.bounded_retarded_full_eval : type_of% @_root_.EBP.AX133.bounded_retarded_full_eval := @_root_.EBP.AX133.bounded_retarded_full_eval
 
-theorem EBPTransfer.AX133.remainder_distribution_full_eval : _ := @_root_.EBP.AX133.remainder_distribution_full_eval
+theorem EBPTransfer.AX133.remainder_distribution_full_eval : type_of% @_root_.EBP.AX133.remainder_distribution_full_eval := @_root_.EBP.AX133.remainder_distribution_full_eval
 
-theorem EBPTransfer.AX133.log_primitive_global_eval : _ := @_root_.EBP.AX133.log_primitive_global_eval
+theorem EBPTransfer.AX133.log_primitive_global_eval : type_of% @_root_.EBP.AX133.log_primitive_global_eval := @_root_.EBP.AX133.log_primitive_global_eval
 
-theorem EBPTransfer.AX133.bare_zero_multiplier : _ := @_root_.EBP.AX133.bare_zero_multiplier
+theorem EBPTransfer.AX133.bare_zero_multiplier : type_of% @_root_.EBP.AX133.bare_zero_multiplier := @_root_.EBP.AX133.bare_zero_multiplier
 
-theorem EBPTransfer.AX133.bare_zero_full_eval : _ := @_root_.EBP.AX133.bare_zero_full_eval
+theorem EBPTransfer.AX133.bare_zero_full_eval : type_of% @_root_.EBP.AX133.bare_zero_full_eval := @_root_.EBP.AX133.bare_zero_full_eval
 
-theorem EBPTransfer.AX133.flat_scalar_full_eval : _ := @_root_.EBP.AX133.flat_scalar_full_eval
+theorem EBPTransfer.AX133.flat_scalar_full_eval : type_of% @_root_.EBP.AX133.flat_scalar_full_eval := @_root_.EBP.AX133.flat_scalar_full_eval
 
-theorem EBPTransfer.AX133.complex_convolution_eval : _ := @_root_.EBP.AX133.complex_convolution_eval
+theorem EBPTransfer.AX133.complex_convolution_eval : type_of% @_root_.EBP.AX133.complex_convolution_eval := @_root_.EBP.AX133.complex_convolution_eval
 
-theorem EBPTransfer.AX133.complex_convolution_smooth : _ := @_root_.EBP.AX133.complex_convolution_smooth
+theorem EBPTransfer.AX133.complex_convolution_smooth : type_of% @_root_.EBP.AX133.complex_convolution_smooth := @_root_.EBP.AX133.complex_convolution_smooth
 
-theorem EBPTransfer.AX133.source_pulse_compact : _ := @_root_.EBP.AX133.source_pulse_compact
+theorem EBPTransfer.AX133.source_pulse_compact : type_of% @_root_.EBP.AX133.source_pulse_compact := @_root_.EBP.AX133.source_pulse_compact
 
-theorem EBPTransfer.AX133.source_pulse_smooth : _ := @_root_.EBP.AX133.source_pulse_smooth
+theorem EBPTransfer.AX133.source_pulse_smooth : type_of% @_root_.EBP.AX133.source_pulse_smooth := @_root_.EBP.AX133.source_pulse_smooth
 
-theorem EBPTransfer.AX133.source_pulse_derivative_compact : _ := @_root_.EBP.AX133.source_pulse_derivative_compact
+theorem EBPTransfer.AX133.source_pulse_derivative_compact : type_of% @_root_.EBP.AX133.source_pulse_derivative_compact := @_root_.EBP.AX133.source_pulse_derivative_compact
 
-theorem EBPTransfer.AX133.source_pulse_derivative_smooth : _ := @_root_.EBP.AX133.source_pulse_derivative_smooth
+theorem EBPTransfer.AX133.source_pulse_derivative_smooth : type_of% @_root_.EBP.AX133.source_pulse_derivative_smooth := @_root_.EBP.AX133.source_pulse_derivative_smooth
 
-theorem EBPTransfer.AX133.flat_forced_source_smooth : _ := @_root_.EBP.AX133.flat_forced_source_smooth
+theorem EBPTransfer.AX133.flat_forced_source_smooth : type_of% @_root_.EBP.AX133.flat_forced_source_smooth := @_root_.EBP.AX133.flat_forced_source_smooth
 
-theorem EBPTransfer.AX133.history_pulse_reflect_derivative : _ := @_root_.EBP.AX133.history_pulse_reflect_derivative
+theorem EBPTransfer.AX133.history_pulse_reflect_derivative : type_of% @_root_.EBP.AX133.history_pulse_reflect_derivative := @_root_.EBP.AX133.history_pulse_reflect_derivative
 
-theorem EBPTransfer.AX133.flat_forced_observation : _ := @_root_.EBP.AX133.flat_forced_observation
+theorem EBPTransfer.AX133.flat_forced_observation : type_of% @_root_.EBP.AX133.flat_forced_observation := @_root_.EBP.AX133.flat_forced_observation
 
-theorem EBPTransfer.AX133.flat_forced_observation_rank : _ := @_root_.EBP.AX133.flat_forced_observation_rank
+theorem EBPTransfer.AX133.flat_forced_observation_rank : type_of% @_root_.EBP.AX133.flat_forced_observation_rank := @_root_.EBP.AX133.flat_forced_observation_rank
 
-theorem EBPTransfer.AX133.flat_forced_stationary_obstruction : _ := @_root_.EBP.AX133.flat_forced_stationary_obstruction
+theorem EBPTransfer.AX133.flat_forced_stationary_obstruction : type_of% @_root_.EBP.AX133.flat_forced_stationary_obstruction := @_root_.EBP.AX133.flat_forced_stationary_obstruction
 
-theorem EBPTransfer.AX133.scaled_boundary_identity : _ := @_root_.EBP.AX133.scaled_boundary_identity
+theorem EBPTransfer.AX133.scaled_boundary_identity : type_of% @_root_.EBP.AX133.scaled_boundary_identity := @_root_.EBP.AX133.scaled_boundary_identity
 
-theorem EBPTransfer.AX133.scaled_boundary_negative : _ := @_root_.EBP.AX133.scaled_boundary_negative
+theorem EBPTransfer.AX133.scaled_boundary_negative : type_of% @_root_.EBP.AX133.scaled_boundary_negative := @_root_.EBP.AX133.scaled_boundary_negative
 
-theorem EBPTransfer.AX133.scaled_boundary_negative_quantitative : _ := @_root_.EBP.AX133.scaled_boundary_negative_quantitative
+theorem EBPTransfer.AX133.scaled_boundary_negative_quantitative : type_of% @_root_.EBP.AX133.scaled_boundary_negative_quantitative := @_root_.EBP.AX133.scaled_boundary_negative_quantitative
 
-theorem EBPTransfer.AX133.scaled_boundary_nonzero : _ := @_root_.EBP.AX133.scaled_boundary_nonzero
+theorem EBPTransfer.AX133.scaled_boundary_nonzero : type_of% @_root_.EBP.AX133.scaled_boundary_nonzero := @_root_.EBP.AX133.scaled_boundary_nonzero
 
-theorem EBPTransfer.AX133.scaled_boundary_limit : _ := @_root_.EBP.AX133.scaled_boundary_limit
+theorem EBPTransfer.AX133.scaled_boundary_limit : type_of% @_root_.EBP.AX133.scaled_boundary_limit := @_root_.EBP.AX133.scaled_boundary_limit
 
-theorem EBPTransfer.AX133.scaled_boundary_continuous : _ := @_root_.EBP.AX133.scaled_boundary_continuous
+theorem EBPTransfer.AX133.scaled_boundary_continuous : type_of% @_root_.EBP.AX133.scaled_boundary_continuous := @_root_.EBP.AX133.scaled_boundary_continuous
 
-theorem EBPTransfer.AX133.weighted_singular_scaled : _ := @_root_.EBP.AX133.weighted_singular_scaled
+theorem EBPTransfer.AX133.weighted_singular_scaled : type_of% @_root_.EBP.AX133.weighted_singular_scaled := @_root_.EBP.AX133.weighted_singular_scaled
 
-theorem EBPTransfer.AX133.weighted_singular_negative : _ := @_root_.EBP.AX133.weighted_singular_negative
+theorem EBPTransfer.AX133.weighted_singular_negative : type_of% @_root_.EBP.AX133.weighted_singular_negative := @_root_.EBP.AX133.weighted_singular_negative
 
-theorem EBPTransfer.AX133.weighted_singular_continuous : _ := @_root_.EBP.AX133.weighted_singular_continuous
+theorem EBPTransfer.AX133.weighted_singular_continuous : type_of% @_root_.EBP.AX133.weighted_singular_continuous := @_root_.EBP.AX133.weighted_singular_continuous
 
-theorem EBPTransfer.AX133.weighted_singular_rank : _ := @_root_.EBP.AX133.weighted_singular_rank
+theorem EBPTransfer.AX133.weighted_singular_rank : type_of% @_root_.EBP.AX133.weighted_singular_rank := @_root_.EBP.AX133.weighted_singular_rank
 
-theorem EBPTransfer.AX133.scaled_response_negative : _ := @_root_.EBP.AX133.scaled_response_negative
+theorem EBPTransfer.AX133.scaled_response_negative : type_of% @_root_.EBP.AX133.scaled_response_negative := @_root_.EBP.AX133.scaled_response_negative
 
-theorem EBPTransfer.AX133.scaled_response_rank : _ := @_root_.EBP.AX133.scaled_response_rank
+theorem EBPTransfer.AX133.scaled_response_rank : type_of% @_root_.EBP.AX133.scaled_response_rank := @_root_.EBP.AX133.scaled_response_rank
 
-theorem EBPTransfer.AX133.scaled_response_stationary_obstruction : _ := @_root_.EBP.AX133.scaled_response_stationary_obstruction
+theorem EBPTransfer.AX133.scaled_response_stationary_obstruction : type_of% @_root_.EBP.AX133.scaled_response_stationary_obstruction := @_root_.EBP.AX133.scaled_response_stationary_obstruction
 
-theorem EBPTransfer.AX133.defect_envelope_mass : _ := @_root_.EBP.AX133.defect_envelope_mass
+theorem EBPTransfer.AX133.defect_envelope_mass : type_of% @_root_.EBP.AX133.defect_envelope_mass := @_root_.EBP.AX133.defect_envelope_mass
 
-theorem EBPTransfer.AX133.defect_mass_explicit : _ := @_root_.EBP.AX133.defect_mass_explicit
+theorem EBPTransfer.AX133.defect_mass_explicit : type_of% @_root_.EBP.AX133.defect_mass_explicit := @_root_.EBP.AX133.defect_mass_explicit
 
-theorem EBPTransfer.AX133.scalar_remainder_explicit_bound : _ := @_root_.EBP.AX133.scalar_remainder_explicit_bound
+theorem EBPTransfer.AX133.scalar_remainder_explicit_bound : type_of% @_root_.EBP.AX133.scalar_remainder_explicit_bound := @_root_.EBP.AX133.scalar_remainder_explicit_bound
 
-theorem EBPTransfer.AX133.exact_scalar_scaled_identity : _ := @_root_.EBP.AX133.exact_scalar_scaled_identity
+theorem EBPTransfer.AX133.exact_scalar_scaled_identity : type_of% @_root_.EBP.AX133.exact_scalar_scaled_identity := @_root_.EBP.AX133.exact_scalar_scaled_identity
 
-theorem EBPTransfer.AX133.exact_scalar_scaled_bound : _ := @_root_.EBP.AX133.exact_scalar_scaled_bound
+theorem EBPTransfer.AX133.exact_scalar_scaled_bound : type_of% @_root_.EBP.AX133.exact_scalar_scaled_bound := @_root_.EBP.AX133.exact_scalar_scaled_bound
 
-theorem EBPTransfer.AX133.exact_scalar_scaled_limit : _ := @_root_.EBP.AX133.exact_scalar_scaled_limit
+theorem EBPTransfer.AX133.exact_scalar_scaled_limit : type_of% @_root_.EBP.AX133.exact_scalar_scaled_limit := @_root_.EBP.AX133.exact_scalar_scaled_limit
 
-theorem EBPTransfer.AX133.finite_window_spacing : _ := @_root_.EBP.AX133.finite_window_spacing
+theorem EBPTransfer.AX133.finite_window_spacing : type_of% @_root_.EBP.AX133.finite_window_spacing := @_root_.EBP.AX133.finite_window_spacing
 
-theorem EBPTransfer.AX133.finite_window_observation : _ := @_root_.EBP.AX133.finite_window_observation
+theorem EBPTransfer.AX133.finite_window_observation : type_of% @_root_.EBP.AX133.finite_window_observation := @_root_.EBP.AX133.finite_window_observation
 
-theorem EBPTransfer.AX133.finite_window_source_support : _ := @_root_.EBP.AX133.finite_window_source_support
+theorem EBPTransfer.AX133.finite_window_source_support : type_of% @_root_.EBP.AX133.finite_window_source_support := @_root_.EBP.AX133.finite_window_source_support
 
-theorem EBPTransfer.AX133.flat_scalar_rank_every_window : _ := @_root_.EBP.AX133.flat_scalar_rank_every_window
+theorem EBPTransfer.AX133.flat_scalar_rank_every_window : type_of% @_root_.EBP.AX133.flat_scalar_rank_every_window := @_root_.EBP.AX133.flat_scalar_rank_every_window
 
-theorem EBPTransfer.AX133.flat_forced_rank_every_window : _ := @_root_.EBP.AX133.flat_forced_rank_every_window
+theorem EBPTransfer.AX133.flat_forced_rank_every_window : type_of% @_root_.EBP.AX133.flat_forced_rank_every_window := @_root_.EBP.AX133.flat_forced_rank_every_window
 
-theorem EBPTransfer.AX133.homogeneous_flat_stationary_obstruction : _ := @_root_.EBP.AX133.homogeneous_flat_stationary_obstruction
+theorem EBPTransfer.AX133.homogeneous_flat_stationary_obstruction : type_of% @_root_.EBP.AX133.homogeneous_flat_stationary_obstruction := @_root_.EBP.AX133.homogeneous_flat_stationary_obstruction
 
-theorem EBPTransfer.AX134.cone_density_square : _ := @_root_.EBP.AX134.cone_density_square
+theorem EBPTransfer.AX134.cone_density_square : type_of% @_root_.EBP.AX134.cone_density_square := @_root_.EBP.AX134.cone_density_square
 
-theorem EBPTransfer.AX134.cone_density_derivative : _ := @_root_.EBP.AX134.cone_density_derivative
+theorem EBPTransfer.AX134.cone_density_derivative : type_of% @_root_.EBP.AX134.cone_density_derivative := @_root_.EBP.AX134.cone_density_derivative
 
-theorem EBPTransfer.AX134.cone_density_deriv_value : _ := @_root_.EBP.AX134.cone_density_deriv_value
+theorem EBPTransfer.AX134.cone_density_deriv_value : type_of% @_root_.EBP.AX134.cone_density_deriv_value := @_root_.EBP.AX134.cone_density_deriv_value
 
-theorem EBPTransfer.AX134.cone_simple_scaled : _ := @_root_.EBP.AX134.cone_simple_scaled
+theorem EBPTransfer.AX134.cone_simple_scaled : type_of% @_root_.EBP.AX134.cone_simple_scaled := @_root_.EBP.AX134.cone_simple_scaled
 
-theorem EBPTransfer.AX134.cone_double_scaled : _ := @_root_.EBP.AX134.cone_double_scaled
+theorem EBPTransfer.AX134.cone_double_scaled : type_of% @_root_.EBP.AX134.cone_double_scaled := @_root_.EBP.AX134.cone_double_scaled
 
-theorem EBPTransfer.AX134.cone_double_constant : _ := @_root_.EBP.AX134.cone_double_constant
+theorem EBPTransfer.AX134.cone_double_constant : type_of% @_root_.EBP.AX134.cone_double_constant := @_root_.EBP.AX134.cone_double_constant
 
-theorem EBPTransfer.AX134.cone_double_add : _ := @_root_.EBP.AX134.cone_double_add
+theorem EBPTransfer.AX134.cone_double_add : type_of% @_root_.EBP.AX134.cone_double_add := @_root_.EBP.AX134.cone_double_add
 
-theorem EBPTransfer.AX134.cone_double_sub : _ := @_root_.EBP.AX134.cone_double_sub
+theorem EBPTransfer.AX134.cone_double_sub : type_of% @_root_.EBP.AX134.cone_double_sub := @_root_.EBP.AX134.cone_double_sub
 
-theorem EBPTransfer.AX134.cone_double_smul : _ := @_root_.EBP.AX134.cone_double_smul
+theorem EBPTransfer.AX134.cone_double_smul : type_of% @_root_.EBP.AX134.cone_double_smul := @_root_.EBP.AX134.cone_double_smul
 
-theorem EBPTransfer.AX134.cone_simple_add : _ := @_root_.EBP.AX134.cone_simple_add
+theorem EBPTransfer.AX134.cone_simple_add : type_of% @_root_.EBP.AX134.cone_simple_add := @_root_.EBP.AX134.cone_simple_add
 
-theorem EBPTransfer.AX134.cone_simple_smul : _ := @_root_.EBP.AX134.cone_simple_smul
+theorem EBPTransfer.AX134.cone_simple_smul : type_of% @_root_.EBP.AX134.cone_simple_smul := @_root_.EBP.AX134.cone_simple_smul
 
-theorem EBPTransfer.AX134.cone_double_continuous : _ := @_root_.EBP.AX134.cone_double_continuous
+theorem EBPTransfer.AX134.cone_double_continuous : type_of% @_root_.EBP.AX134.cone_double_continuous := @_root_.EBP.AX134.cone_double_continuous
 
-theorem EBPTransfer.AX134.cone_simple_continuous : _ := @_root_.EBP.AX134.cone_simple_continuous
+theorem EBPTransfer.AX134.cone_simple_continuous : type_of% @_root_.EBP.AX134.cone_simple_continuous := @_root_.EBP.AX134.cone_simple_continuous
 
-theorem EBPTransfer.AX134.cone_double_error_identity : _ := @_root_.EBP.AX134.cone_double_error_identity
+theorem EBPTransfer.AX134.cone_double_error_identity : type_of% @_root_.EBP.AX134.cone_double_error_identity := @_root_.EBP.AX134.cone_double_error_identity
 
-theorem EBPTransfer.AX134.cone_double_error_bound : _ := @_root_.EBP.AX134.cone_double_error_bound
+theorem EBPTransfer.AX134.cone_double_error_bound : type_of% @_root_.EBP.AX134.cone_double_error_bound := @_root_.EBP.AX134.cone_double_error_bound
 
-theorem EBPTransfer.AX134.cone_simple_error_bound : _ := @_root_.EBP.AX134.cone_simple_error_bound
+theorem EBPTransfer.AX134.cone_simple_error_bound : type_of% @_root_.EBP.AX134.cone_simple_error_bound := @_root_.EBP.AX134.cone_simple_error_bound
 
-theorem EBPTransfer.AX134.cone_double_scaled_limit : _ := @_root_.EBP.AX134.cone_double_scaled_limit
+theorem EBPTransfer.AX134.cone_double_scaled_limit : type_of% @_root_.EBP.AX134.cone_double_scaled_limit := @_root_.EBP.AX134.cone_double_scaled_limit
 
-theorem EBPTransfer.AX134.cone_simple_scaled_limit : _ := @_root_.EBP.AX134.cone_simple_scaled_limit
+theorem EBPTransfer.AX134.cone_simple_scaled_limit : type_of% @_root_.EBP.AX134.cone_simple_scaled_limit := @_root_.EBP.AX134.cone_simple_scaled_limit
 
-theorem EBPTransfer.AX134.cone_double_product : _ := @_root_.EBP.AX134.cone_double_product
+theorem EBPTransfer.AX134.cone_double_product : type_of% @_root_.EBP.AX134.cone_double_product := @_root_.EBP.AX134.cone_double_product
 
-theorem EBPTransfer.AX134.cone_density_product_derivative : _ := @_root_.EBP.AX134.cone_density_product_derivative
+theorem EBPTransfer.AX134.cone_density_product_derivative : type_of% @_root_.EBP.AX134.cone_density_product_derivative := @_root_.EBP.AX134.cone_density_product_derivative
 
-theorem EBPTransfer.AX134.regulated_square_state_difference : _ := @_root_.EBP.AX134.regulated_square_state_difference
+theorem EBPTransfer.AX134.regulated_square_state_difference : type_of% @_root_.EBP.AX134.regulated_square_state_difference := @_root_.EBP.AX134.regulated_square_state_difference
 
-theorem EBPTransfer.AX134.regulated_square_jump : _ := @_root_.EBP.AX134.regulated_square_jump
+theorem EBPTransfer.AX134.regulated_square_jump : type_of% @_root_.EBP.AX134.regulated_square_jump := @_root_.EBP.AX134.regulated_square_jump
 
-theorem EBPTransfer.AX134.regulated_common_state_jump : _ := @_root_.EBP.AX134.regulated_common_state_jump
+theorem EBPTransfer.AX134.regulated_common_state_jump : type_of% @_root_.EBP.AX134.regulated_common_state_jump := @_root_.EBP.AX134.regulated_common_state_jump
 
-theorem EBPTransfer.AX134.regulated_pole_factor : _ := @_root_.EBP.AX134.regulated_pole_factor
+theorem EBPTransfer.AX134.regulated_pole_factor : type_of% @_root_.EBP.AX134.regulated_pole_factor := @_root_.EBP.AX134.regulated_pole_factor
 
-theorem EBPTransfer.AX134.regulated_simple_factor : _ := @_root_.EBP.AX134.regulated_simple_factor
+theorem EBPTransfer.AX134.regulated_simple_factor : type_of% @_root_.EBP.AX134.regulated_simple_factor := @_root_.EBP.AX134.regulated_simple_factor
 
-theorem EBPTransfer.AX134.regulated_state_pole_order : _ := @_root_.EBP.AX134.regulated_state_pole_order
+theorem EBPTransfer.AX134.regulated_state_pole_order : type_of% @_root_.EBP.AX134.regulated_state_pole_order := @_root_.EBP.AX134.regulated_state_pole_order
 
-theorem EBPTransfer.AX134.regulated_leading_coefficient : _ := @_root_.EBP.AX134.regulated_leading_coefficient
+theorem EBPTransfer.AX134.regulated_leading_coefficient : type_of% @_root_.EBP.AX134.regulated_leading_coefficient := @_root_.EBP.AX134.regulated_leading_coefficient
 
-theorem EBPTransfer.AX134.projected_error_continuous : _ := @_root_.EBP.AX134.projected_error_continuous
+theorem EBPTransfer.AX134.projected_error_continuous : type_of% @_root_.EBP.AX134.projected_error_continuous := @_root_.EBP.AX134.projected_error_continuous
 
-theorem EBPTransfer.AX134.projected_error_scaled_bound : _ := @_root_.EBP.AX134.projected_error_scaled_bound
+theorem EBPTransfer.AX134.projected_error_scaled_bound : type_of% @_root_.EBP.AX134.projected_error_scaled_bound := @_root_.EBP.AX134.projected_error_scaled_bound
 
-theorem EBPTransfer.AX134.lag_log_limit : _ := @_root_.EBP.AX134.lag_log_limit
+theorem EBPTransfer.AX134.lag_log_limit : type_of% @_root_.EBP.AX134.lag_log_limit := @_root_.EBP.AX134.lag_log_limit
 
-theorem EBPTransfer.AX134.lag_log_abs_limit : _ := @_root_.EBP.AX134.lag_log_abs_limit
+theorem EBPTransfer.AX134.lag_log_abs_limit : type_of% @_root_.EBP.AX134.lag_log_abs_limit := @_root_.EBP.AX134.lag_log_abs_limit
 
-theorem EBPTransfer.AX134.projected_error_scaled_limit : _ := @_root_.EBP.AX134.projected_error_scaled_limit
+theorem EBPTransfer.AX134.projected_error_scaled_limit : type_of% @_root_.EBP.AX134.projected_error_scaled_limit := @_root_.EBP.AX134.projected_error_scaled_limit
 
-theorem EBPTransfer.AX134.projection_budget_limit : _ := @_root_.EBP.AX134.projection_budget_limit
+theorem EBPTransfer.AX134.projection_budget_limit : type_of% @_root_.EBP.AX134.projection_budget_limit := @_root_.EBP.AX134.projection_budget_limit
 
-theorem EBPTransfer.AX134.projection_budget_nonnegative : _ := @_root_.EBP.AX134.projection_budget_nonnegative
+theorem EBPTransfer.AX134.projection_budget_nonnegative : type_of% @_root_.EBP.AX134.projection_budget_nonnegative := @_root_.EBP.AX134.projection_budget_nonnegative
 
-theorem EBPTransfer.AX134.projection_budget_small : _ := @_root_.EBP.AX134.projection_budget_small
+theorem EBPTransfer.AX134.projection_budget_small : type_of% @_root_.EBP.AX134.projection_budget_small := @_root_.EBP.AX134.projection_budget_small
 
-theorem EBPTransfer.AX134.eventually_positive_interval : _ := @_root_.EBP.AX134.eventually_positive_interval
+theorem EBPTransfer.AX134.eventually_positive_interval : type_of% @_root_.EBP.AX134.eventually_positive_interval := @_root_.EBP.AX134.eventually_positive_interval
 
-theorem EBPTransfer.AX134.projection_budget_uniform_small : _ := @_root_.EBP.AX134.projection_budget_uniform_small
+theorem EBPTransfer.AX134.projection_budget_uniform_small : type_of% @_root_.EBP.AX134.projection_budget_uniform_small := @_root_.EBP.AX134.projection_budget_uniform_small
 
-theorem EBPTransfer.AX134.leading_coefficient_positive : _ := @_root_.EBP.AX134.leading_coefficient_positive
+theorem EBPTransfer.AX134.leading_coefficient_positive : type_of% @_root_.EBP.AX134.leading_coefficient_positive := @_root_.EBP.AX134.leading_coefficient_positive
 
-theorem EBPTransfer.AX134.leading_coefficient_massless : _ := @_root_.EBP.AX134.leading_coefficient_massless
+theorem EBPTransfer.AX134.leading_coefficient_massless : type_of% @_root_.EBP.AX134.leading_coefficient_massless := @_root_.EBP.AX134.leading_coefficient_massless
 
-theorem EBPTransfer.AX134.leading_coefficient_even : _ := @_root_.EBP.AX134.leading_coefficient_even
+theorem EBPTransfer.AX134.leading_coefficient_even : type_of% @_root_.EBP.AX134.leading_coefficient_even := @_root_.EBP.AX134.leading_coefficient_even
 
-theorem EBPTransfer.AX134.leading_coefficient_mono : _ := @_root_.EBP.AX134.leading_coefficient_mono
+theorem EBPTransfer.AX134.leading_coefficient_mono : type_of% @_root_.EBP.AX134.leading_coefficient_mono := @_root_.EBP.AX134.leading_coefficient_mono
 
-theorem EBPTransfer.AX134.projected_kernel_flat_leading : _ := @_root_.EBP.AX134.projected_kernel_flat_leading
+theorem EBPTransfer.AX134.projected_kernel_flat_leading : type_of% @_root_.EBP.AX134.projected_kernel_flat_leading := @_root_.EBP.AX134.projected_kernel_flat_leading
 
-theorem EBPTransfer.AX134.projected_kernel_scaled_identity : _ := @_root_.EBP.AX134.projected_kernel_scaled_identity
+theorem EBPTransfer.AX134.projected_kernel_scaled_identity : type_of% @_root_.EBP.AX134.projected_kernel_scaled_identity := @_root_.EBP.AX134.projected_kernel_scaled_identity
 
-theorem EBPTransfer.AX134.projected_kernel_scaled_bound : _ := @_root_.EBP.AX134.projected_kernel_scaled_bound
+theorem EBPTransfer.AX134.projected_kernel_scaled_bound : type_of% @_root_.EBP.AX134.projected_kernel_scaled_bound := @_root_.EBP.AX134.projected_kernel_scaled_bound
 
-theorem EBPTransfer.AX134.projected_kernel_scaled_limit : _ := @_root_.EBP.AX134.projected_kernel_scaled_limit
+theorem EBPTransfer.AX134.projected_kernel_scaled_limit : type_of% @_root_.EBP.AX134.projected_kernel_scaled_limit := @_root_.EBP.AX134.projected_kernel_scaled_limit
 
-theorem EBPTransfer.AX134.projected_kernel_continuous : _ := @_root_.EBP.AX134.projected_kernel_continuous
+theorem EBPTransfer.AX134.projected_kernel_continuous : type_of% @_root_.EBP.AX134.projected_kernel_continuous := @_root_.EBP.AX134.projected_kernel_continuous
 
-theorem EBPTransfer.AX134.projected_kernel_negative : _ := @_root_.EBP.AX134.projected_kernel_negative
+theorem EBPTransfer.AX134.projected_kernel_negative : type_of% @_root_.EBP.AX134.projected_kernel_negative := @_root_.EBP.AX134.projected_kernel_negative
 
-theorem EBPTransfer.AX134.projected_kernel_quantitative_negative : _ := @_root_.EBP.AX134.projected_kernel_quantitative_negative
+theorem EBPTransfer.AX134.projected_kernel_quantitative_negative : type_of% @_root_.EBP.AX134.projected_kernel_quantitative_negative := @_root_.EBP.AX134.projected_kernel_quantitative_negative
 
-theorem EBPTransfer.AX134.projected_kernel_state_difference : _ := @_root_.EBP.AX134.projected_kernel_state_difference
+theorem EBPTransfer.AX134.projected_kernel_state_difference : type_of% @_root_.EBP.AX134.projected_kernel_state_difference := @_root_.EBP.AX134.projected_kernel_state_difference
 
-theorem EBPTransfer.AX134.projected_kernel_state_scaled_limit : _ := @_root_.EBP.AX134.projected_kernel_state_scaled_limit
+theorem EBPTransfer.AX134.projected_kernel_state_scaled_limit : type_of% @_root_.EBP.AX134.projected_kernel_state_scaled_limit := @_root_.EBP.AX134.projected_kernel_state_scaled_limit
 
-theorem EBPTransfer.AX134.projected_step_causal : _ := @_root_.EBP.AX134.projected_step_causal
+theorem EBPTransfer.AX134.projected_step_causal : type_of% @_root_.EBP.AX134.projected_step_causal := @_root_.EBP.AX134.projected_step_causal
 
-theorem EBPTransfer.AX134.projected_step_representation : _ := @_root_.EBP.AX134.projected_step_representation
+theorem EBPTransfer.AX134.projected_step_representation : type_of% @_root_.EBP.AX134.projected_step_representation := @_root_.EBP.AX134.projected_step_representation
 
-theorem EBPTransfer.AX134.projected_step_full_eval : _ := @_root_.EBP.AX134.projected_step_full_eval
+theorem EBPTransfer.AX134.projected_step_full_eval : type_of% @_root_.EBP.AX134.projected_step_full_eval := @_root_.EBP.AX134.projected_step_full_eval
 
-theorem EBPTransfer.AX134.zero_bare_kernel : _ := @_root_.EBP.AX134.zero_bare_kernel
+theorem EBPTransfer.AX134.zero_bare_kernel : type_of% @_root_.EBP.AX134.zero_bare_kernel := @_root_.EBP.AX134.zero_bare_kernel
 
-theorem EBPTransfer.AX134.zero_bare_kernel_continuous : _ := @_root_.EBP.AX134.zero_bare_kernel_continuous
+theorem EBPTransfer.AX134.zero_bare_kernel_continuous : type_of% @_root_.EBP.AX134.zero_bare_kernel_continuous := @_root_.EBP.AX134.zero_bare_kernel_continuous
 
-theorem EBPTransfer.AX134.projected_distribution_causal : _ := @_root_.EBP.AX134.projected_distribution_causal
+theorem EBPTransfer.AX134.projected_distribution_causal : type_of% @_root_.EBP.AX134.projected_distribution_causal := @_root_.EBP.AX134.projected_distribution_causal
 
-theorem EBPTransfer.AX134.projected_pole_algebra : _ := @_root_.EBP.AX134.projected_pole_algebra
+theorem EBPTransfer.AX134.projected_pole_algebra : type_of% @_root_.EBP.AX134.projected_pole_algebra := @_root_.EBP.AX134.projected_pole_algebra
 
-theorem EBPTransfer.AX134.projected_step_algebra : _ := @_root_.EBP.AX134.projected_step_algebra
+theorem EBPTransfer.AX134.projected_step_algebra : type_of% @_root_.EBP.AX134.projected_step_algebra := @_root_.EBP.AX134.projected_step_algebra
 
-theorem EBPTransfer.AX134.projected_log_algebra : _ := @_root_.EBP.AX134.projected_log_algebra
+theorem EBPTransfer.AX134.projected_log_algebra : type_of% @_root_.EBP.AX134.projected_log_algebra := @_root_.EBP.AX134.projected_log_algebra
 
-theorem EBPTransfer.AX134.projected_combined_algebra : _ := @_root_.EBP.AX134.projected_combined_algebra
+theorem EBPTransfer.AX134.projected_combined_algebra : type_of% @_root_.EBP.AX134.projected_combined_algebra := @_root_.EBP.AX134.projected_combined_algebra
 
-theorem EBPTransfer.AX134.projected_distribution_represents : _ := @_root_.EBP.AX134.projected_distribution_represents
+theorem EBPTransfer.AX134.projected_distribution_represents : type_of% @_root_.EBP.AX134.projected_distribution_represents := @_root_.EBP.AX134.projected_distribution_represents
 
-theorem EBPTransfer.AX134.projected_distribution_scalar_represents : _ := @_root_.EBP.AX134.projected_distribution_scalar_represents
+theorem EBPTransfer.AX134.projected_distribution_scalar_represents : type_of% @_root_.EBP.AX134.projected_distribution_scalar_represents := @_root_.EBP.AX134.projected_distribution_scalar_represents
 
-theorem EBPTransfer.AX134.scalar_represents_contact_add : _ := @_root_.EBP.AX134.scalar_represents_contact_add
+theorem EBPTransfer.AX134.scalar_represents_contact_add : type_of% @_root_.EBP.AX134.scalar_represents_contact_add := @_root_.EBP.AX134.scalar_represents_contact_add
 
-theorem EBPTransfer.AX134.scalar_represents_contact_sub : _ := @_root_.EBP.AX134.scalar_represents_contact_sub
+theorem EBPTransfer.AX134.scalar_represents_contact_sub : type_of% @_root_.EBP.AX134.scalar_represents_contact_sub := @_root_.EBP.AX134.scalar_represents_contact_sub
 
-theorem EBPTransfer.AX134.scalar_represents_restrict : _ := @_root_.EBP.AX134.scalar_represents_restrict
+theorem EBPTransfer.AX134.scalar_represents_restrict : type_of% @_root_.EBP.AX134.scalar_represents_restrict := @_root_.EBP.AX134.scalar_represents_restrict
 
-theorem EBPTransfer.AX134.scalar_represents_congr : _ := @_root_.EBP.AX134.scalar_represents_congr
+theorem EBPTransfer.AX134.scalar_represents_congr : type_of% @_root_.EBP.AX134.scalar_represents_congr := @_root_.EBP.AX134.scalar_represents_congr
 
-theorem EBPTransfer.AX134.scalar_represents_real_smul : _ := @_root_.EBP.AX134.scalar_represents_real_smul
+theorem EBPTransfer.AX134.scalar_represents_real_smul : type_of% @_root_.EBP.AX134.scalar_represents_real_smul := @_root_.EBP.AX134.scalar_represents_real_smul
 
-theorem EBPTransfer.AX134.scalar_represents_real_add : _ := @_root_.EBP.AX134.scalar_represents_real_add
+theorem EBPTransfer.AX134.scalar_represents_real_add : type_of% @_root_.EBP.AX134.scalar_represents_real_add := @_root_.EBP.AX134.scalar_represents_real_add
 
-theorem EBPTransfer.AX134.local_projection_alpha_positive : _ := @_root_.EBP.AX134.local_projection_alpha_positive
+theorem EBPTransfer.AX134.local_projection_alpha_positive : type_of% @_root_.EBP.AX134.local_projection_alpha_positive := @_root_.EBP.AX134.local_projection_alpha_positive
 
-theorem EBPTransfer.AX134.local_projection_leading_lower : _ := @_root_.EBP.AX134.local_projection_leading_lower
+theorem EBPTransfer.AX134.local_projection_leading_lower : type_of% @_root_.EBP.AX134.local_projection_leading_lower := @_root_.EBP.AX134.local_projection_leading_lower
 
-theorem EBPTransfer.AX134.local_projection_scaled_bound : _ := @_root_.EBP.AX134.local_projection_scaled_bound
+theorem EBPTransfer.AX134.local_projection_scaled_bound : type_of% @_root_.EBP.AX134.local_projection_scaled_bound := @_root_.EBP.AX134.local_projection_scaled_bound
 
-theorem EBPTransfer.AX134.local_projection_budget_limit : _ := @_root_.EBP.AX134.local_projection_budget_limit
+theorem EBPTransfer.AX134.local_projection_budget_limit : type_of% @_root_.EBP.AX134.local_projection_budget_limit := @_root_.EBP.AX134.local_projection_budget_limit
 
-theorem EBPTransfer.AX134.local_projection_continuous : _ := @_root_.EBP.AX134.local_projection_continuous
+theorem EBPTransfer.AX134.local_projection_continuous : type_of% @_root_.EBP.AX134.local_projection_continuous := @_root_.EBP.AX134.local_projection_continuous
 
-theorem EBPTransfer.AX134.local_projection_uniform_negative : _ := @_root_.EBP.AX134.local_projection_uniform_negative
+theorem EBPTransfer.AX134.local_projection_uniform_negative : type_of% @_root_.EBP.AX134.local_projection_uniform_negative := @_root_.EBP.AX134.local_projection_uniform_negative
 
-theorem EBPTransfer.AX134.local_projection_uniform_strict : _ := @_root_.EBP.AX134.local_projection_uniform_strict
+theorem EBPTransfer.AX134.local_projection_uniform_strict : type_of% @_root_.EBP.AX134.local_projection_uniform_strict := @_root_.EBP.AX134.local_projection_uniform_strict
 
-theorem EBPTransfer.AX134.local_projection_nonlocal : _ := @_root_.EBP.AX134.local_projection_nonlocal
+theorem EBPTransfer.AX134.local_projection_nonlocal : type_of% @_root_.EBP.AX134.local_projection_nonlocal := @_root_.EBP.AX134.local_projection_nonlocal
 
-theorem EBPTransfer.AX134.local_projection_nonzero : _ := @_root_.EBP.AX134.local_projection_nonzero
+theorem EBPTransfer.AX134.local_projection_nonzero : type_of% @_root_.EBP.AX134.local_projection_nonzero := @_root_.EBP.AX134.local_projection_nonzero
 
-theorem EBPTransfer.AX134.local_projection_rank_every_window : _ := @_root_.EBP.AX134.local_projection_rank_every_window
+theorem EBPTransfer.AX134.local_projection_rank_every_window : type_of% @_root_.EBP.AX134.local_projection_rank_every_window := @_root_.EBP.AX134.local_projection_rank_every_window
 
-theorem EBPTransfer.AX134.local_projection_no_finite_factor : _ := @_root_.EBP.AX134.local_projection_no_finite_factor
+theorem EBPTransfer.AX134.local_projection_no_finite_factor : type_of% @_root_.EBP.AX134.local_projection_no_finite_factor := @_root_.EBP.AX134.local_projection_no_finite_factor
 
-theorem EBPTransfer.AX134.local_projection_observation_rank : _ := @_root_.EBP.AX134.local_projection_observation_rank
+theorem EBPTransfer.AX134.local_projection_observation_rank : type_of% @_root_.EBP.AX134.local_projection_observation_rank := @_root_.EBP.AX134.local_projection_observation_rank
 
-theorem EBPTransfer.AX134.curved_projection_stationary_obstruction : _ := @_root_.EBP.AX134.curved_projection_stationary_obstruction
+theorem EBPTransfer.AX134.curved_projection_stationary_obstruction : type_of% @_root_.EBP.AX134.curved_projection_stationary_obstruction := @_root_.EBP.AX134.curved_projection_stationary_obstruction
 
-theorem EBPTransfer.AX134.lag_response_causal : _ := @_root_.EBP.AX134.lag_response_causal
+theorem EBPTransfer.AX134.lag_response_causal : type_of% @_root_.EBP.AX134.lag_response_causal := @_root_.EBP.AX134.lag_response_causal
 
-theorem EBPTransfer.AX134.lag_kernel_continuous : _ := @_root_.EBP.AX134.lag_kernel_continuous
+theorem EBPTransfer.AX134.lag_kernel_continuous : type_of% @_root_.EBP.AX134.lag_kernel_continuous := @_root_.EBP.AX134.lag_kernel_continuous
 
-theorem EBPTransfer.AX134.lag_response_represents : _ := @_root_.EBP.AX134.lag_response_represents
+theorem EBPTransfer.AX134.lag_response_represents : type_of% @_root_.EBP.AX134.lag_response_represents := @_root_.EBP.AX134.lag_response_represents
 
-theorem EBPTransfer.AX134.lag_kernel_scaled : _ := @_root_.EBP.AX134.lag_kernel_scaled
+theorem EBPTransfer.AX134.lag_kernel_scaled : type_of% @_root_.EBP.AX134.lag_kernel_scaled := @_root_.EBP.AX134.lag_kernel_scaled
 
-theorem EBPTransfer.AX134.lag_kernel_scaled_bound : _ := @_root_.EBP.AX134.lag_kernel_scaled_bound
+theorem EBPTransfer.AX134.lag_kernel_scaled_bound : type_of% @_root_.EBP.AX134.lag_kernel_scaled_bound := @_root_.EBP.AX134.lag_kernel_scaled_bound
 
-theorem EBPTransfer.AX134.lag_kernel_scaled_limit : _ := @_root_.EBP.AX134.lag_kernel_scaled_limit
+theorem EBPTransfer.AX134.lag_kernel_scaled_limit : type_of% @_root_.EBP.AX134.lag_kernel_scaled_limit := @_root_.EBP.AX134.lag_kernel_scaled_limit
 
-theorem EBPTransfer.AX134.lag_regular_locally_integrable : _ := @_root_.EBP.AX134.lag_regular_locally_integrable
+theorem EBPTransfer.AX134.lag_regular_locally_integrable : type_of% @_root_.EBP.AX134.lag_regular_locally_integrable := @_root_.EBP.AX134.lag_regular_locally_integrable
 
-theorem EBPTransfer.AX134.lag_response_full_eval : _ := @_root_.EBP.AX134.lag_response_full_eval
+theorem EBPTransfer.AX134.lag_response_full_eval : type_of% @_root_.EBP.AX134.lag_response_full_eval := @_root_.EBP.AX134.lag_response_full_eval
 
-theorem EBPTransfer.AX134.lag_forced_smooth : _ := @_root_.EBP.AX134.lag_forced_smooth
+theorem EBPTransfer.AX134.lag_forced_smooth : type_of% @_root_.EBP.AX134.lag_forced_smooth := @_root_.EBP.AX134.lag_forced_smooth
 
-theorem EBPTransfer.AX134.reflected_history_integral : _ := @_root_.EBP.AX134.reflected_history_integral
+theorem EBPTransfer.AX134.reflected_history_integral : type_of% @_root_.EBP.AX134.reflected_history_integral := @_root_.EBP.AX134.reflected_history_integral
 
-theorem EBPTransfer.AX134.reflected_history_derivative_integral : _ := @_root_.EBP.AX134.reflected_history_derivative_integral
+theorem EBPTransfer.AX134.reflected_history_derivative_integral : type_of% @_root_.EBP.AX134.reflected_history_derivative_integral := @_root_.EBP.AX134.reflected_history_derivative_integral
 
-theorem EBPTransfer.AX134.lag_forced_observation : _ := @_root_.EBP.AX134.lag_forced_observation
+theorem EBPTransfer.AX134.lag_forced_observation : type_of% @_root_.EBP.AX134.lag_forced_observation := @_root_.EBP.AX134.lag_forced_observation
 
-theorem EBPTransfer.AX134.lag_model_uniform_negative : _ := @_root_.EBP.AX134.lag_model_uniform_negative
+theorem EBPTransfer.AX134.lag_model_uniform_negative : type_of% @_root_.EBP.AX134.lag_model_uniform_negative := @_root_.EBP.AX134.lag_model_uniform_negative
 
-theorem EBPTransfer.AX134.lag_model_rank_every_window : _ := @_root_.EBP.AX134.lag_model_rank_every_window
+theorem EBPTransfer.AX134.lag_model_rank_every_window : type_of% @_root_.EBP.AX134.lag_model_rank_every_window := @_root_.EBP.AX134.lag_model_rank_every_window
 
-theorem EBPTransfer.AX134.lag_model_forced_rank : _ := @_root_.EBP.AX134.lag_model_forced_rank
+theorem EBPTransfer.AX134.lag_model_forced_rank : type_of% @_root_.EBP.AX134.lag_model_forced_rank := @_root_.EBP.AX134.lag_model_forced_rank
 
-theorem EBPTransfer.AX134.nonstationary_model_stationary_obstruction : _ := @_root_.EBP.AX134.nonstationary_model_stationary_obstruction
+theorem EBPTransfer.AX134.nonstationary_model_stationary_obstruction : type_of% @_root_.EBP.AX134.nonstationary_model_stationary_obstruction := @_root_.EBP.AX134.nonstationary_model_stationary_obstruction
 
-theorem EBPTransfer.AX134.uv_free_zero : _ := @_root_.EBP.AX134.uv_free_zero
+theorem EBPTransfer.AX134.uv_free_zero : type_of% @_root_.EBP.AX134.uv_free_zero := @_root_.EBP.AX134.uv_free_zero
 
-theorem EBPTransfer.AX134.uv_free_continuous : _ := @_root_.EBP.AX134.uv_free_continuous
+theorem EBPTransfer.AX134.uv_free_continuous : type_of% @_root_.EBP.AX134.uv_free_continuous := @_root_.EBP.AX134.uv_free_continuous
 
-theorem EBPTransfer.AX134.uv_free_real_parts : _ := @_root_.EBP.AX134.uv_free_real_parts
+theorem EBPTransfer.AX134.uv_free_real_parts : type_of% @_root_.EBP.AX134.uv_free_real_parts := @_root_.EBP.AX134.uv_free_real_parts
 
-theorem EBPTransfer.AX134.uv_free_norm : _ := @_root_.EBP.AX134.uv_free_norm
+theorem EBPTransfer.AX134.uv_free_norm : type_of% @_root_.EBP.AX134.uv_free_norm := @_root_.EBP.AX134.uv_free_norm
 
-theorem EBPTransfer.AX134.uv_sine_bound : _ := @_root_.EBP.AX134.uv_sine_bound
+theorem EBPTransfer.AX134.uv_sine_bound : type_of% @_root_.EBP.AX134.uv_sine_bound := @_root_.EBP.AX134.uv_sine_bound
 
-theorem EBPTransfer.AX134.uv_integrand_continuous : _ := @_root_.EBP.AX134.uv_integrand_continuous
+theorem EBPTransfer.AX134.uv_integrand_continuous : type_of% @_root_.EBP.AX134.uv_integrand_continuous := @_root_.EBP.AX134.uv_integrand_continuous
 
-theorem EBPTransfer.AX134.uv_volterra_sub : _ := @_root_.EBP.AX134.uv_volterra_sub
+theorem EBPTransfer.AX134.uv_volterra_sub : type_of% @_root_.EBP.AX134.uv_volterra_sub := @_root_.EBP.AX134.uv_volterra_sub
 
-theorem EBPTransfer.AX134.uv_volterra_add : _ := @_root_.EBP.AX134.uv_volterra_add
+theorem EBPTransfer.AX134.uv_volterra_add : type_of% @_root_.EBP.AX134.uv_volterra_add := @_root_.EBP.AX134.uv_volterra_add
 
-theorem EBPTransfer.AX134.uv_volterra_scale : _ := @_root_.EBP.AX134.uv_volterra_scale
+theorem EBPTransfer.AX134.uv_volterra_scale : type_of% @_root_.EBP.AX134.uv_volterra_scale := @_root_.EBP.AX134.uv_volterra_scale
 
-theorem EBPTransfer.AX134.uv_volterra_zero : _ := @_root_.EBP.AX134.uv_volterra_zero
+theorem EBPTransfer.AX134.uv_volterra_zero : type_of% @_root_.EBP.AX134.uv_volterra_zero := @_root_.EBP.AX134.uv_volterra_zero
 
-theorem EBPTransfer.AX134.uv_exact_volterra : _ := @_root_.EBP.AX134.uv_exact_volterra
+theorem EBPTransfer.AX134.uv_exact_volterra : type_of% @_root_.EBP.AX134.uv_exact_volterra := @_root_.EBP.AX134.uv_exact_volterra
 
-theorem EBPTransfer.AX134.uv_solution_continuous : _ := @_root_.EBP.AX134.uv_solution_continuous
+theorem EBPTransfer.AX134.uv_solution_continuous : type_of% @_root_.EBP.AX134.uv_solution_continuous := @_root_.EBP.AX134.uv_solution_continuous
 
-theorem EBPTransfer.AX134.uv_volterra_bound : _ := @_root_.EBP.AX134.uv_volterra_bound
+theorem EBPTransfer.AX134.uv_volterra_bound : type_of% @_root_.EBP.AX134.uv_volterra_bound := @_root_.EBP.AX134.uv_volterra_bound
 
-theorem EBPTransfer.AX134.uv_first_born_bound : _ := @_root_.EBP.AX134.uv_first_born_bound
+theorem EBPTransfer.AX134.uv_first_born_bound : type_of% @_root_.EBP.AX134.uv_first_born_bound := @_root_.EBP.AX134.uv_first_born_bound
 
-theorem EBPTransfer.AX134.uv_mode_first_bound : _ := @_root_.EBP.AX134.uv_mode_first_bound
+theorem EBPTransfer.AX134.uv_mode_first_bound : type_of% @_root_.EBP.AX134.uv_mode_first_bound := @_root_.EBP.AX134.uv_mode_first_bound
 
-theorem EBPTransfer.AX134.uv_second_born_identity : _ := @_root_.EBP.AX134.uv_second_born_identity
+theorem EBPTransfer.AX134.uv_second_born_identity : type_of% @_root_.EBP.AX134.uv_second_born_identity := @_root_.EBP.AX134.uv_second_born_identity
 
-theorem EBPTransfer.AX134.uv_second_born_bound : _ := @_root_.EBP.AX134.uv_second_born_bound
+theorem EBPTransfer.AX134.uv_second_born_bound : type_of% @_root_.EBP.AX134.uv_second_born_bound := @_root_.EBP.AX134.uv_second_born_bound
 
-theorem EBPTransfer.AX134.uv_product_difference : _ := @_root_.EBP.AX134.uv_product_difference
+theorem EBPTransfer.AX134.uv_product_difference : type_of% @_root_.EBP.AX134.uv_product_difference := @_root_.EBP.AX134.uv_product_difference
 
-theorem EBPTransfer.AX134.uv_product_error : _ := @_root_.EBP.AX134.uv_product_error
+theorem EBPTransfer.AX134.uv_product_error : type_of% @_root_.EBP.AX134.uv_product_error := @_root_.EBP.AX134.uv_product_error
 
-theorem EBPTransfer.AX134.uv_square_error : _ := @_root_.EBP.AX134.uv_square_error
+theorem EBPTransfer.AX134.uv_square_error : type_of% @_root_.EBP.AX134.uv_square_error := @_root_.EBP.AX134.uv_square_error
 
-theorem EBPTransfer.AX134.uv_wick_square_pair_error : _ := @_root_.EBP.AX134.uv_wick_square_pair_error
+theorem EBPTransfer.AX134.uv_wick_square_pair_error : type_of% @_root_.EBP.AX134.uv_wick_square_pair_error := @_root_.EBP.AX134.uv_wick_square_pair_error
 
-theorem EBPTransfer.AX135.divided_square : _ := @_root_.EBP.AX135.divided_square
+theorem EBPTransfer.AX135.divided_square : type_of% @_root_.EBP.AX135.divided_square := @_root_.EBP.AX135.divided_square
 
-theorem EBPTransfer.AX135.divided_square_sub : _ := @_root_.EBP.AX135.divided_square_sub
+theorem EBPTransfer.AX135.divided_square_sub : type_of% @_root_.EBP.AX135.divided_square_sub := @_root_.EBP.AX135.divided_square_sub
 
-theorem EBPTransfer.AX135.scaled_square_difference : _ := @_root_.EBP.AX135.scaled_square_difference
+theorem EBPTransfer.AX135.scaled_square_difference : type_of% @_root_.EBP.AX135.scaled_square_difference := @_root_.EBP.AX135.scaled_square_difference
 
-theorem EBPTransfer.AX135.scaled_square_principal : _ := @_root_.EBP.AX135.scaled_square_principal
+theorem EBPTransfer.AX135.scaled_square_principal : type_of% @_root_.EBP.AX135.scaled_square_principal := @_root_.EBP.AX135.scaled_square_principal
 
-theorem EBPTransfer.AX135.scaled_square_state_difference : _ := @_root_.EBP.AX135.scaled_square_state_difference
+theorem EBPTransfer.AX135.scaled_square_state_difference : type_of% @_root_.EBP.AX135.scaled_square_state_difference := @_root_.EBP.AX135.scaled_square_state_difference
 
-theorem EBPTransfer.AX135.chart_double_pole_exact : _ := @_root_.EBP.AX135.chart_double_pole_exact
+theorem EBPTransfer.AX135.chart_double_pole_exact : type_of% @_root_.EBP.AX135.chart_double_pole_exact := @_root_.EBP.AX135.chart_double_pole_exact
 
-theorem EBPTransfer.AX135.chart_square_weight_positive : _ := @_root_.EBP.AX135.chart_square_weight_positive
+theorem EBPTransfer.AX135.chart_square_weight_positive : type_of% @_root_.EBP.AX135.chart_square_weight_positive := @_root_.EBP.AX135.chart_square_weight_positive
 
-theorem EBPTransfer.AX135.chart_square_weight_smooth : _ := @_root_.EBP.AX135.chart_square_weight_smooth
+theorem EBPTransfer.AX135.chart_square_weight_smooth : type_of% @_root_.EBP.AX135.chart_square_weight_smooth := @_root_.EBP.AX135.chart_square_weight_smooth
 
-theorem EBPTransfer.AX135.chart_simple_coefficient_smooth : _ := @_root_.EBP.AX135.chart_simple_coefficient_smooth
+theorem EBPTransfer.AX135.chart_simple_coefficient_smooth : type_of% @_root_.EBP.AX135.chart_simple_coefficient_smooth := @_root_.EBP.AX135.chart_simple_coefficient_smooth
 
-theorem EBPTransfer.AX135.chart_regular_coefficient_smooth : _ := @_root_.EBP.AX135.chart_regular_coefficient_smooth
+theorem EBPTransfer.AX135.chart_regular_coefficient_smooth : type_of% @_root_.EBP.AX135.chart_regular_coefficient_smooth := @_root_.EBP.AX135.chart_regular_coefficient_smooth
 
-theorem EBPTransfer.AX135.normal_denominator_positive : _ := @_root_.EBP.AX135.normal_denominator_positive
+theorem EBPTransfer.AX135.normal_denominator_positive : type_of% @_root_.EBP.AX135.normal_denominator_positive := @_root_.EBP.AX135.normal_denominator_positive
 
-theorem EBPTransfer.AX135.normal_delta_positive : _ := @_root_.EBP.AX135.normal_delta_positive
+theorem EBPTransfer.AX135.normal_delta_positive : type_of% @_root_.EBP.AX135.normal_delta_positive := @_root_.EBP.AX135.normal_delta_positive
 
-theorem EBPTransfer.AX135.normal_delta_even : _ := @_root_.EBP.AX135.normal_delta_even
+theorem EBPTransfer.AX135.normal_delta_even : type_of% @_root_.EBP.AX135.normal_delta_even := @_root_.EBP.AX135.normal_delta_even
 
-theorem EBPTransfer.AX135.normal_delta_prime_odd : _ := @_root_.EBP.AX135.normal_delta_prime_odd
+theorem EBPTransfer.AX135.normal_delta_prime_odd : type_of% @_root_.EBP.AX135.normal_delta_prime_odd := @_root_.EBP.AX135.normal_delta_prime_odd
 
-theorem EBPTransfer.AX135.normal_delta_at_zero : _ := @_root_.EBP.AX135.normal_delta_at_zero
+theorem EBPTransfer.AX135.normal_delta_at_zero : type_of% @_root_.EBP.AX135.normal_delta_at_zero := @_root_.EBP.AX135.normal_delta_at_zero
 
-theorem EBPTransfer.AX135.normal_delta_prime_at_zero : _ := @_root_.EBP.AX135.normal_delta_prime_at_zero
+theorem EBPTransfer.AX135.normal_delta_prime_at_zero : type_of% @_root_.EBP.AX135.normal_delta_prime_at_zero := @_root_.EBP.AX135.normal_delta_prime_at_zero
 
-theorem EBPTransfer.AX135.normal_delta_scale : _ := @_root_.EBP.AX135.normal_delta_scale
+theorem EBPTransfer.AX135.normal_delta_scale : type_of% @_root_.EBP.AX135.normal_delta_scale := @_root_.EBP.AX135.normal_delta_scale
 
-theorem EBPTransfer.AX135.normal_prime_scale : _ := @_root_.EBP.AX135.normal_prime_scale
+theorem EBPTransfer.AX135.normal_prime_scale : type_of% @_root_.EBP.AX135.normal_prime_scale := @_root_.EBP.AX135.normal_prime_scale
 
-theorem EBPTransfer.AX135.normal_delta_tail : _ := @_root_.EBP.AX135.normal_delta_tail
+theorem EBPTransfer.AX135.normal_delta_tail : type_of% @_root_.EBP.AX135.normal_delta_tail := @_root_.EBP.AX135.normal_delta_tail
 
-theorem EBPTransfer.AX135.normal_delta_uniform_tail : _ := @_root_.EBP.AX135.normal_delta_uniform_tail
+theorem EBPTransfer.AX135.normal_delta_uniform_tail : type_of% @_root_.EBP.AX135.normal_delta_uniform_tail := @_root_.EBP.AX135.normal_delta_uniform_tail
 
-theorem EBPTransfer.AX135.normal_delta_peak_bound : _ := @_root_.EBP.AX135.normal_delta_peak_bound
+theorem EBPTransfer.AX135.normal_delta_peak_bound : type_of% @_root_.EBP.AX135.normal_delta_peak_bound := @_root_.EBP.AX135.normal_delta_peak_bound
 
-theorem EBPTransfer.AX135.normal_prime_identity : _ := @_root_.EBP.AX135.normal_prime_identity
+theorem EBPTransfer.AX135.normal_prime_identity : type_of% @_root_.EBP.AX135.normal_prime_identity := @_root_.EBP.AX135.normal_prime_identity
 
-theorem EBPTransfer.AX135.normal_prime_sign : _ := @_root_.EBP.AX135.normal_prime_sign
+theorem EBPTransfer.AX135.normal_prime_sign : type_of% @_root_.EBP.AX135.normal_prime_sign := @_root_.EBP.AX135.normal_prime_sign
 
-theorem EBPTransfer.AX135.normal_delta_derivative : _ := @_root_.EBP.AX135.normal_delta_derivative
+theorem EBPTransfer.AX135.normal_delta_derivative : type_of% @_root_.EBP.AX135.normal_delta_derivative := @_root_.EBP.AX135.normal_delta_derivative
 
-theorem EBPTransfer.AX135.normal_plus_ne : _ := @_root_.EBP.AX135.normal_plus_ne
+theorem EBPTransfer.AX135.normal_plus_ne : type_of% @_root_.EBP.AX135.normal_plus_ne := @_root_.EBP.AX135.normal_plus_ne
 
-theorem EBPTransfer.AX135.normal_minus_ne : _ := @_root_.EBP.AX135.normal_minus_ne
+theorem EBPTransfer.AX135.normal_minus_ne : type_of% @_root_.EBP.AX135.normal_minus_ne := @_root_.EBP.AX135.normal_minus_ne
 
-theorem EBPTransfer.AX135.normal_product : _ := @_root_.EBP.AX135.normal_product
+theorem EBPTransfer.AX135.normal_product : type_of% @_root_.EBP.AX135.normal_product := @_root_.EBP.AX135.normal_product
 
-theorem EBPTransfer.AX135.normal_simple_jump : _ := @_root_.EBP.AX135.normal_simple_jump
+theorem EBPTransfer.AX135.normal_simple_jump : type_of% @_root_.EBP.AX135.normal_simple_jump := @_root_.EBP.AX135.normal_simple_jump
 
-theorem EBPTransfer.AX135.normal_double_jump : _ := @_root_.EBP.AX135.normal_double_jump
+theorem EBPTransfer.AX135.normal_double_jump : type_of% @_root_.EBP.AX135.normal_double_jump := @_root_.EBP.AX135.normal_double_jump
 
-theorem EBPTransfer.AX135.normal_weighted_double_jump : _ := @_root_.EBP.AX135.normal_weighted_double_jump
+theorem EBPTransfer.AX135.normal_weighted_double_jump : type_of% @_root_.EBP.AX135.normal_weighted_double_jump := @_root_.EBP.AX135.normal_weighted_double_jump
 
-theorem EBPTransfer.AX135.normal_state_jump : _ := @_root_.EBP.AX135.normal_state_jump
+theorem EBPTransfer.AX135.normal_state_jump : type_of% @_root_.EBP.AX135.normal_state_jump := @_root_.EBP.AX135.normal_state_jump
 
-theorem EBPTransfer.AX135.radial_delta_value : _ := @_root_.EBP.AX135.radial_delta_value
+theorem EBPTransfer.AX135.radial_delta_value : type_of% @_root_.EBP.AX135.radial_delta_value := @_root_.EBP.AX135.radial_delta_value
 
-theorem EBPTransfer.AX135.radial_delta_prime_value : _ := @_root_.EBP.AX135.radial_delta_prime_value
+theorem EBPTransfer.AX135.radial_delta_prime_value : type_of% @_root_.EBP.AX135.radial_delta_prime_value := @_root_.EBP.AX135.radial_delta_prime_value
 
-theorem EBPTransfer.AX135.radial_delta_prime_scaled : _ := @_root_.EBP.AX135.radial_delta_prime_scaled
+theorem EBPTransfer.AX135.radial_delta_prime_scaled : type_of% @_root_.EBP.AX135.radial_delta_prime_scaled := @_root_.EBP.AX135.radial_delta_prime_scaled
 
-theorem EBPTransfer.AX135.radial_delta_prime_limit : _ := @_root_.EBP.AX135.radial_delta_prime_limit
+theorem EBPTransfer.AX135.radial_delta_prime_limit : type_of% @_root_.EBP.AX135.radial_delta_prime_limit := @_root_.EBP.AX135.radial_delta_prime_limit
 
-theorem EBPTransfer.AX135.geometry_weight_chart : _ := @_root_.EBP.AX135.geometry_weight_chart
+theorem EBPTransfer.AX135.geometry_weight_chart : type_of% @_root_.EBP.AX135.geometry_weight_chart := @_root_.EBP.AX135.geometry_weight_chart
 
-theorem EBPTransfer.AX135.geometry_weight_diagonal : _ := @_root_.EBP.AX135.geometry_weight_diagonal
+theorem EBPTransfer.AX135.geometry_weight_diagonal : type_of% @_root_.EBP.AX135.geometry_weight_diagonal := @_root_.EBP.AX135.geometry_weight_diagonal
 
-theorem EBPTransfer.AX135.geometry_weight_positive : _ := @_root_.EBP.AX135.geometry_weight_positive
+theorem EBPTransfer.AX135.geometry_weight_positive : type_of% @_root_.EBP.AX135.geometry_weight_positive := @_root_.EBP.AX135.geometry_weight_positive
 
-theorem EBPTransfer.AX135.geometry_weight_diagonal_lower : _ := @_root_.EBP.AX135.geometry_weight_diagonal_lower
+theorem EBPTransfer.AX135.geometry_weight_diagonal_lower : type_of% @_root_.EBP.AX135.geometry_weight_diagonal_lower := @_root_.EBP.AX135.geometry_weight_diagonal_lower
 
-theorem EBPTransfer.AX135.geometry_weight_diagonal_upper : _ := @_root_.EBP.AX135.geometry_weight_diagonal_upper
+theorem EBPTransfer.AX135.geometry_weight_diagonal_upper : type_of% @_root_.EBP.AX135.geometry_weight_diagonal_upper := @_root_.EBP.AX135.geometry_weight_diagonal_upper
 
-theorem EBPTransfer.AX135.geometry_weight_continuous : _ := @_root_.EBP.AX135.geometry_weight_continuous
+theorem EBPTransfer.AX135.geometry_weight_continuous : type_of% @_root_.EBP.AX135.geometry_weight_continuous := @_root_.EBP.AX135.geometry_weight_continuous
 
-theorem EBPTransfer.AX135.geometry_weight_derivative : _ := @_root_.EBP.AX135.geometry_weight_derivative
+theorem EBPTransfer.AX135.geometry_weight_derivative : type_of% @_root_.EBP.AX135.geometry_weight_derivative := @_root_.EBP.AX135.geometry_weight_derivative
 
-theorem EBPTransfer.AX135.geometry_radial_principal_limit : _ := @_root_.EBP.AX135.geometry_radial_principal_limit
+theorem EBPTransfer.AX135.geometry_radial_principal_limit : type_of% @_root_.EBP.AX135.geometry_radial_principal_limit := @_root_.EBP.AX135.geometry_radial_principal_limit
 
-theorem EBPTransfer.AX135.geometric_diagonal_uniform : _ := @_root_.EBP.AX135.geometric_diagonal_uniform
+theorem EBPTransfer.AX135.geometric_diagonal_uniform : type_of% @_root_.EBP.AX135.geometric_diagonal_uniform := @_root_.EBP.AX135.geometric_diagonal_uniform
 
-theorem EBPTransfer.AX135.geometry_leading_lower : _ := @_root_.EBP.AX135.geometry_leading_lower
+theorem EBPTransfer.AX135.geometry_leading_lower : type_of% @_root_.EBP.AX135.geometry_leading_lower := @_root_.EBP.AX135.geometry_leading_lower
 
-theorem EBPTransfer.AX135.geometry_leading_positive : _ := @_root_.EBP.AX135.geometry_leading_positive
+theorem EBPTransfer.AX135.geometry_leading_positive : type_of% @_root_.EBP.AX135.geometry_leading_positive := @_root_.EBP.AX135.geometry_leading_positive
 
 end QAR
