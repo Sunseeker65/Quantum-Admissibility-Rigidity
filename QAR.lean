@@ -77322,3 +77322,528 @@ theorem qar_a39_recurrent_mass_rigidity (f a : ℝ → ℝ) (ha : ∀ t,0<a t)
 end A39RecurrentSelection
 
 end QAR
+
+namespace QAR
+/-! A40: translated minimizing states, finite state differences, and
+cutoff-independent recurrent selection. No absolute vacuum energy is
+integrated. The final link from a locally covariant renormalized stress
+prescription to the finite state-difference observable remains explicit. -/
+section A40CycleSelection
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+/-- An exhaustion that avoids both the infrared endpoint and infinity. -/
+def qarA40Cut (k : ℕ) : Set ℝ := Ioo (1/((k:ℝ)+1)) ((k:ℝ)+1)
+
+theorem qar_a40_cut_measurable (k : ℕ) : MeasurableSet (qarA40Cut k) := measurableSet_Ioo
+
+theorem qar_a40_cut_positive (k : ℕ) : qarA40Cut k ⊆ Ioi (0:ℝ) := by
+  intro x hx
+  exact (show 0 < (1:ℝ)/((k:ℝ)+1) by positivity).trans hx.1
+
+theorem qar_a40_cut_cover (l r : ℝ) (hl : 0<l) :
+    ∀ᶠ k : ℕ in atTop, Ioo l r ⊆ qarA40Cut k := by
+  have ht : Tendsto (fun k : ℕ => (k:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
+  filter_upwards [ht (eventually_ge_atTop (max r (1/l)))] with k hk
+  change max r (1/l) ≤ (k:ℝ) at hk
+  have hk1 : 0 < (k:ℝ)+1 := by positivity
+  have hle : 1/l ≤ (k:ℝ) := (le_max_right _ _).trans hk
+  have hmul := (div_le_iff₀ hl).mp hle
+  have hlo : 1/((k:ℝ)+1) ≤ l := (div_le_iff₀ hk1).2 (by nlinarith only [hmul,hl])
+  intro x hx
+  exact ⟨hlo.trans_lt hx.1,by linarith only [hx.2,(le_max_left r (1/l)).trans hk]⟩
+
+/-- Local spectral data; no assertion of global Bochner integrability. -/
+structure QARA40LocalData (q : ℝ → ℝ) (L : ℝ) (hL : 0<L)
+    (hq : Continuous q) (hp : Function.Periodic q L) where
+  K : ℝ → ℝ × ℝ × ℝ
+  C : ℝ → ℝ × ℝ × ℝ
+  Kpos : ∀ E,0<E → qarA8Positive (K E)
+  Cpos : ∀ E,0<E → qarA8Positive (C E)
+  uncertainty : ∀ E,0<E → 1/4≤qarA8Det (C E)
+  measurable_raw : ∀ n,Measurable (qarA15Raw q L hL hq hp K C n)
+  local_raw : ∀ n l r,0<l → IntegrableOn (qarA15Raw q L hL hq hp K C n) (Ioo l r) volume
+  local_floor : ∀ l r,0<l → IntegrableOn (qarA15Floor K) (Ioo l r) volume
+
+variable {q : ℝ → ℝ} {L : ℝ} {hL : 0<L} {hq : Continuous q} {hp : Function.Periodic q L}
+
+/-- A positive continuous sampling observable determines its pure minimizing
+covariance. All local measure hypotheses follow from the earlier construction. -/
+def qarA40OptimalData (K : ℝ → ℝ × ℝ × ℝ) (hK : Continuous K)
+    (hpos : ∀ E,0<E → qarA8Positive (K E)) : QARA40LocalData q L hL hq hp where
+  K := K
+  C := fun E => qarA10OptimalCovariance (K E)
+  Kpos := hpos
+  Cpos := fun E hE => qar_a10_optimal_positive _ (hpos E hE)
+  uncertainty := fun E hE => le_of_eq (qar_a10_optimal_det _ (hpos E hE)).symm
+  measurable_raw := fun n => qar_a15_raw_measurable q L hL hq hp K _ hK.measurable
+    (qar_a18_optimal_measurable K hK.measurable) n
+  local_raw := fun n l r hl => qar_a15_raw_local_integrable q L hL hq hp K _ hK.continuousOn
+    (qar_a18_optimal_continuousOn (Ioi 0) K hK.continuousOn hpos) n l r hl
+  local_floor := fun l r _ => ((qar_a15_floor_continuous K hK).continuousOn.integrableOn_compact
+    (isCompact_Icc : IsCompact (Icc l r))).mono_set Ioo_subset_Icc_self
+
+/-- Local physical excess, never the difference of two full divergent integrals. -/
+def qarA40CutExcess (D : QARA40LocalData q L hL hq hp) (n k : ℕ) : ℝ :=
+  ∫ E in qarA40Cut k, qarA15Relative q L hL hq hp D.K D.C n E
+
+theorem qar_a40_local_relative (D : QARA40LocalData q L hL hq hp) (n : ℕ) (l r : ℝ) (hl : 0<l) :
+    IntegrableOn (qarA15Relative q L hL hq hp D.K D.C n) (Ioo l r) volume :=
+  (D.local_raw n l r hl).sub (D.local_floor l r hl)
+
+theorem qar_a40_cut_integrable (D : QARA40LocalData q L hL hq hp) (n k : ℕ) :
+    IntegrableOn (qarA15Relative q L hL hq hp D.K D.C n) (qarA40Cut k) volume :=
+  qar_a40_local_relative D n _ _ (by positivity)
+
+theorem qar_a40_relative_nonnegative (D : QARA40LocalData q L hL hq hp) (n : ℕ) (E : ℝ) (hE : 0<E) :
+    0≤qarA15Relative q L hL hq hp D.K D.C n E :=
+  qar_a15_relative_nonnegative q L hL hq hp D.K D.C n E (D.Kpos E hE) (D.Cpos E hE) (D.uncertainty E hE)
+
+theorem qar_a40_cut_nonnegative (D : QARA40LocalData q L hL hq hp) (n k : ℕ) :
+    0≤qarA40CutExcess D n k := by
+  unfold qarA40CutExcess
+  apply setIntegral_nonneg (qar_a40_cut_measurable k)
+  intro E hE
+  exact qar_a40_relative_nonnegative D n E (qar_a40_cut_positive k hE)
+
+/-- A single unstable compact band yields a lower bound uniform in all
+sufficiently large cutoffs AND all cycle indices. -/
+theorem qar_a40_gap_cut_growth (D : QARA40LocalData q L hL hq hp)
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace q L hL hq hp E)^2) :
+    ∃ A ρ B : ℝ,0<A ∧ 1<ρ ∧ ∃ k0 : ℕ,∀ n k, k0≤k → A*ρ^n-B≤qarA40CutExcess D n k := by
+  obtain ⟨E,hE,he⟩ := hg
+  obtain ⟨l,r,hl,hlE,hEr,hband⟩ := qar_a8_open_positive_gap q L hL hq hp E hE he
+  obtain ⟨A,ρ,hA,hρ,hgrowth⟩ := qar_a15_band_growth q L hL hq hp D.K D.C l r hl (hlE.trans hEr)
+    D.Kpos D.Cpos D.measurable_raw (fun n => D.local_raw n l r hl) hband
+  obtain ⟨k0,hk0⟩ := eventually_atTop.1 (qar_a40_cut_cover l r hl)
+  refine ⟨A,ρ,∫ E in Ioo l r,qarA15Floor D.K E,hA,hρ,k0,?_⟩
+  intro n k hk
+  exact (sub_le_sub_right (hgrowth n) _).trans
+    (qar_a15_band_excess_lower volume (qarA40Cut k) (Ioo l r) (qar_a40_cut_measurable k)
+      measurableSet_Ioo (hk0 k hk) (qarA15Raw q L hL hq hp D.K D.C n) (qarA15Floor D.K)
+      (qar_a40_cut_integrable D n k) (D.local_raw n l r hl) (D.local_floor l r hl)
+      (fun E hE => sub_nonneg.mp (qar_a40_relative_nonnegative D n E (qar_a40_cut_positive k hE))))
+
+/-- Cofinal cutoff returns: a finite cutoff limit need not exist. The
+cutoff can be chosen after the returning cycle, with no uniform rate. -/
+def qarA40CutReturns (D : QARA40LocalData q L hL hq hp) : Prop :=
+  ∀ ρ : ℝ,1<ρ → ∀ ε : ℝ,0<ε → ∀ N k0 : ℕ,
+    ∃ n k : ℕ,N≤n ∧ k0≤k ∧ qarA40CutExcess D n k≤ε*ρ^n
+
+theorem qar_a40_cut_returns_spectrum (D : QARA40LocalData q L hL hq hp)
+    (h : qarA40CutReturns D) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a8_positive_trace_halfline q L hL hq hp
+  intro E hE
+  by_contra! hg
+  obtain ⟨A,ρ,B,hA,hρ,k0,hg'⟩ := qar_a40_gap_cut_growth D ⟨E,hE,hg⟩
+  have ht : Tendsto (fun n : ℕ => ρ^n) atTop atTop := tendsto_pow_atTop_atTop_of_one_lt hρ
+  obtain ⟨N,hN⟩ := eventually_atTop.1 (ht (eventually_ge_atTop ((B+1)/(A/2))))
+  obtain ⟨n,k,hn,hk,hr⟩ := h ρ hρ (A/2) (by positivity) N k0
+  have hh := mul_le_mul_of_nonneg_left (hN n hn) (show 0≤A/2 by positivity)
+  have he : A/2*((B+1)/(A/2))=B+1 := by field_simp
+  rw [he] at hh
+  linarith [hg' n k hk]
+
+/-- Upper return of a limiting renormalized quantity implies cutoff return. -/
+theorem qar_a40_limit_returns (D : QARA40LocalData q L hL hq hp) (P : ℕ → ℝ)
+    (hlim : ∀ n,Tendsto (qarA40CutExcess D n) atTop (𝓝 (P n)))
+    (hP : qarA39SubexpReturns P) : qarA40CutReturns D := by
+  intro ρ hρ ε hε N k0
+  obtain ⟨n,hn,hr⟩ := hP ρ hρ (ε/2) (by positivity) N
+  have hstrict : P n < ε*ρ^n := hr.trans_lt (by
+    have hh : 0 < (ε/2)*ρ^n := by positivity
+    linarith only [hh])
+  obtain ⟨K,hK⟩ := eventually_atTop.1 ((hlim n) (gt_mem_nhds hstrict))
+  exact ⟨n,max K k0,hn,le_max_right _ _,(hK _ (le_max_left _ _)).le⟩
+
+theorem qar_a40_limit_spectrum (D : QARA40LocalData q L hL hq hp) (P : ℕ → ℝ)
+    (hlim : ∀ n,Tendsto (qarA40CutExcess D n) atTop (𝓝 (P n)))
+    (hP : qarA39SubexpReturns P) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq :=
+  qar_a40_cut_returns_spectrum D (qar_a40_limit_returns D P hlim hP)
+
+/-- Difference of two cutoff energies, with the same cutoff at both times. -/
+def qarA40RawCut (D : QARA40LocalData q L hL hq hp) (n k : ℕ) : ℝ :=
+  ∫ E in qarA40Cut k, qarA15Raw q L hL hq hp D.K D.C n E
+
+theorem qar_a40_cut_subtraction (D : QARA40LocalData q L hL hq hp) (n k : ℕ) :
+    qarA40CutExcess D n k=qarA40RawCut D n k-∫ E in qarA40Cut k,qarA15Floor D.K E := by
+  unfold qarA40CutExcess qarA40RawCut qarA15Relative qarA40Cut
+  exact integral_sub (D.local_raw n _ _ (by positivity)) (D.local_floor _ _ (by positivity))
+
+theorem qar_a40_cut_cycle_difference (D : QARA40LocalData q L hL hq hp) (n m k : ℕ) :
+    qarA40CutExcess D n k-qarA40CutExcess D m k=qarA40RawCut D n k-qarA40RawCut D m k := by
+  rw [qar_a40_cut_subtraction,qar_a40_cut_subtraction]
+  ring
+
+theorem qar_a40_optimal_initial_cut (K : ℝ → ℝ × ℝ × ℝ) (hK : Continuous K)
+    (hpos : ∀ E,0<E → qarA8Positive (K E)) (k : ℕ) :
+    qarA40CutExcess (qarA40OptimalData (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos) 0 k=0 := by
+  unfold qarA40CutExcess
+  calc
+    _ = ∫ E in qarA40Cut k,(0:ℝ) := by
+      apply setIntegral_congr_fun (qar_a40_cut_measurable k)
+      intro E hE
+      change qarA15Raw q L hL hq hp K (fun x => qarA10OptimalCovariance (K x)) 0 E-qarA15Floor K E=0
+      rw [qar_a16_optimal_zero_cycle q L hL hq hp K E (hpos E (qar_a40_cut_positive k hE)),sub_self]
+    _ = 0 := by simp
+
+/-- Initial minimizing state removes the optimal-floor term identically,
+not by a limiting or asymptotic assumption. -/
+theorem qar_a40_optimal_cut_difference (K : ℝ → ℝ × ℝ × ℝ) (hK : Continuous K)
+    (hpos : ∀ E,0<E → qarA8Positive (K E)) (n k : ℕ) :
+    let D := qarA40OptimalData (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos
+    qarA40CutExcess D n k=qarA40RawCut D n k-qarA40RawCut D 0 k := by
+  dsimp only
+  rw [← qar_a40_cut_cycle_difference,qar_a40_optimal_initial_cut,sub_zero]
+
+/-- Common subtraction may diverge with the cutoff; it cancels BEFORE
+taking the limit. No separate convergence of the subtraction is required. -/
+theorem qar_a40_common_subtraction_limit (D : QARA40LocalData q L hL hq hp)
+    (J : ℕ → ℝ) (R : ℕ → ℝ)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-J k) atTop (𝓝 (R n))) (n : ℕ) :
+    Tendsto (fun k => qarA40RawCut D n k-qarA40RawCut D 0 k) atTop (𝓝 (R n-R 0)) := by
+  apply ((hlim n).sub (hlim 0)).congr'
+  exact Eventually.of_forall (fun k => by ring)
+
+/-- Constant shifts of an observable do not change subexponential returns. -/
+theorem qar_a40_returns_const_add (R : ℕ → ℝ) (J : ℝ) (h : qarA39SubexpReturns R) :
+    qarA39SubexpReturns (fun n => R n+J) := by
+  intro ρ hρ ε hε N
+  have ht : Tendsto (fun n : ℕ => ρ^n) atTop atTop := tendsto_pow_atTop_atTop_of_one_lt hρ
+  obtain ⟨M,hM⟩ := eventually_atTop.1 (ht (eventually_ge_atTop (J/(ε/2))))
+  obtain ⟨n,hn,hr⟩ := h ρ hρ (ε/2) (by positivity) (max M N)
+  have hh := mul_le_mul_of_nonneg_left (hM n ((le_max_left M N).trans hn)) (show 0≤ε/2 by positivity)
+  have he : (ε/2)*(J/(ε/2))=J := by field_simp
+  rw [he] at hh
+  exact ⟨n,(le_max_right M N).trans hn,by linarith only [hr,hh]⟩
+
+theorem qar_a40_returns_const_sub (R : ℕ → ℝ) (J : ℝ) (h : qarA39SubexpReturns R) :
+    qarA39SubexpReturns (fun n => R n-J) := by
+  simpa only [sub_eq_add_neg] using qar_a40_returns_const_add R (-J) h
+
+/-- Selection from the renormalized cycle change for the minimizing state. -/
+theorem qar_a40_optimal_common_subtraction_spectrum (K : ℝ → ℝ × ℝ × ℝ) (hK : Continuous K)
+    (hpos : ∀ E,0<E → qarA8Positive (K E)) (J R : ℕ → ℝ)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut
+      (qarA40OptimalData (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos) n k-J k)
+      atTop (𝓝 (R n))) (hR : qarA39SubexpReturns R) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  let D := qarA40OptimalData (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos
+  apply qar_a40_limit_spectrum D (fun n => R n-R 0)
+  · intro n
+    apply (qar_a40_common_subtraction_limit D J R hlim n).congr'
+    exact Eventually.of_forall (fun k => (qar_a40_optimal_cut_difference (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos n k).symm)
+  · exact qar_a40_returns_const_sub R (R 0) hR
+
+/-- The same route works for any state with finite initial excess, not just
+the minimizing state. -/
+theorem qar_a40_common_subtraction_spectrum (D : QARA40LocalData q L hL hq hp)
+    (J R : ℕ → ℝ) (P0 : ℝ)
+    (h0 : Tendsto (qarA40CutExcess D 0) atTop (𝓝 P0))
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-J k) atTop (𝓝 (R n)))
+    (hR : qarA39SubexpReturns R) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a40_limit_spectrum D (fun n => R n-R 0+P0)
+  · intro n
+    apply ((qar_a40_common_subtraction_limit D J R hlim n).add h0).congr'
+    exact Eventually.of_forall (fun k => by
+      rw [← qar_a40_cut_cycle_difference D n 0 k]
+      ring)
+  · exact qar_a40_returns_const_add _ P0 (qar_a40_returns_const_sub R (R 0) hR)
+
+/-- Even without convergence of any cutoff integral, a common subtraction
+and recurrent cofinal cutoff differences suffice for the minimizing state. -/
+theorem qar_a40_optimal_difference_returns (K : ℝ → ℝ × ℝ × ℝ) (hK : Continuous K)
+    (hpos : ∀ E,0<E → qarA8Positive (K E))
+    (h : ∀ ρ : ℝ,1<ρ → ∀ ε : ℝ,0<ε → ∀ N k0 : ℕ,∃ n k : ℕ,N≤n ∧ k0≤k ∧
+      qarA40RawCut (qarA40OptimalData (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos) n k-
+      qarA40RawCut (qarA40OptimalData (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos) 0 k≤ε*ρ^n) :
+    Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a40_cut_returns_spectrum (qarA40OptimalData K hK hpos)
+  intro ρ hρ ε hε N k0
+  obtain ⟨n,k,hn,hk,hr⟩ := h ρ hρ ε hε N k0
+  exact ⟨n,k,hn,hk,(qar_a40_optimal_cut_difference K hK hpos n k).le.trans hr⟩
+
+end
+end A40CycleSelection
+
+/-! A40B: direct closure consequences and renormalization cancellation. -/
+section A40Closure
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxHeartbeats 2000000
+
+variable {q : ℝ → ℝ} {L : ℝ} {hL : 0<L} {hq : Continuous q} {hp : Function.Periodic q L}
+
+/-- Uniform finite initial excess is enough; its cutoff limit is not needed. -/
+theorem qar_a40_difference_returns_spectrum (D : QARA40LocalData q L hL hq hp) (B : ℝ)
+    (hB : ∀ k, qarA40CutExcess D 0 k ≤ B)
+    (h : ∀ ρ : ℝ,1<ρ → ∀ ε : ℝ,0<ε → ∀ N k0 : ℕ,∃ n k : ℕ,N≤n ∧ k0≤k ∧
+      qarA40RawCut D n k-qarA40RawCut D 0 k≤ε*ρ^n) :
+    Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a40_cut_returns_spectrum D
+  intro ρ hρ ε hε N k0
+  have ht : Tendsto (fun n : ℕ => ρ^n) atTop atTop := tendsto_pow_atTop_atTop_of_one_lt hρ
+  obtain ⟨M,hM⟩ := eventually_atTop.1 (ht (eventually_ge_atTop (B/(ε/2))))
+  obtain ⟨n,k,hn,hk,hr⟩ := h ρ hρ (ε/2) (by positivity) (max N M) k0
+  have hh := mul_le_mul_of_nonneg_left (hM n ((le_max_right N M).trans hn)) (show 0≤ε/2 by positivity)
+  have he : (ε/2)*(B/(ε/2))=B := by field_simp
+  rw [he] at hh
+  have hd := qar_a40_cut_cycle_difference D n 0 k
+  exact ⟨n,k,(le_max_left N M).trans hn,hk,by linarith only [hr,hh,hd,hB k]⟩
+
+/-- A limit for differences only, not for the two individual raw energies. -/
+theorem qar_a40_difference_limit_spectrum (D : QARA40LocalData q L hL hq hp) (B : ℝ) (R : ℕ → ℝ)
+    (hB : ∀ k, qarA40CutExcess D 0 k ≤ B)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-qarA40RawCut D 0 k) atTop (𝓝 (R n)))
+    (hR : qarA39SubexpReturns R) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a40_difference_returns_spectrum D B hB
+  intro ρ hρ ε hε N k0
+  obtain ⟨n,hn,hr⟩ := hR ρ hρ (ε/2) (by positivity) N
+  have hs : R n < ε*ρ^n := hr.trans_lt (by
+    have hh : 0 < (ε/2)*ρ^n := by positivity
+    linarith only [hh])
+  obtain ⟨K,hK⟩ := eventually_atTop.1 ((hlim n) (gt_mem_nhds hs))
+  exact ⟨n,max K k0,hn,le_max_right _ _,(hK _ (le_max_left _ _)).le⟩
+
+/-- No initial excess and no absolute subtraction need be evaluated. -/
+theorem qar_a40_optimal_difference_limit_spectrum (K : ℝ → ℝ × ℝ × ℝ) (hK : Continuous K)
+    (hpos : ∀ E,0<E → qarA8Positive (K E)) (R : ℕ → ℝ)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut
+      (qarA40OptimalData (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos) n k-
+      qarA40RawCut (qarA40OptimalData (q:=q) (L:=L) (hL:=hL) (hq:=hq) (hp:=hp) K hK hpos) 0 k)
+      atTop (𝓝 (R n))) (hR : qarA39SubexpReturns R) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a40_difference_limit_spectrum (qarA40OptimalData K hK hpos) 0 R _ hlim hR
+  intro k
+  exact (qar_a40_optimal_initial_cut K hK hpos k).le
+
+/-- Gap growth for the finite state difference, uniform in all late cutoffs. -/
+theorem qar_a40_gap_difference_growth (D : QARA40LocalData q L hL hq hp) (B : ℝ)
+    (hB : ∀ k, qarA40CutExcess D 0 k ≤ B)
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace q L hL hq hp E)^2) :
+    ∃ A ρ J : ℝ,0<A ∧ 1<ρ ∧ ∃ k0 : ℕ,∀ n k,k0≤k →
+      A*ρ^n-J≤qarA40RawCut D n k-qarA40RawCut D 0 k := by
+  obtain ⟨A,ρ,J,hA,hρ,k0,hg'⟩ := qar_a40_gap_cut_growth D hg
+  refine ⟨A,ρ,J+B,hA,hρ,k0,?_⟩
+  intro n k hk
+  have hd := qar_a40_cut_cycle_difference D n 0 k
+  linarith only [hd,hg' n k hk,hB k]
+
+/-- If the finite difference has a limit, its exponential lower envelope
+survives regulator removal. -/
+theorem qar_a40_gap_difference_limit_growth (D : QARA40LocalData q L hL hq hp) (B : ℝ) (R : ℕ → ℝ)
+    (hB : ∀ k,qarA40CutExcess D 0 k≤B)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-qarA40RawCut D 0 k) atTop (𝓝 (R n)))
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace q L hL hq hp E)^2) :
+    ∃ A ρ J : ℝ,0<A ∧ 1<ρ ∧ ∀ n,A*ρ^n-J≤R n := by
+  obtain ⟨A,ρ,J,hA,hρ,k0,hg'⟩ := qar_a40_gap_difference_growth D B hB hg
+  refine ⟨A,ρ,J,hA,hρ,?_⟩
+  intro n
+  apply ge_of_tendsto (hlim n)
+  exact eventually_atTop.2 ⟨k0,fun k hk => hg' n k hk⟩
+
+theorem qar_a40_gap_difference_diverges (D : QARA40LocalData q L hL hq hp) (B : ℝ) (R : ℕ → ℝ)
+    (hB : ∀ k,qarA40CutExcess D 0 k≤B)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-qarA40RawCut D 0 k) atTop (𝓝 (R n)))
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace q L hL hq hp E)^2) : Tendsto R atTop atTop := by
+  obtain ⟨A,ρ,J,hA,hρ,h⟩ := qar_a40_gap_difference_limit_growth D B R hB hlim hg
+  exact qar_a39_exponential_diverges R A ρ J hA hρ h
+
+/-- Exact finite state difference under any common subtraction, finite or divergent. -/
+theorem qar_a40_cut_common_subtraction_identity (D : QARA40LocalData q L hL hq hp)
+    (J : ℕ → ℝ) (n m k : ℕ) :
+    (qarA40RawCut D n k-J k)-(qarA40RawCut D m k-J k)=
+    qarA40CutExcess D n k-qarA40CutExcess D m k := by
+  rw [qar_a40_cut_cycle_difference]
+  ring
+
+/-- No restriction on the cutoff-dependent subtraction itself. -/
+theorem qar_a40_common_limit_difference_spectrum (D : QARA40LocalData q L hL hq hp)
+    (B : ℝ) (J R : ℕ → ℝ) (hB : ∀ k,qarA40CutExcess D 0 k≤B)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-J k) atTop (𝓝 (R n)))
+    (hR : qarA39SubexpReturns R) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq :=
+  qar_a40_difference_limit_spectrum D B (fun n => R n-R 0) hB
+    (qar_a40_common_subtraction_limit D J R hlim) (qar_a40_returns_const_sub R (R 0) hR)
+
+/-- The cutoff selection already gives the original potential, not merely
+an abstract isospectral representative. -/
+theorem qar_a40_cut_actual_data (D : QARA40LocalData q L hL hq hp) (h : qarA40CutReturns D) :
+    ∃! d : SAP.HillS300AdmissibleData L, SAP.hillS300DataPotential d=q :=
+  qar_a31_actual_data q L hL hq hp
+    ((SAP.hill_sap_canonical_iff hL hq hp).mpr (qar_a40_cut_returns_spectrum D h))
+
+theorem qar_a40_cut_stationary (D : QARA40LocalData q L hL hq hp) (h : qarA40CutReturns D) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ → ℂ,∀ t,ajValue (fun s => -(q s:ℂ)) (ajStationary n c) t=0 := by
+  obtain ⟨d,hd,_⟩ := qar_a40_cut_actual_data D h
+  obtain ⟨c,hc⟩ := qar_a33_data_stationary d
+  rw [hd] at hc
+  exact ⟨d.m+1,by omega,c,hc⟩
+
+theorem qar_a40_difference_stationary (D : QARA40LocalData q L hL hq hp) (B : ℝ) (R : ℕ → ℝ)
+    (hB : ∀ k,qarA40CutExcess D 0 k≤B)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-qarA40RawCut D 0 k) atTop (𝓝 (R n)))
+    (hR : qarA39SubexpReturns R) :
+    ∃ n : ℕ,0<n ∧ ∃ c : ℕ → ℂ,∀ t,ajValue (fun s => -(q s:ℂ)) (ajStationary n c) t=0 := by
+  have hs := qar_a40_difference_limit_spectrum D B R hB hlim hR
+  obtain ⟨d,hd,_⟩ := qar_a31_actual_data q L hL hq hp ((SAP.hill_sap_canonical_iff hL hq hp).mpr hs)
+  obtain ⟨c,hc⟩ := qar_a33_data_stationary d
+  rw [hd] at hc
+  exact ⟨d.m+1,by omega,c,hc⟩
+
+/-- All local analytic assumptions are supplied by the existing physical
+sampling construction, without global integrability. -/
+def qarA40FLRWData (a b w j : ℝ → ℝ) (l r : ℝ) (hlr : l≤r)
+    (ha : ∀ t,0<a t) (hac : Continuous a) (hbc : Continuous b) (hwc : Continuous w) (hjc : Continuous j)
+    (hw : ∀ t∈Icc l r,0≤w t) (hmass : 0<∫ t in Icc l r,w t) (hj : ∀ E,0<E → 0<j E) :
+    QARA40LocalData q L hL hq hp :=
+  qarA40OptimalData (qarA15FLRWObservable q L hL hq hp a b w j l r)
+    (qar_a15_flrw_observable_continuous q L hL hq hp a b w j l r hlr ha hac hbc hwc hjc)
+    (qar_a15_flrw_observable_positive q L hL hq hp a b w j l r hlr ha hac hbc hwc hw hmass hj)
+
+/-- The A18 minimizing covariance is the optimal energy-variable
+covariance after k=sqrt E. No new state existence assumption is needed. -/
+def qarA40A18Data (M : QARModelA18) : QARA40LocalData M.q M.L M.hL M.hq.continuous M.hp :=
+  qarA40OptimalData (fun E => qarA18K M (Real.sqrt E))
+    ((qar_a18_K_continuous M).comp Real.continuous_sqrt)
+    (fun E hE => qar_a18_K_positive M (Real.sqrt E) (Real.sqrt_pos.2 hE))
+
+theorem qar_a40_a18_covariance (M : QARModelA18) (E : ℝ) :
+    (qarA40A18Data M).C E=qarA18C M (Real.sqrt E) := rfl
+
+theorem qar_a40_a18_initial_zero (M : QARModelA18) (k : ℕ) :
+    qarA40CutExcess (qarA40A18Data M) 0 k=0 := by
+  unfold qarA40A18Data
+  exact qar_a40_optimal_initial_cut _ _ _ k
+
+/-- An actual A18 covariance, rather than an abstract state parameter. -/
+theorem qar_a40_a18_difference_spectrum (M : QARModelA18) (R : ℕ → ℝ)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut (qarA40A18Data M) n k-
+      qarA40RawCut (qarA40A18Data M) 0 k) atTop (𝓝 (R n)))
+    (hR : qarA39SubexpReturns R) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a40_difference_limit_spectrum (qarA40A18Data M) 0 R _ hlim hR
+  intro k
+  exact (qar_a40_a18_initial_zero M k).le
+
+/-- Recurrence is independent of finite renormalization coefficients for
+periodic geometric corrections. -/
+theorem qar_a40_curvature_periodic (H : ℝ→ℝ) (hH : SmoothR H) (T : ℝ) (hp : Function.Periodic H T) :
+    Function.Periodic (qarA22Curvature H) T := by
+  have hd := qar_a14_LSeries_periodic_deriv hH T hp
+  intro t
+  unfold qarA22Curvature
+  rw [hd t,hp t]
+
+theorem qar_a40_finite_rho_periodic (H : ℝ→ℝ) (hH : SmoothR H) (T : ℝ) (hp : Function.Periodic H T)
+    (c0 c1 c2 : ℝ) : Function.Periodic (qarA22FiniteRho H c0 c1 c2) T := by
+  have hd := qar_a14_LSeries_periodic_deriv hH T hp
+  have hc := qar_a40_curvature_periodic H hH T hp
+  have hcd := qar_a14_LSeries_periodic_deriv (qar_a22_curvature_smooth H hH) T hc
+  intro t
+  unfold qarA22FiniteRho qarA22EinsteinRho qarA22R2Rho
+  rw [hp t,hd t,hc t,hcd t]
+
+theorem qar_a40_finite_pressure_periodic (H : ℝ→ℝ) (hH : SmoothR H) (T : ℝ) (hp : Function.Periodic H T)
+    (c0 c1 c2 : ℝ) : Function.Periodic (qarA22FiniteP H c0 c1 c2) T := by
+  have hd := qar_a14_LSeries_periodic_deriv hH T hp
+  have hc := qar_a40_curvature_periodic H hH T hp
+  have hcd := qar_a14_LSeries_periodic_deriv (qar_a22_curvature_smooth H hH) T hc
+  have hcdd := qar_a14_LSeries_periodic_deriv (qar_a14_LSeries_smooth_deriv (qar_a22_curvature_smooth H hH)) T hcd
+  intro t
+  unfold qarA22FiniteP qarA22EinsteinP qarA22R2P
+  rw [hp t,hd t,hc t,hcd t,hcdd t]
+
+theorem qar_a40_finite_rho_cycle_cancels (H R : ℝ→ℝ) (hH : SmoothR H) (T : ℝ)
+    (hp : Function.Periodic H T) (c0 c1 c2 t : ℝ) (n : ℕ) :
+    (R (t+(n:ℝ)*T)+qarA22FiniteRho H c0 c1 c2 (t+(n:ℝ)*T))-
+      (R t+qarA22FiniteRho H c0 c1 c2 t)=R (t+(n:ℝ)*T)-R t := by
+  rw [qar_a15_periodic_nat (qar_a40_finite_rho_periodic H hH T hp c0 c1 c2) n t]
+  ring
+
+theorem qar_a40_finite_pressure_cycle_cancels (H P : ℝ→ℝ) (hH : SmoothR H) (T : ℝ)
+    (hp : Function.Periodic H T) (c0 c1 c2 t : ℝ) (n : ℕ) :
+    (P (t+(n:ℝ)*T)+qarA22FiniteP H c0 c1 c2 (t+(n:ℝ)*T))-
+      (P t+qarA22FiniteP H c0 c1 c2 t)=P (t+(n:ℝ)*T)-P t := by
+  rw [qar_a15_periodic_nat (qar_a40_finite_pressure_periodic H hH T hp c0 c1 c2) n t]
+  ring
+
+/-- The finite density counterterm also cancels for smeared cycles. -/
+theorem qar_a40_finite_rho_sample_cycle_cancels (H R w : ℝ→ℝ) (hH : SmoothR H) (T : ℝ)
+    (hp : Function.Periodic H T) (c0 c1 c2 l r : ℝ) (n : ℕ) :
+    (∫ t in Icc l r,w t*((R (t+(n:ℝ)*T)+qarA22FiniteRho H c0 c1 c2 (t+(n:ℝ)*T))-
+      (R t+qarA22FiniteRho H c0 c1 c2 t)))=
+    ∫ t in Icc l r,w t*(R (t+(n:ℝ)*T)-R t) := by
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [qar_a40_finite_rho_cycle_cancels H R hH T hp c0 c1 c2 t n]
+
+theorem qar_a40_finite_pressure_sample_cycle_cancels (H P w : ℝ→ℝ) (hH : SmoothR H) (T : ℝ)
+    (hp : Function.Periodic H T) (c0 c1 c2 l r : ℝ) (n : ℕ) :
+    (∫ t in Icc l r,w t*((P (t+(n:ℝ)*T)+qarA22FiniteP H c0 c1 c2 (t+(n:ℝ)*T))-
+      (P t+qarA22FiniteP H c0 c1 c2 t)))=
+    ∫ t in Icc l r,w t*(P (t+(n:ℝ)*T)-P t) := by
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [qar_a40_finite_pressure_cycle_cancels H P hH T hp c0 c1 c2 t n]
+
+/-- Periodic physical density has exactly zero smeared cycle change. -/
+theorem qar_a40_periodic_sample_difference_zero (R w : ℝ→ℝ) (T l r : ℝ)
+    (hp : Function.Periodic R T) (n : ℕ) :
+    (∫ t in Icc l r,w t*(R (t+(n:ℝ)*T)-R t))=0 := by
+  have he : (fun t => w t*(R (t+(n:ℝ)*T)-R t))=fun _ => (0:ℝ) := by
+    funext t
+    rw [qar_a15_periodic_nat hp n t,sub_self,mul_zero]
+  rw [he]
+  simp
+
+/-- The actual physical bridge is explicit: the limit of the finite
+spectral difference must equal the smeared difference of the renormalized
+state along the periodic geometry. The absolute stress value is irrelevant. -/
+theorem qar_a40_periodic_physical_difference_spectrum (D : QARA40LocalData q L hL hq hp)
+    (B : ℝ) (R w : ℝ→ℝ) (l r : ℝ) (hR : Function.Periodic R L)
+    (hB : ∀ k,qarA40CutExcess D 0 k≤B)
+    (hphys : ∀ n,Tendsto (fun k => qarA40RawCut D n k-qarA40RawCut D 0 k) atTop
+      (𝓝 (∫ t in Icc l r,w t*(R (t+(n:ℝ)*L)-R t)))) :
+    Ici (0:ℝ) ⊆ SAP.hillRealSpectrum hq := by
+  apply qar_a40_difference_limit_spectrum D B (fun _ => 0) hB
+  · intro n
+    simpa only [qar_a40_periodic_sample_difference_zero R w L l r hR n] using hphys n
+  · apply qar_a39_bounded_returns_subexp
+    exact ⟨0,fun N => ⟨N,le_rfl,le_rfl⟩⟩
+
+/-- Direct minimal scalar staticity with finite state differences only. -/
+theorem qar_a40_minimal_difference_static (a da dda : ℝ→ℝ) (T : ℝ) (hT : 0<T)
+    (ha : ∀ t,0<a t) (hap : Function.Periodic a T)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hc : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) T)
+    (D : QARA40LocalData (qarA8Minimal a dda) T hT hc hpq)
+    (B : ℝ) (R : ℕ→ℝ) (hB : ∀ k,qarA40CutExcess D 0 k≤B)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-qarA40RawCut D 0 k) atTop (𝓝 (R n)))
+    (hR : qarA39SubexpReturns R) : ∀ t,a t=a 0 :=
+  qar_a8_minimal_gapless_rigidity a da dda T hT ha hap hd hdd hc hpq
+    (qar_a40_difference_limit_spectrum D B R hB hlim hR)
+
+/-- Nonstatic geometry forces the finite renormalized state difference to diverge. -/
+theorem qar_a40_minimal_difference_diverges (a da dda : ℝ→ℝ) (T : ℝ) (hT : 0<T)
+    (ha : ∀ t,0<a t) (hap : Function.Periodic a T)
+    (hd : ∀ t,HasDerivAt a (da t) t) (hdd : ∀ t,HasDerivAt da (dda t) t)
+    (hc : Continuous (qarA8Minimal a dda)) (hpq : Function.Periodic (qarA8Minimal a dda) T)
+    (D : QARA40LocalData (qarA8Minimal a dda) T hT hc hpq)
+    (B : ℝ) (R : ℕ→ℝ) (hB : ∀ k,qarA40CutExcess D 0 k≤B)
+    (hlim : ∀ n,Tendsto (fun k => qarA40RawCut D n k-qarA40RawCut D 0 k) atTop (𝓝 (R n)))
+    (hn : ¬ ∀ t,a t=a 0) : Tendsto R atTop atTop := by
+  have hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace (qarA8Minimal a dda) T hT hc hpq E)^2 := by
+    by_contra h
+    apply hn
+    apply qar_a8_minimal_gapless_rigidity a da dda T hT ha hap hd hdd hc hpq
+    apply qar_a8_positive_trace_halfline (qarA8Minimal a dda) T hT hc hpq
+    intro E hE
+    by_contra! he
+    exact h ⟨E,hE,he⟩
+  exact qar_a40_gap_difference_diverges D B R hB hlim hg
+
+end
+end A40Closure
+end QAR
