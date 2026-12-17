@@ -80872,3 +80872,117 @@ theorem qar_a47_approx_adjacent_fixed (M : QARModelA18) (hb : Function.Periodic 
 end
 end A47TwoCycleRigidity
 end QAR
+
+namespace QAR
+section A48UniversalReturn
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- The adjacent-cycle lower bound does not require spectral stability. -/
+theorem qar_a48_universal_adjacent (τ : ℝ) (n : ℕ) :
+    1 ≤ 2*((qarA47Coefficients τ n).1^2+(qarA47Coefficients τ (n+1)).1^2) := by
+  by_cases ht : τ^2 ≤ 4
+  · exact qar_a47_adjacent_lower τ ht n
+  · have h : 2 ≤ τ ∨ 2 ≤ -τ := by
+      by_contra hn
+      have h₁ : τ < 2 := lt_of_not_ge (fun h => hn (Or.inl h))
+      have h₂ : -τ < 2 := lt_of_not_ge (fun h => hn (Or.inr h))
+      have hh := mul_nonneg (show 0 ≤ 2-τ by linarith) (show 0 ≤ 2+τ by linarith)
+      exact ht (by nlinarith only [hh])
+    have aux (s : ℝ) (hs : 2 ≤ s) : 1 ≤ (qarA47Coefficients s (n+1)).1 := by
+      have hh : ∀ m : ℕ, 1 ≤ (qarA47Coefficients s (m+1)).1 := by
+        intro m
+        induction m with
+        | zero => rw [qar_a47_coeff_one]
+        | succ m ih => exact ih.trans (qar_a47_coeff_hyperbolic_mono s hs (m+1)).2
+      exact hh n
+    rcases h with h|h
+    · have hh := aux τ h
+      nlinarith only [hh, sq_nonneg (qarA47Coefficients τ n).1, sq_nonneg ((qarA47Coefficients τ (n+1)).1-1)]
+    · have hh := aux (-τ) h
+      have hsq : 1 ≤ (qarA47Coefficients (-τ) (n+1)).1^2 := by
+        nlinarith only [hh, sq_nonneg ((qarA47Coefficients (-τ) (n+1)).1-1)]
+      rw [qar_a47_coeff_reflection_sq] at hsq
+      nlinarith only [hsq, sq_nonneg (qarA47Coefficients τ n).1]
+
+theorem qar_a48_universal_density (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (n : ℕ) (p : avSpatial) :
+    qarA41SampleDensity M 1 p ≤ 2*(qarA41SampleDensity M n p+qarA41SampleDensity M (n+1) p) := by
+  have h := mul_le_mul_of_nonneg_right (qar_a48_universal_adjacent (qarA47Trace M p) n)
+    (qar_a41_sample_density_nonnegative M 1 p)
+  rw [qar_a47_sample_density_law M hb n p,qar_a47_sample_density_law M hb (n+1) p]
+  nlinarith only [h]
+
+theorem qar_a48_universal_energy (M : QARModelA18) (hb : Function.Periodic M.b M.L) (n : ℕ) :
+    qarA41SampleEnergy M 1 ≤ 2*(qarA41SampleEnergy M n+qarA41SampleEnergy M (n+1)) := by
+  have h1 := qar_a41_sample_density_integrable M 1
+  have h2 := ((qar_a41_sample_density_integrable M n).add (qar_a41_sample_density_integrable M (n+1))).const_mul (2:ℝ)
+  have h := integral_mono h1 h2 (qar_a48_universal_density M hb n)
+  rw [MeasureTheory.integral_const_mul] at h
+  simp only [Pi.add_apply] at h
+  rw [MeasureTheory.integral_add (qar_a41_sample_density_integrable M n)
+    (qar_a41_sample_density_integrable M (n+1))] at h
+  exact h
+
+/-- No requirement that the approximating cycle indices tend to infinity. -/
+theorem qar_a48_arbitrary_adjacent_exact (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : ∀ ε : ℝ, 0 < ε → ∃ n : ℕ, qarA41SampleEnergy M n+qarA41SampleEnergy M (n+1) ≤ ε) :
+    qarA41SampleEnergy M 1 = 0 := by
+  have hn := qar_a41_sample_energy_nonnegative M 1
+  by_contra he
+  have hp : 0 < qarA41SampleEnergy M 1 := lt_of_le_of_ne hn (Ne.symm he)
+  obtain ⟨n,hh⟩ := h (qarA41SampleEnergy M 1/4) (by positivity)
+  have hg := qar_a48_universal_energy M hb n
+  linarith only [hh,hg,hp]
+
+theorem qar_a48_arbitrary_adjacent_fixed (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : ∀ ε : ℝ, 0 < ε → ∃ n : ℕ, qarA41SampleEnergy M n+qarA41SampleEnergy M (n+1) ≤ ε)
+    (k : ℝ) (hk : 0 < k) :
+    qarA8Step ((qarA18F M k).y M.L) ((qarA18F M k).z M.L)
+      ((qarA18F M k).p M.L) ((qarA18F M k).r M.L) (qarA18C M k)=qarA18C M k :=
+  qar_a45_one_cycle_fixed M hb (qar_a48_arbitrary_adjacent_exact M hb h) k hk
+
+theorem qar_a48_arbitrary_adjacent_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : ∀ ε : ℝ, 0 < ε → ∃ n : ℕ, qarA41SampleEnergy M n+qarA41SampleEnergy M (n+1) ≤ ε) :
+    ∃ j : ℕ,0<j ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary j c) t=0 :=
+  qar_a46_sparse_return_stationary M hb 1 (by decide) (qar_a48_arbitrary_adjacent_exact M hb h)
+
+theorem qar_a48_arbitrary_adjacent_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : ∀ ε : ℝ, 0 < ε → ∃ n : ℕ, qarA41SampleEnergy M n+qarA41SampleEnergy M (n+1) ≤ ε) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a46_sparse_return_data M hb 1 (by decide) (qar_a48_arbitrary_adjacent_exact M hb h)
+
+/-- Disjoint adjacent pairs yield a uniform lower bound for their mean. -/
+theorem qar_a48_pair_sum_lower (M : QARModelA18) (hb : Function.Periodic M.b M.L) (N : ℕ) :
+    (N:ℝ)*qarA41SampleEnergy M 1 ≤
+      2*(∑ j ∈ Finset.range N, (qarA41SampleEnergy M (2*j)+qarA41SampleEnergy M (2*j+1))) := by
+  induction N with
+  | zero => simp
+  | succ N ih =>
+    rw [Finset.sum_range_succ, Nat.cast_succ]
+    have h := qar_a48_universal_energy M hb (2*N)
+    linarith only [ih,h]
+
+theorem qar_a48_pair_mean_lower (M : QARModelA18) (hb : Function.Periodic M.b M.L) (N : ℕ) (hN : 0<N) :
+    qarA41SampleEnergy M 1 ≤
+      2*(∑ j ∈ Finset.range N, (qarA41SampleEnergy M (2*j)+qarA41SampleEnergy M (2*j+1)))/(N:ℝ) := by
+  apply (le_div_iff₀ (by exact_mod_cast hN : 0 < (N:ℝ))).mpr
+  rw [mul_comm (qarA41SampleEnergy M 1)]
+  exact qar_a48_pair_sum_lower M hb N
+
+theorem qar_a48_small_pair_means_exact (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : ∀ ε : ℝ, 0<ε → ∃ N : ℕ, 0<N ∧
+      2*(∑ j ∈ Finset.range N, (qarA41SampleEnergy M (2*j)+qarA41SampleEnergy M (2*j+1)))/(N:ℝ) ≤ ε) :
+    qarA41SampleEnergy M 1=0 := by
+  have hn := qar_a41_sample_energy_nonnegative M 1
+  by_contra he
+  have hp : 0<qarA41SampleEnergy M 1 := lt_of_le_of_ne hn (Ne.symm he)
+  obtain ⟨N,hN,hε⟩ := h (qarA41SampleEnergy M 1/2) (by positivity)
+  have hg := qar_a48_pair_mean_lower M hb N hN
+  linarith only [hg,hε,hp]
+
+end
+end A48UniversalReturn
+end QAR
