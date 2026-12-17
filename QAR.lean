@@ -84270,8 +84270,10 @@ theorem qar_a52_sap_jet_leading {m : ℕ} (c : SAP.HillS295Curve m)
     qarA52SAPJets c θ t 0 j = if j=0 then 1 else 0 := by
   have h : (fun s => (SAP.hillS295P c θ s).coeff (m-0)) = fun _ => 1 := by
     funext s
-    rw [Nat.sub_zero,← SAP.hill_s295_P_degree c θ s]
-    exact (SAP.hill_s295_P_monic c θ s).coeff_natDegree
+    simp only [Nat.sub_zero]
+    exact (congrArg (fun k : ℕ => (SAP.hillS295P c θ s).coeff k)
+      (SAP.hill_s295_P_degree c θ s)).symm.trans
+        (SAP.hill_s295_P_monic c θ s).coeff_natDegree
   unfold qarA52SAPJets
   rw [h,qar_a52_jet_const]
 
