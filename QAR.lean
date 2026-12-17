@@ -85303,3 +85303,159 @@ theorem qar_a54_one_gap_theta_criterion (D : qarA30LatticeData) (C : ℂ) (q v :
 end
 end A54ThetaODE
 end QAR
+
+namespace QAR
+section A55PhaseExistence
+noncomputable section
+
+/-- Every real normalized phase on a periodic regular curve yields a global
+periodic trajectory, without requiring the seed to be an existing potential. -/
+theorem qar_a55_periodic_phase_exists {m : ℕ} (c : SAP.HillS295Curve m)
+    (L : ℝ) (hL : SAP.HillS298Period c L) (x : Fin m → ℝ) :
+    ∃ θ : ℝ → Fin m → ℝ,
+      (∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) ∧
+      qarA31NormalizedAbel c (θ 0)=x ∧
+      Function.Periodic (SAP.hillS295Potential c θ) L := by
+  obtain ⟨θ,hθ,hn,hp⟩ := qar_a49_phase_realization c x
+  obtain ⟨k,hk⟩ := qar_a31_integer_velocity_period c L hL
+  refine ⟨θ,hθ,?_,?_⟩
+  · simpa using hn 0
+  · intro t
+    rw [hp (t+L),hp t]
+    exact qar_a31_phase_period c x L k hk t
+
+/-- The periodic phase existence statement has unique lifted dynamics. -/
+theorem qar_a55_periodic_phase_unique {m : ℕ} (c : SAP.HillS295Curve m)
+    (L : ℝ) (hL : SAP.HillS298Period c L) (x : Fin m → ℝ) :
+    ∃! θ : ℝ → Fin m → ℝ,
+      (∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) ∧
+      qarA31NormalizedAbel c (θ 0)=x ∧
+      Function.Periodic (SAP.hillS295Potential c θ) L := by
+  obtain ⟨θ,hθ,hx,hp⟩ := qar_a55_periodic_phase_exists c L hL x
+  refine ⟨θ,⟨hθ,hx,hp⟩,?_⟩
+  intro φ hφ
+  exact qar_a49_flow_unique_phase c φ θ hφ.1 hθ (hφ.2.1.trans hx.symm)
+
+/-- One period of an actual admissible datum is inherited by every real phase
+of its curve. This is periodic existence, not an inverse spectral theorem. -/
+theorem qar_a55_actual_curve_all_phases {L : ℝ} (d : SAP.HillS300AdmissibleData L)
+    (x : Fin d.m → ℝ) :
+    ∃! θ : ℝ → Fin d.m → ℝ,
+      (∀ t, HasDerivAt θ (SAP.hillS295Field (qarA31Curve d) (θ t)) t) ∧
+      qarA31NormalizedAbel (qarA31Curve d) (θ 0)=x ∧
+      Function.Periodic (SAP.hillS295Potential (qarA31Curve d) θ) L := by
+  obtain ⟨k,hk⟩ := (qar_a31_actual_period_lattice d L).mp (SAP.hill_s300_data_periodic d)
+  exact qar_a55_periodic_phase_unique (qarA31Curve d) L
+    (qar_a31_velocity_period_converse (qarA31Curve d) L k hk) x
+
+end
+end A55PhaseExistence
+
+section A55ThetaTranslation
+noncomputable section
+
+/-- Quadratic entire growth is invariant under finite translations. -/
+theorem qar_a55_growth_translate (F : ℂ → ℂ) (s : ℂ)
+    (h : QuadraticEntireGrowth F) : QuadraticEntireGrowth (fun z => F (z+s)) := by
+  obtain ⟨C,hC,hg⟩ := h
+  refine ⟨C*(3+2*‖s‖^2),by positivity,?_⟩
+  intro z
+  have hn := norm_add_le z s
+  have hsq : ‖z+s‖^2 ≤ (‖z‖+‖s‖)^2 := by
+    nlinarith [norm_nonneg (z+s),norm_nonneg z,norm_nonneg s]
+  have hbase : 1+‖z+s‖^2 ≤ (3+2*‖s‖^2)*(1+‖z‖^2) := by
+    nlinarith [sq_nonneg (‖z‖-‖s‖),mul_nonneg (sq_nonneg ‖s‖) (sq_nonneg ‖z‖)]
+  exact (hg (z+s)).trans (Real.exp_le_exp.mpr (by
+    rw [mul_assoc]; exact mul_le_mul_of_nonneg_left hbase hC))
+
+/-- The actual theta realization class is closed under time translations. -/
+theorem qar_a55_theta_translate (q : ℝ → ℝ) (s : ℝ) (h : ThetaRealizable q) :
+    ThetaRealizable (fun t => q (t+s)) := by
+  obtain ⟨F,C,hF,hg,hn,he⟩ := h
+  have ha (z : ℂ) : AnalyticAt ℂ (fun w : ℂ => w+(s:ℂ)) z :=
+    analyticAt_id.add analyticAt_const
+  refine ⟨fun z => F (z+(s:ℂ)),C,?_,qar_a55_growth_translate F (s:ℂ) hg,?_,?_⟩
+  · intro z
+    have hh : AnalyticAt ℂ (F ∘ (fun w : ℂ => w+(s:ℂ))) z :=
+      (hF (z+(s:ℂ))).comp (ha z)
+    exact hh
+  · intro t
+    exact_mod_cast hn (t+s)
+  · intro t
+    rw [qar_a32_potential_translate F C (s:ℂ) (t:ℂ) hF]
+    simpa only [Complex.ofReal_add] using he (t+s)
+
+theorem qar_a55_theta_translate_iff (q : ℝ → ℝ) (s : ℝ) :
+    ThetaRealizable (fun t => q (t+s)) ↔ ThetaRealizable q := by
+  constructor
+  · intro h
+    simpa only [add_assoc,neg_add_cancel,add_zero] using
+      qar_a55_theta_translate (fun t => q (t+s)) (-s) h
+  · exact qar_a55_theta_translate q s
+
+/-- One theta-realizable seed suffices for the entire one-gap isospectral family. -/
+theorem qar_a55_one_gap_theta_all_seeds (c : SAP.HillS295Curve 1)
+    (d : SAP.HillS299Divisor c) (hd : ThetaRealizable (SAP.hillS299Reconstruct c d).q)
+    (e : SAP.HillS299Divisor c) : ThetaRealizable (SAP.hillS299Reconstruct c e).q := by
+  obtain ⟨s,hs⟩ := qar_a31_genus_one_isospectral_translate c d e
+  rw [funext hs]
+  exact qar_a55_theta_translate (SAP.hillS299Reconstruct c d).q s hd
+
+/-- The theta existence problem for a fixed one-gap curve is independent of seed. -/
+theorem qar_a55_one_gap_theta_seed_iff (c : SAP.HillS295Curve 1) (d e : SAP.HillS299Divisor c) :
+    ThetaRealizable (SAP.hillS299Reconstruct c d).q ↔
+      ThetaRealizable (SAP.hillS299Reconstruct c e).q :=
+  ⟨fun h => qar_a55_one_gap_theta_all_seeds c d h e,
+    fun h => qar_a55_one_gap_theta_all_seeds c e h d⟩
+
+end
+end A55ThetaTranslation
+
+section A55SelectionStability
+noncomputable section
+
+/-- Quantitative selection survives arbitrary observational errors, provided
+both adjacent observations and their combined error can be made small. -/
+theorem qar_a55_observed_adjacent_bound (M : QARModelA18)
+    (hb : Function.Periodic M.b M.L) (O e : ℕ → ℝ)
+    (h : ∀ n, |O n-qarA41SampleEnergy M n| ≤ e n) (n : ℕ) :
+    qarA41SampleEnergy M 1 ≤ 2*(O n+O (n+1)+e n+e (n+1)) := by
+  have h0 := (abs_le.mp (h n)).1
+  have h1 := (abs_le.mp (h (n+1))).1
+  have hu := qar_a48_universal_energy M hb n
+  linarith only [h0,h1,hu]
+
+theorem qar_a55_observed_adjacent_exact (M : QARModelA18)
+    (hb : Function.Periodic M.b M.L) (O e : ℕ → ℝ)
+    (h : ∀ n, |O n-qarA41SampleEnergy M n| ≤ e n)
+    (hr : ∀ ε : ℝ, 0<ε → ∃ n : ℕ, O n+O (n+1)+e n+e (n+1) ≤ ε) :
+    qarA41SampleEnergy M 1=0 := by
+  apply qar_a48_arbitrary_adjacent_exact M hb
+  intro ε hε
+  obtain ⟨n,hn⟩ := hr ε hε
+  have h0 := (abs_le.mp (h n)).1
+  have h1 := (abs_le.mp (h (n+1))).1
+  exact ⟨n,by linarith only [h0,h1,hn]⟩
+
+theorem qar_a55_observed_adjacent_data (M : QARModelA18)
+    (hb : Function.Periodic M.b M.L) (O e : ℕ → ℝ)
+    (h : ∀ n, |O n-qarA41SampleEnergy M n| ≤ e n)
+    (hr : ∀ ε : ℝ, 0<ε → ∃ n : ℕ, O n+O (n+1)+e n+e (n+1) ≤ ε) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
+  qar_a46_sparse_return_data M hb 1 (by decide) (qar_a55_observed_adjacent_exact M hb O e h hr)
+
+/-- A uniform positive energy defect forbids arbitrarily accurate small
+adjacent observations even before taking an asymptotic limit. -/
+theorem qar_a55_observed_exclusion (M : QARModelA18)
+    (hb : Function.Periodic M.b M.L) (O e : ℕ → ℝ)
+    (h : ∀ n, |O n-qarA41SampleEnergy M n| ≤ e n)
+    (hpos : 0<qarA41SampleEnergy M 1) :
+    ∃ ε : ℝ, 0<ε ∧ ∀ n, ε < O n+O (n+1)+e n+e (n+1) := by
+  refine ⟨qarA41SampleEnergy M 1/4,by positivity,?_⟩
+  intro n
+  have hh := qar_a55_observed_adjacent_bound M hb O e h n
+  linarith only [hh,hpos]
+
+end
+end A55SelectionStability
+end QAR
