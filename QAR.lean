@@ -85377,10 +85377,11 @@ theorem qar_a55_theta_translate (q : ℝ → ℝ) (s : ℝ) (h : ThetaRealizable
   refine ⟨fun z => F (z+(s:ℂ)),C,?_,qar_a55_growth_translate F (s:ℂ) hg,?_,?_⟩
   · intro z
     have hh : AnalyticAt ℂ (F ∘ (fun w : ℂ => w+(s:ℂ))) z :=
-      (hF (z+(s:ℂ))).comp (ha z)
+      (hF (z+(s:ℂ))).comp (g := F) (f := fun w : ℂ => w+(s:ℂ)) (ha z)
     exact hh
   · intro t
-    exact_mod_cast hn (t+s)
+    change F ((t : ℂ) + (s : ℂ)) ≠ 0
+    simpa only [Complex.ofReal_add] using hn (t+s)
   · intro t
     rw [qar_a32_potential_translate F C (s:ℂ) (t:ℂ) hF]
     simpa only [Complex.ofReal_add] using he (t+s)
