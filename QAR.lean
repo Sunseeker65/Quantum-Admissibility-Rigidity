@@ -81062,7 +81062,7 @@ theorem qar_a49_flow_time_winding {m : ℕ} (c : SAP.HillS295Curve m) (θ φ : �
   abel
 
 /-- The lifted positive-genus trajectory never repeats exactly on the universal cover. -/
-theorem qar_a49_flow_injective_time {m : ℕ} (c : SAP.HillS295Curve m) (hm : 0<m)
+theorem qar_a49_flow_injective_time {m : ℕ} (c : SAP.HillS295Curve m) (hm : 0 < m)
     (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) : Function.Injective θ := by
   intro s t h
   have he := congrArg (qarA31NormalizedAbel c) h
@@ -81364,7 +81364,7 @@ theorem qar_a49_cutoff_drift_telescopes (J : ℕ→ℝ→ℝ) (L : ℝ) (d : ℝ
   induction n with
   | zero =>
     intro t
-    simpa using (tendsto_const_nhds : Tendsto (fun _ : ℕ => (0:ℝ)) atTop (𝓝 0))
+    simp
   | succ n ih =>
     intro t
     rw [Finset.sum_range_succ]
