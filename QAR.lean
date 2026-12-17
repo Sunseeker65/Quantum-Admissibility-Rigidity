@@ -84211,3 +84211,188 @@ theorem qar_a51_signed_inverse_of_triangular {m : ℕ} (c : SAP.HillS295Curve m)
 end
 end A51FiniteJet
 end QAR
+
+namespace QAR
+section A52JetBridge
+open Polynomial
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- The genuine normalized time jet, using the existing iterated real derivative. -/
+def qarA52Jet (f : ℝ → ℝ) (t : ℝ) (j : ℕ) : ℝ :=
+  qarA24RJet f j t / (Nat.factorial j : ℝ)
+
+theorem qar_a52_jet_zero (f : ℝ → ℝ) (t : ℝ) : qarA52Jet f t 0 = f t := by
+  simp [qarA52Jet,qarA24RJet]
+
+theorem qar_a52_jet_one (f : ℝ → ℝ) (t : ℝ) : qarA52Jet f t 1 = deriv f t := by
+  simp [qarA52Jet,qarA24RJet]
+
+theorem qar_a52_jet_const (a t : ℝ) (j : ℕ) :
+    qarA52Jet (fun _ => a) t j = if j=0 then a else 0 := by
+  have hz : ∀ n, qarA24RJet (fun _ => a) (n+1) = fun _ => 0 := by
+    intro n
+    induction n with
+    | zero => funext s; simp [qarA24RJet]
+    | succ n ih =>
+      change deriv (qarA24RJet (fun _ => a) (n+1)) = _
+      rw [ih]
+      funext s
+      simp
+  cases j with
+  | zero => simp [qarA52Jet,qarA24RJet]
+  | succ j => simp [qarA52Jet,hz j]
+
+theorem qar_a52_jet_shift (f : ℝ → ℝ) (j : ℕ) :
+    qarA24RJet (deriv f) j = qarA24RJet f (j+1) := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    change deriv (qarA24RJet (deriv f) j) = deriv (qarA24RJet f (j+1))
+    rw [ih]
+
+theorem qar_a52_normalized_shift (f : ℝ → ℝ) (t : ℝ) (j : ℕ) :
+    qarA52Jet (deriv f) t j = (j+1 : ℕ) * qarA52Jet f t (j+1) := by
+  unfold qarA52Jet
+  rw [qar_a52_jet_shift,Nat.factorial_succ,Nat.cast_mul]
+  have h : (Nat.factorial j : ℝ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero j
+  have hj : ((j+1 : ℕ) : ℝ) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero j
+  field_simp
+
+/-- The actual descending coefficient array of the SAP polynomial. -/
+def qarA52SAPJets {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (t : ℝ) (k j : ℕ) : ℝ :=
+  qarA52Jet (fun s => (SAP.hillS295P c θ s).coeff (m-k)) t j
+
+theorem qar_a52_sap_jet_leading {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (t : ℝ) (j : ℕ) :
+    qarA52SAPJets c θ t 0 j = if j=0 then 1 else 0 := by
+  have h : (fun s => (SAP.hillS295P c θ s).coeff (m-0)) = fun _ => 1 := by
+    funext s
+    rw [Nat.sub_zero,← SAP.hill_s295_P_degree c θ s]
+    exact (SAP.hill_s295_P_monic c θ s).coeff_natDegree
+  unfold qarA52SAPJets
+  rw [h,qar_a52_jet_const]
+
+theorem qar_a52_sap_jet_P {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (t : ℝ) (k : ℕ) :
+    (SAP.hillS295P c θ t).coeff (m-k) = qarA52SAPJets c θ t k 0 := by
+  rw [qarA52SAPJets,qar_a52_jet_zero]
+
+theorem qar_a52_sap_coeff_deriv {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (k : ℕ) : deriv (fun s => (SAP.hillS295P c θ s).coeff k) =
+      fun s => (SAP.hillS295G c θ s).coeff k := by
+  funext t
+  exact (SAP.hill_polynomial_coeff_time_derivative _ _
+    (fun s => (SAP.hill_s295_P_degree c θ s).le) (SAP.hill_s295_G_degree c θ)
+    (SAP.hill_s295_P_jet c θ hθ) k t).deriv
+
+theorem qar_a52_sap_coeff_second {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (k : ℕ) : deriv (fun s => (SAP.hillS295G c θ s).coeff k) =
+      fun s => (SAP.hillS295J c θ s).coeff k := by
+  funext t
+  exact (SAP.hill_polynomial_coeff_time_derivative _ _
+    (SAP.hill_s295_G_degree c θ) (SAP.hill_s295_J_degree c θ)
+    (SAP.hill_s295_G_jet c θ hθ) k t).deriv
+
+theorem qar_a52_sap_jet_G {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (t : ℝ) (k : ℕ) :
+    (SAP.hillS295G c θ t).coeff (m-k) = qarA52SAPJets c θ t k 1 := by
+  rw [qarA52SAPJets,qar_a52_jet_one,qar_a52_sap_coeff_deriv c θ hθ]
+
+theorem qar_a52_sap_jet_D {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (t : ℝ) (k j : ℕ) :
+    qarA51D (qarA52SAPJets c θ t) k j =
+      qarA52Jet (fun s => (SAP.hillS295G c θ s).coeff (m-k)) t j := by
+  rw [← qar_a52_sap_coeff_deriv c θ hθ,qar_a52_normalized_shift]
+  rfl
+
+theorem qar_a52_sap_jet_DD {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (t : ℝ) (k j : ℕ) :
+    qarA51D (qarA51D (qarA52SAPJets c θ t)) k j =
+      qarA52Jet (fun s => (SAP.hillS295J c θ s).coeff (m-k)) t j := by
+  unfold qarA51D
+  change (j+1 : ℕ) * qarA51D (qarA52SAPJets c θ t) k (j+1) = _
+  rw [qar_a52_sap_jet_D c θ hθ,← qar_a52_sap_coeff_second c θ hθ,qar_a52_normalized_shift]
+
+/-- The unsplit conservation coefficient: no triangular equation is assumed. -/
+def qarA52Conservation (m : ℕ) (r q : ℕ → ℝ) (A : ℕ → ℕ → ℝ) : Prop :=
+  ∀ k < m, ∀ j,
+    4 * qarA51Conv A A (k+1) j +
+    4 * qarA51QConv q (qarA51Conv A A) k j +
+    2 * qarA51Conv A (qarA51D (qarA51D A)) k j -
+    qarA51Conv (qarA51D A) (qarA51D A) k j = if j=0 then 4*r (k+1) else 0
+
+/-- Split the two leading spectral endpoints in the double convolution. -/
+theorem qar_a52_conv_endpoints (A : ℕ → ℕ → ℝ) (k j : ℕ)
+    (h : ∀ l, A 0 l = if l=0 then 1 else 0) :
+    qarA51Conv A A (k+1) j = 2*A (k+1) j +
+      ∑ i ∈ Finset.range k, ∑ l ∈ Finset.range (j+1), A (i+1) l * A (k-i) (j-l) := by
+  have hleft : (∑ l ∈ Finset.range (j+1), A 0 l * A (k+1) (j-l)) = A (k+1) j := by
+    rw [Finset.sum_eq_single 0]
+    · simp [h]
+    · intro l _ hl; simp [h,hl]
+    · simp
+  have hright : (∑ l ∈ Finset.range (j+1), A (k+1) l * A 0 (j-l)) = A (k+1) j := by
+    rw [Finset.sum_eq_single j]
+    · simp [h]
+    · intro l hl hne
+      have hh : j-l ≠ 0 := by have := Finset.mem_range.mp hl; omega
+      simp [h,hh]
+    · simp
+  unfold qarA51Conv
+  rw [Finset.sum_range_succ,Finset.sum_range_succ']
+  simp only [Nat.sub_zero,Nat.sub_self]
+  have he : (∑ i ∈ Finset.range k, ∑ l ∈ Finset.range (j+1),
+      A (i+1) l * A (k+1-(i+1)) (j-l)) =
+      ∑ i ∈ Finset.range k, ∑ l ∈ Finset.range (j+1), A (i+1) l * A (k-i) (j-l) := by
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [show k+1-(i+1)=k-i by omega]
+  rw [he,hleft,hright]
+  ring
+
+theorem qar_a52_conservation_triangular (m : ℕ) (r q : ℕ → ℝ) (A : ℕ → ℕ → ℝ)
+    (h0 : ∀ j, A 0 j=if j=0 then 1 else 0) (h : qarA52Conservation m r q A) :
+    qarA51Triangular m r q A := by
+  refine ⟨h0,?_⟩
+  intro k hk j
+  have hh := h k hk j
+  rw [qar_a52_conv_endpoints A k j h0] at hh
+  unfold qarA51Lower
+  linarith only [hh]
+
+theorem qar_a52_triangular_conservation (m : ℕ) (r q : ℕ → ℝ) (A : ℕ → ℕ → ℝ)
+    (h : qarA51Triangular m r q A) : qarA52Conservation m r q A := by
+  intro k hk j
+  have hh := h.2 k hk j
+  unfold qarA51Lower at hh
+  rw [qar_a52_conv_endpoints A k j h.1]
+  linarith only [hh]
+
+theorem qar_a52_sap_conservation_inverse {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ φ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t) (t : ℝ)
+    (r : ℕ → ℝ)
+    (hA : qarA52Conservation m r (qarA52Jet (SAP.hillS295Potential c θ) t) (qarA52SAPJets c θ t))
+    (hB : qarA52Conservation m r (qarA52Jet (SAP.hillS295Potential c φ) t) (qarA52SAPJets c φ t))
+    (hq : ∀ j < 2*m, qarA52Jet (SAP.hillS295Potential c θ) t j =
+      qarA52Jet (SAP.hillS295Potential c φ) t j) (x y : ℝ) :
+    (∃ i,SAP.hillS295Mu c (θ t) i=x ∧ SAP.hillS295Nu c (θ t) i=y) ↔
+    (∃ i,SAP.hillS295Mu c (φ t) i=x ∧ SAP.hillS295Nu c (φ t) i=y) := by
+  exact qar_a51_signed_inverse_of_triangular c θ φ hθ hφ t r _ _ _ _
+    (qar_a52_conservation_triangular _ _ _ _ (qar_a52_sap_jet_leading c θ t) hA)
+    (qar_a52_conservation_triangular _ _ _ _ (qar_a52_sap_jet_leading c φ t) hB) hq
+    (fun k _ => qar_a52_sap_jet_P c θ t k) (fun k _ => qar_a52_sap_jet_G c θ hθ t k)
+    (fun k _ => qar_a52_sap_jet_P c φ t k) (fun k _ => qar_a52_sap_jet_G c φ hφ t k) x y
+
+end
+end A52JetBridge
+end QAR
