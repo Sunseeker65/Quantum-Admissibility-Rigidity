@@ -84569,7 +84569,6 @@ theorem qar_a53_polynomial_conservation (m : ℕ) (P G J : ℝ → ℝ[X]) (q : 
   have h2 : (fun i l => qarA52Jet (fun s => (J s).coeff (m-i)) t l) = qarA51D (qarA51D A) := by
     funext i l
     rw [← hDD,qar_a52_normalized_shift]
-    change (l+1 : ℕ)*qarA52Jet (fun s => (G s).coeff (m-i)) t (l+1) = _
     rw [show qarA52Jet (fun s => (G s).coeff (m-i)) t (l+1) = qarA51D A i (l+1) from
       congrFun (congrFun h1 i) (l+1)]
     rfl
@@ -84748,4 +84747,549 @@ theorem qar_a53_sap_anchored_inverse {m : ℕ} (c : SAP.HillS295Curve m)
 
 end
 end A53ConservationJets
+end QAR
+
+
+
+namespace QAR
+section A54SpectralIdentification
+open Polynomial Set
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- The first integral agrees with the curve polynomial on each moving
+signed divisor point. This includes turning points. -/
+theorem qar_a54_integral_on_divisor {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (t : ℝ) (i : Fin m) :
+    (qarA53SAPIntegral c θ t).eval (SAP.hillS295Mu c (θ t) i)=
+      4*c.R.eval (SAP.hillS295Mu c (θ t) i) := by
+  have hp := (qar_a50_actual_root_iff c θ t _).mpr ⟨i,rfl⟩
+  have hg := qar_a50_signed_seed_eval c θ hθ t i
+  have hc := SAP.hill_s295_lift_curve c (θ t) i
+  simp only [qarA53SAPIntegral,Polynomial.eval_add,Polynomial.eval_sub,
+    Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,hp,hg,zero_mul,mul_zero,zero_add,add_zero,zero_sub]
+  nlinarith only [hc]
+
+/-- A constant divisor coordinate would have zero signed coordinate, and
+then violate the simple-root Dubrovin equation. No extra moving-root
+hypothesis is needed on a regular spectral curve. -/
+theorem qar_a54_mu_nonconstant {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (i : Fin m) :
+    ∃ s t : ℝ, SAP.hillS295Mu c (θ s) i≠SAP.hillS295Mu c (θ t) i := by
+  by_contra hn
+  have hm : (fun t : ℝ => SAP.hillS295Mu c (θ t) i) =
+      fun _ => SAP.hillS295Mu c (θ 0) i := by
+    funext t
+    by_contra hne
+    exact hn ⟨t,0,hne⟩
+  have hν (t : ℝ) : SAP.hillS295Nu c (θ t) i=0 := by
+    have hd := (qar_a31_dubrovin_pair c θ hθ t i).1.deriv
+    rw [hm,deriv_const] at hd
+    have hden := SAP.hill_s295_mu_denominator c (θ t) i
+    have hzero : -2*SAP.hillS295Nu c (θ t) i /
+        SAP.hillS294DivisorDenominator (SAP.hillS295Mu c (θ t)) i=0 := hd.symm
+    have he := (div_eq_zero_iff).mp hzero
+    rcases he with he|he
+    · linarith only [he]
+    · exact False.elim (hden he)
+  have hfun : (fun t : ℝ => SAP.hillS295Nu c (θ t) i)=fun _ => 0 := funext hν
+  have hd := (qar_a31_dubrovin_pair c θ hθ 0 i).2.deriv
+  rw [hfun,deriv_const] at hd
+  have hc := SAP.hill_s295_lift_curve c (θ 0) i
+  rw [hν 0] at hc
+  have hr : c.R.eval (SAP.hillS295Mu c (θ 0) i)=0 := by nlinarith only [hc]
+  exact (div_ne_zero (hs _ hr) (SAP.hill_s295_mu_denominator c (θ 0) i)) hd.symm
+
+/-- A moving divisor point ranges over infinitely many spectral values. -/
+theorem qar_a54_mu_infinite {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (i : Fin m) :
+    (Set.range (fun t : ℝ => SAP.hillS295Mu c (θ t) i)).Infinite :=
+  qar_a5_real_range_infinite _
+    (continuous_iff_continuousAt.mpr (fun t => (qar_a31_dubrovin_pair c θ hθ t i).1.continuousAt))
+    (qar_a54_mu_nonconstant c θ hθ hs i)
+
+/-- The spectral anchor is a theorem, not an added hypothesis: use time
+conservation and the infinitely many zeros traced by a moving divisor. -/
+theorem qar_a54_integral_identification {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (i : Fin m) (t : ℝ) :
+    qarA53SAPIntegral c θ t=C 4*c.R := by
+  let W := qarA53SAPIntegral c θ t-C 4*c.R
+  have hr : {x : ℝ | W.IsRoot x}.Infinite := by
+    apply (qar_a54_mu_infinite c θ hθ hs i).mono
+    intro x hx
+    obtain ⟨s,rfl⟩ := hx
+    change W.eval (SAP.hillS295Mu c (θ s) i)=0
+    dsimp only [W]
+    rw [← qar_a53_sap_integral_constant c θ hθ s t]
+    simp only [Polynomial.eval_sub,Polynomial.eval_mul,Polynomial.eval_C,
+      qar_a54_integral_on_divisor c θ hθ s i,sub_self]
+  exact sub_eq_zero.mp (Polynomial.eq_zero_of_infinite_isRoot W hr)
+
+theorem qar_a54_positive_integral {m : ℕ} (c : SAP.HillS295Curve m) (hm : 0 < m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (t : ℝ) :
+    qarA53SAPIntegral c θ t=C 4*c.R :=
+  qar_a54_integral_identification c θ hθ hs ⟨0,hm⟩ t
+
+/-- The simple-root hypothesis is supplied by the existing actual SAP
+endpoint theorem, rather than postulated for admissible data. -/
+theorem qar_a54_actual_integral {L : ℝ} (d : SAP.HillS300AdmissibleData L) (hm : 0 < d.m)
+    (θ : ℝ → Fin d.m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field (qarA31Curve d) (θ t)) t) (t : ℝ) :
+    qarA53SAPIntegral (qarA31Curve d) θ t=C 4*(qarA31Curve d).R :=
+  qar_a54_positive_integral (qarA31Curve d) hm θ hθ (qar_a31_curve_root_simple d) t
+
+/-- Genus zero requires no anchor: the triangular system has no nonleading rows. -/
+theorem qar_a54_conservation {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (t : ℝ) :
+    qarA52Conservation m (fun k => c.R.coeff (2*m+1-k))
+      (qarA52Jet (SAP.hillS295Potential c θ) t) (qarA52SAPJets c θ t) := by
+  by_cases hm : 0 < m
+  · exact qar_a53_sap_anchored_conservation c θ hθ c.R t t (qar_a54_positive_integral c hm θ hθ hs t)
+  · intro k hk j
+    omega
+
+theorem qar_a54_triangular {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (t : ℝ) :
+    qarA51Triangular m (fun k => c.R.coeff (2*m+1-k))
+      (qarA52Jet (SAP.hillS295Potential c θ) t) (qarA52SAPJets c θ t) :=
+  qar_a52_conservation_triangular _ _ _ _ (qar_a52_sap_jet_leading c θ t)
+    (qar_a54_conservation c θ hθ hs t)
+
+/-- Actual polynomial jets equal the explicit finite recursive algorithm.
+This is a construction, not just uniqueness of an abstract certificate. -/
+theorem qar_a54_build_actual {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (t : ℝ) (k j : ℕ) (hk : k ≤ m) :
+    qarA52SAPJets c θ t k j = qarA51Build (fun l => c.R.coeff (2*m+1-l))
+      (qarA52Jet (SAP.hillS295Potential c θ) t) m k j := by
+  exact qar_a51_weighted_jet_inverse m (2*k+j) _ _ _ _ _ _
+    (qar_a54_triangular c θ hθ hs t) (qar_a51_build_certificate _ _ m)
+    (fun _ _ => rfl) (fun _ _ => rfl) k hk j (by omega)
+
+/-- All-genus local inverse for fixed regular SAP spectral curve, with no
+extra conservation or spectral anchor hypothesis. -/
+theorem qar_a54_finite_jet_inverse {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ φ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (t : ℝ)
+    (hq : ∀ j < 2*m, qarA24RJet (SAP.hillS295Potential c θ) j t=
+      qarA24RJet (SAP.hillS295Potential c φ) j t) (x y : ℝ) :
+    (∃ i,SAP.hillS295Mu c (θ t) i=x ∧ SAP.hillS295Nu c (θ t) i=y) ↔
+    (∃ i,SAP.hillS295Mu c (φ t) i=x ∧ SAP.hillS295Nu c (φ t) i=y) := by
+  apply qar_a52_sap_conservation_inverse c θ φ hθ hφ t
+    (fun k => c.R.coeff (2*m+1-k)) (qar_a54_conservation c θ hθ hs t)
+    (qar_a54_conservation c φ hφ hs t)
+  intro j hj
+  unfold qarA52Jet
+  rw [hq j hj]
+
+/-- The coefficient pair itself is determined by the same finite data. -/
+theorem qar_a54_finite_jet_pair {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ φ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (t : ℝ)
+    (hq : ∀ j < 2*m, qarA24RJet (SAP.hillS295Potential c θ) j t=
+      qarA24RJet (SAP.hillS295Potential c φ) j t) :
+    SAP.hillS295P c θ t=SAP.hillS295P c φ t ∧ SAP.hillS295G c θ t=SAP.hillS295G c φ t := by
+  have hq' (j : ℕ) (hj : j < 2*m) : qarA52Jet (SAP.hillS295Potential c θ) t j=
+      qarA52Jet (SAP.hillS295Potential c φ) t j := by
+    unfold qarA52Jet
+    rw [hq j hj]
+  have h := qar_a51_two_g_jet_inverse m _ _ _ _ _ _
+    (qar_a54_triangular c θ hθ hs t) (qar_a54_triangular c φ hφ hs t)
+    (fun _ _ => rfl) hq'
+  exact qar_a51_polynomial_pair_inverse m _ _ _ _ _ _
+    (SAP.hill_s295_P_degree c θ t).le (SAP.hill_s295_G_degree c θ t)
+    (SAP.hill_s295_P_degree c φ t).le (SAP.hill_s295_G_degree c φ t)
+    (fun k _ => qar_a52_sap_jet_P c θ t k) (fun k _ => qar_a52_sap_jet_G c θ hθ t k)
+    (fun k _ => qar_a52_sap_jet_P c φ t k) (fun k _ => qar_a52_sap_jet_G c φ hφ t k) h
+
+/-- The actual admissible-data curve requires no independent regularity
+or anchor assumptions for this finite-jet inverse. -/
+theorem qar_a54_actual_finite_jet_inverse {L : ℝ} (d : SAP.HillS300AdmissibleData L)
+    (θ φ : ℝ → Fin d.m → ℝ)
+    (hθ : ∀ t,HasDerivAt θ (SAP.hillS295Field (qarA31Curve d) (θ t)) t)
+    (hφ : ∀ t,HasDerivAt φ (SAP.hillS295Field (qarA31Curve d) (φ t)) t) (t : ℝ)
+    (hq : ∀ j < 2*d.m, qarA24RJet (SAP.hillS295Potential (qarA31Curve d) θ) j t=
+      qarA24RJet (SAP.hillS295Potential (qarA31Curve d) φ) j t) (x y : ℝ) :
+    (∃ i,SAP.hillS295Mu (qarA31Curve d) (θ t) i=x ∧ SAP.hillS295Nu (qarA31Curve d) (θ t) i=y) ↔
+    (∃ i,SAP.hillS295Mu (qarA31Curve d) (φ t) i=x ∧ SAP.hillS295Nu (qarA31Curve d) (φ t) i=y) :=
+  qar_a54_finite_jet_inverse (qarA31Curve d) θ φ hθ hφ (qar_a31_curve_root_simple d) t hq x y
+
+/-- The finite jet determines the entire reconstructed potential for a
+specified actual seed divisor on a regular curve. -/
+theorem qar_a54_seed_potential_inverse {m : ℕ} (c : SAP.HillS295Curve m) (d : SAP.HillS299Divisor c)
+    (φ : ℝ → Fin m → ℝ) (hφ : ∀ t,HasDerivAt φ (SAP.hillS295Field c (φ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0)
+    (hq : ∀ j < 2*m, qarA24RJet (SAP.hillS295Potential c φ) j 0=
+      qarA24RJet (SAP.hillS299Reconstruct c d).q j 0) :
+    SAP.hillS295Potential c φ=(SAP.hillS299Reconstruct c d).q := by
+  obtain ⟨θ,hθ,hμ,hν,hpot⟩ := qar_a31_divisor_flow c d
+  obtain ⟨hp,hg⟩ := qar_a54_finite_jet_pair c φ θ hφ hθ hs 0 (fun j hj => by rw [hpot]; exact hq j hj)
+  let s := SAP.hillS295StationarySolution c φ hφ
+  have hseed : SAP.HillS299SeedRelation c d s := by
+    constructor
+    · change SAP.hillS294SeedP (SAP.hillS295Mu c (φ 0))=SAP.hillS294SeedP d.val.1
+      change SAP.hillS294SeedP (SAP.hillS295Mu c (φ 0))=SAP.hillS294SeedP (SAP.hillS295Mu c (θ 0)) at hp
+      rw [hp,hμ]
+    · intro i
+      change (SAP.hillS295G c φ 0).eval (d.val.1 i)=2*d.val.2 i
+      rw [hg]
+      have he := qar_a50_signed_seed_eval c θ hθ 0 i
+      rw [hμ,hν] at he
+      exact he
+  change s.q=(SAP.hillS299Reconstruct c d).q
+  rw [SAP.hill_s299_reconstruct_unique c d s hseed]
+
+/-- In particular, equality of local jets implies global equality of the
+potential when the reference is an actual SAP admissible seed. -/
+theorem qar_a54_actual_potential_inverse {L : ℝ} (d : SAP.HillS300AdmissibleData L)
+    (φ : ℝ → Fin d.m → ℝ) (hφ : ∀ t,HasDerivAt φ (SAP.hillS295Field (qarA31Curve d) (φ t)) t)
+    (hq : ∀ j < 2*d.m, qarA24RJet (SAP.hillS295Potential (qarA31Curve d) φ) j 0=
+      qarA24RJet (SAP.hillS300DataPotential d) j 0) :
+    SAP.hillS295Potential (qarA31Curve d) φ=SAP.hillS300DataPotential d := by
+  change SAP.hillS295Potential (qarA31Curve d) φ=(SAP.hillS299Reconstruct (qarA31Curve d) d.divisor).q
+  exact qar_a54_seed_potential_inverse (qarA31Curve d) d.divisor φ hφ (qar_a31_curve_root_simple d) hq
+
+end
+end A54SpectralIdentification
+end QAR
+
+namespace QAR
+section A54SeparateLattices
+open Filter Set Topology
+open scoped Topology
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- Two independent period groups suffice: the mixed second difference
+of the entire regularization vanishes. No common lattice is assumed. -/
+theorem qar_a54_mixed_period_difference (V0 V1 D : ℂ→ℂ)
+    (hD : ∀ z,AnalyticAt ℂ D z)
+    (ha : ∀ p, D =ᶠ[𝓝[≠] p] (fun z => V1 z-V0 z))
+    (u v : ℂ) (hu : Function.Periodic V0 u) (hv : Function.Periodic V1 v) (z : ℂ) :
+    D (z+u+v)-D (z+u)-D (z+v)+D z=0 := by
+  let E : ℝ→ℂ := fun t => D ((t:ℂ)+(z+u+v))-D ((t:ℂ)+(z+u))-D ((t:ℂ)+(z+v))+D ((t:ℂ)+z)
+  have hc : Continuous D := continuous_iff_continuousAt.mpr (fun p => (hD p).continuousAt)
+  have hE : Continuous E := by
+    unfold E
+    exact (((hc.comp (Complex.ofRealCLM.continuous.add continuous_const)).sub
+      (hc.comp (Complex.ofRealCLM.continuous.add continuous_const))).sub
+      (hc.comp (Complex.ofRealCLM.continuous.add continuous_const))).add
+      (hc.comp (Complex.ofRealCLM.continuous.add continuous_const))
+  have he : E =ᶠ[𝓝[≠] (0:ℝ)] (fun _ => (0:ℂ)) := by
+    filter_upwards [qar_a27_slice_punctured (z+u+v) _ (ha (z+u+v)),
+      qar_a27_slice_punctured (z+u) _ (ha (z+u)),
+      qar_a27_slice_punctured (z+v) _ (ha (z+v)),qar_a27_slice_punctured z _ (ha z)] with t h1 h2 h3 h4
+    change D ((t:ℂ)+(z+u+v))-D ((t:ℂ)+(z+u))-D ((t:ℂ)+(z+v))+D ((t:ℂ)+z)=0
+    rw [h1,h2,h3,h4]
+    have h0a : V0 ((t:ℂ)+(z+u+v))=V0 ((t:ℂ)+(z+v)) := by
+      simpa only [add_assoc,add_left_comm,add_comm] using hu ((t:ℂ)+(z+v))
+    have h0b : V0 ((t:ℂ)+(z+u))=V0 ((t:ℂ)+z) := by
+      simpa only [add_assoc] using hu ((t:ℂ)+z)
+    have h1a : V1 ((t:ℂ)+(z+u+v))=V1 ((t:ℂ)+(z+u)) := by
+      simpa only [add_assoc] using hv ((t:ℂ)+(z+u))
+    have h1b : V1 ((t:ℂ)+(z+v))=V1 ((t:ℂ)+z) := by
+      simpa only [add_assoc] using hv ((t:ℂ)+z)
+    rw [h0a,h0b,h1a,h1b]
+    ring
+  have hz := qar_a7_punctured_eq_zero E (fun _ => (0:ℂ)) hE.continuousAt continuousAt_const he
+  simpa only [E,Complex.ofReal_zero,zero_add] using hz
+
+/-- A difference of an entire function along a period of V0 is an
+entire function periodic under both generators of V1; it is constant. -/
+theorem qar_a54_separate_period_increment (V0 V1 D : ℂ→ℂ)
+    (hD : ∀ z,AnalyticAt ℂ D z)
+    (ha : ∀ p, D =ᶠ[𝓝[≠] p] (fun z => V1 z-V0 z))
+    (u v w : ℂ) (hvw : qarA47Area v w ≠ 0)
+    (hu : Function.Periodic V0 u) (hv : Function.Periodic V1 v) (hw : Function.Periodic V1 w) (z : ℂ) :
+    D (z+u)-D z=D u-D 0 := by
+  let F : ℂ→ℂ := fun z => D (z+u)-D z
+  have hF (z : ℂ) : AnalyticAt ℂ F z := by
+    have hA : AnalyticAt ℂ (fun x : ℂ => x+u) z := analyticAt_id.add analyticAt_const
+    have ht := (hD (z+u)).comp (g := D) (f := fun x : ℂ => x+u) hA
+    exact ht.sub (hD z)
+  have hp (p : ℂ) (hh : Function.Periodic V1 p) : Function.Periodic F p := by
+    intro x
+    have he := qar_a54_mixed_period_difference V0 V1 D hD ha u p hu hh x
+    have he' : x+p+u=x+u+p := by ring
+    change D (x+p+u)-D (x+p)=D (x+u)-D x
+    rw [he']
+    linear_combination he
+  have he := qar_a49_entire_two_periods F hF v w hvw (hp v hv) (hp w hw) z
+  simpa only [F,zero_add] using he
+
+/-- Constant translation increments imply actual periodicity of the derivative. -/
+theorem qar_a54_increment_derivative (D : ℂ→ℂ) (hD : ∀ z,AnalyticAt ℂ D z) (u : ℂ)
+    (h : ∀ z,D (z+u)-D z=D u-D 0) : Function.Periodic (deriv D) u := by
+  have he : (fun z => D (z+u)-D z) = fun _ => D u-D 0 := funext h
+  intro z
+  have h1 : HasDerivAt (fun x : ℂ => D (x+u)) (deriv D (z+u)) z := by
+    have hi : HasDerivAt (fun x : ℂ => x+u) 1 z := (hasDerivAt_id z).add_const u
+    simpa only [Function.comp_def,mul_one] using (hD (z+u)).differentiableAt.hasDerivAt.comp z hi
+  have hd : HasDerivAt (fun x : ℂ => D (x+u)-D x) (deriv D (z+u)-deriv D z) z :=
+    h1.sub (hD z).differentiableAt.hasDerivAt
+  have hh := hd.deriv
+  rw [he,deriv_const] at hh
+  exact sub_eq_zero.mp hh.symm
+
+/-- Without any common full lattice, the derivative of the regularized
+potential difference is constant. -/
+theorem qar_a54_separate_lattice_derivative (V0 V1 D : ℂ→ℂ)
+    (hD : ∀ z,AnalyticAt ℂ D z)
+    (ha : ∀ p, D =ᶠ[𝓝[≠] p] (fun z => V1 z-V0 z))
+    (u v w x : ℂ) (huv : qarA47Area u v ≠ 0) (hwx : qarA47Area w x ≠ 0)
+    (hu : Function.Periodic V0 u) (hv : Function.Periodic V0 v)
+    (hw : Function.Periodic V1 w) (hx : Function.Periodic V1 x) :
+    ∀ z,deriv D z=deriv D 0 := by
+  exact qar_a49_entire_two_periods (deriv D) (fun z => (hD z).deriv) u v huv
+    (qar_a54_increment_derivative D hD u (qar_a54_separate_period_increment V0 V1 D hD ha u w x hwx hu hw hx))
+    (qar_a54_increment_derivative D hD v (qar_a54_separate_period_increment V0 V1 D hD ha v w x hwx hv hw hx))
+
+/-- The derivative result, together with the real-tail bound, rules out
+any nonconstant affine remainder. -/
+theorem qar_a54_separate_lattice_constant (V0 V1 D : ℂ→ℂ)
+    (hD : ∀ z,AnalyticAt ℂ D z)
+    (ha : ∀ p, D =ᶠ[𝓝[≠] p] (fun z => V1 z-V0 z))
+    (u v w x : ℂ) (huv : qarA47Area u v ≠ 0) (hwx : qarA47Area w x ≠ 0)
+    (hu : Function.Periodic V0 u) (hv : Function.Periodic V0 v)
+    (hw : Function.Periodic V1 w) (hx : Function.Periodic V1 x)
+    (hb : qarA30RealTailBound D) : ∀ z,D z=D 0 := by
+  have hc := qar_a54_separate_lattice_derivative V0 V1 D hD ha u v w x huv hwx hu hv hw hx
+  let F : ℝ→ℂ := fun t => D (t:ℂ)-(t:ℂ)*deriv D 0
+  have hd (t : ℝ) : HasDerivAt F 0 t := by
+    have hh := qar_a27_slice_derivative D 0 t (hD ((t:ℂ)+0))
+    have hh' : HasDerivAt (fun s : ℝ => D (s:ℂ)) (deriv D 0) t := by
+      rw [hc ((t:ℂ)+0)] at hh
+      simpa [qarA27Slice] using hh
+    have he := hh'.sub ((qar_a7_realcast_derivative t).mul_const (deriv D 0))
+    simpa [F] using he
+  have hreal (t : ℝ) : D (t:ℂ)=D 0+(t:ℂ)*deriv D 0 := by
+    have hh := is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv) t 0
+    simp only [F,Complex.ofReal_zero,zero_mul,sub_zero] at hh
+    linear_combination hh
+  have he : ∀ z,D z=D 0+z*deriv D 0 := by
+    apply qar_a46_entire_real_identity D (fun z => D 0+z*deriv D 0) hD
+    · intro z
+      exact analyticAt_const.add (analyticAt_id.mul analyticAt_const)
+    · intro t _
+      exact hreal t
+  have hz := qar_a30_affine_entire_tail_constant D (deriv D 0) he hb
+  intro z
+  rw [he z,hz,mul_zero,add_zero]
+
+/-- Equal Laurent observations separate potentials with independent full
+complex period lattices, whether or not their lattices are commensurate. -/
+theorem qar_a54_separate_lattice_equal_obs (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (u v w x : ℂ) (huv : qarA47Area u v ≠ 0) (hwx : qarA47Area w x ≠ 0)
+    (hu : Function.Periodic T0.V u) (hv : Function.Periodic T0.V v)
+    (hw : Function.Periodic T1.V w) (hx : Function.Periodic T1.V x)
+    (he : ∀ p,qarA29Obs T1.V p=qarA29Obs T0.V p) : ∀ t,q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨D,hD,hg,ha⟩ := qar_a29_equal_obs_entire_difference q0 q1 T0 T1 h0 h1 he
+  have hb := qar_a30_difference_real_tail q0 q1 T0 T1 h0 h1 D
+    (fun t => ha _ (T0.realAnalytic t) (T1.realAnalytic t))
+  have hc := qar_a54_separate_lattice_constant T0.V T1.V D hD hg u v w x huv hwx hu hv hw hx hb
+  intro t
+  have ht := hc (t:ℂ)
+  have hz := ha ((0:ℝ):ℂ) (T0.realAnalytic 0) (T1.realAnalytic 0)
+  rw [ha _ (T0.realAnalytic t) (T1.realAnalytic t),T0.realValue,T1.realValue] at ht
+  rw [T0.realValue,T1.realValue] at hz
+  have hz' : D 0= -(q1 0:ℂ)- -(q0 0:ℂ) := by simpa only [Complex.ofReal_zero] using hz
+  rw [hz'] at ht
+  have hh := congrArg Complex.re ht
+  simp at hh
+  linarith
+
+theorem qar_a54_separate_lattice_detect (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (u v w x : ℂ) (huv : qarA47Area u v ≠ 0) (hwx : qarA47Area w x ≠ 0)
+    (hu : Function.Periodic T0.V u) (hv : Function.Periodic T0.V v)
+    (hw : Function.Periodic T1.V w) (hx : Function.Periodic T1.V x)
+    (hn : ¬∀ t,q1 t-q0 t=q1 0-q0 0) : ∃ p,qarA29Slope T0.V T1.V p≠0 := by
+  by_contra h
+  apply hn
+  apply qar_a54_separate_lattice_equal_obs q0 q1 T0 T1 h0 h1 u v w x huv hwx hu hv hw hx
+  intro p
+  have he : qarA29Slope T0.V T1.V p=0 := by by_contra hh; exact h ⟨p,hh⟩
+  exact sub_eq_zero.mp he
+
+/-- Sharp genus bound for independently elliptic references. -/
+theorem qar_a54_separate_lattice_sharp (N : ℕ) (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (u v w x : ℂ) (huv : qarA47Area u v ≠ 0) (hwx : qarA47Area w x ≠ 0)
+    (hu : Function.Periodic T0.V u) (hv : Function.Periodic T0.V v)
+    (hw : Function.Periodic T1.V w) (hx : Function.Periodic T1.V x)
+    (hn : ¬∀ t,q1 t-q0 t=q1 0-q0 0) : ∃ F : Finset ℝ,F.card≤N+1 ∧
+      ∀ r,qarA33GenusTail N (qarA27Line q0 q1 r) → r∈F := by
+  obtain ⟨p,hp⟩ := qar_a54_separate_lattice_detect q0 q1 T0 T1 h0 h1 u v w x huv hwx hu hv hw hx hn
+  exact qar_a33_genus_line_cover N q0 q1 T0 T1 h0 h1 p hp
+
+end
+end A54SeparateLattices
+end QAR
+
+namespace QAR
+section A54FiniteAlgorithm
+noncomputable section
+/-- The algorithm uses only the first 2m potential jet entries. -/
+def qarA54TruncatedJet (m : ℕ) (q : ℝ→ℝ) (t : ℝ) (j : ℕ) : ℝ :=
+  if j < 2*m then qarA52Jet q t j else 0
+
+theorem qar_a54_finite_build_pair {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hs : ∀ x : ℝ, c.R.eval x=0 → c.R.derivative.eval x≠0) (t : ℝ) :
+    ∀ k ≤ m, (SAP.hillS295P c θ t).coeff (m-k)=qarA51Build
+      (fun l => c.R.coeff (2*m+1-l)) (qarA54TruncatedJet m (SAP.hillS295Potential c θ) t) m k 0 ∧
+      (SAP.hillS295G c θ t).coeff (m-k)=qarA51Build
+      (fun l => c.R.coeff (2*m+1-l)) (qarA54TruncatedJet m (SAP.hillS295Potential c θ) t) m k 1 := by
+  have h := qar_a51_two_g_jet_inverse m _ _ _ _ _ _
+    (qar_a54_triangular c θ hθ hs t)
+    (qar_a51_build_certificate (fun l => c.R.coeff (2*m+1-l))
+      (qarA54TruncatedJet m (SAP.hillS295Potential c θ) t) m)
+    (fun _ _ => rfl) (fun j hj => by simp [qarA54TruncatedJet,hj])
+  intro k hk
+  exact ⟨(qar_a52_sap_jet_P c θ t k).trans (h k hk).1,
+    (qar_a52_sap_jet_G c θ hθ t k).trans (h k hk).2⟩
+end
+end A54FiniteAlgorithm
+
+section A54DriftSelection
+open Filter MeasureTheory Set
+open scoped Topology BigOperators
+noncomputable section
+
+def qarA54DriftSum (d : ℝ→ℝ) (L : ℝ) (n : ℕ) (t : ℝ) : ℝ :=
+  ∑ i ∈ Finset.range n,d (t+(i:ℝ)*L)
+
+def qarA54SubtractedCycle (M : QARModelA18) (a : ℝ→ℝ) (J : ℕ→ℝ→ℝ)
+    (n : ℕ) (t : ℝ) (j : ℕ) : ℝ :=
+  (qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-J j (t+(n:ℝ)*M.L))-
+    (qarA42RawCut M (a t) t j-J j t)
+
+theorem qar_a54_subtracted_cycle_limit (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (J : ℕ→ℝ→ℝ) (d : ℝ→ℝ)
+    (hJ : ∀ t,Tendsto (fun j => J j (t+M.L)-J j t) atTop (𝓝 (d t))) (n : ℕ) (t : ℝ) :
+    Tendsto (qarA54SubtractedCycle M a J n t) atTop
+      (𝓝 (qarA41SplitDifference M n (a t) t-qarA54DriftSum d M.L n t)) :=
+  qar_a50_drift_corrected_cycle_limit M hb a ha n t J _
+    (qar_a49_cutoff_drift_telescopes J M.L d hJ n t)
+
+theorem qar_a54_drift_profile_identity (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (J : ℕ→ℝ→ℝ) (d : ℝ→ℝ)
+    (hJ : ∀ t,Tendsto (fun j => J j (t+M.L)-J j t) atTop (𝓝 (d t)))
+    (D : ℕ→ℝ→ℝ) (hD : ∀ n t,Tendsto (qarA54SubtractedCycle M a J n t) atTop (𝓝 (D n t)))
+    (n : ℕ) (t : ℝ) : D n t+qarA54DriftSum d M.L n t=qarA41SplitDifference M n (a t) t := by
+  have he := tendsto_nhds_unique (hD n t) (qar_a54_subtracted_cycle_limit M hb a ha J d hJ n t)
+  linarith only [he]
+
+def qarA54CorrectedEnergy (M : QARModelA18) (a d : ℝ→ℝ) (D : ℕ→ℝ→ℝ) (n : ℕ) : ℝ :=
+  ∫ t : ℝ, (M.w t*a t^4)*(D n t+qarA54DriftSum d M.L n t)
+
+theorem qar_a54_drift_profile_energy (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ) (d : ℝ→ℝ)
+    (hJ : ∀ t,Tendsto (fun j => J j (t+M.L)-J j t) atTop (𝓝 (d t)))
+    (D : ℕ→ℝ→ℝ) (hD : ∀ n t,Tendsto (qarA54SubtractedCycle M a J n t) atTop (𝓝 (D n t)))
+    (n : ℕ) : qarA54CorrectedEnergy M a d D n=qarA41SampleEnergy M n := by
+  rw [qar_a41_sample_energy_physical M n a ha0]
+  unfold qarA54CorrectedEnergy
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [qar_a54_drift_profile_identity M hb a ha J d hJ D hD n t]
+
+theorem qar_a54_drift_adjacent_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ) (d : ℝ→ℝ)
+    (hJ : ∀ t,Tendsto (fun j => J j (t+M.L)-J j t) atTop (𝓝 (d t)))
+    (D : ℕ→ℝ→ℝ) (hD : ∀ n t,Tendsto (qarA54SubtractedCycle M a J n t) atTop (𝓝 (D n t)))
+    (h : ∀ ε : ℝ, 0<ε → ∃ n : ℕ, qarA54CorrectedEnergy M a d D n+
+      qarA54CorrectedEnergy M a d D (n+1)≤ε) :
+    ∃! e : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential e=M.q := by
+  apply qar_a48_arbitrary_adjacent_data M hb
+  simpa only [qar_a54_drift_profile_energy M hb a ha ha0 J d hJ D hD] using h
+
+theorem qar_a54_drift_mean_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (J : ℕ→ℝ→ℝ) (d : ℝ→ℝ)
+    (hJ : ∀ t,Tendsto (fun j => J j (t+M.L)-J j t) atTop (𝓝 (d t)))
+    (D : ℕ→ℝ→ℝ) (hD : ∀ n t,Tendsto (qarA54SubtractedCycle M a J n t) atTop (𝓝 (D n t)))
+    (h : ∀ ε : ℝ, 0<ε → ∃ N : ℕ, 0<N ∧
+      2*(∑ j ∈ Finset.range N,(qarA54CorrectedEnergy M a d D (2*j)+
+        qarA54CorrectedEnergy M a d D (2*j+1)))/(N:ℝ)≤ε) :
+    ∃! e : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential e=M.q := by
+  apply qar_a46_sparse_return_data M hb 1 (by decide)
+  apply qar_a48_small_pair_means_exact M hb
+  simpa only [qar_a54_drift_profile_energy M hb a ha ha0 J d hJ D hD] using h
+end
+end A54DriftSelection
+end QAR
+
+namespace QAR
+section A54ThetaODE
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+/-- Two globally smooth solutions of the same quadratic trace equation
+are fixed by their value and velocity at the origin. -/
+theorem qar_a54_quadratic_ode_unique (f g f1 g1 : ℝ→ℂ) (a b c : ℂ)
+    (hf : EBP.atSmooth f) (hg : EBP.atSmooth g)
+    (hf1 : ∀ t,HasDerivAt f (f1 t) t) (hg1 : ∀ t,HasDerivAt g (g1 t) t)
+    (hf2 : ∀ t,HasDerivAt f1 (a*(f t)^2+b*f t+c) t)
+    (hg2 : ∀ t,HasDerivAt g1 (a*(g t)^2+b*g t+c) t)
+    (h0 : f 0=g 0) (h1 : f1 0=g1 0) : f=g := by
+  let U := EBP.AX131.profile (fun t => f t-g t) (hf.sub hg)
+  let A : ℝ→Fin 2→ℂ := fun t j => if j.val=0 then a*(f t+g t)+b else 0
+  have hA (j : Fin 2) : Continuous (fun t => A t j) := by
+    by_cases hj : j.val=0
+    · simpa [A,hj] using (continuous_const.mul (hf.continuous.add hg.continuous)).add (continuous_const : Continuous (fun _ : ℝ => b))
+    · simp [A,hj]
+  have hd : deriv (fun t => f t-g t)=fun t => f1 t-g1 t := by
+    funext t
+    have he : HasDerivAt (fun t => f t-g t) (f1 t-g1 t) t := (hf1 t).sub (hg1 t)
+    exact he.deriv
+  have hdd (t : ℝ) : deriv (fun t => f1 t-g1 t) t=(a*(f t)^2+b*f t+c)-(a*(g t)^2+b*g t+c) := by
+    have he : HasDerivAt (fun t => f1 t-g1 t) _ t := (hf2 t).sub (hg2 t)
+    exact he.deriv
+  have heq (t : ℝ) : EBP.agActual U.val 2 t=∑ j : Fin 2,A t j*EBP.agActual U.val j.val t := by
+    rw [Fin.sum_univ_two]
+    simp [U,EBP.AX131.profile,EBP.agActual,A,hd,hdd]
+    ring
+  have hz (j : Fin 2) : EBP.agActual U.val j.val 0=0 := by
+    fin_cases j <;> simp [U,EBP.AX131.profile,EBP.agActual,hd,h0,h1]
+  have he := EBP.AX131.high_order_zero_initial_unique 2 (by decide) A hA U heq hz
+  funext t
+  have ht := congrArg (fun V : EBP.AX131.Profile => V.val t) he
+  change f t-g t=0 at ht
+  exact sub_eq_zero.mp ht
+
+/-- A theta candidate on a fixed one-gap trace equation can be verified by
+local initial data rather than a global equality of potentials. Existence
+of the theta candidate remains a separate obligation. -/
+theorem qar_a54_one_gap_theta_criterion (D : qarA30LatticeData) (C : ℂ) (q v : ℝ→ℝ)
+    (hD : D.tau 0≠0) (hq : Continuous q) (hc : qarA30ClearedReconstruction D.tau C v)
+    (f1 g1 : ℝ→ℂ) (a b c : ℂ)
+    (hf : EBP.atSmooth (fun t => (q t:ℂ))) (hg : EBP.atSmooth (fun t => (v t:ℂ)))
+    (hf1 : ∀ t,HasDerivAt (fun s => (q s:ℂ)) (f1 t) t)
+    (hg1 : ∀ t,HasDerivAt (fun s => (v s:ℂ)) (g1 t) t)
+    (hf2 : ∀ t,HasDerivAt f1 (a*(q t:ℂ)^2+b*(q t:ℂ)+c) t)
+    (hg2 : ∀ t,HasDerivAt g1 (a*(v t:ℂ)^2+b*(v t:ℂ)+c) t)
+    (h0 : q 0=v 0) (h1 : f1 0=g1 0) : ThetaRealizable q := by
+  have he := qar_a54_quadratic_ode_unique (fun t => (q t:ℂ)) (fun t => (v t:ℂ)) f1 g1 a b c
+    hf hg hf1 hg1 hf2 hg2 (by rw [h0]) h1
+  have hv : q=v := by
+    funext t
+    have ht := congrFun he t
+    exact_mod_cast ht
+  apply qar_a30_lattice_reconstruct_theta D C q hD hq
+  rw [hv]
+  exact hc
+end
+end A54ThetaODE
 end QAR
