@@ -79721,11 +79721,11 @@ theorem qar_a46_optimal_adjugate (K : ℝ×ℝ×ℝ) (hK : qarA8Positive K) :
   have hd : qarA8Det D=1/4 := by
     dsimp only [D]
     rw [qar_a15_scale_det,qar_a46_adj_det]
-    field_simp [hs.ne'] <;> nlinarith only [hsq]
+    field_simp [hs.ne']; nlinarith only [hsq]
   have hp : qarA9Pair K D=Real.sqrt (qarA8Det K) := by
     dsimp only [D]
     rw [qar_a46_pair_scale_right,qar_a46_adj_pair_self]
-    field_simp [hs.ne'] <;> nlinarith only [hsq]
+    field_simp [hs.ne']; nlinarith only [hsq]
   exact ((qar_a43_optimal_iff K D hK hd).mp hp).symm
 
 theorem qar_a46_adj_scaled_adj (C : ℝ×ℝ×ℝ) (s : ℝ) :
@@ -79743,7 +79743,7 @@ theorem qar_a46_exact_variation_defect (K C : ℝ×ℝ×ℝ) (hK : qarA8Positive
   rw [qar_a46_det_difference,hC,qar_a10_optimal_det K hK,qar_a46_optimal_adjugate K hK,
     qar_a46_adj_scaled_adj,qar_a15_scale_pair]
   unfold qarA15Excess
-  field_simp [hs.ne'] <;> ring
+  field_simp [hs.ne']; ring
 
 theorem qar_a46_pure_difference_nonpositive (C D : ℝ×ℝ×ℝ) (hC : qarA8Positive C)
     (hD : qarA8Positive D) (hc : qarA8Det C=1/4) (hd : qarA8Det D=1/4) :
@@ -79767,7 +79767,7 @@ theorem qar_a46_first_coordinate_bound (K C : ℝ×ℝ×ℝ) (hK : qarA8Positive
   have h := qar_a43_pair_defect_squares K C
   rw [hC] at h
   have hs := Real.sq_sqrt (show 0≤qarA8Det K from hK.2.le)
-  have hn : 0≤4*qarA8Det K*(K.2.2*C.2.1+K.2.1*C.1)^2 := by positivity
+  have hn : 0≤4*qarA8Det K*(K.2.2*C.2.1+K.2.1*C.1)^2 := mul_nonneg (mul_nonneg (by norm_num) hK.2.le) (sq_nonneg _)
   have he : K.2.2^2*qarA15Excess K C*(qarA9Pair K C+Real.sqrt (qarA8Det K))=
       K.2.2^2*((qarA9Pair K C)^2-4*qarA8Det K*(1/4)) := by
     unfold qarA15Excess
@@ -79828,7 +79828,10 @@ theorem qar_a46_elliptic_fixed_det (a b c d δ : ℝ) (hd : a*d-b*c=1)
   refine ⟨qarA15Scale s R,qar_a15_scale_positive s R hs hR,?_,?_⟩
   · rw [qar_a15_scale_det]
     change (Real.sqrt (δ/qarA8Det R))^2*qarA8Det R=δ
-    rw [Real.sq_sqrt (div_nonneg hδ.le hR.2.le)]
+    have hdet : 0 < qarA8Det R := hR.2
+    have hsquare : (Real.sqrt (δ / qarA8Det R))^2 = δ / qarA8Det R :=
+      Real.sq_sqrt (div_nonneg hδ.le hdet.le)
+    rw [hsquare]
     exact div_mul_cancel₀ _ hR.2.ne'
   · have h := qar_a45_ray_fixed a b c d hd
     change qarA8Step a b c d R=R at h
@@ -79965,7 +79968,7 @@ theorem qar_a46_energy_consecutive_return (M : QARModelA18) (hb : Function.Perio
 /-- One exact return at any nonzero cycle forces the spectral half-line.
 The fundamental-period covariance need not be invariant in this theorem. -/
 theorem qar_a46_sparse_return_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L) (m : ℕ)
-    (hm : 0<m) (h : qarA41SampleEnergy M m=0) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+    (hm : 0 < m) (h : qarA41SampleEnergy M m=0) : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
   apply qar_a41_momentum_selection M hb
   intro ρ hρ ε hε N
   refine ⟨N*m,?_,?_⟩
@@ -79976,12 +79979,12 @@ theorem qar_a46_sparse_return_selection (M : QARModelA18) (hb : Function.Periodi
     positivity
 
 theorem qar_a46_sparse_return_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L) (m : ℕ)
-    (hm : 0<m) (h : qarA41SampleEnergy M m=0) :
+    (hm : 0 < m) (h : qarA41SampleEnergy M m=0) :
     ∃ n : ℕ,0<n ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary n c) t=0 :=
   qar_a41_spectrum_stationary M (qar_a46_sparse_return_selection M hb m hm h)
 
 theorem qar_a46_sparse_return_data (M : QARModelA18) (hb : Function.Periodic M.b M.L) (m : ℕ)
-    (hm : 0<m) (h : qarA41SampleEnergy M m=0) :
+    (hm : 0 < m) (h : qarA41SampleEnergy M m=0) :
     ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q :=
   qar_a41_spectrum_actual_data M (qar_a46_sparse_return_selection M hb m hm h)
 
@@ -80014,11 +80017,11 @@ theorem qar_a46_weak_field_data (M : QARModelA18) (hb : Function.Periodic M.b M.
 /-- Exact return times have a least positive period, and that period divides
 all return times, including the zero return. -/
 theorem qar_a46_orbit_return_divisibility (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
-    (h : ∃ m : ℕ,0<m ∧ qarA8Orbit a b c d C m=C) :
-    ∃ m : ℕ,0<m ∧ ∀ n : ℕ,qarA8Orbit a b c d C n=C ↔ m∣n := by
+    (h : ∃ m : ℕ,0 < m ∧ qarA8Orbit a b c d C m=C) :
+    ∃ m : ℕ,0 < m ∧ ∀ n : ℕ,qarA8Orbit a b c d C n=C ↔ m∣n := by
   classical
   let m := Nat.find h
-  have hm : 0<m ∧ qarA8Orbit a b c d C m=C := Nat.find_spec h
+  have hm : 0 < m ∧ qarA8Orbit a b c d C m=C := Nat.find_spec h
   refine ⟨m,hm.1,?_⟩
   intro n
   constructor
@@ -80036,11 +80039,11 @@ theorem qar_a46_orbit_return_divisibility (a b c d : ℝ) (C : ℝ×ℝ×ℝ)
 /-- The same arithmetic classification holds for the actual integrated
 energy, not merely for a single momentum mode. -/
 theorem qar_a46_energy_return_divisibility (M : QARModelA18) (hb : Function.Periodic M.b M.L)
-    (h : ∃ m : ℕ,0<m ∧ qarA41SampleEnergy M m=0) :
-    ∃ m : ℕ,0<m ∧ ∀ n : ℕ,qarA41SampleEnergy M n=0 ↔ m∣n := by
+    (h : ∃ m : ℕ,0 < m ∧ qarA41SampleEnergy M m=0) :
+    ∃ m : ℕ,0 < m ∧ ∀ n : ℕ,qarA41SampleEnergy M n=0 ↔ m∣n := by
   classical
   let m := Nat.find h
-  have hm : 0<m ∧ qarA41SampleEnergy M m=0 := Nat.find_spec h
+  have hm : 0 < m ∧ qarA41SampleEnergy M m=0 := Nat.find_spec h
   refine ⟨m,hm.1,?_⟩
   intro n
   constructor
@@ -80163,7 +80166,7 @@ theorem qar_a46_analytic_period_translate (V : ℂ→ℂ) (w z : ℂ)
     (hp : ∀ u,V (u+w)=V u) (hz : AnalyticAt ℂ V z) : AnalyticAt ℂ V (z+w) := by
   have hh : AnalyticAt ℂ V (z+w-w) := by simpa only [add_sub_cancel_right] using hz
   have hA : AnalyticAt ℂ (fun u : ℂ => u-w) (z+w) := analyticAt_id.sub analyticAt_const
-  have hc : AnalyticAt ℂ (fun u : ℂ => V (u-w)) (z+w) := hh.comp hA
+  have hc : AnalyticAt ℂ (fun u : ℂ => V (u-w)) (z+w) := hh.comp (g := fun u : ℂ => u - w) hA
   apply hc.congr
   filter_upwards with u
   have he := hp (u-w)
@@ -80190,7 +80193,8 @@ theorem qar_a46_cancelled_period (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef 
     ∀ z,D (z+w)=D z := by
   apply qar_a46_entire_real_identity (fun z => D (z+w)) D
   · intro z
-    exact (hD (z+w)).comp (analyticAt_id.add analyticAt_const)
+    have hA : AnalyticAt ℂ (fun u : ℂ => u + w) z := analyticAt_id.add analyticAt_const
+    exact (hD (z+w)).comp (g := fun u : ℂ => u + w) hA
   · exact hD
   · intro t _
     change D ((t:ℂ)+w)=D (t:ℂ)
@@ -80230,7 +80234,7 @@ theorem qar_a46_lattice_representative (L H : ℝ) (hL : 0<L) (hH : 0<H) (z : �
   rw [he]
   calc
     _ ≤ ‖(x:ℂ)‖+‖(y:ℂ)*Complex.I‖ := norm_add_le _ _
-    _ = x+y := by simp [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hx0,abs_of_nonneg hy0]
+    _ = x+y := by simp [Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hx0,abs_of_nonneg hy0]
     _ ≤ L+H := add_le_add hx1 hy1
 
 /-- Entire rectangular-lattice-periodic functions are constant; no global
