@@ -84489,17 +84489,22 @@ theorem qar_a53_desc_mul (P Q : ℝ[X]) (a b k : ℕ)
       ∑ i ∈ Finset.range (b+1), f (a-k+i) := by
     apply Finset.sum_subset (Finset.range_mono (by omega))
     intro i _ hi
-    have hii : k<i := by
+    have hii : k < i := by
       have hh : ¬ i < k+1 := fun h => hi (Finset.mem_range.mpr h)
       omega
     dsimp [f]
     rw [Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : P.natDegree < a-k+i),zero_mul]
-  rw [← hcut,← qar_a14_LSeries_reflect (fun i => f (a-k+i)) k]
-  apply Finset.sum_congr rfl
-  intro i hi
-  have hii := Finset.mem_range.mp hi
-  dsimp [f]
-  rw [show a-k+(k-i)=a-i by omega,show a+b-k-(a-i)=b-(k-i) by omega]
+  calc
+    (∑ i ∈ Finset.range (b+1), f (a-k+i)) =
+        ∑ i ∈ Finset.range (k+1), f (a-k+i) := hcut.symm
+    _ = ∑ i ∈ Finset.range (k+1), f (a-k+(k-i)) :=
+      (qar_a14_LSeries_reflect (fun i => f (a-k+i)) k).symm
+    _ = ∑ i ∈ Finset.range (k+1), P.coeff (a-i)*Q.coeff (b-(k-i)) := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      have hii := Finset.mem_range.mp hi
+      dsimp [f]
+      rw [show a-k+(k-i)=a-i by omega,show a+b-k-(a-i)=b-(k-i) by omega]
 
 /-- Time jets of a spectral convolution are the double convolution of jets. -/
 theorem qar_a53_double_conv (F H : ℕ → ℝ → ℝ)
@@ -84610,6 +84615,11 @@ theorem qar_a53_polynomial_conservation (m : ℕ) (P G J : ℝ → ℝ[X]) (q : 
     rw [hH]
   rw [hF,hQ,hU,hV] at h
   have heidx : 2*m+1-(k+1)=2*m-k := by omega
+  change 4 * qarA51Conv A A (k+1) n +
+    4 * qarA51QConv (qarA52Jet q t) (qarA51Conv A A) k n +
+    2 * qarA51Conv A (qarA51D (qarA51D A)) k n -
+    qarA51Conv (qarA51D A) (qarA51D A) k n =
+      (if n = 0 then 4 * R.coeff (2*m+1-(k+1)) else 0)
   rw [heidx]
   exact h
 
@@ -84673,11 +84683,13 @@ theorem qar_a53_scalar_first_integral (p g j k q dq : ℝ → ℝ) (x : ℝ)
     4*(x*(p s*p s))+4*(q s*(p s*p s))+2*(p s*j s)-g s*g s =
       4*(x*(p t*p t))+4*(q t*(p t*p t))+2*(p t*j t)-g t*g t := by
   let F : ℝ → ℝ := fun u => 4*(x*(p u*p u))+4*(q u*(p u*p u))+2*(p u*j u)-g u*g u
-  have hd (u : ℝ) := ((((((hp u).mul (hp u)).const_mul x).const_mul 4).add
+  have hd (u : ℝ) : HasDerivAt F
+      (4*(x*(g u*p u+p u*g u))+4*(dq u*(p u*p u)+q u*(g u*p u+p u*g u))+
+        2*(g u*j u+p u*k u)-(j u*g u+g u*j u)) u :=
+    ((((((hp u).mul (hp u)).const_mul x).const_mul 4).add
     (((hq u).mul ((hp u).mul (hp u))).const_mul 4)).add
       (((hp u).mul (hj u)).const_mul 2)).sub ((hg u).mul (hg u))
   have hz (u : ℝ) : deriv F u = 0 := by
-    unfold F
     rw [(hd u).deriv]
     linear_combination 2*p u*hs u
   exact is_const_of_deriv_eq_zero (fun u => (hd u).differentiableAt) hz s t
