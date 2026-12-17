@@ -83971,3 +83971,240 @@ theorem qar_a50_ratio_110_221_min (M : ℕ) :
 
 end A50RatioCatalogue
 end QAR
+
+namespace QAR
+section A51FiniteJet
+open Polynomial
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- Normalized time Taylor coefficients (derivative divided by factorial).
+The first index counts descending powers of the spectral variable. -/
+def qarA51Conv (A B : ℕ → ℕ → ℝ) (k j : ℕ) : ℝ :=
+  ∑ i ∈ Finset.range (k+1), ∑ l ∈ Finset.range (j+1), A i l * B (k-i) (j-l)
+
+def qarA51D (A : ℕ → ℕ → ℝ) (k j : ℕ) : ℝ := (j+1 : ℕ) * A k (j+1)
+
+def qarA51QConv (q : ℕ → ℝ) (A : ℕ → ℕ → ℝ) (k j : ℕ) : ℝ :=
+  ∑ l ∈ Finset.range (j+1), q l * A k (j-l)
+
+/-- The lower-order part of the coefficient of spectral degree 2g-k in
+2 P P_tt - P_t^2 + 4 (X+q) P^2 = 4 R. The two endpoint terms
+of the leading convolution have been separated. -/
+def qarA51Lower (q : ℕ → ℝ) (A : ℕ → ℕ → ℝ) (k j : ℕ) : ℝ :=
+  4 * (∑ i ∈ Finset.range k, ∑ l ∈ Finset.range (j+1), A (i+1) l * A (k-i) (j-l)) +
+  4 * qarA51QConv q (qarA51Conv A A) k j +
+  2 * qarA51Conv A (qarA51D (qarA51D A)) k j -
+  qarA51Conv (qarA51D A) (qarA51D A) k j
+
+/-- Explicit triangular identity on normalized time jets. R is fixed in
+ time, so its positive time coefficients vanish. This is an algebraic
+ certificate, not an assumption of inverse uniqueness. -/
+def qarA51Triangular (m : ℕ) (r q : ℕ → ℝ) (A : ℕ → ℕ → ℝ) : Prop :=
+  (∀ j, A 0 j = if j=0 then 1 else 0) ∧
+  ∀ k<m, ∀ j, 8*A (k+1) j + qarA51Lower q A k j = if j=0 then 4*r (k+1) else 0
+
+theorem qar_a51_conv_congr (A B C D : ℕ → ℕ → ℝ) (k j : ℕ)
+    (hA : ∀ i≤k, ∀ l≤j, A i l=C i l)
+    (hB : ∀ i≤k, ∀ l≤j, B i l=D i l) :
+    qarA51Conv A B k j=qarA51Conv C D k j := by
+  unfold qarA51Conv
+  apply Finset.sum_congr rfl
+  intro i hi
+  have hi' := Finset.mem_range.mp hi
+  apply Finset.sum_congr rfl
+  intro l hl
+  have hl' := Finset.mem_range.mp hl
+  rw [hA i (by omega) l (by omega),hB (k-i) (by omega) (j-l) (by omega)]
+
+theorem qar_a51_qconv_congr (q p : ℕ → ℝ) (A B : ℕ → ℕ → ℝ) (k j : ℕ)
+    (hq : ∀ l≤j, q l=p l) (hA : ∀ l≤j,A k l=B k l) :
+    qarA51QConv q A k j=qarA51QConv p B k j := by
+  unfold qarA51QConv
+  apply Finset.sum_congr rfl
+  intro l hl
+  have hl' := Finset.mem_range.mp hl
+  rw [hq l (by omega),hA (j-l) (by omega)]
+
+theorem qar_a51_d_congr (A B : ℕ → ℕ → ℝ) (k j : ℕ)
+    (h : A k (j+1)=B k (j+1)) : qarA51D A k j=qarA51D B k j := by
+  unfold qarA51D
+  rw [h]
+
+theorem qar_a51_dd_congr (A B : ℕ → ℕ → ℝ) (k j : ℕ)
+    (h : A k (j+2)=B k (j+2)) : qarA51D (qarA51D A) k j=qarA51D (qarA51D B) k j := by
+  apply qar_a51_d_congr
+  apply qar_a51_d_congr
+  exact h
+
+/-- The key dependency estimate: each step consumes at most two additional
+ time derivatives, and only strictly earlier spectral coefficients. -/
+theorem qar_a51_lower_congr (q p : ℕ → ℝ) (A B : ℕ → ℕ → ℝ) (k j : ℕ)
+    (hq : ∀ l≤j,q l=p l) (hA : ∀ i≤k, ∀ l≤j+2,A i l=B i l) :
+    qarA51Lower q A k j=qarA51Lower p B k j := by
+  have hs : (∑ i ∈ Finset.range k, ∑ l ∈ Finset.range (j+1), A (i+1) l * A (k-i) (j-l)) =
+      ∑ i ∈ Finset.range k, ∑ l ∈ Finset.range (j+1), B (i+1) l * B (k-i) (j-l) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hi' := Finset.mem_range.mp hi
+    apply Finset.sum_congr rfl
+    intro l hl
+    have hl' := Finset.mem_range.mp hl
+    rw [hA (i+1) (by omega) l (by omega), hA (k-i) (by omega) (j-l) (by omega)]
+  have hq' : qarA51QConv q (qarA51Conv A A) k j=qarA51QConv p (qarA51Conv B B) k j := by
+    apply qar_a51_qconv_congr q p _ _ k j hq
+    intro l hl
+    apply qar_a51_conv_congr
+    · intro i hi v hv; exact hA i hi v (by omega)
+    · intro i hi v hv; exact hA i hi v (by omega)
+  have hd : qarA51Conv A (qarA51D (qarA51D A)) k j=qarA51Conv B (qarA51D (qarA51D B)) k j := by
+    apply qar_a51_conv_congr
+    · intro i hi l hl; exact hA i hi l (by omega)
+    · intro i hi l hl; exact qar_a51_dd_congr A B i l (hA i hi (l+2) (by omega))
+  have he : qarA51Conv (qarA51D A) (qarA51D A) k j=qarA51Conv (qarA51D B) (qarA51D B) k j := by
+    apply qar_a51_conv_congr
+    · intro i hi l hl; exact qar_a51_d_congr A B i l (hA i hi (l+1) (by omega))
+    · intro i hi l hl; exact qar_a51_d_congr A B i l (hA i hi (l+1) (by omega))
+  unfold qarA51Lower
+  rw [hs,hq',hd,he]
+
+/-- Explicit finite construction of the triangular jets. Each stage adds one
+ spectral coefficient, preserving all preceding rows. -/
+def qarA51Build (r q : ℕ → ℝ) : ℕ → ℕ → ℕ → ℝ
+  | 0 => fun k j => if k=0 ∧ j=0 then 1 else 0
+  | n+1 => fun k j => if k=n+1 then
+      ((if j=0 then 4*r (n+1) else 0)-qarA51Lower q (qarA51Build r q n) n j)/8
+    else qarA51Build r q n k j
+
+theorem qar_a51_build_step_old (r q : ℕ → ℝ) (n k j : ℕ) (hk : k≤n) :
+    qarA51Build r q (n+1) k j=qarA51Build r q n k j := by
+  simp only [qarA51Build,if_neg (by omega : k≠n+1)]
+
+theorem qar_a51_build_preserve (r q : ℕ → ℝ) (n d k j : ℕ) (hk : k≤n) :
+    qarA51Build r q (n+d) k j=qarA51Build r q n k j := by
+  induction d with
+  | zero => simp
+  | succ d ih =>
+    rw [Nat.add_succ,qar_a51_build_step_old r q (n+d) k j (by omega),ih]
+
+theorem qar_a51_build_zero (r q : ℕ → ℝ) (m j : ℕ) :
+    qarA51Build r q m 0 j=if j=0 then 1 else 0 := by
+  have h := qar_a51_build_preserve r q 0 m 0 j (by omega)
+  rw [Nat.zero_add] at h
+  rw [h]
+  simp [qarA51Build]
+
+theorem qar_a51_build_row (r q : ℕ → ℝ) (k j : ℕ) :
+    8*qarA51Build r q (k+1) (k+1) j+qarA51Lower q (qarA51Build r q k) k j=
+      if j=0 then 4*r (k+1) else 0 := by
+  simp only [qarA51Build,if_pos rfl]
+  ring
+
+theorem qar_a51_build_certificate (r q : ℕ → ℝ) (m : ℕ) :
+    qarA51Triangular m r q (qarA51Build r q m) := by
+  refine ⟨qar_a51_build_zero r q m,?_⟩
+  intro k hk j
+  have h1 : qarA51Build r q m (k+1) j=qarA51Build r q (k+1) (k+1) j := by
+    have h := qar_a51_build_preserve r q (k+1) (m-(k+1)) (k+1) j (by omega)
+    rwa [show k+1+(m-(k+1))=m by omega] at h
+  have h2 : qarA51Lower q (qarA51Build r q m) k j=qarA51Lower q (qarA51Build r q k) k j := by
+    apply qar_a51_lower_congr q q _ _ k j (fun _ _ => rfl)
+    intro i hi l _
+    have h := qar_a51_build_preserve r q k (m-k) i l hi
+    rwa [show k+(m-k)=m by omega] at h
+  rw [h1,h2]
+  exact qar_a51_build_row r q k j
+
+/-- All-genus finite-jet uniqueness in the explicit triangular certificate.
+The weighted budget 2k+j allows recovery of coefficients and their first
+ time derivatives using only 2g scalar potential jets. -/
+theorem qar_a51_weighted_jet_inverse (m N : ℕ) (r s q p : ℕ → ℝ) (A B : ℕ → ℕ → ℝ)
+    (hA : qarA51Triangular m r q A) (hB : qarA51Triangular m s p B)
+    (hr : ∀ k≤m,r k=s k) (hq : ∀ j≤N,q j=p j) :
+    ∀ k≤m, ∀ j, 2*k+j≤N+2 → A k j=B k j := by
+  intro k
+  induction k using Nat.strong_induction_on with
+  | ind k ih =>
+    intro hk j hj
+    cases k with
+    | zero => rw [hA.1 j,hB.1 j]
+    | succ k =>
+      have hl : qarA51Lower q A k j=qarA51Lower p B k j := by
+        apply qar_a51_lower_congr
+        · intro l hl; exact hq l (by omega)
+        · intro i hi l hl
+          exact ih i (by omega) (by omega) l (by omega)
+      have ha := hA.2 k (by omega) j
+      have hb := hB.2 k (by omega) j
+      rw [hl,hr (k+1) (by omega)] at ha
+      by_cases hj0 : j=0
+      · simp only [hj0,if_true] at ha hb
+        linarith only [ha,hb]
+      · simp only [hj0,if_false] at ha hb
+        linarith only [ha,hb]
+
+theorem qar_a51_two_g_jet_inverse (m : ℕ) (r s q p : ℕ → ℝ) (A B : ℕ → ℕ → ℝ)
+    (hA : qarA51Triangular m r q A) (hB : qarA51Triangular m s p B)
+    (hr : ∀ k≤m,r k=s k) (hq : ∀ j<2*m,q j=p j) :
+    ∀ k≤m, A k 0=B k 0 ∧ A k 1=B k 1 := by
+  intro k hk
+  by_cases hm : m=0
+  · have he : k=0 := by omega
+    subst k
+    exact ⟨(hA.1 0).trans (hB.1 0).symm,(hA.1 1).trans (hB.1 1).symm⟩
+  · have h := qar_a51_weighted_jet_inverse m (2*m-1) r s q p A B hA hB hr
+      (fun j hj => hq j (by omega)) k hk
+    exact ⟨h 0 (by omega),h 1 (by omega)⟩
+
+/-- Reconstruction of the polynomial pair from descending coefficient jets.
+The spectral degree bounds are those of the actual SAP pair. -/
+theorem qar_a51_polynomial_pair_inverse (m : ℕ) (P G U V : Polynomial ℝ)
+    (A B : ℕ → ℕ → ℝ) (hP : P.natDegree≤m) (hG : G.natDegree≤m)
+    (hU : U.natDegree≤m) (hV : V.natDegree≤m)
+    (hPA : ∀ k≤m,P.coeff (m-k)=A k 0) (hGA : ∀ k≤m,G.coeff (m-k)=A k 1)
+    (hUB : ∀ k≤m,U.coeff (m-k)=B k 0) (hVB : ∀ k≤m,V.coeff (m-k)=B k 1)
+    (h : ∀ k≤m,A k 0=B k 0 ∧ A k 1=B k 1) : P=U ∧ G=V := by
+  constructor
+  · ext i
+    by_cases hi : i≤m
+    · have he : m-(m-i)=i := by omega
+      have hh := (h (m-i) (by omega)).1
+      rw [← hPA (m-i) (by omega),← hUB (m-i) (by omega),he] at hh
+      exact hh
+    · rw [Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : P.natDegree<i),
+        Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : U.natDegree<i)]
+  · ext i
+    by_cases hi : i≤m
+    · have he : m-(m-i)=i := by omega
+      have hh := (h (m-i) (by omega)).2
+      rw [← hGA (m-i) (by omega),← hVB (m-i) (by omega),he] at hh
+      exact hh
+    · rw [Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : G.natDegree<i),
+        Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : V.natDegree<i)]
+
+/-- The remaining analytic obligation is precisely the derivation of the
+triangular certificate for actual normalized SAP time jets. Given that
+certificate, the signed divisor is determined in every finite genus. -/
+theorem qar_a51_signed_inverse_of_triangular {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ φ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t,HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t,HasDerivAt φ (SAP.hillS295Field c (φ t)) t) (t : ℝ)
+    (r q p : ℕ → ℝ) (A B : ℕ → ℕ → ℝ)
+    (hA : qarA51Triangular m r q A) (hB : qarA51Triangular m r p B)
+    (hq : ∀ j<2*m,q j=p j)
+    (hPA : ∀ k≤m,(SAP.hillS295P c θ t).coeff (m-k)=A k 0)
+    (hGA : ∀ k≤m,(SAP.hillS295G c θ t).coeff (m-k)=A k 1)
+    (hPB : ∀ k≤m,(SAP.hillS295P c φ t).coeff (m-k)=B k 0)
+    (hGB : ∀ k≤m,(SAP.hillS295G c φ t).coeff (m-k)=B k 1) (x y : ℝ) :
+    (∃ i,SAP.hillS295Mu c (θ t) i=x ∧ SAP.hillS295Nu c (θ t) i=y) ↔
+    (∃ i,SAP.hillS295Mu c (φ t) i=x ∧ SAP.hillS295Nu c (φ t) i=y) := by
+  have h := qar_a51_two_g_jet_inverse m r r q p A B hA hB (fun _ _ => rfl) hq
+  obtain ⟨hp,hg⟩ := qar_a51_polynomial_pair_inverse m _ _ _ _ A B
+    (SAP.hill_s295_P_degree c θ t).le (SAP.hill_s295_G_degree c θ t)
+    (SAP.hill_s295_P_degree c φ t).le (SAP.hill_s295_G_degree c φ t) hPA hGA hPB hGB h
+  exact qar_a50_signed_divisor_inverse c θ φ hθ hφ t hp hg x y
+
+end
+end A51FiniteJet
+end QAR
