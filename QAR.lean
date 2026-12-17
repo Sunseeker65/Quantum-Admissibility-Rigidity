@@ -84099,7 +84099,7 @@ theorem qar_a51_build_zero (r q : ℕ → ℝ) (m j : ℕ) :
 theorem qar_a51_build_row (r q : ℕ → ℝ) (k j : ℕ) :
     8*qarA51Build r q (k+1) (k+1) j+qarA51Lower q (qarA51Build r q k) k j=
       if j=0 then 4*r (k+1) else 0 := by
-  simp only [qarA51Build, if_true, eq_self]
+  simp only [qarA51Build, ite_true, eq_self]
   ring
 
 theorem qar_a51_build_certificate (r q : ℕ → ℝ) (m : ℕ) :
@@ -84141,9 +84141,10 @@ theorem qar_a51_weighted_jet_inverse (m N : ℕ) (r s q p : ℕ → ℝ) (A B : 
       have hb := hB.2 k (by omega) j
       rw [hl,hr (k+1) (by omega)] at ha
       by_cases hj0 : j=0
-      · simp only [hj0,if_true] at ha hb
+      · subst j
+        simp only [eq_self,ite_true] at ha hb
         linarith only [ha,hb]
-      · simp only [hj0,if_false] at ha hb
+      · simp only [hj0,ite_false] at ha hb
         linarith only [ha,hb]
 
 theorem qar_a51_two_g_jet_inverse (m : ℕ) (r s q p : ℕ → ℝ) (A B : ℕ → ℕ → ℝ)
