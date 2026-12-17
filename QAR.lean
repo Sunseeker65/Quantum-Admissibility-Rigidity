@@ -80467,6 +80467,7 @@ theorem qar_a47_orbit_affine (a b c d : ℝ) (hd : a*d-b*c=1) (C : ℝ×ℝ×ℝ
     change qarA8Step (a*(x*a+y)+b*(x*c)) (a*(x*b)+b*(x*d+y))
       (c*(x*a+y)+d*(x*c)) (c*(x*b)+d*(x*d+y)) C = _
     rw [h1,h2,h3,h4]
+    simp only [sub_eq_add_neg, x, y]
 
 /-- The exact invariant quadratic defect for the affine matrix family. -/
 theorem qar_a47_pair_affine_defect (a b c d x y : ℝ) (C : ℝ×ℝ×ℝ)
@@ -80586,7 +80587,7 @@ theorem qar_a47_residual_return_selection (M : QARModelA18) (hb : Function.Perio
   change -(∫ t : ℝ,qarA46FieldResidual M a G T κ n t)≤(κ*ε)*ρ^n at he
   rw [qar_a46_field_residual_identity M a G T ha κ n hG hT] at he
   refine ⟨n,hn,?_⟩
-  apply (mul_le_mul_left hκ).mp
+  apply le_of_mul_le_mul_left _ hκ
   calc
     κ*qarA41SampleEnergy M n = -(-κ*qarA41SampleEnergy M n) := by ring
     _ ≤ (κ*ε)*ρ^n := he
@@ -80812,8 +80813,9 @@ theorem qar_a47_two_three_energy_bound (M : QARModelA18) (hb : Function.Periodic
   have h1 := (qar_a41_sample_density_integrable M 1).const_mul (3:ℝ)
   have h2 := ((qar_a41_sample_density_integrable M 2).add (qar_a41_sample_density_integrable M 3)).const_mul (4:ℝ)
   have h := integral_mono h1 h2 (qar_a47_two_three_density_bound M hb)
-  rw [MeasureTheory.integral_const_mul,MeasureTheory.integral_const_mul,
-    MeasureTheory.integral_add (qar_a41_sample_density_integrable M 2) (qar_a41_sample_density_integrable M 3)] at h
+  rw [MeasureTheory.integral_const_mul,MeasureTheory.integral_const_mul] at h
+  simp only [Pi.add_apply] at h
+  rw [MeasureTheory.integral_add (qar_a41_sample_density_integrable M 2) (qar_a41_sample_density_integrable M 3)] at h
   exact h
 
 /-- The spectral half-line supplies the closed-band estimate away from zero. -/
@@ -80835,7 +80837,9 @@ theorem qar_a47_adjacent_energy_bound (M : QARModelA18) (hb : Function.Periodic 
     by_cases hp : p=0
     · simp [hp,qar_a41_sample_density_zero]
     · exact qar_a47_adjacent_density_bound M hb n p (qar_a47_spectrum_trace_bound M hs p))
-  rw [MeasureTheory.integral_const_mul,MeasureTheory.integral_add (qar_a41_sample_density_integrable M n)
+  rw [MeasureTheory.integral_const_mul] at h
+  simp only [Pi.add_apply] at h
+  rw [MeasureTheory.integral_add (qar_a41_sample_density_integrable M n)
     (qar_a41_sample_density_integrable M (n+1))] at h
   exact h
 
