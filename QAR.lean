@@ -84768,7 +84768,7 @@ theorem qar_a54_integral_on_divisor {m : ℕ} (c : SAP.HillS295Curve m)
   have hg := qar_a50_signed_seed_eval c θ hθ t i
   have hc := SAP.hill_s295_lift_curve c (θ t) i
   simp only [qarA53SAPIntegral,Polynomial.eval_add,Polynomial.eval_sub,
-    Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,hp,hg,zero_mul,mul_zero,zero_add,add_zero,zero_sub]
+    Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,hp,hg,zero_mul,mul_zero,add_zero,zero_sub]
   nlinarith only [hc]
 
 /-- A constant divisor coordinate would have zero signed coordinate, and
@@ -85070,9 +85070,16 @@ theorem qar_a54_separate_lattice_constant (V0 V1 D : ℂ→ℂ)
     have hh := qar_a27_slice_derivative D 0 t (hD ((t:ℂ)+0))
     have hh' : HasDerivAt (fun s : ℝ => D (s:ℂ)) (deriv D 0) t := by
       rw [hc ((t:ℂ)+0)] at hh
-      simpa [qarA27Slice] using hh
-    have he := hh'.sub ((qar_a7_realcast_derivative t).mul_const (deriv D 0))
-    simpa [F] using he
+      have hslice : qarA27Slice D 0 = (fun s : ℝ => D (s:ℂ)) := by
+        funext s
+        change D ((s:ℂ)+0)=D (s:ℂ)
+        rw [add_zero]
+      rw [hslice] at hh
+      exact hh
+    have he : HasDerivAt F (deriv D 0 - 1 * deriv D 0) t :=
+      hh'.sub ((qar_a7_realcast_derivative t).mul_const (deriv D 0))
+    rw [one_mul,sub_self] at he
+    exact he
   have hreal (t : ℝ) : D (t:ℂ)=D 0+(t:ℂ)*deriv D 0 := by
     have hh := is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv) t 0
     simp only [F,Complex.ofReal_zero,zero_mul,sub_zero] at hh
@@ -85247,9 +85254,12 @@ theorem qar_a54_quadratic_ode_unique (f g f1 g1 : ℝ→ℂ) (a b c : ℂ)
   let U := EBP.AX131.profile (fun t => f t-g t) (hf.sub hg)
   let A : ℝ→Fin 2→ℂ := fun t j => if j.val=0 then a*(f t+g t)+b else 0
   have hA (j : Fin 2) : Continuous (fun t => A t j) := by
-    by_cases hj : j.val=0
-    · simpa [A,hj] using (continuous_const.mul (hf.continuous.add hg.continuous)).add (continuous_const : Continuous (fun _ : ℝ => b))
-    · simp [A,hj]
+    fin_cases j
+    · change Continuous (fun t : ℝ => a*(f t+g t)+b)
+      exact ((continuous_const : Continuous (fun _ : ℝ => a)).mul
+        (hf.continuous.add hg.continuous)).add (continuous_const : Continuous (fun _ : ℝ => b))
+    · change Continuous (fun _ : ℝ => (0:ℂ))
+      exact continuous_const
   have hd : deriv (fun t => f t-g t)=fun t => f1 t-g1 t := by
     funext t
     have he : HasDerivAt (fun t => f t-g t) (f1 t-g1 t) t := (hf1 t).sub (hg1 t)
