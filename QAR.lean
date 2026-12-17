@@ -80166,7 +80166,7 @@ theorem qar_a46_analytic_period_translate (V : ℂ→ℂ) (w z : ℂ)
     (hp : ∀ u,V (u+w)=V u) (hz : AnalyticAt ℂ V z) : AnalyticAt ℂ V (z+w) := by
   have hh : AnalyticAt ℂ V (z+w-w) := by simpa only [add_sub_cancel_right] using hz
   have hA : AnalyticAt ℂ (fun u : ℂ => u-w) (z+w) := analyticAt_id.sub analyticAt_const
-  have hc : AnalyticAt ℂ (fun u : ℂ => V (u-w)) (z+w) := hh.comp (g := fun u : ℂ => u - w) hA
+  have hc : AnalyticAt ℂ (fun u : ℂ => V (u-w)) (z+w) := hh.comp (g := V) (f := fun u : ℂ => u - w) hA
   apply hc.congr
   filter_upwards with u
   have he := hp (u-w)
@@ -80194,7 +80194,7 @@ theorem qar_a46_cancelled_period (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef 
   apply qar_a46_entire_real_identity (fun z => D (z+w)) D
   · intro z
     have hA : AnalyticAt ℂ (fun u : ℂ => u + w) z := analyticAt_id.add analyticAt_const
-    exact (hD (z+w)).comp (g := fun u : ℂ => u + w) hA
+    exact (hD (z+w)).comp (g := D) (f := fun u : ℂ => u + w) hA
   · exact hD
   · intro t _
     change D ((t:ℂ)+w)=D (t:ℂ)
