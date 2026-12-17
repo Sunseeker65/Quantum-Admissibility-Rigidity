@@ -84398,3 +84398,342 @@ theorem qar_a52_sap_conservation_inverse {m : ℕ} (c : SAP.HillS295Curve m)
 end
 end A52JetBridge
 end QAR
+
+namespace QAR
+section A53ConservationJets
+open Polynomial
+open scoped BigOperators
+noncomputable section
+set_option maxHeartbeats 16000000
+
+/-- Identify the project derivative convention with Mathlib's iterated derivative. -/
+theorem qar_a53_iterated (f : ℝ → ℝ) (n : ℕ) : qarA24RJet f n = iteratedDeriv n f := by
+  induction n with
+  | zero => simp [qarA24RJet]
+  | succ n ih =>
+    change deriv (qarA24RJet f n) = iteratedDeriv (n+1) f
+    rw [ih,iteratedDeriv_succ]
+
+theorem qar_a53_jet_iterated (f : ℝ → ℝ) (t : ℝ) (n : ℕ) :
+    qarA52Jet f t n = iteratedDeriv n f t / (Nat.factorial n : ℝ) := by
+  rw [qarA52Jet,qar_a53_iterated]
+
+/-- The normalization removes all binomial coefficients in Leibniz's rule. -/
+theorem qar_a53_factorial_weight (n i : ℕ) (hi : i ≤ n) (x y : ℝ) :
+    (n.choose i : ℝ)*x*y/(Nat.factorial n : ℝ) =
+      (x/(Nat.factorial i : ℝ))*(y/(Nat.factorial (n-i) : ℝ)) := by
+  have h : (n.choose i : ℝ)*(Nat.factorial i : ℝ)*(Nat.factorial (n-i) : ℝ) = (Nat.factorial n : ℝ) := by
+    exact_mod_cast Nat.choose_mul_factorial_mul_factorial hi
+  have hn : (Nat.factorial n : ℝ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero n
+  have h1 : (Nat.factorial i : ℝ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero i
+  have h2 : (Nat.factorial (n-i) : ℝ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero (n-i)
+  field_simp [hn,h1,h2]
+  linear_combination x*y*h
+
+theorem qar_a53_jet_mul (f g : ℝ → ℝ) (hf : qar_a14_LSeries_Smooth f)
+    (hg : qar_a14_LSeries_Smooth g) (t : ℝ) (n : ℕ) :
+    qarA52Jet (fun s => f s*g s) t n =
+      ∑ i ∈ Finset.range (n+1), qarA52Jet f t i*qarA52Jet g t (n-i) := by
+  simp only [qar_a53_jet_iterated]
+  rw [iteratedDeriv_fun_mul (hf.contDiffAt.of_le (by simp)) (hg.contDiffAt.of_le (by simp)),Finset.sum_div]
+  apply Finset.sum_congr rfl
+  intro i hi
+  exact qar_a53_factorial_weight n i (by have := Finset.mem_range.mp hi; omega) _ _
+
+theorem qar_a53_jet_add (f g : ℝ → ℝ) (hf : qar_a14_LSeries_Smooth f)
+    (hg : qar_a14_LSeries_Smooth g) (t : ℝ) (n : ℕ) :
+    qarA52Jet (fun s => f s+g s) t n = qarA52Jet f t n+qarA52Jet g t n := by
+  simp only [qar_a53_jet_iterated]
+  rw [iteratedDeriv_fun_add (hf.contDiffAt.of_le (by simp)) (hg.contDiffAt.of_le (by simp)),add_div]
+
+theorem qar_a53_jet_sub (f g : ℝ → ℝ) (hf : qar_a14_LSeries_Smooth f)
+    (hg : qar_a14_LSeries_Smooth g) (t : ℝ) (n : ℕ) :
+    qarA52Jet (fun s => f s-g s) t n = qarA52Jet f t n-qarA52Jet g t n := by
+  simp only [qar_a53_jet_iterated]
+  rw [iteratedDeriv_fun_sub (hf.contDiffAt.of_le (by simp)) (hg.contDiffAt.of_le (by simp)),sub_div]
+
+theorem qar_a53_jet_scale (a : ℝ) (f : ℝ → ℝ) (t : ℝ) (n : ℕ) :
+    qarA52Jet (fun s => a*f s) t n = a*qarA52Jet f t n := by
+  simp only [qar_a53_jet_iterated,iteratedDeriv_const_mul_field]
+  ring
+
+theorem qar_a53_jet_sum {ι : Type*} (S : Finset ι) (f : ι → ℝ → ℝ)
+    (hf : ∀ i ∈ S, qar_a14_LSeries_Smooth (f i)) (t : ℝ) (n : ℕ) :
+    qarA52Jet (fun s => ∑ i ∈ S, f i s) t n = ∑ i ∈ S, qarA52Jet (f i) t n := by
+  classical
+  induction S using Finset.induction_on with
+  | empty => simp [qar_a52_jet_const]
+  | insert i S hi ih =>
+    simp only [Finset.sum_insert hi]
+    rw [qar_a53_jet_add (f i) (fun s => ∑ l ∈ S, f l s) (hf i (Finset.mem_insert_self i S))
+      (qar_a14_LSeries_smooth_sum S f (fun l hl => hf l (Finset.mem_insert_of_mem hl))),
+      ih (fun l hl => hf l (Finset.mem_insert_of_mem hl))]
+
+/-- Descending polynomial coefficients multiply by ordinary truncated convolution.
+No reversal of the polynomial or nonzero leading coefficient is required. -/
+theorem qar_a53_desc_mul (P Q : ℝ[X]) (a b k : ℕ)
+    (hp : P.natDegree ≤ a) (hq : Q.natDegree ≤ b) (ha : k ≤ a) (hb : k ≤ b) :
+    (P*Q).coeff (a+b-k) = ∑ i ∈ Finset.range (k+1), P.coeff (a-i)*Q.coeff (b-(k-i)) := by
+  rw [Polynomial.coeff_mul,Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  let f : ℕ → ℝ := fun i => P.coeff i*Q.coeff (a+b-k-i)
+  change (∑ i ∈ Finset.range (a+b-k+1), f i) = _
+  have hsum : (∑ i ∈ Finset.range (a-k), f i) = 0 := by
+    apply Finset.sum_eq_zero
+    intro i hi
+    have hii := Finset.mem_range.mp hi
+    dsimp [f]
+    rw [Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : Q.natDegree < a+b-k-i),mul_zero]
+  have hsplit : a+b-k+1=(a-k)+(b+1) := by omega
+  rw [hsplit,Finset.sum_range_add,hsum,zero_add]
+  have hcut : (∑ i ∈ Finset.range (k+1), f (a-k+i)) =
+      ∑ i ∈ Finset.range (b+1), f (a-k+i) := by
+    apply Finset.sum_subset (Finset.range_mono (by omega))
+    intro i _ hi
+    have hii : k<i := by
+      have hh : ¬ i < k+1 := fun h => hi (Finset.mem_range.mpr h)
+      omega
+    dsimp [f]
+    rw [Polynomial.coeff_eq_zero_of_natDegree_lt (by omega : P.natDegree < a-k+i),zero_mul]
+  rw [← hcut,← qar_a14_LSeries_reflect (fun i => f (a-k+i)) k]
+  apply Finset.sum_congr rfl
+  intro i hi
+  have hii := Finset.mem_range.mp hi
+  dsimp [f]
+  rw [show a-k+(k-i)=a-i by omega,show a+b-k-(a-i)=b-(k-i) by omega]
+
+/-- Time jets of a spectral convolution are the double convolution of jets. -/
+theorem qar_a53_double_conv (F H : ℕ → ℝ → ℝ)
+    (hf : ∀ i, qar_a14_LSeries_Smooth (F i)) (hh : ∀ i, qar_a14_LSeries_Smooth (H i))
+    (t : ℝ) (k j : ℕ) :
+    qarA52Jet (fun s => ∑ i ∈ Finset.range (k+1), F i s*H (k-i) s) t j =
+      qarA51Conv (fun i l => qarA52Jet (F i) t l) (fun i l => qarA52Jet (H i) t l) k j := by
+  rw [qar_a53_jet_sum _ _ (fun i _ => (hf i).mul (hh (k-i)))]
+  unfold qarA51Conv
+  apply Finset.sum_congr rfl
+  intro i _
+  exact qar_a53_jet_mul (F i) (H (k-i)) (hf i) (hh (k-i)) t j
+
+theorem qar_a53_poly_product_smooth (P Q : ℝ → ℝ[X]) (m k : ℕ)
+    (hk : k ≤ m) (hp : ∀ t, (P t).natDegree ≤ m) (hq : ∀ t, (Q t).natDegree ≤ m)
+    (hs : ∀ i, qar_a14_LSeries_Smooth (fun t => (P t).coeff i))
+    (ht : ∀ i, qar_a14_LSeries_Smooth (fun t => (Q t).coeff i)) :
+    qar_a14_LSeries_Smooth (fun t => (P t*Q t).coeff (2*m-k)) := by
+  have he : (fun t => (P t*Q t).coeff (2*m-k)) = fun t =>
+      ∑ i ∈ Finset.range (k+1), (P t).coeff (m-i)*(Q t).coeff (m-(k-i)) := by
+    funext t
+    simpa only [two_mul] using qar_a53_desc_mul (P t) (Q t) m m k (hp t) (hq t) hk hk
+  rw [he]
+  exact qar_a14_LSeries_smooth_sum _ _ (fun i _ => (hs (m-i)).mul (ht (m-(k-i))))
+
+theorem qar_a53_poly_product_jet (P Q : ℝ → ℝ[X]) (m k j : ℕ) (t : ℝ)
+    (hk : k ≤ m) (hp : ∀ s, (P s).natDegree ≤ m) (hq : ∀ s, (Q s).natDegree ≤ m)
+    (hs : ∀ i, qar_a14_LSeries_Smooth (fun s => (P s).coeff i))
+    (ht : ∀ i, qar_a14_LSeries_Smooth (fun s => (Q s).coeff i)) :
+    qarA52Jet (fun s => (P s*Q s).coeff (2*m-k)) t j =
+      qarA51Conv (fun i l => qarA52Jet (fun s => (P s).coeff (m-i)) t l)
+        (fun i l => qarA52Jet (fun s => (Q s).coeff (m-i)) t l) k j := by
+  have he : (fun s => (P s*Q s).coeff (2*m-k)) = fun s =>
+      ∑ i ∈ Finset.range (k+1), (P s).coeff (m-i)*(Q s).coeff (m-(k-i)) := by
+    funext s
+    simpa only [two_mul] using qar_a53_desc_mul (P s) (Q s) m m k (hp s) (hq s) hk hk
+  rw [he]
+  exact qar_a53_double_conv (fun i s => (P s).coeff (m-i)) (fun i s => (Q s).coeff (m-i))
+    (fun i => hs (m-i)) (fun i => ht (m-i)) t k j
+
+/-- Derive the complete normalized jet conservation certificate from the
+pointwise polynomial first integral. The first integral is an explicit
+hypothesis, not a reconstructed-divisor uniqueness assumption. -/
+theorem qar_a53_polynomial_conservation (m : ℕ) (P G J : ℝ → ℝ[X]) (q : ℝ → ℝ)
+    (R : ℝ[X]) (t : ℝ)
+    (hp : ∀ s, (P s).natDegree ≤ m) (hg : ∀ s, (G s).natDegree ≤ m) (hj : ∀ s, (J s).natDegree ≤ m)
+    (hps : ∀ i, qar_a14_LSeries_Smooth (fun s => (P s).coeff i))
+    (hgs : ∀ i, qar_a14_LSeries_Smooth (fun s => (G s).coeff i))
+    (hjs : ∀ i, qar_a14_LSeries_Smooth (fun s => (J s).coeff i))
+    (hqs : qar_a14_LSeries_Smooth q)
+    (hD : ∀ i, deriv (fun s => (P s).coeff i) = fun s => (G s).coeff i)
+    (hDD : ∀ i, deriv (fun s => (G s).coeff i) = fun s => (J s).coeff i)
+    (hR : ∀ s, C 4*(X*(P s*P s))+C 4*(C (q s)*(P s*P s))+
+      C 2*(P s*J s)-G s*G s=C 4*R) :
+    qarA52Conservation m (fun k => R.coeff (2*m+1-k)) (qarA52Jet q t)
+      (fun i l => qarA52Jet (fun s => (P s).coeff (m-i)) t l) := by
+  let A : ℕ → ℕ → ℝ := fun i l => qarA52Jet (fun s => (P s).coeff (m-i)) t l
+  have h1 : (fun i l => qarA52Jet (fun s => (G s).coeff (m-i)) t l) = qarA51D A := by
+    funext i l
+    rw [← hD,qar_a52_normalized_shift]
+    rfl
+  have h2 : (fun i l => qarA52Jet (fun s => (J s).coeff (m-i)) t l) = qarA51D (qarA51D A) := by
+    funext i l
+    rw [← hDD,qar_a52_normalized_shift]
+    change (l+1 : ℕ)*qarA52Jet (fun s => (G s).coeff (m-i)) t (l+1) = _
+    rw [show qarA52Jet (fun s => (G s).coeff (m-i)) t (l+1) = qarA51D A i (l+1) from
+      congrFun (congrFun h1 i) (l+1)]
+    rfl
+  intro k hk n
+  have hk1 : k+1 ≤ m := by omega
+  have hkm : k ≤ m := by omega
+  let F : ℝ → ℝ := fun s => (P s*P s).coeff (2*m-(k+1))
+  let H : ℝ → ℝ := fun s => (P s*P s).coeff (2*m-k)
+  let U : ℝ → ℝ := fun s => (P s*J s).coeff (2*m-k)
+  let V : ℝ → ℝ := fun s => (G s*G s).coeff (2*m-k)
+  have hf : qar_a14_LSeries_Smooth F := qar_a53_poly_product_smooth P P m (k+1) hk1 hp hp hps hps
+  have hh : qar_a14_LSeries_Smooth H := qar_a53_poly_product_smooth P P m k hkm hp hp hps hps
+  have hu : qar_a14_LSeries_Smooth U := qar_a53_poly_product_smooth P J m k hkm hp hj hps hjs
+  have hv : qar_a14_LSeries_Smooth V := qar_a53_poly_product_smooth G G m k hkm hg hg hgs hgs
+  have he : (fun s => 4*F s+4*(q s*H s)+2*U s-V s) = fun _ => 4*R.coeff (2*m-k) := by
+    funext s
+    have h := congrArg (fun Z : ℝ[X] => Z.coeff (2*m-k)) (hR s)
+    simp only [Polynomial.coeff_add,Polynomial.coeff_sub,Polynomial.coeff_C_mul] at h
+    have hx : (X*(P s*P s)).coeff (2*m-k) = F s := by
+      unfold F
+      rw [show 2*m-k=2*m-(k+1)+1 by omega,Polynomial.coeff_X_mul]
+    rw [hx] at h
+    exact h
+  have h := congrArg (fun f : ℝ → ℝ => qarA52Jet f t n) he
+  change qarA52Jet (fun s => 4*F s+4*(q s*H s)+2*U s-V s) t n = _ at h
+  rw [qar_a53_jet_sub _ _ (((contDiff_const.mul hf).add (contDiff_const.mul (hqs.mul hh))).add (contDiff_const.mul hu)) hv,
+    qar_a53_jet_add _ _ ((contDiff_const.mul hf).add (contDiff_const.mul (hqs.mul hh))) (contDiff_const.mul hu),
+    qar_a53_jet_add _ _ (contDiff_const.mul hf) (contDiff_const.mul (hqs.mul hh)),
+    qar_a53_jet_scale,qar_a53_jet_scale,qar_a53_jet_scale,qar_a52_jet_const] at h
+  have hF : qarA52Jet F t n = qarA51Conv A A (k+1) n := qar_a53_poly_product_jet P P m (k+1) n t hk1 hp hp hps hps
+  have hH (l : ℕ) : qarA52Jet H t l = qarA51Conv A A k l := qar_a53_poly_product_jet P P m k l t hkm hp hp hps hps
+  have hU : qarA52Jet U t n = qarA51Conv A (qarA51D (qarA51D A)) k n := by
+    unfold U
+    rw [qar_a53_poly_product_jet P J m k n t hkm hp hj hps hjs,h2]
+  have hV : qarA52Jet V t n = qarA51Conv (qarA51D A) (qarA51D A) k n := by
+    unfold V
+    rw [qar_a53_poly_product_jet G G m k n t hkm hg hg hgs hgs,h1]
+  have hQ : qarA52Jet (fun s => q s*H s) t n = qarA51QConv (qarA52Jet q t) (qarA51Conv A A) k n := by
+    rw [qar_a53_jet_mul q H hqs hh]
+    unfold qarA51QConv
+    apply Finset.sum_congr rfl
+    intro l _
+    rw [hH]
+  rw [hF,hQ,hU,hV] at h
+  have heidx : 2*m+1-(k+1)=2*m-k := by omega
+  rw [heidx]
+  exact h
+
+/-- Smoothness of all actual coefficient functions follows from the existing SAP flow. -/
+theorem qar_a53_sap_coeff_smooth {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (i : ℕ) :
+    qar_a14_LSeries_Smooth (fun s => (SAP.hillS295P c θ s).coeff i) ∧
+    qar_a14_LSeries_Smooth (fun s => (SAP.hillS295G c θ s).coeff i) ∧
+    qar_a14_LSeries_Smooth (fun s => (SAP.hillS295J c θ s).coeff i) := by
+  have hP : qar_a14_LSeries_Smooth (fun s => (SAP.hillS295P c θ s).coeff i) :=
+    SAP.hill_smooth_polynomial_coeff _ (fun s => (SAP.hill_s295_P_degree c θ s).le)
+      (SAP.hill_s295_P_eval_smooth c θ hθ) i
+  have hG := qar_a14_LSeries_smooth_deriv hP
+  rw [qar_a52_sap_coeff_deriv c θ hθ] at hG
+  have hJ := qar_a14_LSeries_smooth_deriv hG
+  rw [qar_a52_sap_coeff_second c θ hθ] at hJ
+  exact ⟨hP,hG,hJ⟩
+
+/-- No independent jet conservation hypothesis is needed for actual SAP
+polynomials once the polynomial first integral is supplied. -/
+theorem qar_a53_sap_jet_conservation {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ)
+    (R : ℝ[X])
+    (hR : ∀ s, C 4*(X*(SAP.hillS295P c θ s*SAP.hillS295P c θ s))+
+      C 4*(C (SAP.hillS295Potential c θ s)*(SAP.hillS295P c θ s*SAP.hillS295P c θ s))+
+      C 2*(SAP.hillS295P c θ s*SAP.hillS295J c θ s)-SAP.hillS295G c θ s*SAP.hillS295G c θ s=C 4*R) :
+    qarA52Conservation m (fun k => R.coeff (2*m+1-k)) (qarA52Jet (SAP.hillS295Potential c θ) t) (qarA52SAPJets c θ t) := by
+  exact qar_a53_polynomial_conservation m _ _ _ _ R t
+    (fun s => (SAP.hill_s295_P_degree c θ s).le) (SAP.hill_s295_G_degree c θ) (SAP.hill_s295_J_degree c θ)
+    (fun i => (qar_a53_sap_coeff_smooth c θ hθ i).1) (fun i => (qar_a53_sap_coeff_smooth c θ hθ i).2.1)
+    (fun i => (qar_a53_sap_coeff_smooth c θ hθ i).2.2) (SAP.hill_s295_potential_smooth c θ hθ)
+    (qar_a52_sap_coeff_deriv c θ hθ) (qar_a52_sap_coeff_second c θ hθ) hR
+
+/-- Main finite-jet inverse statement with only the polynomial first integral
+as the remaining spectral compatibility hypothesis. -/
+theorem qar_a53_sap_finite_jet_inverse {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ φ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t) (t : ℝ) (R : ℝ[X])
+    (hR : ∀ ψ ∈ ({θ,φ} : Set (ℝ → Fin m → ℝ)), ∀ s,
+      C 4*(X*(SAP.hillS295P c ψ s*SAP.hillS295P c ψ s))+
+      C 4*(C (SAP.hillS295Potential c ψ s)*(SAP.hillS295P c ψ s*SAP.hillS295P c ψ s))+
+      C 2*(SAP.hillS295P c ψ s*SAP.hillS295J c ψ s)-SAP.hillS295G c ψ s*SAP.hillS295G c ψ s=C 4*R)
+    (hq : ∀ j < 2*m, qarA24RJet (SAP.hillS295Potential c θ) j t =
+      qarA24RJet (SAP.hillS295Potential c φ) j t) (x y : ℝ) :
+    (∃ i,SAP.hillS295Mu c (θ t) i=x ∧ SAP.hillS295Nu c (θ t) i=y) ↔
+    (∃ i,SAP.hillS295Mu c (φ t) i=x ∧ SAP.hillS295Nu c (φ t) i=y) := by
+  apply qar_a52_sap_conservation_inverse c θ φ hθ hφ t (fun k => R.coeff (2*m+1-k))
+    (qar_a53_sap_jet_conservation c θ hθ t R (hR θ (by simp)))
+    (qar_a53_sap_jet_conservation c φ hφ t R (hR φ (by simp)))
+  intro j hj
+  unfold qarA52Jet
+  rw [hq j hj]
+
+/-- The scalar first integral is constant for any actual stationary chain.
+The value of this integral is determined at one reference time. -/
+theorem qar_a53_scalar_first_integral (p g j k q dq : ℝ → ℝ) (x : ℝ)
+    (hp : ∀ t, HasDerivAt p (g t) t) (hg : ∀ t, HasDerivAt g (j t) t)
+    (hj : ∀ t, HasDerivAt j (k t) t) (hq : ∀ t, HasDerivAt q (dq t) t)
+    (hs : ∀ t, k t+4*(x+q t)*g t+2*dq t*p t=0) (s t : ℝ) :
+    4*(x*(p s*p s))+4*(q s*(p s*p s))+2*(p s*j s)-g s*g s =
+      4*(x*(p t*p t))+4*(q t*(p t*p t))+2*(p t*j t)-g t*g t := by
+  let F : ℝ → ℝ := fun u => 4*(x*(p u*p u))+4*(q u*(p u*p u))+2*(p u*j u)-g u*g u
+  have hd (u : ℝ) := ((((((hp u).mul (hp u)).const_mul x).const_mul 4).add
+    (((hq u).mul ((hp u).mul (hp u))).const_mul 4)).add
+      (((hp u).mul (hj u)).const_mul 2)).sub ((hg u).mul (hg u))
+  have hz (u : ℝ) : deriv F u = 0 := by
+    unfold F
+    rw [(hd u).deriv]
+    linear_combination 2*p u*hs u
+  exact is_const_of_deriv_eq_zero (fun u => (hd u).differentiableAt) hz s t
+
+/-- The actual SAP first-integral polynomial. -/
+def qarA53SAPIntegral {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ) (t : ℝ) : ℝ[X] :=
+  C 4*(X*(SAP.hillS295P c θ t*SAP.hillS295P c θ t))+
+  C 4*(C (SAP.hillS295Potential c θ t)*(SAP.hillS295P c θ t*SAP.hillS295P c θ t))+
+  C 2*(SAP.hillS295P c θ t*SAP.hillS295J c θ t)-SAP.hillS295G c θ t*SAP.hillS295G c θ t
+
+theorem qar_a53_sap_integral_constant {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (s t : ℝ) :
+    qarA53SAPIntegral c θ s = qarA53SAPIntegral c θ t := by
+  apply Polynomial.funext
+  intro x
+  let p : ℝ → ℝ := fun u => (SAP.hillS295P c θ u).eval x
+  let g : ℝ → ℝ := fun u => (SAP.hillS295G c θ u).eval x
+  let j : ℝ → ℝ := fun u => (SAP.hillS295J c θ u).eval x
+  let k : ℝ → ℝ := fun u => (SAP.hillS295K c θ u).eval x
+  let q := SAP.hillS295Potential c θ
+  let dq := SAP.hillS295PotentialJet c θ
+  have hs (u : ℝ) : k u+4*(x+q u)*g u+2*dq u*p u=0 := by
+    have h := congrArg (fun T : ℝ[X] => T.eval x) (SAP.hill_s295_reconstructed_stationary c θ hθ u)
+    simpa [p,g,k,q,dq,Polynomial.eval_add,Polynomial.eval_mul] using h
+  have he := qar_a53_scalar_first_integral p g j k q dq x
+    (SAP.hill_s295_P_jet c θ hθ x) (SAP.hill_s295_G_jet c θ hθ x)
+    (SAP.hill_s295_J_jet c θ hθ x) (SAP.hill_s295_potential_jet c θ hθ) hs s t
+  simpa [qarA53SAPIntegral,p,g,j,q,Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul] using he
+
+/-- A single anchor of the first integral replaces its identity at all times. -/
+theorem qar_a53_sap_anchored_conservation {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ : ℝ → Fin m → ℝ) (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (R : ℝ[X]) (u t : ℝ) (hR : qarA53SAPIntegral c θ u=C 4*R) :
+    qarA52Conservation m (fun k => R.coeff (2*m+1-k)) (qarA52Jet (SAP.hillS295Potential c θ) t) (qarA52SAPJets c θ t) := by
+  apply qar_a53_sap_jet_conservation c θ hθ t R
+  intro s
+  exact (qar_a53_sap_integral_constant c θ hθ s u).trans hR
+
+/-- The all-genus local inverse needs only equal first-integral anchors,
+not conservation assumptions at every time or every derivative order. -/
+theorem qar_a53_sap_anchored_inverse {m : ℕ} (c : SAP.HillS295Curve m)
+    (θ φ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t, HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t, HasDerivAt φ (SAP.hillS295Field c (φ t)) t) (t u v : ℝ) (R : ℝ[X])
+    (hRθ : qarA53SAPIntegral c θ u=C 4*R) (hRφ : qarA53SAPIntegral c φ v=C 4*R)
+    (hq : ∀ j < 2*m, qarA24RJet (SAP.hillS295Potential c θ) j t =
+      qarA24RJet (SAP.hillS295Potential c φ) j t) (x y : ℝ) :
+    (∃ i,SAP.hillS295Mu c (θ t) i=x ∧ SAP.hillS295Nu c (θ t) i=y) ↔
+    (∃ i,SAP.hillS295Mu c (φ t) i=x ∧ SAP.hillS295Nu c (φ t) i=y) := by
+  apply qar_a52_sap_conservation_inverse c θ φ hθ hφ t (fun k => R.coeff (2*m+1-k))
+    (qar_a53_sap_anchored_conservation c θ hθ R u t hRθ)
+    (qar_a53_sap_anchored_conservation c φ hφ R v t hRφ)
+  intro j hj
+  unfold qarA52Jet
+  rw [hq j hj]
+
+end
+end A53ConservationJets
+end QAR
