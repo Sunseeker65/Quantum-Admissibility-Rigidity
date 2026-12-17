@@ -82420,3 +82420,1547 @@ theorem qar_a49_ratio_80_161_min (M : ℕ) :
 
 end A49RatioCatalogue
 end QAR
+
+/-! A50. All-genus local signed-divisor inverse from the actual spectral
+polynomial and its time jet. Relative cutoff reconstruction without any
+absolute subtraction limit. Conditional theta normalization, and an
+independent exact catalogue of new minimal triangular pole budgets. -/
+namespace QAR
+section A50Divisor
+open Polynomial Set Filter
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 18000000
+
+/-- A product over the indexed divisor, with no choice of root ordering. -/
+def qarA50RootProduct {m : ℕ} (μ : Fin m → ℝ) (x : ℝ) : ℝ :=
+  ∏ i, (x-μ i)
+
+theorem qar_a50_prod_split {m : ℕ} (f : Fin m → ℝ) (i : Fin m) :
+    (∏ j, f j)=f i*∏ j ∈ Finset.univ.erase i, f j := by
+  classical
+  conv_lhs => rw [← Finset.insert_erase (Finset.mem_univ i)]
+  rw [Finset.prod_insert (Finset.notMem_erase i Finset.univ)]
+
+theorem qar_a50_root_at {m : ℕ} (μ : Fin m → ℝ) (i : Fin m) :
+    qarA50RootProduct μ (μ i)=0 := by
+  unfold qarA50RootProduct
+  rw [qar_a50_prod_split _ i,sub_self,zero_mul]
+
+theorem qar_a50_root_iff {m : ℕ} (μ : Fin m → ℝ) (x : ℝ) :
+    qarA50RootProduct μ x=0 ↔ ∃ i, μ i=x := by
+  constructor
+  · intro h
+    by_contra hn
+    have hn' : ∀ i : Fin m, x-μ i≠0 := by
+      intro i he
+      exact hn ⟨i,(sub_eq_zero.mp he).symm⟩
+    exact (Finset.prod_ne_zero_iff.mpr (fun i _ => hn' i)) h
+  · rintro ⟨i,rfl⟩
+    exact qar_a50_root_at μ i
+
+/-- For a simple divisor the spectral polynomial has precisely these roots. -/
+theorem qar_a50_seed_eval {m : ℕ} (μ : Fin m → ℝ) (hμ : Function.Injective μ) (x : ℝ) :
+    (SAP.hillS294SeedP μ).eval x=qarA50RootProduct μ x := by
+  classical
+  unfold SAP.hillS294SeedP SAP.hillEndpointPolynomial qarA50RootProduct
+  change (Polynomial.evalRingHom x) (∏ y ∈ Finset.univ.image μ, (X-C y))=∏ i, (x-μ i)
+  rw [map_prod,Finset.prod_image]
+  · simp
+  · intro i _ j _ h
+    exact hμ h
+
+/-- Equality of the root polynomials gives equality of their unordered supports. -/
+theorem qar_a50_support_inverse {m : ℕ} (μ η : Fin m → ℝ)
+    (h : ∀ x,qarA50RootProduct μ x=qarA50RootProduct η x) :
+    ∀ x, (∃ i,μ i=x) ↔ ∃ j,η j=x := by
+  intro x
+  rw [← qar_a50_root_iff μ x,← qar_a50_root_iff η x,h x]
+
+/-- The deleted-root factor is nonzero for a simple divisor. -/
+theorem qar_a50_denominator_ne {m : ℕ} (μ : Fin m → ℝ) (hμ : Function.Injective μ) (i : Fin m) :
+    SAP.hillS294DivisorDenominator μ i≠0 := by
+  classical
+  unfold SAP.hillS294DivisorDenominator
+  apply Finset.prod_ne_zero_iff.mpr
+  intro j hj he
+  exact (Finset.mem_erase.mp hj).1 (hμ (sub_eq_zero.mp he)).symm
+
+/-- Differentiability of the residual product, without dividing by any factor. -/
+theorem qar_a50_finite_product_differentiable {ι : Type*} (S : Finset ι) (f : ι → ℝ → ℝ) (t : ℝ)
+    (h : ∀ i∈S,DifferentiableAt ℝ (f i) t) :
+    DifferentiableAt ℝ (fun s => ∏ i ∈ S, f i s) t := by
+  classical
+  induction S using Finset.induction_on with
+  | empty => simpa using (differentiableAt_const (c := (1:ℝ)) : DifferentiableAt ℝ (fun _ : ℝ => 1) t)
+  | @insert i S hi ih =>
+    have h1 := h i (Finset.mem_insert_self i S)
+    have h2 := ih (fun j hj => h j (Finset.mem_insert_of_mem hj))
+    simpa only [Finset.prod_insert hi] using h1.mul h2
+
+/-- The time derivative of the monic root product at a moving root is the
+negative root velocity times the deleted-root factor. The spectral variable
+is frozen at its value at the observation time. -/
+theorem qar_a50_root_time_jet {m : ℕ} (μ : ℝ → Fin m → ℝ) (t : ℝ) (i : Fin m)
+    (h : ∀ j,DifferentiableAt ℝ (fun s => μ s j) t) :
+    deriv (fun s => qarA50RootProduct (μ s) (μ t i)) t=
+      -deriv (fun s => μ s i) t*SAP.hillS294DivisorDenominator (μ t) i := by
+  classical
+  let f : ℝ → ℝ := fun s => μ t i-μ s i
+  let g : ℝ → ℝ := fun s => ∏ j ∈ Finset.univ.erase i, (μ t i-μ s j)
+  have he : (fun s => qarA50RootProduct (μ s) (μ t i))=fun s => f s*g s := by
+    funext s
+    exact qar_a50_prod_split (fun j => μ t i-μ s j) i
+  have hf : HasDerivAt f (-deriv (fun s => μ s i) t) t := by
+    simpa [f] using (h i).hasDerivAt.const_sub (μ t i)
+  have hg : DifferentiableAt ℝ g t :=
+    qar_a50_finite_product_differentiable _ (fun j s => μ t i-μ s j) t
+      (fun j _ => (differentiableAt_const.sub (h j)))
+  rw [he,(hf.mul hg.hasDerivAt).deriv]
+  simp [f,g,SAP.hillS294DivisorDenominator]
+
+/-- On an actual SAP divisor flow the first time jet recovers the signed
+curve coordinate at every root, including turning points. -/
+theorem qar_a50_signed_root_jet {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t,HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) (i : Fin m) :
+    deriv (fun s => (SAP.hillS295P c θ s).eval (SAP.hillS295Mu c (θ t) i)) t=
+      2*SAP.hillS295Nu c (θ t) i := by
+  let μ : ℝ → Fin m → ℝ := fun s => SAP.hillS295Mu c (θ s)
+  have he : (fun s => (SAP.hillS295P c θ s).eval (μ t i))=
+      fun s => qarA50RootProduct (μ s) (μ t i) := by
+    funext s
+    unfold SAP.hillS295P
+    exact qar_a50_seed_eval (μ s) (SAP.hill_s295_mu_injective c (θ s)) (μ t i)
+  change deriv (fun s => (SAP.hillS295P c θ s).eval (μ t i)) t=_
+  rw [he,qar_a50_root_time_jet μ t i (fun j => (qar_a31_dubrovin_pair c θ hθ t j).1.differentiableAt)]
+  change -deriv (fun s => SAP.hillS295Mu c (θ s) i) t*SAP.hillS294DivisorDenominator (μ t) i=_
+  rw [(qar_a31_dubrovin_pair c θ hθ t i).1.deriv]
+  have hn := SAP.hill_s295_mu_denominator c (θ t) i
+  change -(-2*SAP.hillS295Nu c (θ t) i/SAP.hillS294DivisorDenominator (SAP.hillS295Mu c (θ t)) i)*
+    SAP.hillS294DivisorDenominator (SAP.hillS295Mu c (θ t)) i=_
+  field_simp [hn]
+
+/-- Algebraic inverse of the signed root using the actual first spectral
+jet polynomial G, with the normalization fixed by the Dubrovin flow. -/
+theorem qar_a50_signed_seed_eval {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t,HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t : ℝ) (i : Fin m) :
+    (SAP.hillS295G c θ t).eval (SAP.hillS295Mu c (θ t) i)=2*SAP.hillS295Nu c (θ t) i := by
+  rw [← (SAP.hill_s295_P_jet c θ hθ (SAP.hillS295Mu c (θ t) i) t).deriv]
+  exact qar_a50_signed_root_jet c θ hθ t i
+
+/-- Any root of P is a point of the actual divisor. -/
+theorem qar_a50_actual_root_iff {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (t x : ℝ) : (SAP.hillS295P c θ t).eval x=0 ↔ ∃ i,SAP.hillS295Mu c (θ t) i=x := by
+  unfold SAP.hillS295P
+  rw [qar_a50_seed_eval _ (SAP.hill_s295_mu_injective c (θ t)),qar_a50_root_iff]
+
+/-- The signed divisor is precisely the graph of G/2 on the roots of P.
+This is an all-genus inverse statement from the pair (P,G), not yet from
+scalar potential jets. -/
+theorem qar_a50_signed_graph_inverse {m : ℕ} (c : SAP.HillS295Curve m) (θ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t,HasDerivAt θ (SAP.hillS295Field c (θ t)) t) (t x y : ℝ) :
+    (∃ i,SAP.hillS295Mu c (θ t) i=x ∧ SAP.hillS295Nu c (θ t) i=y) ↔
+      (SAP.hillS295P c θ t).eval x=0 ∧ (SAP.hillS295G c θ t).eval x=2*y := by
+  constructor
+  · rintro ⟨i,rfl,rfl⟩
+    exact ⟨(qar_a50_actual_root_iff c θ t _).mpr ⟨i,rfl⟩,qar_a50_signed_seed_eval c θ hθ t i⟩
+  · rintro ⟨hp,hg⟩
+    obtain ⟨i,hi⟩ := (qar_a50_actual_root_iff c θ t x).mp hp
+    have he := qar_a50_signed_seed_eval c θ hθ t i
+    rw [hi,hg] at he
+    exact ⟨i,hi,by linarith only [he]⟩
+
+/-- Equality of two spectral polynomial pairs gives equality of all signed
+points, in both directions, for any finite genus. -/
+theorem qar_a50_signed_divisor_inverse {m : ℕ} (c : SAP.HillS295Curve m) (θ φ : ℝ → Fin m → ℝ)
+    (hθ : ∀ t,HasDerivAt θ (SAP.hillS295Field c (θ t)) t)
+    (hφ : ∀ t,HasDerivAt φ (SAP.hillS295Field c (φ t)) t) (t : ℝ)
+    (hp : SAP.hillS295P c θ t=SAP.hillS295P c φ t)
+    (hg : SAP.hillS295G c θ t=SAP.hillS295G c φ t) (x y : ℝ) :
+    (∃ i,SAP.hillS295Mu c (θ t) i=x ∧ SAP.hillS295Nu c (θ t) i=y) ↔
+    (∃ i,SAP.hillS295Mu c (φ t) i=x ∧ SAP.hillS295Nu c (φ t) i=y) := by
+  rw [qar_a50_signed_graph_inverse c θ hθ,qar_a50_signed_graph_inverse c φ hφ,hp,hg]
+
+end
+end A50Divisor
+end QAR
+
+namespace QAR
+section A50RelativeCut
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- The raw cycle difference is a difference of two relative integrals
+against exactly the same reference, before taking any limit. -/
+theorem qar_a50_raw_relative_cut_identity (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (n : ℕ) (t : ℝ) (j : ℕ) :
+    qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-qarA42RawCut M (a t) t j=
+      (∫ p in qarA42Cut j,qarA20RelativeDensity (qarA41CycleModel M n) (a t) t p)-
+      (∫ p in qarA42Cut j,qarA20RelativeDensity M (a t) t p) := by
+  rw [← qar_a42_raw_cut_cycle M hb a ha n t j,qar_a42_cut_relative_identity,
+    qar_a42_cut_relative_identity,qar_a42_ref_cut_cycle_same]
+  ring
+
+/-- Absolute counterterms and absolute stress limits are unnecessary for
+existence of the relative raw cycle limit. -/
+theorem qar_a50_raw_cycle_limit (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (n : ℕ) (t : ℝ) :
+    Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
+      qarA42RawCut M (a t) t j) atTop (𝓝 (qarA41SplitDifference M n (a t) t)) := by
+  have h := (qar_a42_relative_cut_limit (qarA41CycleModel M n) (a t) t).sub
+    (qar_a42_relative_cut_limit M (a t) t)
+  change Tendsto _ atTop (𝓝 (qarA41SplitDifference M n (a t) t)) at h
+  apply h.congr'
+  exact Eventually.of_forall (fun j => (qar_a50_raw_relative_cut_identity M hb a ha n t j).symm)
+
+/-- Adding any common, possibly divergent, regulator to the two terms does
+not change the relative raw limit. No naturality of that regulator is needed. -/
+theorem qar_a50_common_subtraction_cycle_limit (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (n : ℕ) (t : ℝ) (J : ℕ→ℝ) :
+    Tendsto (fun j => (qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-J j)-
+      (qarA42RawCut M (a t) t j-J j)) atTop (𝓝 (qarA41SplitDifference M n (a t) t)) := by
+  apply (qar_a50_raw_cycle_limit M hb a ha n t).congr'
+  apply Eventually.of_forall
+  intro j
+  ring
+
+/-- Distinct time-dependent subtraction terms contribute precisely their
+limiting drift. No absolute limit of either subtracted term is assumed. -/
+theorem qar_a50_drift_corrected_cycle_limit (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (n : ℕ) (t : ℝ) (J : ℕ→ℝ→ℝ) (d : ℝ)
+    (hJ : Tendsto (fun j => J j (t+(n:ℝ)*M.L)-J j t) atTop (𝓝 d)) :
+    Tendsto (fun j => (qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-J j (t+(n:ℝ)*M.L))-
+      (qarA42RawCut M (a t) t j-J j t)) atTop (𝓝 (qarA41SplitDifference M n (a t) t-d)) := by
+  apply ((qar_a50_raw_cycle_limit M hb a ha n t).sub hJ).congr'
+  apply Eventually.of_forall
+  intro j
+  ring
+
+/-- A measured relative limit with vanishing regulator drift is uniquely the
+point-split cycle difference, independently of absolute stress existence. -/
+theorem qar_a50_relative_limit_unique (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (n : ℕ) (t : ℝ) (D : ℝ)
+    (hD : Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
+      qarA42RawCut M (a t) t j) atTop (𝓝 D)) :
+    D=qarA41SplitDifference M n (a t) t :=
+  tendsto_nhds_unique hD (qar_a50_raw_cycle_limit M hb a ha n t)
+
+/-- A zero relative raw limit at one positive cycle suffices for SAP
+reconstruction, without an absolute renormalization limit. -/
+theorem qar_a50_relative_zero_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (n : ℕ) (hn : 0<n)
+    (h : ∀ t,Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
+      qarA42RawCut M (a t) t j) atTop (𝓝 0)) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q := by
+  apply qar_a46_sparse_return_data M hb n hn
+  rw [qar_a41_sample_energy_physical M n a ha0]
+  have hz : ∀ t,qarA41SplitDifference M n (a t) t=0 := fun t =>
+    (qar_a50_relative_limit_unique M hb a ha n t 0 (h t)).symm
+  simp [hz]
+
+/-- Relative limit profiles, rather than absolute densities, suffice for the
+universal adjacent-cycle selection. -/
+theorem qar_a50_relative_profile_energy (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (D : ℕ→ℝ→ℝ)
+    (h : ∀ n t,Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
+      qarA42RawCut M (a t) t j) atTop (𝓝 (D n t))) (n : ℕ) :
+    qarA41SampleEnergy M n=∫ t : ℝ,(M.w t*a t^4)*D n t := by
+  rw [qar_a41_sample_energy_physical M n a ha0]
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [qar_a50_relative_limit_unique M hb a ha n t (D n t) (h n t)]
+
+theorem qar_a50_relative_profile_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (D : ℕ→ℝ→ℝ)
+    (h : ∀ n t,Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
+      qarA42RawCut M (a t) t j) atTop (𝓝 (D n t)))
+    (hD : ∀ ε : ℝ,0<ε → ∃ n : ℕ,
+      (∫ t : ℝ,(M.w t*a t^4)*D n t)+(∫ t : ℝ,(M.w t*a t^4)*D (n+1) t)≤ε) :
+    ∃! d : SAP.HillS300AdmissibleData M.L,SAP.hillS300DataPotential d=M.q := by
+  apply qar_a48_arbitrary_adjacent_data M hb
+  intro ε hε
+  obtain ⟨n,hn⟩ := hD ε hε
+  exact ⟨n,by rw [qar_a50_relative_profile_energy M hb a ha ha0 D h n,
+    qar_a50_relative_profile_energy M hb a ha ha0 D h (n+1)]; exact hn⟩
+
+end
+end A50RelativeCut
+end QAR
+
+namespace QAR
+section A50ThetaNormalization
+open Set Filter
+open scoped Topology
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- Equal entire divisors plus one common normalization determine the
+potential on the full complement of the divisor, for quadratic-growth tau
+functions. This does not assert existence of a theta realization. -/
+theorem qar_a50_theta_divisor_normalized (f g : ℂ→ℂ) (C0 C1 : ℂ)
+    (hf : ∀ z,AnalyticAt ℂ f z) (hg : ∀ z,AnalyticAt ℂ g z)
+    (hf0 : f 0≠0) (hg0 : g 0≠0)
+    (ho : ∀ z,analyticOrderNatAt f z=analyticOrderNatAt g z)
+    (hgf : QuadraticEntireGrowth f) (hgg : QuadraticEntireGrowth g)
+    (z0 : ℂ) (hz0 : f z0≠0) (hn : thetaPotential f C0 z0=thetaPotential g C1 z0) :
+    ∀ z,f z≠0 → thetaPotential f C0 z=thetaPotential g C1 z := by
+  obtain ⟨c,hc⟩ := qar_theta_common_order_difference f g C0 C1 hf hg hf0 hg0 ho hgf hgg
+  have hzero := hc z0 hz0
+  rw [hn,sub_self] at hzero
+  intro z hz
+  have he := hc z hz
+  rw [← hzero] at he
+  exact (sub_eq_zero.mp he).symm
+
+/-- For zero-free real slices, divisor equality and one potential datum
+are enough to remove the entire residual additive ambiguity. -/
+theorem qar_a50_theta_real_divisor_normalized (f g : ℂ→ℂ) (C0 C1 : ℂ) (q r : ℝ→ℝ)
+    (hf : ∀ z,AnalyticAt ℂ f z) (hg : ∀ z,AnalyticAt ℂ g z)
+    (hfn : ∀ t : ℝ,f (t:ℂ)≠0) (hgn : ∀ t : ℝ,g (t:ℂ)≠0)
+    (ho : ∀ z,analyticOrderNatAt f z=analyticOrderNatAt g z)
+    (hgf : QuadraticEntireGrowth f) (hgg : QuadraticEntireGrowth g)
+    (hq : ∀ t : ℝ,thetaPotential f C0 (t:ℂ)=-(q t:ℂ))
+    (hr : ∀ t : ℝ,thetaPotential g C1 (t:ℂ)=-(r t:ℂ)) (t0 : ℝ) (h0 : q t0=r t0) : q=r := by
+  have hn : thetaPotential f C0 (t0:ℂ)=thetaPotential g C1 (t0:ℂ) := by rw [hq,hr,h0]
+  have hf0 : f 0≠0 := by simpa using hfn 0
+  have hg0 : g 0≠0 := by simpa using hgn 0
+  funext t
+  have he := qar_a50_theta_divisor_normalized f g C0 C1 hf hg hf0 hg0 ho hgf hgg (t0:ℂ) (hfn t0) hn (t:ℂ) (hfn t)
+  rw [hq,hr] at he
+  exact_mod_cast (neg_inj.mp he)
+
+end
+end A50ThetaNormalization
+end QAR
+
+namespace QAR
+section A50RatioCatalogue
+set_option maxRecDepth 20000
+set_option maxHeartbeats 20000000
+
+/-! Minimal reflected triple-ratio classes at pole budgets 19–21. Necessary conditions, not existence statements. -/
+
+theorem qar_a50_ratio_1_190_min (M : ℕ) :
+    qarA35RatioEither M 1 190 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 1 190 (by decide) (by decide) M
+
+theorem qar_a50_ratio_2_189_min (M : ℕ) :
+    qarA35RatioEither M 2 189 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 2 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_3_190_min (M : ℕ) :
+    qarA35RatioEither M 3 190 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 3 190 (by decide) (by decide) M
+
+theorem qar_a50_ratio_3_187_min (M : ℕ) :
+    qarA35RatioEither M 3 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 3 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_46_min (M : ℕ) :
+    qarA35RatioEither M 1 46 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 1 46 (by decide) (by decide) M
+
+theorem qar_a50_ratio_5_189_min (M : ℕ) :
+    qarA35RatioEither M 5 189 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 5 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_3_95_min (M : ℕ) :
+    qarA35RatioEither M 3 95 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 3 95 (by decide) (by decide) M
+
+theorem qar_a50_ratio_6_175_min (M : ℕ) :
+    qarA35RatioEither M 6 175 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 6 175 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_187_min (M : ℕ) :
+    qarA35RatioEither M 7 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 7 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_169_min (M : ℕ) :
+    qarA35RatioEither M 7 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 7 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_9_184_min (M : ℕ) :
+    qarA35RatioEither M 9 184 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 9 184 (by decide) (by decide) M
+
+theorem qar_a50_ratio_4_81_min (M : ℕ) :
+    qarA35RatioEither M 4 81 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 4 81 (by decide) (by decide) M
+
+theorem qar_a50_ratio_9_154_min (M : ℕ) :
+    qarA35RatioEither M 9 154 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 9 154 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_180_min (M : ℕ) :
+    qarA35RatioEither M 11 180 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 11 180 (by decide) (by decide) M
+
+theorem qar_a50_ratio_12_187_min (M : ℕ) :
+    qarA35RatioEither M 12 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 12 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_2_29_min (M : ℕ) :
+    qarA35RatioEither M 2 29 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 2 29 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_175_min (M : ℕ) :
+    qarA35RatioEither M 13 175 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 13 175 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_135_min (M : ℕ) :
+    qarA35RatioEither M 11 135 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 11 135 (by decide) (by decide) M
+
+theorem qar_a50_ratio_15_184_min (M : ℕ) :
+    qarA35RatioEither M 15 184 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 15 184 (by decide) (by decide) M
+
+theorem qar_a50_ratio_15_169_min (M : ℕ) :
+    qarA35RatioEither M 15 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 15 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_18_187_min (M : ℕ) :
+    qarA35RatioEither M 18 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 18 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_3_31_min (M : ℕ) :
+    qarA35RatioEither M 3 31 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 3 31 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_189_min (M : ℕ) :
+    qarA35RatioEither M 19 189 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_187_min (M : ℕ) :
+    qarA35RatioEither M 19 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_184_min (M : ℕ) :
+    qarA35RatioEither M 19 184 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 184 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_162_min (M : ℕ) :
+    qarA35RatioEither M 17 162 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 17 162 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_180_min (M : ℕ) :
+    qarA35RatioEither M 19 180 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 180 (by decide) (by decide) M
+
+theorem qar_a50_ratio_20_189_min (M : ℕ) :
+    qarA35RatioEither M 20 189 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 20 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_175_min (M : ℕ) :
+    qarA35RatioEither M 19 175 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 175 (by decide) (by decide) M
+
+theorem qar_a50_ratio_21_190_min (M : ℕ) :
+    qarA35RatioEither M 21 190 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 21 190 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_169_min (M : ℕ) :
+    qarA35RatioEither M 19 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_112_min (M : ℕ) :
+    qarA35RatioEither M 13 112 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 13 112 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_162_min (M : ℕ) :
+    qarA35RatioEither M 19 162 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 162 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_92_min (M : ℕ) :
+    qarA35RatioEither M 11 92 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 11 92 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_154_min (M : ℕ) :
+    qarA35RatioEither M 19 154 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 154 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_145_min (M : ℕ) :
+    qarA35RatioEither M 19 145 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 145 (by decide) (by decide) M
+
+theorem qar_a50_ratio_25_187_min (M : ℕ) :
+    qarA35RatioEither M 25 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 25 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_24_169_min (M : ℕ) :
+    qarA35RatioEither M 24 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 24 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_21_145_min (M : ℕ) :
+    qarA35RatioEither M 21 145 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 21 145 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_124_min (M : ℕ) :
+    qarA35RatioEither M 19 124 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 124 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_112_min (M : ℕ) :
+    qarA35RatioEither M 19 112 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 112 (by decide) (by decide) M
+
+theorem qar_a50_ratio_23_135_min (M : ℕ) :
+    qarA35RatioEither M 23 135 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 23 135 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_99_min (M : ℕ) :
+    qarA35RatioEither M 19 99 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 99 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_190_min (M : ℕ) :
+    qarA35RatioEither M 37 190 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 190 (by decide) (by decide) M
+
+theorem qar_a50_ratio_15_77_min (M : ℕ) :
+    qarA35RatioEither M 15 77 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 15 77 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_189_min (M : ℕ) :
+    qarA35RatioEither M 37 189 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_187_min (M : ℕ) :
+    qarA35RatioEither M 37 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_184_min (M : ℕ) :
+    qarA35RatioEither M 37 184 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 184 (by decide) (by decide) M
+
+theorem qar_a50_ratio_34_169_min (M : ℕ) :
+    qarA35RatioEither M 34 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 34 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_25_124_min (M : ℕ) :
+    qarA35RatioEither M 25 124 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 25 124 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_180_min (M : ℕ) :
+    qarA35RatioEither M 37 180 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 180 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_175_min (M : ℕ) :
+    qarA35RatioEither M 37 175 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 175 (by decide) (by decide) M
+
+theorem qar_a50_ratio_39_184_min (M : ℕ) :
+    qarA35RatioEither M 39 184 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 39 184 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_169_min (M : ℕ) :
+    qarA35RatioEither M 37 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_85_min (M : ℕ) :
+    qarA35RatioEither M 19 85 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 85 (by decide) (by decide) M
+
+theorem qar_a50_ratio_42_187_min (M : ℕ) :
+    qarA35RatioEither M 42 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 42 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_33_145_min (M : ℕ) :
+    qarA35RatioEither M 33 145 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 33 145 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_162_min (M : ℕ) :
+    qarA35RatioEither M 37 162 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 162 (by decide) (by decide) M
+
+theorem qar_a50_ratio_44_189_min (M : ℕ) :
+    qarA35RatioEither M 44 189 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 44 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_81_min (M : ℕ) :
+    qarA35RatioEither M 19 81 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 81 (by decide) (by decide) M
+
+theorem qar_a50_ratio_9_38_min (M : ℕ) :
+    qarA35RatioEither M 9 38 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 9 38 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_154_min (M : ℕ) :
+    qarA35RatioEither M 37 154 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 154 (by decide) (by decide) M
+
+theorem qar_a50_ratio_27_112_min (M : ℕ) :
+    qarA35RatioEither M 27 112 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 27 112 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_145_min (M : ℕ) :
+    qarA35RatioEither M 37 145 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 145 (by decide) (by decide) M
+
+theorem qar_a50_ratio_45_169_min (M : ℕ) :
+    qarA35RatioEither M 45 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 45 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_49_184_min (M : ℕ) :
+    qarA35RatioEither M 49 184 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 49 184 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_70_min (M : ℕ) :
+    qarA35RatioEither M 19 70 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 19 70 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_135_min (M : ℕ) :
+    qarA35RatioEither M 37 135 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 135 (by decide) (by decide) M
+
+theorem qar_a50_ratio_52_187_min (M : ℕ) :
+    qarA35RatioEither M 52 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 52 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_54_187_min (M : ℕ) :
+    qarA35RatioEither M 54 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 54 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_51_175_min (M : ℕ) :
+    qarA35RatioEither M 51 175 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 51 175 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_124_min (M : ℕ) :
+    qarA35RatioEither M 37 124 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 124 (by decide) (by decide) M
+
+theorem qar_a50_ratio_54_175_min (M : ℕ) :
+    qarA35RatioEither M 54 175 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 54 175 (by decide) (by decide) M
+
+theorem qar_a50_ratio_39_124_min (M : ℕ) :
+    qarA35RatioEither M 39 124 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 39 124 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_54_min (M : ℕ) :
+    qarA35RatioEither M 17 54 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 17 54 (by decide) (by decide) M
+
+theorem qar_a50_ratio_46_145_min (M : ℕ) :
+    qarA35RatioEither M 46 145 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 46 145 (by decide) (by decide) M
+
+theorem qar_a50_ratio_54_169_min (M : ℕ) :
+    qarA35RatioEither M 54 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 54 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_15_46_min (M : ℕ) :
+    qarA35RatioEither M 15 46 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 15 46 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_112_min (M : ℕ) :
+    qarA35RatioEither M 37 112 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 112 (by decide) (by decide) M
+
+theorem qar_a50_ratio_63_187_min (M : ℕ) :
+    qarA35RatioEither M 63 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 63 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_57_169_min (M : ℕ) :
+    qarA35RatioEither M 57 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 57 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_65_189_min (M : ℕ) :
+    qarA35RatioEither M 65 189 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 65 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_33_95_min (M : ℕ) :
+    qarA35RatioEither M 33 95 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 33 95 (by decide) (by decide) M
+
+theorem qar_a50_ratio_31_85_min (M : ℕ) :
+    qarA35RatioEither M 31 85 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 31 85 (by decide) (by decide) M
+
+theorem qar_a50_ratio_54_145_min (M : ℕ) :
+    qarA35RatioEither M 54 145 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 54 145 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_99_min (M : ℕ) :
+    qarA35RatioEither M 37 99 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 99 (by decide) (by decide) M
+
+theorem qar_a50_ratio_70_187_min (M : ℕ) :
+    qarA35RatioEither M 70 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 70 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_35_92_min (M : ℕ) :
+    qarA35RatioEither M 35 92 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 35 92 (by decide) (by decide) M
+
+theorem qar_a50_ratio_75_187_min (M : ℕ) :
+    qarA35RatioEither M 75 187 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 75 187 (by decide) (by decide) M
+
+theorem qar_a50_ratio_12_29_min (M : ℕ) :
+    qarA35RatioEither M 12 29 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 12 29 (by decide) (by decide) M
+
+theorem qar_a50_ratio_70_169_min (M : ℕ) :
+    qarA35RatioEither M 70 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 70 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_76_175_min (M : ℕ) :
+    qarA35RatioEither M 76 175 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 76 175 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_85_min (M : ℕ) :
+    qarA35RatioEither M 37 85 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 37 85 (by decide) (by decide) M
+
+theorem qar_a50_ratio_27_62_min (M : ℕ) :
+    qarA35RatioEither M 27 62 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 27 62 (by decide) (by decide) M
+
+theorem qar_a50_ratio_69_154_min (M : ℕ) :
+    qarA35RatioEither M 69 154 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 69 154 (by decide) (by decide) M
+
+theorem qar_a50_ratio_85_189_min (M : ℕ) :
+    qarA35RatioEither M 85 189 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 85 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_85_184_min (M : ℕ) :
+    qarA35RatioEither M 85 184 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 85 184 (by decide) (by decide) M
+
+theorem qar_a50_ratio_33_70_min (M : ℕ) :
+    qarA35RatioEither M 33 70 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 33 70 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_36_min (M : ℕ) :
+    qarA35RatioEither M 17 36 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 17 36 (by decide) (by decide) M
+
+theorem qar_a50_ratio_77_162_min (M : ℕ) :
+    qarA35RatioEither M 77 162 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 77 162 (by decide) (by decide) M
+
+theorem qar_a50_ratio_91_190_min (M : ℕ) :
+    qarA35RatioEither M 91 190 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 91 190 (by decide) (by decide) M
+
+theorem qar_a50_ratio_27_56_min (M : ℕ) :
+    qarA35RatioEither M 27 56 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 27 56 (by decide) (by decide) M
+
+theorem qar_a50_ratio_18_37_min (M : ℕ) :
+    qarA35RatioEither M 18 37 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 18 37 (by decide) (by decide) M
+
+theorem qar_a50_ratio_84_169_min (M : ℕ) :
+    qarA35RatioEither M 84 169 ↔ 19≤M :=
+  qar_a35_ratio_minimal 19 84 169 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_210_min (M : ℕ) :
+    qarA35RatioEither M 1 210 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 1 210 (by decide) (by decide) M
+
+theorem qar_a50_ratio_2_209_min (M : ℕ) :
+    qarA35RatioEither M 2 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 2 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_70_min (M : ℕ) :
+    qarA35RatioEither M 1 70 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 1 70 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_69_min (M : ℕ) :
+    qarA35RatioEither M 1 69 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 1 69 (by decide) (by decide) M
+
+theorem qar_a50_ratio_5_209_min (M : ℕ) :
+    qarA35RatioEither M 5 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 5 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_207_min (M : ℕ) :
+    qarA35RatioEither M 7 207 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 7 207 (by decide) (by decide) M
+
+theorem qar_a50_ratio_9_209_min (M : ℕ) :
+    qarA35RatioEither M 9 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 9 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_4_91_min (M : ℕ) :
+    qarA35RatioEither M 4 91 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 4 91 (by decide) (by decide) M
+
+theorem qar_a50_ratio_3_58_min (M : ℕ) :
+    qarA35RatioEither M 3 58 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 3 58 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_200_min (M : ℕ) :
+    qarA35RatioEither M 11 200 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 11 200 (by decide) (by decide) M
+
+theorem qar_a50_ratio_4_69_min (M : ℕ) :
+    qarA35RatioEither M 4 69 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 4 69 (by decide) (by decide) M
+
+theorem qar_a50_ratio_2_33_min (M : ℕ) :
+    qarA35RatioEither M 2 33 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 2 33 (by decide) (by decide) M
+
+theorem qar_a50_ratio_14_209_min (M : ℕ) :
+    qarA35RatioEither M 14 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 14 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_155_min (M : ℕ) :
+    qarA35RatioEither M 11 155 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 11 155 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_182_min (M : ℕ) :
+    qarA35RatioEither M 17 182 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 17 182 (by decide) (by decide) M
+
+theorem qar_a50_ratio_20_209_min (M : ℕ) :
+    qarA35RatioEither M 20 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 20 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_20_207_min (M : ℕ) :
+    qarA35RatioEither M 20 207 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 20 207 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_132_min (M : ℕ) :
+    qarA35RatioEither M 13 132 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 13 132 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_65_min (M : ℕ) :
+    qarA35RatioEither M 7 65 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 7 65 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_102_min (M : ℕ) :
+    qarA35RatioEither M 11 102 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 11 102 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_174_min (M : ℕ) :
+    qarA35RatioEither M 19 174 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 19 174 (by decide) (by decide) M
+
+theorem qar_a50_ratio_10_87_min (M : ℕ) :
+    qarA35RatioEither M 10 87 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 10 87 (by decide) (by decide) M
+
+theorem qar_a50_ratio_25_207_min (M : ℕ) :
+    qarA35RatioEither M 25 207 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 25 207 (by decide) (by decide) M
+
+theorem qar_a50_ratio_4_33_min (M : ℕ) :
+    qarA35RatioEither M 4 33 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 4 33 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_55_min (M : ℕ) :
+    qarA35RatioEither M 7 55 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 7 55 (by decide) (by decide) M
+
+theorem qar_a50_ratio_4_31_min (M : ℕ) :
+    qarA35RatioEither M 4 31 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 4 31 (by decide) (by decide) M
+
+theorem qar_a50_ratio_27_209_min (M : ℕ) :
+    qarA35RatioEither M 27 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 27 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_100_min (M : ℕ) :
+    qarA35RatioEither M 13 100 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 13 100 (by decide) (by decide) M
+
+theorem qar_a50_ratio_5_36_min (M : ℕ) :
+    qarA35RatioEither M 5 36 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 5 36 (by decide) (by decide) M
+
+theorem qar_a50_ratio_5_34_min (M : ℕ) :
+    qarA35RatioEither M 5 34 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 5 34 (by decide) (by decide) M
+
+theorem qar_a50_ratio_27_182_min (M : ℕ) :
+    qarA35RatioEither M 27 182 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 27 182 (by decide) (by decide) M
+
+theorem qar_a50_ratio_23_155_min (M : ℕ) :
+    qarA35RatioEither M 23 155 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 23 155 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_69_min (M : ℕ) :
+    qarA35RatioEither M 11 69 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 11 69 (by decide) (by decide) M
+
+theorem qar_a50_ratio_35_209_min (M : ℕ) :
+    qarA35RatioEither M 35 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 35 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_5_29_min (M : ℕ) :
+    qarA35RatioEither M 5 29 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 5 29 (by decide) (by decide) M
+
+theorem qar_a50_ratio_25_144_min (M : ℕ) :
+    qarA35RatioEither M 25 144 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 25 144 (by decide) (by decide) M
+
+theorem qar_a50_ratio_8_45_min (M : ℕ) :
+    qarA35RatioEither M 8 45 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 8 45 (by decide) (by decide) M
+
+theorem qar_a50_ratio_34_189_min (M : ℕ) :
+    qarA35RatioEither M 34 189 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 34 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_39_209_min (M : ℕ) :
+    qarA35RatioEither M 39 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 39 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_69_min (M : ℕ) :
+    qarA35RatioEither M 13 69 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 13 69 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_68_min (M : ℕ) :
+    qarA35RatioEither M 13 68 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 13 68 (by decide) (by decide) M
+
+theorem qar_a50_ratio_39_200_min (M : ℕ) :
+    qarA35RatioEither M 39 200 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 39 200 (by decide) (by decide) M
+
+theorem qar_a50_ratio_8_39_min (M : ℕ) :
+    qarA35RatioEither M 8 39 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 8 39 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_91_min (M : ℕ) :
+    qarA35RatioEither M 19 91 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 19 91 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_74_min (M : ℕ) :
+    qarA35RatioEither M 17 74 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 17 74 (by decide) (by decide) M
+
+theorem qar_a50_ratio_36_155_min (M : ℕ) :
+    qarA35RatioEither M 36 155 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 36 155 (by decide) (by decide) M
+
+theorem qar_a50_ratio_49_204_min (M : ℕ) :
+    qarA35RatioEither M 49 204 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 49 204 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_29_min (M : ℕ) :
+    qarA35RatioEither M 7 29 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 7 29 (by decide) (by decide) M
+
+theorem qar_a50_ratio_52_207_min (M : ℕ) :
+    qarA35RatioEither M 52 207 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 52 207 (by decide) (by decide) M
+
+theorem qar_a50_ratio_39_155_min (M : ℕ) :
+    qarA35RatioEither M 39 155 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 39 155 (by decide) (by decide) M
+
+theorem qar_a50_ratio_54_209_min (M : ℕ) :
+    qarA35RatioEither M 54 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 54 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_65_min (M : ℕ) :
+    qarA35RatioEither M 17 65 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 17 65 (by decide) (by decide) M
+
+theorem qar_a50_ratio_10_37_min (M : ℕ) :
+    qarA35RatioEither M 10 37 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 10 37 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_48_min (M : ℕ) :
+    qarA35RatioEither M 13 48 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 13 48 (by decide) (by decide) M
+
+theorem qar_a50_ratio_46_165_min (M : ℕ) :
+    qarA35RatioEither M 46 165 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 46 165 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_68_min (M : ℕ) :
+    qarA35RatioEither M 19 68 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 19 68 (by decide) (by decide) M
+
+theorem qar_a50_ratio_57_200_min (M : ℕ) :
+    qarA35RatioEither M 57 200 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 57 200 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_65_min (M : ℕ) :
+    qarA35RatioEither M 19 65 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 19 65 (by decide) (by decide) M
+
+theorem qar_a50_ratio_31_105_min (M : ℕ) :
+    qarA35RatioEither M 31 105 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 31 105 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_44_min (M : ℕ) :
+    qarA35RatioEither M 13 44 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 13 44 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_63_min (M : ℕ) :
+    qarA35RatioEither M 19 63 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 19 63 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_23_min (M : ℕ) :
+    qarA35RatioEither M 7 23 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 7 23 (by decide) (by decide) M
+
+theorem qar_a50_ratio_65_209_min (M : ℕ) :
+    qarA35RatioEither M 65 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 65 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_57_182_min (M : ℕ) :
+    qarA35RatioEither M 57 182 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 57 182 (by decide) (by decide) M
+
+theorem qar_a50_ratio_55_174_min (M : ℕ) :
+    qarA35RatioEither M 55 174 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 55 174 (by decide) (by decide) M
+
+theorem qar_a50_ratio_10_31_min (M : ℕ) :
+    qarA35RatioEither M 10 31 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 10 31 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_58_min (M : ℕ) :
+    qarA35RatioEither M 19 58 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 19 58 (by decide) (by decide) M
+
+theorem qar_a50_ratio_39_119_min (M : ℕ) :
+    qarA35RatioEither M 39 119 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 39 119 (by decide) (by decide) M
+
+theorem qar_a50_ratio_20_57_min (M : ℕ) :
+    qarA35RatioEither M 20 57 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 20 57 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_105_min (M : ℕ) :
+    qarA35RatioEither M 37 105 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 37 105 (by decide) (by decide) M
+
+theorem qar_a50_ratio_74_209_min (M : ℕ) :
+    qarA35RatioEither M 74 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 74 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_74_207_min (M : ℕ) :
+    qarA35RatioEither M 74 207 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 74 207 (by decide) (by decide) M
+
+theorem qar_a50_ratio_25_69_min (M : ℕ) :
+    qarA35RatioEither M 25 69 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 25 69 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_102_min (M : ℕ) :
+    qarA35RatioEither M 37 102 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 37 102 (by decide) (by decide) M
+
+theorem qar_a50_ratio_57_155_min (M : ℕ) :
+    qarA35RatioEither M 57 155 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 57 155 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_100_min (M : ℕ) :
+    qarA35RatioEither M 37 100 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 37 100 (by decide) (by decide) M
+
+theorem qar_a50_ratio_45_119_min (M : ℕ) :
+    qarA35RatioEither M 45 119 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 45 119 (by decide) (by decide) M
+
+theorem qar_a50_ratio_74_195_min (M : ℕ) :
+    qarA35RatioEither M 74 195 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 74 195 (by decide) (by decide) M
+
+theorem qar_a50_ratio_76_195_min (M : ℕ) :
+    qarA35RatioEither M 76 195 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 76 195 (by decide) (by decide) M
+
+theorem qar_a50_ratio_74_189_min (M : ℕ) :
+    qarA35RatioEither M 74 189 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 74 189 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_48_min (M : ℕ) :
+    qarA35RatioEither M 19 48 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 19 48 (by decide) (by decide) M
+
+theorem qar_a50_ratio_23_58_min (M : ℕ) :
+    qarA35RatioEither M 23 58 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 23 58 (by decide) (by decide) M
+
+theorem qar_a50_ratio_81_200_min (M : ℕ) :
+    qarA35RatioEither M 81 200 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 81 200 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_91_min (M : ℕ) :
+    qarA35RatioEither M 37 91 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 37 91 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_31_min (M : ℕ) :
+    qarA35RatioEither M 13 31 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 13 31 (by decide) (by decide) M
+
+theorem qar_a50_ratio_88_207_min (M : ℕ) :
+    qarA35RatioEither M 88 207 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 88 207 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_87_min (M : ℕ) :
+    qarA35RatioEither M 37 87 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 37 87 (by decide) (by decide) M
+
+theorem qar_a50_ratio_90_209_min (M : ℕ) :
+    qarA35RatioEither M 90 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 90 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_29_66_min (M : ℕ) :
+    qarA35RatioEither M 29 66 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 29 66 (by decide) (by decide) M
+
+theorem qar_a50_ratio_74_165_min (M : ℕ) :
+    qarA35RatioEither M 74 165 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 74 165 (by decide) (by decide) M
+
+theorem qar_a50_ratio_16_35_min (M : ℕ) :
+    qarA35RatioEither M 16 35 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 16 35 (by decide) (by decide) M
+
+theorem qar_a50_ratio_35_74_min (M : ℕ) :
+    qarA35RatioEither M 35 74 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 35 74 (by decide) (by decide) M
+
+theorem qar_a50_ratio_74_155_min (M : ℕ) :
+    qarA35RatioEither M 74 155 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 74 155 (by decide) (by decide) M
+
+theorem qar_a50_ratio_57_119_min (M : ℕ) :
+    qarA35RatioEither M 57 119 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 57 119 (by decide) (by decide) M
+
+theorem qar_a50_ratio_35_72_min (M : ℕ) :
+    qarA35RatioEither M 35 72 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 35 72 (by decide) (by decide) M
+
+theorem qar_a50_ratio_34_69_min (M : ℕ) :
+    qarA35RatioEither M 34 69 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 34 69 (by decide) (by decide) M
+
+theorem qar_a50_ratio_104_209_min (M : ℕ) :
+    qarA35RatioEither M 104 209 ↔ 20≤M :=
+  qar_a35_ratio_minimal 20 104 209 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_231_min (M : ℕ) :
+    qarA35RatioEither M 1 231 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 1 231 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_115_min (M : ℕ) :
+    qarA35RatioEither M 1 115 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 1 115 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_77_min (M : ℕ) :
+    qarA35RatioEither M 1 77 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 1 77 (by decide) (by decide) M
+
+theorem qar_a50_ratio_4_225_min (M : ℕ) :
+    qarA35RatioEither M 4 225 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 4 225 (by decide) (by decide) M
+
+theorem qar_a50_ratio_5_221_min (M : ℕ) :
+    qarA35RatioEither M 5 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 5 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_228_min (M : ℕ) :
+    qarA35RatioEither M 7 228 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 7 228 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_30_min (M : ℕ) :
+    qarA35RatioEither M 1 30 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 1 30 (by decide) (by decide) M
+
+theorem qar_a50_ratio_9_230_min (M : ℕ) :
+    qarA35RatioEither M 9 230 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 9 230 (by decide) (by decide) M
+
+theorem qar_a50_ratio_8_203_min (M : ℕ) :
+    qarA35RatioEither M 8 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 8 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_10_231_min (M : ℕ) :
+    qarA35RatioEither M 10 231 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 10 231 (by decide) (by decide) M
+
+theorem qar_a50_ratio_3_65_min (M : ℕ) :
+    qarA35RatioEither M 3 65 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 3 65 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_221_min (M : ℕ) :
+    qarA35RatioEither M 11 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 11 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_5_93_min (M : ℕ) :
+    qarA35RatioEither M 5 93 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 5 93 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_216_min (M : ℕ) :
+    qarA35RatioEither M 13 216 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 13 216 (by decide) (by decide) M
+
+theorem qar_a50_ratio_1_16_min (M : ℕ) :
+    qarA35RatioEither M 1 16 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 1 16 (by decide) (by decide) M
+
+theorem qar_a50_ratio_4_55_min (M : ℕ) :
+    qarA35RatioEither M 4 55 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 4 55 (by decide) (by decide) M
+
+theorem qar_a50_ratio_18_221_min (M : ℕ) :
+    qarA35RatioEither M 18 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 18 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_203_min (M : ℕ) :
+    qarA35RatioEither M 17 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 17 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_153_min (M : ℕ) :
+    qarA35RatioEither M 13 153 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 13 153 (by decide) (by decide) M
+
+theorem qar_a50_ratio_21_230_min (M : ℕ) :
+    qarA35RatioEither M 21 230 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 21 230 (by decide) (by decide) M
+
+theorem qar_a50_ratio_21_221_min (M : ℕ) :
+    qarA35RatioEither M 21 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 21 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_72_min (M : ℕ) :
+    qarA35RatioEither M 7 72 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 7 72 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_195_min (M : ℕ) :
+    qarA35RatioEither M 19 195 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 19 195 (by decide) (by decide) M
+
+theorem qar_a50_ratio_22_225_min (M : ℕ) :
+    qarA35RatioEither M 22 225 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 22 225 (by decide) (by decide) M
+
+theorem qar_a50_ratio_3_29_min (M : ℕ) :
+    qarA35RatioEither M 3 29 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 3 29 (by decide) (by decide) M
+
+theorem qar_a50_ratio_25_228_min (M : ℕ) :
+    qarA35RatioEither M 25 228 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 25 228 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_62_min (M : ℕ) :
+    qarA35RatioEither M 7 62 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 7 62 (by decide) (by decide) M
+
+theorem qar_a50_ratio_27_230_min (M : ℕ) :
+    qarA35RatioEither M 27 230 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 27 230 (by decide) (by decide) M
+
+theorem qar_a50_ratio_5_42_min (M : ℕ) :
+    qarA35RatioEither M 5 42 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 5 42 (by decide) (by decide) M
+
+theorem qar_a50_ratio_21_176_min (M : ℕ) :
+    qarA35RatioEither M 21 176 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 21 176 (by decide) (by decide) M
+
+theorem qar_a50_ratio_23_176_min (M : ℕ) :
+    qarA35RatioEither M 23 176 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 23 176 (by decide) (by decide) M
+
+theorem qar_a50_ratio_27_203_min (M : ℕ) :
+    qarA35RatioEither M 27 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 27 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_16_111_min (M : ℕ) :
+    qarA35RatioEither M 16 111 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 16 111 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_76_min (M : ℕ) :
+    qarA35RatioEither M 11 76 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 11 76 (by decide) (by decide) M
+
+theorem qar_a50_ratio_35_221_min (M : ℕ) :
+    qarA35RatioEither M 35 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 35 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_105_min (M : ℕ) :
+    qarA35RatioEither M 17 105 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 17 105 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_62_min (M : ℕ) :
+    qarA35RatioEither M 11 62 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 11 62 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_231_min (M : ℕ) :
+    qarA35RatioEither M 41 231 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 231 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_230_min (M : ℕ) :
+    qarA35RatioEither M 41 230 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 230 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_95_min (M : ℕ) :
+    qarA35RatioEither M 17 95 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 17 95 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_228_min (M : ℕ) :
+    qarA35RatioEither M 41 228 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 228 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_225_min (M : ℕ) :
+    qarA35RatioEither M 41 225 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 225 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_38_min (M : ℕ) :
+    qarA35RatioEither M 7 38 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 7 38 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_221_min (M : ℕ) :
+    qarA35RatioEither M 41 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_38_203_min (M : ℕ) :
+    qarA35RatioEither M 38 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 38 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_7_37_min (M : ℕ) :
+    qarA35RatioEither M 7 37 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 7 37 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_216_min (M : ℕ) :
+    qarA35RatioEither M 41 216 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 216 (by decide) (by decide) M
+
+theorem qar_a50_ratio_22_115_min (M : ℕ) :
+    qarA35RatioEither M 22 115 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 22 115 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_210_min (M : ℕ) :
+    qarA35RatioEither M 41 210 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 210 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_203_min (M : ℕ) :
+    qarA35RatioEither M 41 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_45_221_min (M : ℕ) :
+    qarA35RatioEither M 45 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 45 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_29_140_min (M : ℕ) :
+    qarA35RatioEither M 29 140 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 29 140 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_195_min (M : ℕ) :
+    qarA35RatioEither M 41 195 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 195 (by decide) (by decide) M
+
+theorem qar_a50_ratio_49_225_min (M : ℕ) :
+    qarA35RatioEither M 49 225 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 49 225 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_186_min (M : ℕ) :
+    qarA35RatioEither M 41 186 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 186 (by decide) (by decide) M
+
+theorem qar_a50_ratio_21_95_min (M : ℕ) :
+    qarA35RatioEither M 21 95 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 21 95 (by decide) (by decide) M
+
+theorem qar_a50_ratio_13_57_min (M : ℕ) :
+    qarA35RatioEither M 13 57 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 13 57 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_176_min (M : ℕ) :
+    qarA35RatioEither M 41 176 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 176 (by decide) (by decide) M
+
+theorem qar_a50_ratio_27_115_min (M : ℕ) :
+    qarA35RatioEither M 27 115 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 27 115 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_72_min (M : ℕ) :
+    qarA35RatioEither M 17 72 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 17 72 (by decide) (by decide) M
+
+theorem qar_a50_ratio_50_203_min (M : ℕ) :
+    qarA35RatioEither M 50 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 50 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_23_93_min (M : ℕ) :
+    qarA35RatioEither M 23 93 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 23 93 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_165_min (M : ℕ) :
+    qarA35RatioEither M 41 165 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 165 (by decide) (by decide) M
+
+theorem qar_a50_ratio_56_221_min (M : ℕ) :
+    qarA35RatioEither M 56 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 56 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_6_23_min (M : ℕ) :
+    qarA35RatioEither M 6 23 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 6 23 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_153_min (M : ℕ) :
+    qarA35RatioEither M 41 153 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 153 (by decide) (by decide) M
+
+theorem qar_a50_ratio_60_221_min (M : ℕ) :
+    qarA35RatioEither M 60 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 60 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_14_51_min (M : ℕ) :
+    qarA35RatioEither M 14 51 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 14 51 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_140_min (M : ℕ) :
+    qarA35RatioEither M 41 140 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 140 (by decide) (by decide) M
+
+theorem qar_a50_ratio_60_203_min (M : ℕ) :
+    qarA35RatioEither M 60 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 60 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_11_37_min (M : ℕ) :
+    qarA35RatioEither M 11 37 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 11 37 (by decide) (by decide) M
+
+theorem qar_a50_ratio_19_60_min (M : ℕ) :
+    qarA35RatioEither M 19 60 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 19 60 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_126_min (M : ℕ) :
+    qarA35RatioEither M 41 126 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 126 (by decide) (by decide) M
+
+theorem qar_a50_ratio_18_55_min (M : ℕ) :
+    qarA35RatioEither M 18 55 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 18 55 (by decide) (by decide) M
+
+theorem qar_a50_ratio_77_230_min (M : ℕ) :
+    qarA35RatioEither M 77 230 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 77 230 (by decide) (by decide) M
+
+theorem qar_a50_ratio_26_77_min (M : ℕ) :
+    qarA35RatioEither M 26 77 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 26 77 (by decide) (by decide) M
+
+theorem qar_a50_ratio_39_115_min (M : ℕ) :
+    qarA35RatioEither M 39 115 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 39 115 (by decide) (by decide) M
+
+theorem qar_a50_ratio_81_221_min (M : ℕ) :
+    qarA35RatioEither M 81 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 81 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_65_176_min (M : ℕ) :
+    qarA35RatioEither M 65 176 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 65 176 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_111_min (M : ℕ) :
+    qarA35RatioEither M 41 111 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 111 (by decide) (by decide) M
+
+theorem qar_a50_ratio_58_153_min (M : ℕ) :
+    qarA35RatioEither M 58 153 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 58 153 (by decide) (by decide) M
+
+theorem qar_a50_ratio_78_203_min (M : ℕ) :
+    qarA35RatioEither M 78 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 78 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_20_51_min (M : ℕ) :
+    qarA35RatioEither M 20 51 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 20 51 (by decide) (by decide) M
+
+theorem qar_a50_ratio_25_62_min (M : ℕ) :
+    qarA35RatioEither M 25 62 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 25 62 (by decide) (by decide) M
+
+theorem qar_a50_ratio_95_231_min (M : ℕ) :
+    qarA35RatioEither M 95 231 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 95 231 (by decide) (by decide) M
+
+theorem qar_a50_ratio_95_221_min (M : ℕ) :
+    qarA35RatioEither M 95 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 95 221 (by decide) (by decide) M
+
+theorem qar_a50_ratio_28_65_min (M : ℕ) :
+    qarA35RatioEither M 28 65 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 28 65 (by decide) (by decide) M
+
+theorem qar_a50_ratio_41_95_min (M : ℕ) :
+    qarA35RatioEither M 41 95 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 41 95 (by decide) (by decide) M
+
+theorem qar_a50_ratio_95_216_min (M : ℕ) :
+    qarA35RatioEither M 95 216 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 95 216 (by decide) (by decide) M
+
+theorem qar_a50_ratio_39_88_min (M : ℕ) :
+    qarA35RatioEither M 39 88 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 39 88 (by decide) (by decide) M
+
+theorem qar_a50_ratio_52_115_min (M : ℕ) :
+    qarA35RatioEither M 52 115 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 52 115 (by decide) (by decide) M
+
+theorem qar_a50_ratio_92_203_min (M : ℕ) :
+    qarA35RatioEither M 92 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 92 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_17_37_min (M : ℕ) :
+    qarA35RatioEither M 17 37 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 17 37 (by decide) (by decide) M
+
+theorem qar_a50_ratio_81_176_min (M : ℕ) :
+    qarA35RatioEither M 81 176 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 81 176 (by decide) (by decide) M
+
+theorem qar_a50_ratio_95_203_min (M : ℕ) :
+    qarA35RatioEither M 95 203 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 95 203 (by decide) (by decide) M
+
+theorem qar_a50_ratio_26_55_min (M : ℕ) :
+    qarA35RatioEither M 26 55 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 26 55 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_78_min (M : ℕ) :
+    qarA35RatioEither M 37 78 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 37 78 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_77_min (M : ℕ) :
+    qarA35RatioEither M 37 77 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 37 77 (by decide) (by decide) M
+
+theorem qar_a50_ratio_111_230_min (M : ℕ) :
+    qarA35RatioEither M 111 230 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 111 230 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_76_min (M : ℕ) :
+    qarA35RatioEither M 37 76 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 37 76 (by decide) (by decide) M
+
+theorem qar_a50_ratio_20_41_min (M : ℕ) :
+    qarA35RatioEither M 20 41 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 20 41 (by decide) (by decide) M
+
+theorem qar_a50_ratio_91_186_min (M : ℕ) :
+    qarA35RatioEither M 91 186 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 91 186 (by decide) (by decide) M
+
+theorem qar_a50_ratio_37_75_min (M : ℕ) :
+    qarA35RatioEither M 37 75 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 37 75 (by decide) (by decide) M
+
+theorem qar_a50_ratio_110_221_min (M : ℕ) :
+    qarA35RatioEither M 110 221 ↔ 21≤M :=
+  qar_a35_ratio_minimal 21 110 221 (by decide) (by decide) M
+
+end A50RatioCatalogue
+end QAR
