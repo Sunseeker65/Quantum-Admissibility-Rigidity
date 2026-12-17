@@ -82492,11 +82492,16 @@ theorem qar_a50_finite_product_differentiable {ι : Type*} (S : Finset ι) (f : 
     DifferentiableAt ℝ (fun s => ∏ i ∈ S, f i s) t := by
   classical
   induction S using Finset.induction_on with
-  | empty => simpa using (differentiableAt_const (c := (1:ℝ)) : DifferentiableAt ℝ (fun _ : ℝ => 1) t)
+  | empty => simp
   | @insert i S hi ih =>
     have h1 := h i (Finset.mem_insert_self i S)
     have h2 := ih (fun j hj => h j (Finset.mem_insert_of_mem hj))
-    simpa only [Finset.prod_insert hi] using h1.mul h2
+    have he : (fun s => ∏ j ∈ insert i S, f j s) =
+        f i * (fun s => ∏ j ∈ S, f j s) := by
+      funext s
+      exact Finset.prod_insert hi
+    rw [he]
+    exact h1.mul h2
 
 /-- The time derivative of the monic root product at a moving root is the
 negative root velocity times the deleted-root factor. The spectral variable
@@ -82515,8 +82520,10 @@ theorem qar_a50_root_time_jet {m : ℕ} (μ : ℝ → Fin m → ℝ) (t : ℝ) (
     simpa [f] using (h i).hasDerivAt.const_sub (μ t i)
   have hg : DifferentiableAt ℝ g t :=
     qar_a50_finite_product_differentiable _ (fun j s => μ t i-μ s j) t
-      (fun j _ => (differentiableAt_const.sub (h j)))
-  rw [he,(hf.mul hg.hasDerivAt).deriv]
+      (fun j _ => ((h j).hasDerivAt.const_sub (μ t i)).differentiableAt)
+  rw [he]
+  change deriv (f * g) t = _
+  rw [(hf.mul hg.hasDerivAt).deriv]
   simp [f,g,SAP.hillS294DivisorDenominator]
 
 /-- On an actual SAP divisor flow the first time jet recovers the signed
@@ -82664,7 +82671,7 @@ theorem qar_a50_relative_zero_data (M : QARModelA18) (hb : Function.Periodic M.b
 universal adjacent-cycle selection. -/
 theorem qar_a50_relative_profile_energy (M : QARModelA18) (hb : Function.Periodic M.b M.L)
     (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (D : ℕ→ℝ→ℝ)
-    (h : ∀ n t,Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
+    (h : ∀ (n : ℕ) (t : ℝ),Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
       qarA42RawCut M (a t) t j) atTop (𝓝 (D n t))) (n : ℕ) :
     qarA41SampleEnergy M n=∫ t : ℝ,(M.w t*a t^4)*D n t := by
   rw [qar_a41_sample_energy_physical M n a ha0]
@@ -82674,7 +82681,7 @@ theorem qar_a50_relative_profile_energy (M : QARModelA18) (hb : Function.Periodi
 
 theorem qar_a50_relative_profile_data (M : QARModelA18) (hb : Function.Periodic M.b M.L)
     (a : ℝ→ℝ) (ha : Function.Periodic a M.L) (ha0 : ∀ t,a t≠0) (D : ℕ→ℝ→ℝ)
-    (h : ∀ n t,Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
+    (h : ∀ (n : ℕ) (t : ℝ),Tendsto (fun j => qarA42RawCut M (a (t+(n:ℝ)*M.L)) (t+(n:ℝ)*M.L) j-
       qarA42RawCut M (a t) t j) atTop (𝓝 (D n t)))
     (hD : ∀ ε : ℝ,0<ε → ∃ n : ℕ,
       (∫ t : ℝ,(M.w t*a t^4)*D n t)+(∫ t : ℝ,(M.w t*a t^4)*D (n+1) t)≤ε) :
