@@ -80197,7 +80197,6 @@ theorem qar_a46_cancelled_period (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef 
     exact (hD (z+w)).comp (g := D) (f := fun u : ℂ => u + w) hA
   · exact hD
   · intro t _
-    change D ((t:ℂ)+w)=D (t:ℂ)
     rw [ha _ (qar_a46_analytic_period_translate T0.V w (t:ℂ) hp0 (T0.realAnalytic t))
       (qar_a46_analytic_period_translate T1.V w (t:ℂ) hp1 (T1.realAnalytic t)),hp0,hp1,
       ha _ (T0.realAnalytic t) (T1.realAnalytic t)]
@@ -80303,4 +80302,569 @@ theorem qar_a46_lattice_sharp_genus (N : ℕ) (q0 q1 : ℝ→ℝ) (T0 : qarA29Me
 
 end
 end A46ComplexLatticeRigidity
+end QAR
+
+namespace QAR
+section A47GeneralLattice
+open Set Filter Topology
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- The determinant of the two real coordinate vectors of a complex lattice. -/
+def qarA47Area (u v : ℂ) : ℝ := u.re*v.im-u.im*v.re
+
+def qarA47Shift (u v : ℂ) (m n : ℤ) : ℂ := ((m:ℝ):ℂ)*u+((n:ℝ):ℂ)*v
+
+/-- Real linear coordinates in an arbitrary nondegenerate complex lattice. -/
+theorem qar_a47_lattice_coordinates (u v z : ℂ) (h : qarA47Area u v ≠ 0) :
+    ∃ x y : ℝ, z=(x:ℂ)*u+(y:ℂ)*v := by
+  let x := (z.re*v.im-z.im*v.re)/qarA47Area u v
+  let y := (u.re*z.im-u.im*z.re)/qarA47Area u v
+  refine ⟨x,y,?_⟩
+  apply Complex.ext
+  · simp only [Complex.add_re,Complex.mul_re,Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero]
+    dsimp only [x,y]
+    field_simp [h]
+    unfold qarA47Area
+    ring
+  · simp only [Complex.add_im,Complex.mul_im,Complex.ofReal_re,Complex.ofReal_im,zero_mul,add_zero]
+    dsimp only [x,y]
+    field_simp [h]
+    unfold qarA47Area
+    ring
+
+/-- A bounded fundamental parallelogram without orthogonality assumptions. -/
+theorem qar_a47_lattice_representative (u v z : ℂ) (h : qarA47Area u v ≠ 0) :
+    ∃ m n : ℤ, ‖z-qarA47Shift u v m n‖≤‖u‖+‖v‖ := by
+  obtain ⟨x,y,hz⟩ := qar_a47_lattice_coordinates u v z h
+  let m : ℤ := ⌊x⌋
+  let n : ℤ := ⌊y⌋
+  have hx0 : 0≤x-(m:ℝ) := sub_nonneg.mpr (Int.floor_le x)
+  have hy0 : 0≤y-(n:ℝ) := sub_nonneg.mpr (Int.floor_le y)
+  have hx1 : x-(m:ℝ)≤1 := by have hh := Int.lt_floor_add_one x; change x<(m:ℝ)+1 at hh; linarith
+  have hy1 : y-(n:ℝ)≤1 := by have hh := Int.lt_floor_add_one y; change y<(n:ℝ)+1 at hh; linarith
+  refine ⟨m,n,?_⟩
+  have he : z-qarA47Shift u v m n=(((x-(m:ℝ)):ℝ):ℂ)*u+(((y-(n:ℝ)):ℝ):ℂ)*v := by
+    rw [hz]
+    unfold qarA47Shift
+    push_cast
+    ring
+  rw [he]
+  calc
+    _ ≤ ‖(((x-(m:ℝ)):ℝ):ℂ)*u‖+‖(((y-(n:ℝ)):ℝ):ℂ)*v‖ := norm_add_le _ _
+    _ = (x-(m:ℝ))*‖u‖+(y-(n:ℝ))*‖v‖ := by rw [norm_mul,norm_mul,Complex.norm_real,Complex.norm_real,Real.norm_eq_abs,Real.norm_eq_abs,abs_of_nonneg hx0,abs_of_nonneg hy0]
+    _ ≤ ‖u‖+‖v‖ := by
+      have h1 := mul_le_mul_of_nonneg_right hx1 (norm_nonneg u)
+      have h2 := mul_le_mul_of_nonneg_right hy1 (norm_nonneg v)
+      linarith only [h1,h2]
+
+/-- Two independent complex periods imply boundedness and Liouville rigidity. -/
+theorem qar_a47_entire_lattice_constant (D : ℂ→ℂ) (hD : ∀ z,AnalyticAt ℂ D z)
+    (u v : ℂ) (huv : qarA47Area u v ≠ 0)
+    (hp : ∀ (m n : ℤ) (z : ℂ),D (z+qarA47Shift u v m n)=D z) : ∀ z,D z=D 0 := by
+  have hc : Continuous D := continuous_iff_continuousAt.mpr (fun z => (hD z).continuousAt)
+  obtain ⟨B,hB⟩ := (isCompact_closedBall (0:ℂ) (‖u‖+‖v‖)).exists_bound_of_continuousOn hc.continuousOn
+  have hb (z : ℂ) : ‖D z‖≤B := by
+    obtain ⟨m,n,hmn⟩ := qar_a47_lattice_representative u v z huv
+    have he := hp m n (z-qarA47Shift u v m n)
+    rw [sub_add_cancel] at he
+    rw [he]
+    exact hB _ (by simpa only [Metric.mem_closedBall,dist_zero_right] using hmn)
+  apply qar_entire_cofinal_constant D hD B
+  intro M
+  exact ⟨max 1 M,le_rfl,fun z _ => hb z⟩
+
+/-- Equal observations force a constant difference on every common full-rank lattice. -/
+theorem qar_a47_lattice_equal_obs (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (u v : ℂ) (huv : qarA47Area u v ≠ 0)
+    (hp0 : ∀ (m n : ℤ) (z : ℂ),T0.V (z+qarA47Shift u v m n)=T0.V z)
+    (hp1 : ∀ (m n : ℤ) (z : ℂ),T1.V (z+qarA47Shift u v m n)=T1.V z)
+    (he : ∀ p,qarA29Obs T1.V p=qarA29Obs T0.V p) : ∀ t,q1 t-q0 t=q1 0-q0 0 := by
+  obtain ⟨D,hD,_,ha⟩ := qar_a29_equal_obs_entire_difference q0 q1 T0 T1 h0 h1 he
+  have hp : ∀ (m n : ℤ) (z : ℂ),D (z+qarA47Shift u v m n)=D z :=
+    fun m n => qar_a46_cancelled_period q0 q1 T0 T1 D hD ha _ (hp0 m n) (hp1 m n)
+  have hc := qar_a47_entire_lattice_constant D hD u v huv hp
+  intro t
+  have ht := hc (t:ℂ)
+  have hz := ha ((0:ℝ):ℂ) (T0.realAnalytic 0) (T1.realAnalytic 0)
+  rw [ha _ (T0.realAnalytic t) (T1.realAnalytic t),T0.realValue,T1.realValue] at ht
+  rw [T0.realValue,T1.realValue] at hz
+  have hz' : D 0= -(q1 0:ℂ)- -(q0 0:ℂ) := by simpa only [Complex.ofReal_zero] using hz
+  rw [hz'] at ht
+  have hh := congrArg Complex.re ht
+  simp at hh
+  linarith
+
+theorem qar_a47_lattice_detecting_slope (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (u v : ℂ) (huv : qarA47Area u v ≠ 0)
+    (hp0 : ∀ (m n : ℤ) (z : ℂ),T0.V (z+qarA47Shift u v m n)=T0.V z)
+    (hp1 : ∀ (m n : ℤ) (z : ℂ),T1.V (z+qarA47Shift u v m n)=T1.V z)
+    (hn : ¬∀ t,q1 t-q0 t=q1 0-q0 0) : ∃ p,qarA29Slope T0.V T1.V p≠0 := by
+  by_contra h
+  apply hn
+  apply qar_a47_lattice_equal_obs q0 q1 T0 T1 h0 h1 u v huv hp0 hp1
+  intro p
+  have he : qarA29Slope T0.V T1.V p=0 := by by_contra hh; exact h ⟨p,hh⟩
+  exact sub_eq_zero.mp he
+
+theorem qar_a47_lattice_sharp_genus (N : ℕ) (q0 q1 : ℝ→ℝ) (T0 : qarA29MeromorphicRef q0)
+    (T1 : qarA29MeromorphicRef q1) (h0 : qarA6Tail q0) (h1 : qarA6Tail q1)
+    (u v : ℂ) (huv : qarA47Area u v ≠ 0)
+    (hp0 : ∀ (m n : ℤ) (z : ℂ),T0.V (z+qarA47Shift u v m n)=T0.V z)
+    (hp1 : ∀ (m n : ℤ) (z : ℂ),T1.V (z+qarA47Shift u v m n)=T1.V z)
+    (hn : ¬∀ t,q1 t-q0 t=q1 0-q0 0) : ∃ F : Finset ℝ,F.card≤N+1 ∧
+      ∀ r,qarA33GenusTail N (qarA27Line q0 q1 r) → r∈F := by
+  obtain ⟨p,hp⟩ := qar_a47_lattice_detecting_slope q0 q1 T0 T1 h0 h1 u v huv hp0 hp1 hn
+  exact qar_a33_genus_line_cover N q0 q1 T0 T1 h0 h1 p hp
+
+end
+end A47GeneralLattice
+end QAR
+
+namespace QAR
+section A47ExactOrbitDefect
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- Coefficients of A^n = x_n A + y_n I, for det A = 1. -/
+def qarA47Coefficients (τ : ℝ) : ℕ → ℝ×ℝ
+  | 0 => (0,1)
+  | n+1 => (τ*(qarA47Coefficients τ n).1+(qarA47Coefficients τ n).2,-(qarA47Coefficients τ n).1)
+
+theorem qar_a47_coeff_invariant (τ : ℝ) (n : ℕ) :
+    (qarA47Coefficients τ n).1^2+τ*(qarA47Coefficients τ n).1*(qarA47Coefficients τ n).2+
+      (qarA47Coefficients τ n).2^2=1 := by
+  induction n with
+  | zero => norm_num [qarA47Coefficients]
+  | succ n ih =>
+    rw [qarA47Coefficients]
+    dsimp only
+    linear_combination ih
+
+theorem qar_a47_affine_matrix_det (a b c d x y : ℝ) (hd : a*d-b*c=1) :
+    (x*a+y)*(x*d+y)-(x*b)*(x*c)=x^2+(a+d)*x*y+y^2 := by
+  linear_combination x^2*hd
+
+/-- Cayley-Hamilton reduction of every covariance orbit to one affine matrix. -/
+theorem qar_a47_orbit_affine (a b c d : ℝ) (hd : a*d-b*c=1) (C : ℝ×ℝ×ℝ) (n : ℕ) :
+    qarA8Orbit a b c d C n =
+      qarA8Step ((qarA47Coefficients (a+d) n).1*a+(qarA47Coefficients (a+d) n).2)
+        ((qarA47Coefficients (a+d) n).1*b) ((qarA47Coefficients (a+d) n).1*c)
+        ((qarA47Coefficients (a+d) n).1*d+(qarA47Coefficients (a+d) n).2) C := by
+  induction n with
+  | zero => simpa [qarA8Orbit,qarA47Coefficients] using (qar_a15_step_identity C).symm
+  | succ n ih =>
+    rw [qarA8Orbit,ih,qar_a15_step_compose,qarA47Coefficients]
+    dsimp only
+    let x := (qarA47Coefficients (a+d) n).1
+    let y := (qarA47Coefficients (a+d) n).2
+    have h1 : a*(x*a+y)+b*(x*c)=((a+d)*x+y)*a-x := by linear_combination -x*hd
+    have h2 : a*(x*b)+b*(x*d+y)=((a+d)*x+y)*b := by ring
+    have h3 : c*(x*a+y)+d*(x*c)=((a+d)*x+y)*c := by ring
+    have h4 : c*(x*b)+d*(x*d+y)=((a+d)*x+y)*d-x := by linear_combination -x*hd
+    change qarA8Step (a*(x*a+y)+b*(x*c)) (a*(x*b)+b*(x*d+y))
+      (c*(x*a+y)+d*(x*c)) (c*(x*b)+d*(x*d+y)) C = _
+    rw [h1,h2,h3,h4]
+
+/-- The exact invariant quadratic defect for the affine matrix family. -/
+theorem qar_a47_pair_affine_defect (a b c d x y : ℝ) (C : ℝ×ℝ×ℝ)
+    (h : x^2+(a+d)*x*y+y^2=1) :
+    qarA9Pair (qarA46Adj C) (qarA8Step (x*a+y) (x*b) (x*c) (x*d+y) C)-2*qarA8Det C=
+      x^2*(qarA9Pair (qarA46Adj C) (qarA8Step a b c d C)-2*qarA8Det C) := by
+  unfold qarA9Pair qarA46Adj qarA8Step qarA8Det
+  dsimp only
+  linear_combination 2*(C.1*C.2.2-C.2.1^2)*h
+
+/-- Exact determinant defect along the entire orbit, not merely an upper bound. -/
+theorem qar_a47_orbit_det_defect (a b c d : ℝ) (hd : a*d-b*c=1) (C : ℝ×ℝ×ℝ) (n : ℕ) :
+    qarA8Det ((qarA8Orbit a b c d C n).1-C.1,(qarA8Orbit a b c d C n).2.1-C.2.1,
+      (qarA8Orbit a b c d C n).2.2-C.2.2) =
+    (qarA47Coefficients (a+d) n).1^2*
+      qarA8Det ((qarA8Step a b c d C).1-C.1,(qarA8Step a b c d C).2.1-C.2.1,
+      (qarA8Step a b c d C).2.2-C.2.2) := by
+  rw [qar_a46_det_difference,qar_a46_det_difference,qar_a8_orbit_det a b c d C hd n,qar_a8_step_det,hd,one_pow,one_mul]
+  rw [qar_a47_orbit_affine a b c d hd C n]
+  have h := qar_a47_pair_affine_defect a b c d (qarA47Coefficients (a+d) n).1
+    (qarA47Coefficients (a+d) n).2 C (qar_a47_coeff_invariant (a+d) n)
+  linear_combination -h
+
+/-- Exact Floquet multiplier for the energy excess of a pure minimizing state. -/
+theorem qar_a47_orbit_energy_law (a b c d : ℝ) (hd : a*d-b*c=1) (K : ℝ×ℝ×ℝ)
+    (hK : qarA8Positive K) (n : ℕ) :
+    qarA15Excess K (qarA8Orbit a b c d (qarA10OptimalCovariance K) n)=
+    (qarA47Coefficients (a+d) n).1^2*qarA15Excess K (qarA8Step a b c d (qarA10OptimalCovariance K)) := by
+  let C := qarA10OptimalCovariance K
+  have hC : qarA8Det C=1/4 := qar_a10_optimal_det K hK
+  have h1 : qarA8Det (qarA8Orbit a b c d C n)=1/4 := (qar_a8_orbit_det a b c d C hd n).trans hC
+  have h2 : qarA8Det (qarA8Step a b c d C)=1/4 := by rw [qar_a8_step_det,hd,one_pow,one_mul,hC]
+  change qarA15Excess K (qarA8Orbit a b c d C n)=_ * qarA15Excess K (qarA8Step a b c d C)
+  rw [qar_a46_exact_variation_defect K _ hK h1,qar_a46_exact_variation_defect K _ hK h2]
+  change -2*Real.sqrt (qarA8Det K)*qarA8Det ((qarA8Orbit a b c d C n).1-C.1,
+    (qarA8Orbit a b c d C n).2.1-C.2.1,(qarA8Orbit a b c d C n).2.2-C.2.2)=_
+  rw [qar_a47_orbit_det_defect a b c d hd C n]
+  ring
+
+/-- In the parabolic cases the exact energy growth is quadratic. -/
+theorem qar_a47_coeff_plus_two (n : ℕ) : qarA47Coefficients 2 n=((n:ℝ),1-(n:ℝ)) := by
+  induction n with
+  | zero => norm_num [qarA47Coefficients]
+  | succ n ih => rw [qarA47Coefficients,ih,Nat.cast_succ]; apply Prod.ext <;> dsimp only <;> ring
+
+theorem qar_a47_coeff_minus_two (n : ℕ) :
+    qarA47Coefficients (-2) n=((-1:ℝ)^n*(-(n:ℝ)),(-1:ℝ)^n*(1-(n:ℝ))) := by
+  induction n with
+  | zero => norm_num [qarA47Coefficients]
+  | succ n ih => rw [qarA47Coefficients,ih,Nat.cast_succ,pow_succ]; apply Prod.ext <;> dsimp only <;> ring
+
+theorem qar_a47_parabolic_energy_law (a b c d : ℝ) (hd : a*d-b*c=1) (K : ℝ×ℝ×ℝ)
+    (hK : qarA8Positive K) (ht : a+d=2 ∨ a+d= -2) (n : ℕ) :
+    qarA15Excess K (qarA8Orbit a b c d (qarA10OptimalCovariance K) n)=
+    (n:ℝ)^2*qarA15Excess K (qarA8Step a b c d (qarA10OptimalCovariance K)) := by
+  rw [qar_a47_orbit_energy_law a b c d hd K hK n]
+  rcases ht with ht|ht
+  · rw [ht,qar_a47_coeff_plus_two]
+  · rw [ht,qar_a47_coeff_minus_two]
+    have h : ((-1:ℝ)^n)^2=1 := by rw [← pow_mul, Nat.mul_comm n 2,pow_mul]; norm_num
+    rw [mul_pow,h,one_mul,neg_sq]
+
+/-- No nonscalar parabolic matrix can have even one positive exact return of a minimizing covariance. -/
+theorem qar_a47_parabolic_strict_growth (a b c d : ℝ) (hd : a*d-b*c=1) (K : ℝ×ℝ×ℝ)
+    (hK : qarA8Positive K) (ht : a+d=2 ∨ a+d= -2) (hn : b≠0 ∨ c≠0 ∨ a≠d)
+    (n : ℕ) (hpos : 0<n) :
+    0<qarA15Excess K (qarA8Orbit a b c d (qarA10OptimalCovariance K) n) := by
+  rw [qar_a47_parabolic_energy_law a b c d hd K hK ht n]
+  apply mul_pos (sq_pos_of_ne_zero (by exact_mod_cast (Nat.ne_of_gt hpos)))
+  let C := qarA10OptimalCovariance K
+  have hC := qar_a10_optimal_positive K hK
+  have hcDet : qarA8Det C=1/4 := qar_a10_optimal_det K hK
+  have hdet : qarA8Det (qarA8Step a b c d C)=1/4 := by rw [qar_a8_step_det,hd,one_pow,one_mul,hcDet]
+  have ht' : (a+d)^2=4 := by rcases ht with h|h <;> rw [h] <;> norm_num
+  have hne := qar_a44_parabolic_no_positive_fixed a b c d hd ht' hn C hC
+  exact sub_pos.mpr (qar_a43_strict_excess K _ hK (qar_a8_step_positive a b c d C hd hC) hdet hne)
+
+end
+end A47ExactOrbitDefect
+end QAR
+
+namespace QAR
+section A47SpectralSelection
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+def qarA47Trace (M : QARModelA18) (p : avSpatial) : ℝ :=
+    (qarA18F M ‖p‖).y M.L+(qarA18F M ‖p‖).r M.L
+
+/-- Exact Chebyshev-type multiplier for the actual sampled momentum density. -/
+theorem qar_a47_sample_density_law (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (n : ℕ) (p : avSpatial) : qarA41SampleDensity M n p=
+      (qarA47Coefficients (qarA47Trace M p) n).1^2*qarA41SampleDensity M 1 p := by
+  by_cases hp : p=0
+  · simp only [hp,qar_a41_sample_density_zero,mul_zero]
+  · have hk : 0<‖p‖ := norm_pos_iff.mpr hp
+    have hK := qar_a18_K_positive M ‖p‖ hk
+    rw [qar_a41_sample_density_pair M n p hp,qar_a41_sample_density_pair M 1 p hp,
+      qar_a41_cycle_covariance M hb n ‖p‖ hk,qar_a41_cycle_covariance M hb 1 ‖p‖ hk]
+    have he : qarA9Pair (qarA18K M ‖p‖) (qarA18C M ‖p‖)=Real.sqrt (qarA8Det (qarA18K M ‖p‖)) :=
+      qar_a10_optimal_attainment _ hK
+    rw [he]
+    exact qar_a47_orbit_energy_law _ _ _ _ (SAP.hill_frame_det (qarA18F M ‖p‖) M.L) _ hK n
+
+/-- A relative residual need only have subexponential upper returns after
+sign reversal. Exact vanishing and periodic stress are not required. -/
+theorem qar_a47_residual_return_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a G T : ℝ→ℝ) (ha : ∀ t,a t≠0) (κ : ℝ) (hκ : 0<κ)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (h : qarA39SubexpReturns (fun n => -(∫ t : ℝ,qarA46FieldResidual M a G T κ n t))) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a41_momentum_selection M hb
+  intro ρ hρ ε hε N
+  obtain ⟨n,hn,he⟩ := h ρ hρ (κ*ε) (mul_pos hκ hε) N
+  change -(∫ t : ℝ,qarA46FieldResidual M a G T κ n t)≤(κ*ε)*ρ^n at he
+  rw [qar_a46_field_residual_identity M a G T ha κ n hG hT] at he
+  refine ⟨n,hn,?_⟩
+  apply (mul_le_mul_left hκ).mp
+  calc
+    κ*qarA41SampleEnergy M n = -(-κ*qarA41SampleEnergy M n) := by ring
+    _ ≤ (κ*ε)*ρ^n := he
+    _ = κ*(ε*ρ^n) := by ring
+
+theorem qar_a47_residual_return_stationary (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a G T : ℝ→ℝ) (ha : ∀ t,a t≠0) (κ : ℝ) (hκ : 0<κ)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (h : qarA39SubexpReturns (fun n => -(∫ t : ℝ,qarA46FieldResidual M a G T κ n t))) :
+    ∃ j : ℕ,0<j ∧ ∃ c : ℕ→ℂ,∀ t,ajValue (fun s => -(M.q s:ℂ)) (ajStationary j c) t=0 :=
+  qar_a41_spectrum_stationary M (qar_a47_residual_return_selection M hb a G T ha κ hκ hG hT h)
+
+/-- A one-sided uniform residual tolerance is sufficient for the full spectral selection. -/
+theorem qar_a47_bounded_residual_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a G T : ℝ→ℝ) (ha : ∀ t,a t≠0) (κ : ℝ) (hκ : 0<κ)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (B : ℝ) (h : ∀ N : ℕ, ∃ n≥N, -B≤∫ t : ℝ,qarA46FieldResidual M a G T κ n t) :
+    Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a47_residual_return_selection M hb a G T ha κ hκ hG hT
+  apply qar_a39_bounded_returns_subexp
+  refine ⟨B,?_⟩
+  intro N
+  obtain ⟨n,hn,he⟩ := h N
+  exact ⟨n,hn,by linarith only [he]⟩
+
+/-- A positive gap forces the signed integrated residual to diverge to minus infinity. -/
+theorem qar_a47_gap_residual_negative (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a G T : ℝ→ℝ) (ha : ∀ t,a t≠0) (κ : ℝ) (hκ : 0<κ)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (hg : ∃ E : ℝ,0<E ∧ 4<(SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp E)^2) :
+    ∀ B : ℝ, ∃ N : ℕ,∀ n≥N,(∫ t : ℝ,qarA46FieldResidual M a G T κ n t)≤B := by
+  intro B
+  have ht := qar_a41_momentum_gap_diverges M hb hg
+  have he : ∀ᶠ n : ℕ in atTop,(-B)/κ≤qarA41SampleEnergy M n := ht (eventually_ge_atTop _)
+  obtain ⟨N,hN⟩ := eventually_atTop.1 he
+  refine ⟨N,?_⟩
+  intro n hn
+  rw [qar_a46_field_residual_identity M a G T ha κ n hG hT]
+  have h := (div_le_iff₀ hκ).mp (hN n hn)
+  linarith only [h]
+
+end
+end A47SpectralSelection
+end QAR
+
+namespace QAR
+section A47FloquetRegimes
+open Set Filter Topology
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- The exact coefficients have a conserved quadratic form. In the elliptic
+regime its positive definiteness bounds every cycle uniformly. -/
+theorem qar_a47_coeff_elliptic_bound (τ : ℝ) (hτ : τ^2<4) (n : ℕ) :
+    (qarA47Coefficients τ n).1^2≤4/(4-τ^2) := by
+  have h := qar_a47_coeff_invariant τ n
+  apply (le_div_iff₀ (sub_pos.mpr hτ)).mpr
+  nlinarith only [h,sq_nonneg (2*(qarA47Coefficients τ n).2+τ*(qarA47Coefficients τ n).1)]
+
+theorem qar_a47_coeff_recurrence (τ : ℝ) (n : ℕ) :
+    (qarA47Coefficients τ (n+2)).1=τ*(qarA47Coefficients τ (n+1)).1-(qarA47Coefficients τ n).1 := by
+  change τ*(qarA47Coefficients τ (n+1)).1 + -(qarA47Coefficients τ n).1 = _
+  ring
+
+theorem qar_a47_coeff_zero (τ : ℝ) : (qarA47Coefficients τ 0).1=0 := rfl
+
+theorem qar_a47_coeff_one (τ : ℝ) : (qarA47Coefficients τ 1).1=1 := by simp [qarA47Coefficients]
+
+/-- The sign of the trace changes alternating signs, not energy growth. -/
+theorem qar_a47_coeff_reflection (τ : ℝ) (n : ℕ) :
+    qarA47Coefficients (-τ) n=((-1:ℝ)^n*(-(qarA47Coefficients τ n).1),(-1:ℝ)^n*(qarA47Coefficients τ n).2) := by
+  induction n with
+  | zero => norm_num [qarA47Coefficients]
+  | succ n ih =>
+    simp only [qarA47Coefficients,ih,pow_succ]
+    apply Prod.ext <;> dsimp only <;> ring
+
+theorem qar_a47_coeff_reflection_sq (τ : ℝ) (n : ℕ) :
+    (qarA47Coefficients (-τ) n).1^2=(qarA47Coefficients τ n).1^2 := by
+  rw [qar_a47_coeff_reflection]
+  change (((-1:ℝ)^n)*(-(qarA47Coefficients τ n).1))^2=_
+  have h : ((-1:ℝ)^n)^2=1 := by rw [← pow_mul,Nat.mul_comm n 2,pow_mul]; norm_num
+  rw [mul_pow,h,one_mul,neg_sq]
+
+/-- For positive hyperbolic trace, consecutive coefficients are ordered
+and nonnegative; the ratio lower bound follows directly from the recurrence. -/
+theorem qar_a47_coeff_hyperbolic_mono (τ : ℝ) (hτ : 2≤τ) (n : ℕ) :
+    0≤(qarA47Coefficients τ n).1 ∧
+      (qarA47Coefficients τ n).1≤(qarA47Coefficients τ (n+1)).1 := by
+  induction n with
+  | zero => rw [qar_a47_coeff_zero,qar_a47_coeff_one]; norm_num
+  | succ n ih =>
+    have hp : 0≤(qarA47Coefficients τ (n+1)).1 := ih.1.trans ih.2
+    refine ⟨hp,?_⟩
+    change (qarA47Coefficients τ (n+1)).1≤(qarA47Coefficients τ (n+2)).1
+    rw [qar_a47_coeff_recurrence]
+    have h := mul_nonneg (sub_nonneg.mpr hτ) hp
+    nlinarith only [ih.2,h]
+
+theorem qar_a47_coeff_hyperbolic_step (τ : ℝ) (hτ : 2≤τ) (n : ℕ) :
+    (τ-1)*(qarA47Coefficients τ (n+1)).1≤(qarA47Coefficients τ (n+2)).1 := by
+  rw [qar_a47_coeff_recurrence]
+  linarith only [(qar_a47_coeff_hyperbolic_mono τ hτ n).2]
+
+/-- A constructive exponential lower bound, without diagonalizing the matrix. -/
+theorem qar_a47_coeff_hyperbolic_lower (τ : ℝ) (hτ : 2≤τ) (n : ℕ) :
+    (τ-1)^n≤(qarA47Coefficients τ (n+1)).1 := by
+  induction n with
+  | zero => rw [pow_zero,qar_a47_coeff_one]
+  | succ n ih =>
+    rw [pow_succ,mul_comm ((τ-1)^n) (τ-1)]
+    exact (mul_le_mul_of_nonneg_left ih (by linarith : 0≤τ-1)).trans (qar_a47_coeff_hyperbolic_step τ hτ n)
+
+/-- Positive hyperbolic trace cannot have a zero coefficient at a positive cycle. -/
+theorem qar_a47_coeff_hyperbolic_pos (τ : ℝ) (hτ : 2≤τ) (n : ℕ) (hn : 0<n) :
+    0<(qarA47Coefficients τ n).1 := by
+  cases n with
+  | zero => omega
+  | succ n => exact (pow_pos (by linarith : 0<τ-1) n).trans_le (qar_a47_coeff_hyperbolic_lower τ hτ n)
+
+/-- Uniform elliptic control for an arbitrary minimizing pure covariance. -/
+theorem qar_a47_elliptic_energy_bound (a b c d : ℝ) (hd : a*d-b*c=1) (K : ℝ×ℝ×ℝ)
+    (hK : qarA8Positive K) (ht : (a+d)^2<4) (n : ℕ) :
+    qarA15Excess K (qarA8Orbit a b c d (qarA10OptimalCovariance K) n)≤
+      (4/(4-(a+d)^2))*qarA15Excess K (qarA8Step a b c d (qarA10OptimalCovariance K)) := by
+  rw [qar_a47_orbit_energy_law a b c d hd K hK n]
+  apply mul_le_mul_of_nonneg_right (qar_a47_coeff_elliptic_bound _ ht n)
+  exact qar_a15_excess_transport_nonnegative a b c d K _ hd hK (qar_a10_optimal_positive K hK)
+    (qar_a10_optimal_det K hK).ge
+
+/-- The energy of a nontrivial positive hyperbolic orbit has a fixed
+exponential lower envelope. -/
+theorem qar_a47_hyperbolic_energy_lower (a b c d : ℝ) (hd : a*d-b*c=1) (K : ℝ×ℝ×ℝ)
+    (hK : qarA8Positive K) (ht : 2<a+d) (n : ℕ) :
+    ((a+d-1)^n)^2*qarA15Excess K (qarA8Step a b c d (qarA10OptimalCovariance K))≤
+      qarA15Excess K (qarA8Orbit a b c d (qarA10OptimalCovariance K) (n+1)) := by
+  rw [qar_a47_orbit_energy_law a b c d hd K hK (n+1)]
+  have h := qar_a47_coeff_hyperbolic_lower (a+d) ht.le n
+  have hp : 0≤(a+d-1)^n := pow_nonneg (by linarith) n
+  have hs : ((a+d-1)^n)^2≤(qarA47Coefficients (a+d) (n+1)).1^2 := by
+    nlinarith only [mul_nonneg (sub_nonneg.mpr h) (add_nonneg hp (hp.trans h))]
+  apply mul_le_mul_of_nonneg_right hs
+  exact qar_a15_excess_transport_nonnegative a b c d K _ hd hK (qar_a10_optimal_positive K hK)
+    (qar_a10_optimal_det K hK).ge
+
+/-- Exact vanishing for any cycle is reduced to the first defect and one
+explicit scalar coefficient. This isolates the true sparse-return obstacle. -/
+theorem qar_a47_orbit_energy_zero_iff (a b c d : ℝ) (hd : a*d-b*c=1) (K : ℝ×ℝ×ℝ)
+    (hK : qarA8Positive K) (n : ℕ) :
+    qarA15Excess K (qarA8Orbit a b c d (qarA10OptimalCovariance K) n)=0 ↔
+      (qarA47Coefficients (a+d) n).1=0 ∨ qarA15Excess K (qarA8Step a b c d (qarA10OptimalCovariance K))=0 := by
+  rw [qar_a47_orbit_energy_law a b c d hd K hK n]
+  constructor
+  · intro h
+    rcases mul_eq_zero.mp h with h|h
+    · left
+      by_contra hn
+      exact (pow_ne_zero 2 hn) h
+    · exact Or.inr h
+  · rintro (h|h)
+    · simp [h]
+    · rw [h,mul_zero]
+
+end
+end A47FloquetRegimes
+end QAR
+
+namespace QAR
+section A47TwoCycleRigidity
+open Set Filter MeasureTheory
+open scoped Topology BigOperators
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- Adjacent coefficients obey an exact discrete Wronskian identity. -/
+theorem qar_a47_adjacent_invariant (τ : ℝ) (n : ℕ) :
+    (qarA47Coefficients τ n).1^2+(qarA47Coefficients τ (n+1)).1^2-
+      τ*(qarA47Coefficients τ n).1*(qarA47Coefficients τ (n+1)).1=1 := by
+  have h := qar_a47_coeff_invariant τ n
+  change (qarA47Coefficients τ n).1^2+(τ*(qarA47Coefficients τ n).1+(qarA47Coefficients τ n).2)^2-
+      τ*(qarA47Coefficients τ n).1*(τ*(qarA47Coefficients τ n).1+(qarA47Coefficients τ n).2)=1
+  linear_combination h
+
+/-- Two adjacent returns cannot both be near a resonance in the closed band. -/
+theorem qar_a47_adjacent_lower (τ : ℝ) (ht : τ^2≤4) (n : ℕ) :
+    1≤2*((qarA47Coefficients τ n).1^2+(qarA47Coefficients τ (n+1)).1^2) := by
+  let x := (qarA47Coefficients τ n).1
+  let y := (qarA47Coefficients τ (n+1)).1
+  have h : x^2+y^2-τ*x*y=1 := qar_a47_adjacent_invariant τ n
+  have hp : 0≤(4-τ^2)*x^2 := mul_nonneg (sub_nonneg.mpr ht) (sq_nonneg x)
+  have hs : 0≤(τ*x+2*y)^2 := sq_nonneg _
+  change 1≤2*(x^2+y^2)
+  nlinarith only [h,hp,hs]
+
+/-- Pointwise quantitative control by any two adjacent cycles in the
+closed spectral band. Unlike gcd rigidity, this tolerates measurement error. -/
+theorem qar_a47_adjacent_density_bound (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (n : ℕ) (p : avSpatial) (ht : (qarA47Trace M p)^2≤4) :
+    qarA41SampleDensity M 1 p≤2*(qarA41SampleDensity M n p+qarA41SampleDensity M (n+1) p) := by
+  have h := mul_le_mul_of_nonneg_right (qar_a47_adjacent_lower (qarA47Trace M p) ht n)
+    (qar_a41_sample_density_nonnegative M 1 p)
+  rw [qar_a47_sample_density_law M hb n p,qar_a47_sample_density_law M hb (n+1) p]
+  nlinarith only [h]
+
+/-- A universal two/three-cycle estimate, even outside the closed band. -/
+theorem qar_a47_two_three_coeff_bound (τ : ℝ) :
+    3/4≤(qarA47Coefficients τ 2).1^2+(qarA47Coefficients τ 3).1^2 := by
+  have h : 0≤(τ^2-1/2)^2 := sq_nonneg _
+  norm_num [qarA47Coefficients]
+  nlinarith only [h]
+
+theorem qar_a47_two_three_density_bound (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (p : avSpatial) : 3*qarA41SampleDensity M 1 p≤
+      4*(qarA41SampleDensity M 2 p+qarA41SampleDensity M 3 p) := by
+  have h := mul_le_mul_of_nonneg_right (qar_a47_two_three_coeff_bound (qarA47Trace M p))
+    (qar_a41_sample_density_nonnegative M 1 p)
+  rw [qar_a47_sample_density_law M hb 2 p,qar_a47_sample_density_law M hb 3 p]
+  nlinarith only [h]
+
+/-- Quantitative integrated error bound from cycles two and three. -/
+theorem qar_a47_two_three_energy_bound (M : QARModelA18) (hb : Function.Periodic M.b M.L) :
+    3*qarA41SampleEnergy M 1≤4*(qarA41SampleEnergy M 2+qarA41SampleEnergy M 3) := by
+  have h1 := (qar_a41_sample_density_integrable M 1).const_mul (3:ℝ)
+  have h2 := ((qar_a41_sample_density_integrable M 2).add (qar_a41_sample_density_integrable M 3)).const_mul (4:ℝ)
+  have h := integral_mono h1 h2 (qar_a47_two_three_density_bound M hb)
+  rw [MeasureTheory.integral_const_mul,MeasureTheory.integral_const_mul,
+    MeasureTheory.integral_add (qar_a41_sample_density_integrable M 2) (qar_a41_sample_density_integrable M 3)] at h
+  exact h
+
+/-- The spectral half-line supplies the closed-band estimate away from zero. -/
+theorem qar_a47_spectrum_trace_bound (M : QARModelA18)
+    (hs : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous) (p : avSpatial) :
+    (qarA47Trace M p)^2≤4 := by
+  have he : ‖p‖^2∈Ici (0:ℝ) := sq_nonneg _
+  have h := hs he
+  rw [SAP.hill_real_spectrum_eq_discriminant M.hq.continuous M.hp M.hL] at h
+  exact h
+
+/-- Integrated adjacent-cycle stability for the actual momentum measure. -/
+theorem qar_a47_adjacent_energy_bound (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hs : Ici (0:ℝ)⊆SAP.hillRealSpectrum M.hq.continuous) (n : ℕ) :
+    qarA41SampleEnergy M 1≤2*(qarA41SampleEnergy M n+qarA41SampleEnergy M (n+1)) := by
+  have h1 := qar_a41_sample_density_integrable M 1
+  have h2 := ((qar_a41_sample_density_integrable M n).add (qar_a41_sample_density_integrable M (n+1))).const_mul (2:ℝ)
+  have h := integral_mono h1 h2 (fun p => by
+    by_cases hp : p=0
+    · simp [hp,qar_a41_sample_density_zero]
+    · exact qar_a47_adjacent_density_bound M hb n p (qar_a47_spectrum_trace_bound M hs p))
+  rw [MeasureTheory.integral_const_mul,MeasureTheory.integral_add (qar_a41_sample_density_integrable M n)
+    (qar_a41_sample_density_integrable M (n+1))] at h
+  exact h
+
+/-- Arbitrarily accurate consecutive returns at arbitrarily late cycles force
+exact one-cycle invariance. The spectral half-line is derived, not assumed. -/
+theorem qar_a47_approx_adjacent_exact (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : ∀ ε : ℝ,0<ε → ∀ N : ℕ,∃ n≥N,qarA41SampleEnergy M n+qarA41SampleEnergy M (n+1)≤ε) :
+    qarA41SampleEnergy M 1=0 := by
+  have hR : qarA39Returns (qarA41SampleEnergy M) := by
+    refine ⟨1,?_⟩
+    intro N
+    obtain ⟨n,hn,he⟩ := h 1 one_pos N
+    exact ⟨n,hn,by linarith only [he,qar_a41_sample_energy_nonnegative M (n+1)]⟩
+  have hs := qar_a41_momentum_selection M hb (qar_a39_bounded_returns_subexp _ hR)
+  have hn := qar_a41_sample_energy_nonnegative M 1
+  by_contra he
+  have hp : 0<qarA41SampleEnergy M 1 := lt_of_le_of_ne hn (Ne.symm he)
+  obtain ⟨n,_,hh⟩ := h (qarA41SampleEnergy M 1/4) (by positivity) 0
+  have hg := qar_a47_adjacent_energy_bound M hb hs n
+  linarith only [hh,hg,hp]
+
+/-- Approximate adjacent returns force exact pointwise covariance invariance. -/
+theorem qar_a47_approx_adjacent_fixed (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (h : ∀ ε : ℝ,0<ε → ∀ N : ℕ,∃ n≥N,qarA41SampleEnergy M n+qarA41SampleEnergy M (n+1)≤ε)
+    (k : ℝ) (hk : 0<k) :
+    qarA8Step ((qarA18F M k).y M.L) ((qarA18F M k).z M.L)
+      ((qarA18F M k).p M.L) ((qarA18F M k).r M.L) (qarA18C M k)=qarA18C M k :=
+  qar_a45_one_cycle_fixed M hb (qar_a47_approx_adjacent_exact M hb h) k hk
+
+end
+end A47TwoCycleRigidity
 end QAR
