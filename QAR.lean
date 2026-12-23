@@ -85561,7 +85561,7 @@ theorem qar_a57_weierstrass_normal_form (a b c d x v : ℝ) (ha : a ≠ 0) :
 /-- The normalization loses no initial-value information. -/
 theorem qar_a57_weierstrass_initial_inverse (a b x v : ℝ) (ha : a ≠ 0) :
     (4*(a*x/4+b/12)-b/3)/a = x ∧ 4*(a*v/4)/a = v := by
-  constructor <;> field_simp [ha] <;> ring
+  constructor ; field_simp [ha] ; ring
 
 /-- The normalized cubic has a multiple root exactly when the original
 cubic and its derivative vanish at the corresponding point. -/
@@ -85852,14 +85852,14 @@ theorem qar_a58_read_chain (Q D : ℝ → ℝ) (m : ℕ) (P G J K : ℝ → ℝ[
         have hr := SAP.hill_lax_stationary_coefficient_zero (Q t) (D t) (P t) (G t) (K t) (hs t)
         apply (hasDerivAt_const t (0:ℝ)).congr_deriv
         ring_nf at hr ⊢
-        <;> linarith only [hr]
+        ; linarith only [hr]
       · have hi' : i+1 ≤ m := by omega
         rw [hin (i+1) hi',show m-i=m-(i+1)+1 by omega]
         have hr := SAP.hill_lax_stationary_coefficient_succ (Q t) (D t) (P t) (G t) (K t)
           (hs t) (m-(i+1))
         apply (h1 (m-(i+1)) t).congr_deriv
         ring_nf at hr ⊢
-        <;> linarith only [hr]
+        ; linarith only [hr]
 
 theorem qar_a58_actual_chain {L : ℝ} (a : SAP.HillS300AdmissibleData L) :
     ∃ p, qarA58Chain (SAP.hillS300DataPotential a) a.m p := by
@@ -86088,7 +86088,7 @@ theorem qar_a58_quartic_profile (w v : ℝ → ℝ) (a b c f : ℝ)
   let A := qarA58Push (qarA58Push (qarA58Push (C a) b) c) f
   refine ⟨E,A,qar_a58_push_top (qar_a58_push_top (qar_a58_push_top
     (qar_a58_push_top (qar_a58_constant_top (a/2)) (2*b/3)) c) (2*f)) K,?_,hd,?_,?_⟩
-  · rw [show a/2*(((1:ℕ):ℝ)+3)/2=a by norm_num <;> ring]
+  · rw [show a/2*(((1:ℕ):ℝ)+3)/2=a by norm_num ; ring]
     exact qar_a58_push_top (qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top a) b) c) f
   · intro t
     apply (hv t).congr_deriv
@@ -86158,7 +86158,7 @@ theorem qar_a58_coupled_mass (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
     unfold qarA12Coupled qarA8Minimal
     rw [hj t]
     field_simp [(hpos t).ne']
-    <;> ring
+    ; ring
   rw [he] at hs
   obtain ⟨i,hi⟩ := qar_a58_quartic_tail w v a b c 0 _ _ _ hd hacc hn hs
   refine ⟨i,?_⟩
@@ -86321,3 +86321,102 @@ would give a second, independent obstruction b*(a*κ+2*μ)=0.
 No sufficiency, period existence or stress identification follows from this.
 -/
 
+
+namespace QAR
+section A59SecondCoefficient
+noncomputable section
+
+/-- Normalized even and odd indicial factors of the centered quartic hierarchy. -/
+def qarA59Even (n i : ℕ) : ℝ :=
+  ((2*(i:ℝ)+1)/(2*(i:ℝ)+2))*((n:ℝ)*((n:ℝ)+1)-(i:ℝ)*((i:ℝ)+1))
+
+def qarA59Odd (n i : ℕ) : ℝ :=
+  (2*(i:ℝ)/(2*(i:ℝ)+1))*((n:ℝ)*((n:ℝ)+1)-(i:ℝ)^2+1/4)
+
+def qarA59Mix (i : ℕ) : ℝ := (4*(i:ℝ)+1)/(4*(i:ℝ)+2)
+
+theorem qar_a59_even_pos (n i : ℕ) (h : i<n) : 0 < qarA59Even n i := by
+  have hi : (i:ℝ)<(n:ℝ) := by exact_mod_cast h
+  have hn : 0 ≤ (n:ℝ) := Nat.cast_nonneg n
+  have hj : 0 ≤ (i:ℝ) := Nat.cast_nonneg i
+  unfold qarA59Even
+  apply mul_pos (by positivity)
+  have hh := mul_pos (sub_pos.mpr hi) (show 0 < (n:ℝ)+(i:ℝ)+1 by positivity)
+  nlinarith only [hh]
+
+theorem qar_a59_even_zero (n : ℕ) : qarA59Even n n=0 := by
+  simp [qarA59Even]
+
+theorem qar_a59_odd_pos (n i : ℕ) (hi : 0<i) (h : i≤n) : 0 < qarA59Odd n i := by
+  have hi' : 0 < (i:ℝ) := by exact_mod_cast hi
+  have hn : (i:ℝ)≤(n:ℝ) := by exact_mod_cast h
+  have hh := mul_nonneg (sub_nonneg.mpr hn) (show 0 ≤ (n:ℝ)+(i:ℝ) by positivity)
+  unfold qarA59Odd
+  apply mul_pos (by positivity)
+  nlinarith only [hh,hi',hn]
+
+theorem qar_a59_odd_neg (n i : ℕ) (h : n<i) : qarA59Odd n i < 0 := by
+  have hi : (n:ℝ)+1≤(i:ℝ) := by exact_mod_cast h
+  have hn : 0 ≤ (n:ℝ) := Nat.cast_nonneg n
+  have hp : 0 < (i:ℝ) := by linarith
+  have hh := mul_nonneg (show 0 ≤ (i:ℝ)-((n:ℝ)+1) by linarith)
+    (show 0 ≤ (i:ℝ)+(n:ℝ)+1 by positivity)
+  unfold qarA59Odd
+  apply mul_neg_of_pos_of_neg (by positivity)
+  nlinarith only [hh,hn]
+
+theorem qar_a59_odd_ne (n i : ℕ) (hi : 0<i) : qarA59Odd n i ≠ 0 := by
+  by_cases h : i≤n
+  · exact (qar_a59_odd_pos n i hi h).ne'
+  · exact (qar_a59_odd_neg n i (by omega)).ne
+
+theorem qar_a59_mix_pos (i : ℕ) : 0 < qarA59Mix i := by
+  unfold qarA59Mix
+  positivity
+
+/-- The normalized two-coefficient recursion cannot terminate at any index.
+The bridge from actual polynomial coefficients to this recursion is separate. -/
+theorem qar_a59_normalized_nontermination (n : ℕ) (U V : ℕ → ℝ)
+    (hU : U 0=1) (hV : V 1=1/2)
+    (hu : ∀ i, U (i+1)=qarA59Even n i*U i)
+    (hv : ∀ i, 0<i → V (i+1)=qarA59Odd n i*V i+qarA59Mix i*U i) :
+    ∀ i, 0<i → ¬ (U i=0 ∧ V i=0) := by
+  have up : ∀ i≤n, 0<U i := by
+    intro i
+    induction i with
+    | zero => intro _; rw [hU]; norm_num
+    | succ i ih =>
+      intro hi
+      rw [hu]
+      exact mul_pos (qar_a59_even_pos n i (by omega)) (ih (by omega))
+  have uz : ∀ k, U (n+1+k)=0 := by
+    intro k
+    induction k with
+    | zero => rw [Nat.add_zero,hu,qar_a59_even_zero,zero_mul]
+    | succ k ih =>
+      rw [show n+1+(k+1)= (n+1+k)+1 by omega,hu,ih,mul_zero]
+  have vp : ∀ k≤n, 0<V (k+1) := by
+    intro k
+    induction k with
+    | zero => intro _; rw [hV]; norm_num
+    | succ k ih =>
+      intro hk
+      rw [hv (k+1) (by omega)]
+      exact add_pos (mul_pos (qar_a59_odd_pos n (k+1) (by omega) hk) (ih (by omega)))
+        (mul_pos (qar_a59_mix_pos (k+1)) (up (k+1) hk))
+  have vn : ∀ k, V (n+1+k)≠0 := by
+    intro k
+    induction k with
+    | zero => exact (vp n le_rfl).ne'
+    | succ k ih =>
+      rw [show n+1+(k+1)=(n+1+k)+1 by omega,hv _ (by omega),uz k,mul_zero,add_zero]
+      exact mul_ne_zero (qar_a59_odd_ne n _ (by omega)) ih
+  intro i _ h
+  by_cases hi : i≤n
+  · exact (up i hi).ne' h.1
+  · obtain ⟨k,hk⟩ : ∃ k : ℕ, i=n+1+k := ⟨i-(n+1),by omega⟩
+    exact vn k (hk ▸ h.2)
+
+end
+end A59SecondCoefficient
+end QAR
