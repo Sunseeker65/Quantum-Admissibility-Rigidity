@@ -86497,7 +86497,7 @@ theorem qar_a61_quadratic_profile_second (q w g v : ℝ → ℝ)
     linear_combination -he
   have hh := congrArg (fun P : ℝ[X] => P.coeff 3) hz
   simp only [P,Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,Polynomial.coeff_C_mul_X,
-    Polynomial.coeff_X_pow,Polynomial.coeff_X,Polynomial.coeff_C,Polynomial.coeff_zero] at hh
+    Polynomial.coeff_C,Polynomial.coeff_zero] at hh
   norm_num at hh
   exact hh
 
@@ -86583,4 +86583,67 @@ theorem qar_a61_low_genus_two_mass_static (w v j : ℝ → ℝ) (a b c κ μ ν 
 
 end
 end A61LowGenus
+end QAR
+
+namespace QAR
+section A62ActualSecond
+open Polynomial
+noncomputable section
+
+/-- The second descending coefficient of a product, including vanishing
+leading coefficients. -/
+theorem qar_a62_second_product (P Q : ℝ[X]) (a b : ℕ)
+    (hp : P.natDegree ≤ a+1) (hq : Q.natDegree ≤ b+1) :
+    (P*Q).coeff (a+b+1) = P.coeff (a+1)*Q.coeff b + P.coeff a*Q.coeff (b+1) := by
+  have h := qar_a53_desc_mul P Q (a+1) (b+1) 1 hp hq (by omega) (by omega)
+  rw [show a+1+(b+1)-1=a+b+1 by omega] at h
+  simpa [Finset.sum_range_succ] using h
+
+/-- Actual second coefficient of the stationary differential operator on a
+centered quartic trajectory, at every degree k+3 with k natural. -/
+theorem qar_a62_actual_second_operator (E A H P : ℝ[X]) (k : ℕ)
+    (e x Y : ℝ)
+    (he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
+    (ha : qarA58Top A 3 (2*e)) (ha2 : A.coeff 2=0)
+    (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
+    (hp : P.natDegree ≤ k+3) :
+    (qarA58R E A H P).coeff (k+3) =
+      -((k:ℝ)+3)*(x+e*((k:ℝ)+2)*((k:ℝ)+4)/4)*P.coeff (k+2)
+      -((k:ℝ)+7/2)*Y*P.coeff (k+3) := by
+  have hd := qar_a58_top_deriv (show qarA58Top P (k+2+1) (P.coeff (k+3)) from ⟨hp,rfl⟩)
+  have hdd := qar_a58_top_deriv hd
+  have hj1 := qar_a62_second_product (derivative (derivative P)) E k 3 hdd.1 he.1
+  have hj2 := qar_a62_second_product (derivative P) A (k+1) 2 hd.1 ha.1
+  have hj3 := qar_a62_second_product (derivative P) H (k+1) 1 hd.1 hh.1
+  have hdh := qar_a58_top_deriv hh
+  have hj4 := qar_a62_second_product P (derivative H) (k+2) 0 hp hdh.1
+  rw [show k+3+1=k+4 by omega] at hj1
+  rw [show k+1+2+1=k+4 by omega] at hj2
+  rw [show k+1+1+1=k+3 by omega] at hj3
+  rw [show k+2+0+1=k+3 by omega] at hj4
+  unfold qarA58R qarA58J
+  rw [coeff_C_mul,coeff_add,coeff_add,coeff_derivative,show k+3+1=k+4 by omega,
+    coeff_add,hj1,hj2,coeff_C_mul,hj3,coeff_C_mul,hj4]
+  rw [he3,he.2,ha2,ha.2,hh1,hh.2]
+  simp only [coeff_derivative, Nat.cast_add, Nat.cast_ofNat]
+  ring
+
+/-- Integrating the actual second coefficient does not introduce any
+integration-constant ambiguity at positive degree. -/
+theorem qar_a62_actual_second_primitive (E A H P U : ℝ[X]) (k : ℕ)
+    (e x Y : ℝ)
+    (he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
+    (ha : qarA58Top A 3 (2*e)) (ha2 : A.coeff 2=0)
+    (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
+    (hp : P.natDegree ≤ k+3) (hu : derivative U=qarA58R E A H P) :
+    U.coeff (k+4)*((k:ℝ)+4) =
+      -((k:ℝ)+3)*(x+e*((k:ℝ)+2)*((k:ℝ)+4)/4)*P.coeff (k+2)
+      -((k:ℝ)+7/2)*Y*P.coeff (k+3) := by
+  have h := qar_a62_actual_second_operator E A H P k e x Y he he3 ha ha2 hh hh1 hp
+  rw [← hu,coeff_derivative] at h
+  push_cast at h
+  exact h
+
+end
+end A62ActualSecond
 end QAR
