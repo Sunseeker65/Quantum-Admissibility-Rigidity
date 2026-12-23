@@ -86650,3 +86650,83 @@ theorem qar_a62_actual_second_primitive (E A H P U : ℝ[X]) (k : ℕ)
 end
 end A62ActualSecond
 end QAR
+namespace QAR
+section A63CenteredHierarchy
+open Polynomial
+noncomputable section
+
+/-- The missing quadratic endpoint of the second-coefficient identity. -/
+theorem qar_a63_quadratic_second (E A H P : ℝ[X]) (e x Y : ℝ)
+    (he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
+    (ha : qarA58Top A 3 (2*e)) (ha2 : A.coeff 2=0)
+    (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
+    (hp : P.natDegree ≤ 2) :
+    (qarA58R E A H P).coeff 2 =
+      -2*(x+3*e/4)*P.coeff 1-5/2*Y*P.coeff 2 := by
+  have hd := qar_a58_top_deriv (show qarA58Top P 2 (P.coeff 2) from ⟨hp,rfl⟩)
+  have hdd := qar_a58_top_deriv hd
+  have hc := Polynomial.eq_C_of_natDegree_eq_zero (Nat.eq_zero_of_le_zero hdd.1)
+  have hj1 : (derivative (derivative P)*E).coeff 3=0 := by
+    rw [hc,coeff_C_mul,he3,mul_zero]
+  have hj2 := qar_a62_second_product (derivative P) A 0 2 hd.1 ha.1
+  have hj3 := qar_a62_second_product (derivative P) H 0 1 hd.1 hh.1
+  have hdh := qar_a58_top_deriv hh
+  have hj4 := qar_a62_second_product P (derivative H) 1 0 hp hdh.1
+  norm_num at hj2 hj3 hj4
+  unfold qarA58R qarA58J
+  rw [coeff_C_mul,coeff_add,coeff_add,coeff_derivative,coeff_add]
+  norm_num
+  rw [hj1,hj2,hj3,hj4,ha2,ha.2,hh1,hh.2]
+  simp only [coeff_derivative]
+  norm_num
+  rw [hh1,hh.2]
+  ring
+
+/-- Uniform second coefficient at every positive even degree. -/
+theorem qar_a63_even_second (E A H P : ℝ[X]) (i : ℕ) (e x Y : ℝ)
+    (hi : 0<i) (he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
+    (ha : qarA58Top A 3 (2*e)) (ha2 : A.coeff 2=0)
+    (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
+    (hp : P.natDegree ≤ 2*i) :
+    (qarA58R E A H P).coeff (2*i) =
+      -(2*(i:ℝ))*(x+e*(2*(i:ℝ)-1)*(2*(i:ℝ)+1)/4)*P.coeff (2*i-1)
+      -(2*(i:ℝ)+1/2)*Y*P.coeff (2*i) := by
+  by_cases h : i=1
+  · subst i
+    norm_num at hp ⊢
+    convert qar_a63_quadratic_second E A H P e x Y he he3 ha ha2 hh hh1 hp using 1 <;> ring
+  · let k := 2*i-3
+    have hk : k+3=2*i := by dsimp [k]; omega
+    have hk' : k+2=2*i-1 := by omega
+    have hkr : (k:ℝ)+3=2*(i:ℝ) := by exact_mod_cast hk
+    have hq := qar_a62_actual_second_operator E A H P k e x Y he he3 ha ha2 hh hh1 (by omega)
+    rw [hk,hk'] at hq
+    rw [hq]
+    have hr : (k:ℝ)=2*(i:ℝ)-3 := by linarith
+    rw [hr]
+    ring
+
+/-- Every member of an actual finite stationary chain has a polynomial
+representative with the predicted degree bound, even after resonance. -/
+theorem qar_a63_chain_polynomial_bound {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x : ℝ}
+    (hw : qarA58Profile w v E A 1 e) (hh : qarA58Top H 2 x)
+    {m : ℕ} {p : ℕ → ℝ → ℝ} (hc : qarA58Chain (fun t => H.eval (w t)) m p) :
+    ∀ i ≤ m+1, ∃ P : ℝ[X], P.natDegree ≤ 2*i ∧ ∀ t, p i t=P.eval (w t) := by
+  intro i
+  induction i with
+  | zero =>
+    intro _
+    exact ⟨1,by simp,fun t => by rw [hc.1 t,eval_one]⟩
+  | succ i ih =>
+    intro hi
+    obtain ⟨P,hP,hf⟩ := ih (by omega)
+    obtain ⟨U,hU,hu⟩ := qar_a58_next_polynomial hw H P hc (by omega) hf
+    have ht := qar_a58_indicial (i := i) hw hh
+      (show qarA58Top P (i*(1+1)) (P.coeff (i*(1+1))) from ⟨by omega,rfl⟩)
+    rw [← hU] at ht
+    have hb := qar_a58_primitive_top U _ _ ht
+    exact ⟨U,by have hd := hb.1; omega,hu⟩
+
+end
+end A63CenteredHierarchy
+end QAR
