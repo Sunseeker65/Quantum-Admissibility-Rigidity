@@ -86496,8 +86496,10 @@ theorem qar_a61_quadratic_profile_second (q w g v : ℝ → ℝ)
     rw [hq t,hK t] at he
     linear_combination -he
   have hh := congrArg (fun P : ℝ[X] => P.coeff 3) hz
-  simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,Polynomial.coeff_C_mul_X,
-    Polynomial.coeff_X_pow,Polynomial.coeff_X,Polynomial.coeff_C] using hh
+  simp only [P,Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,Polynomial.coeff_C_mul_X,
+    Polynomial.coeff_X_pow,Polynomial.coeff_X,Polynomial.coeff_C,Polynomial.coeff_zero] at hh
+  norm_num at hh
+  exact hh
 
 /-- In the actual zero/one-gap sector the second coefficient is forced,
 without any complex theta construction. -/
