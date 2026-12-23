@@ -86449,7 +86449,6 @@ theorem qar_a60_mixing_obstruction (n : ℕ) (Y : ℝ) (U W : ℕ → ℝ)
     dsimp [V]
     rw [hw i hi]
     field_simp [hY]
-    <;> ring
   exact qar_a59_normalized_nontermination n U V hU hv1 hu hv j hj
     ⟨hstop.1, by simp [V, hstop.2]⟩
 
@@ -86497,7 +86496,8 @@ theorem qar_a61_quadratic_profile_second (q w g v : ℝ → ℝ)
     rw [hq t,hK t] at he
     linear_combination -he
   have hh := congrArg (fun P : ℝ[X] => P.coeff 3) hz
-  simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] using hh
+  simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul_X_pow,Polynomial.coeff_C_mul_X,
+    Polynomial.coeff_X_pow,Polynomial.coeff_X,Polynomial.coeff_C] using hh
 
 /-- In the actual zero/one-gap sector the second coefficient is forced,
 without any complex theta construction. -/
