@@ -86677,7 +86677,7 @@ theorem qar_a63_quadratic_second (E A H P : ℝ[X]) (e x Y : ℝ)
   rw [coeff_C_mul,coeff_add,coeff_add,coeff_derivative,coeff_add]
   rw [hj1,hj2,coeff_C_mul,hj3,coeff_C_mul,hj4]
   simp only [coeff_derivative, ha2, ha.2, hh1, hh.2]
-  norm_num <;> ring
+  norm_num; ring
 
 /-- Uniform second coefficient at every positive even degree. -/
 theorem qar_a63_even_second (E A H P : ℝ[X]) (i : ℕ) (e x Y : ℝ)
@@ -86691,7 +86691,7 @@ theorem qar_a63_even_second (E A H P : ℝ[X]) (i : ℕ) (e x Y : ℝ)
   by_cases h : i=1
   · subst i
     norm_num at hp ⊢
-    convert qar_a63_quadratic_second E A H P e x Y he he3 ha ha2 hh hh1 hp using 1 <;> ring
+    convert qar_a63_quadratic_second E A H P e x Y he he3 ha ha2 hh hh1 hp using 1; ring
   · let k := 2*i-3
     have hk : k+3=2*i := by dsimp [k]; omega
     have hk' : k+2=2*i-1 := by omega
@@ -86726,4 +86726,95 @@ theorem qar_a63_chain_polynomial_bound {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x
 
 end
 end A63CenteredHierarchy
+end QAR
+
+namespace QAR
+section A64FiniteBridge
+open Polynomial
+noncomputable section
+
+/-- Nontermination only needs the recurrence up to the proposed terminal index. -/
+theorem qar_a64_finite_mixing (n j : ℕ) (Y : ℝ) (U W : ℕ → ℝ)
+    (hj : 0 < j) (hU : U 0=1) (hW : W 1=Y/2)
+    (hu : ∀ i < j, U (i+1)=qarA59Even n i*U i)
+    (hw : ∀ i < j, 0 < i → W (i+1)=qarA59Odd n i*W i+Y*qarA59Mix i*U i)
+    (hs : U j=0 ∧ W j=0) : Y=0 := by
+  let u : ℕ → ℝ := Nat.rec 1 (fun i a => qarA59Even n i*a)
+  let w : ℕ → ℝ := Nat.rec 0 (fun i a => if i=0 then Y/2 else qarA59Odd n i*a+Y*qarA59Mix i*u i)
+  have hu' (i : ℕ) : u (i+1)=qarA59Even n i*u i := rfl
+  have hw' (i : ℕ) (hi : 0<i) : w (i+1)=qarA59Odd n i*w i+Y*qarA59Mix i*u i := by
+    change (if i=0 then Y/2 else _) = _
+    rw [if_neg (by omega : i≠0)]
+  have h1 : w 1=Y/2 := rfl
+  have eu : ∀ i ≤ j, u i=U i := by
+    intro i
+    induction i with
+    | zero => intro _; exact hU.symm
+    | succ i ih => intro hi; rw [hu',hu i (by omega),ih (by omega)]
+  have ew : ∀ i ≤ j, 0<i → w i=W i := by
+    intro i
+    induction i with
+    | zero => omega
+    | succ i ih =>
+      intro hi _
+      by_cases hz : i=0
+      · subst i; exact h1.trans hW.symm
+      · rw [hw' i (by omega),hw i (by omega) (by omega),ih (by omega) (by omega),eu i (by omega)]
+  exact qar_a60_mixing_obstruction n Y u w rfl h1 hu' hw' j hj
+    ⟨(eu j le_rfl).trans hs.1,(ew j le_rfl hj).trans hs.2⟩
+
+/-- The polynomial representatives can be chosen coherently with the actual
+stationary differential recursion, not just independently at each index. -/
+theorem qar_a64_coherent_chain {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x : ℝ}
+    (hw : qarA58Profile w v E A 1 e) (hh : qarA58Top H 2 x)
+    {m : ℕ} {p : ℕ → ℝ → ℝ} (hc : qarA58Chain (fun t => H.eval (w t)) m p) :
+    ∃ P : ℕ → ℝ[X], P 0=1 ∧
+      (∀ i ≤ m+1, (P i).natDegree ≤ 2*i ∧ ∀ t, p i t=(P i).eval (w t)) ∧
+      ∀ i ≤ m, derivative (P (i+1))=qarA58R E A H (P i) := by
+  classical
+  have step (i : ℕ) (R : ℝ[X]) (hi : i≤m) (hr : ∀ t, p i t=R.eval (w t)) :=
+    qar_a58_next_polynomial hw H R hc hi hr
+  let next (i : ℕ) (R : ℝ[X]) : ℝ[X] :=
+    if h : i≤m ∧ ∀ t, p i t=R.eval (w t) then Classical.choose (step i R h.1 h.2) else 0
+  let P : ℕ → ℝ[X] := Nat.rec 1 next
+  have base : P 0=1 := rfl
+  have rec (i : ℕ) : P (i+1)=next i (P i) := rfl
+  have spec (i : ℕ) (hi : i≤m) (hf : ∀ t, p i t=(P i).eval (w t)) :
+      derivative (P (i+1))=qarA58R E A H (P i) ∧ ∀ t, p (i+1) t=(P (i+1)).eval (w t) := by
+    rw [rec]
+    unfold next
+    rw [dif_pos (And.intro hi hf)]
+    exact Classical.choose_spec (step i (P i) hi hf)
+  have bound : ∀ i ≤ m+1, (P i).natDegree ≤ 2*i ∧ ∀ t, p i t=(P i).eval (w t) := by
+    intro i
+    induction i with
+    | zero => intro _; rw [base]; exact ⟨by simp,fun t => by rw [hc.1 t,eval_one]⟩
+    | succ i ih =>
+      intro hi
+      obtain ⟨hb,hf⟩ := ih (by omega)
+      obtain ⟨hd,he⟩ := spec i (by omega) hf
+      have ht := qar_a58_indicial (i := i) hw hh
+        (show qarA58Top (P i) (i*(1+1)) ((P i).coeff (i*(1+1))) from ⟨by omega,rfl⟩)
+      rw [← hd] at ht
+      have hb' := (qar_a58_primitive_top (P (i+1)) _ _ ht).1
+      exact ⟨by omega,he⟩
+  exact ⟨P,base,bound,fun i hi => (spec i hi (bound i (by omega)).2).1⟩
+
+/-- The coherent hierarchy has an actual zero terminal polynomial on every
+nonconstant real trajectory. -/
+theorem qar_a64_coherent_zero {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x : ℝ}
+    (hw : qarA58Profile w v E A 1 e) (hn : ¬ ∀ t, w t=w 0)
+    (hh : qarA58Top H 2 x) {m : ℕ} {p : ℕ → ℝ → ℝ}
+    (hc : qarA58Chain (fun t => H.eval (w t)) m p) :
+    ∃ P : ℕ → ℝ[X], P 0=1 ∧ P (m+1)=0 ∧
+      (∀ i ≤ m+1, (P i).natDegree ≤ 2*i) ∧
+      ∀ i ≤ m, derivative (P (i+1))=qarA58R E A H (P i) := by
+  obtain ⟨P,h0,hb,hr⟩ := qar_a64_coherent_chain hw hh hc
+  have hz := qar_a32_poly_zero_on_range w
+    (continuous_iff_continuousAt.mpr (fun t => (hw.2.2.1 t).continuousAt)) hn (P (m+1))
+    (fun t => ((hb (m+1) le_rfl).2 t).symm.trans (hc.2.1 t))
+  exact ⟨P,h0,hz,fun i hi => (hb i hi).1,hr⟩
+
+end
+end A64FiniteBridge
 end QAR
