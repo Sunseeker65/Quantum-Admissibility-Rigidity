@@ -86742,16 +86742,16 @@ theorem qar_a64_finite_mixing (n j : ℕ) (Y : ℝ) (U W : ℕ → ℝ)
   let u : ℕ → ℝ := Nat.rec 1 (fun i a => qarA59Even n i*a)
   let w : ℕ → ℝ := Nat.rec 0 (fun i a => if i=0 then Y/2 else qarA59Odd n i*a+Y*qarA59Mix i*u i)
   have hu' (i : ℕ) : u (i+1)=qarA59Even n i*u i := rfl
-  have hw' (i : ℕ) (hi : 0<i) : w (i+1)=qarA59Odd n i*w i+Y*qarA59Mix i*u i := by
+  have hw' (i : ℕ) (hi : 0 < i) : w (i+1)=qarA59Odd n i*w i+Y*qarA59Mix i*u i := by
     change (if i=0 then Y/2 else _) = _
-    rw [if_neg (by omega : i≠0)]
+    rw [if_neg (by omega : i ≠ 0)]
   have h1 : w 1=Y/2 := rfl
   have eu : ∀ i ≤ j, u i=U i := by
     intro i
     induction i with
     | zero => intro _; exact hU.symm
     | succ i ih => intro hi; rw [hu',hu i (by omega),ih (by omega)]
-  have ew : ∀ i ≤ j, 0<i → w i=W i := by
+  have ew : ∀ i ≤ j, 0 < i → w i=W i := by
     intro i
     induction i with
     | zero => omega
@@ -86772,14 +86772,15 @@ theorem qar_a64_coherent_chain {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x : ℝ}
       (∀ i ≤ m+1, (P i).natDegree ≤ 2*i ∧ ∀ t, p i t=(P i).eval (w t)) ∧
       ∀ i ≤ m, derivative (P (i+1))=qarA58R E A H (P i) := by
   classical
-  have step (i : ℕ) (R : ℝ[X]) (hi : i≤m) (hr : ∀ t, p i t=R.eval (w t)) :=
+  have step (i : ℕ) (R : ℝ[X]) (hi : i ≤ m) (hr : ∀ t, p i t=R.eval (w t)) :
+      ∃ U : ℝ[X], derivative U = qarA58R E A H R ∧ ∀ t, p (i+1) t = U.eval (w t) :=
     qar_a58_next_polynomial hw H R hc hi hr
   let next (i : ℕ) (R : ℝ[X]) : ℝ[X] :=
-    if h : i≤m ∧ ∀ t, p i t=R.eval (w t) then Classical.choose (step i R h.1 h.2) else 0
+    if h : i ≤ m ∧ ∀ t, p i t=R.eval (w t) then Classical.choose (step i R h.1 h.2) else 0
   let P : ℕ → ℝ[X] := Nat.rec 1 next
   have base : P 0=1 := rfl
   have rec (i : ℕ) : P (i+1)=next i (P i) := rfl
-  have spec (i : ℕ) (hi : i≤m) (hf : ∀ t, p i t=(P i).eval (w t)) :
+  have spec (i : ℕ) (hi : i ≤ m) (hf : ∀ t, p i t=(P i).eval (w t)) :
       derivative (P (i+1))=qarA58R E A H (P i) ∧ ∀ t, p (i+1) t=(P (i+1)).eval (w t) := by
     rw [rec]
     unfold next
