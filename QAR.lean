@@ -85562,8 +85562,8 @@ theorem qar_a57_weierstrass_normal_form (a b c d x v : ℝ) (ha : a ≠ 0) :
 theorem qar_a57_weierstrass_initial_inverse (a b x v : ℝ) (ha : a ≠ 0) :
     (4*(a*x/4+b/12)-b/3)/a = x ∧ 4*(a*v/4)/a = v := by
   constructor
-  · field_simp [ha] <;> ring
-  · field_simp [ha] <;> ring
+  · field_simp [ha]; ring
+  · field_simp [ha]
 
 /-- The normalized cubic has a multiple root exactly when the original
 cubic and its derivative vanish at the corresponding point. -/
@@ -86424,4 +86424,35 @@ theorem qar_a59_normalized_nontermination (n : ℕ) (U V : ℕ → ℝ)
 
 end
 end A59SecondCoefficient
+end QAR
+
+namespace QAR
+section A60SecondCoefficient
+noncomputable section
+
+/-- A terminating normalized coefficient pair is incompatible with a
+nonzero mixing coefficient. This formulation avoids division by the mixing
+coefficient in the hypotheses. -/
+theorem qar_a60_mixing_obstruction (n : ℕ) (Y : ℝ) (U W : ℕ → ℝ)
+    (hU : U 0 = 1) (hW : W 1 = Y / 2)
+    (hu : ∀ i, U (i+1) = qarA59Even n i * U i)
+    (hw : ∀ i, 0 < i → W (i+1) = qarA59Odd n i * W i + Y * qarA59Mix i * U i)
+    (j : ℕ) (hj : 0 < j) (hstop : U j = 0 ∧ W j = 0) : Y = 0 := by
+  by_contra hY
+  let V : ℕ → ℝ := fun i => W i / Y
+  have hv1 : V 1 = 1/2 := by
+    dsimp [V]
+    rw [hW]
+    field_simp [hY]
+  have hv : ∀ i, 0 < i → V (i+1) = qarA59Odd n i * V i + qarA59Mix i * U i := by
+    intro i hi
+    dsimp [V]
+    rw [hw i hi]
+    field_simp [hY]
+    <;> ring
+  exact qar_a59_normalized_nontermination n U V hU hv1 hu hv j hj
+    ⟨hstop.1, by simp [V, hstop.2]⟩
+
+end
+end A60SecondCoefficient
 end QAR
