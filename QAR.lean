@@ -85585,3 +85585,739 @@ theorem qar_a57_weierstrass_multiple_root (a b c d x : ℝ) (ha : a ≠ 0) :
 
 end A57EllipticNormalForm
 end QAR
+
+namespace QAR
+
+/-!
+A58. A real polynomial obstruction for the whole stationary hierarchy.
+Given w'^2 = E(w), w'' = A(w), apply the stationary recurrence to H(w).
+The next spectral coefficient is again polynomial in w. Tracking only
+its highest possible coefficient gives an obstruction at every genus.
+All conclusions concerning admissibility below are necessary conditions.
+-/
+section A58RealHierarchy
+open Polynomial
+noncomputable section
+set_option maxHeartbeats 12000000
+
+/-- A prescribed coefficient at a degree bound, possibly zero. -/
+def qarA58Top (P : ℝ[X]) (k : ℕ) (z : ℝ) : Prop :=
+  P.natDegree ≤ k ∧ P.coeff k = z
+
+theorem qar_a58_top_add {P Q : ℝ[X]} {k : ℕ} {u v : ℝ}
+    (hp : qarA58Top P k u) (hq : qarA58Top Q k v) :
+    qarA58Top (P+Q) k (u+v) :=
+  ⟨(natDegree_add_le P Q).trans (max_le hp.1 hq.1), by rw [coeff_add,hp.2,hq.2]⟩
+
+theorem qar_a58_top_scale (a : ℝ) {P : ℝ[X]} {k : ℕ} {u : ℝ}
+    (hp : qarA58Top P k u) : qarA58Top (C a*P) k (a*u) :=
+  ⟨(natDegree_C_mul_le _ _).trans hp.1,by rw [coeff_C_mul,hp.2]⟩
+
+theorem qar_a58_top_mul {P Q : ℝ[X]} {i j : ℕ} {u v : ℝ}
+    (hp : qarA58Top P i u) (hq : qarA58Top Q j v) :
+    qarA58Top (P*Q) (i+j) (u*v) :=
+  ⟨natDegree_mul_le_of_le hp.1 hq.1,
+   by rw [coeff_mul_add_eq_of_natDegree_le hp.1 hq.1,hp.2,hq.2]⟩
+
+theorem qar_a58_top_offset {P : ℝ[X]} {k : ℕ} {u : ℝ}
+    (hp : qarA58Top P (k+1) u) (b : ℝ) :
+    qarA58Top (P+C b) (k+1) u := by
+  have hc : qarA58Top (C b) (k+1) 0 := ⟨by simp,by simp⟩
+  simpa only [add_zero] using qar_a58_top_add hp hc
+
+theorem qar_a58_top_deriv {P : ℝ[X]} {k : ℕ} {u : ℝ}
+    (hp : qarA58Top P (k+1) u) :
+    qarA58Top (derivative P) k (u*((k:ℝ)+1)) := by
+  have hb := hp.1
+  exact ⟨(natDegree_derivative_le P).trans (by omega),by rw [coeff_derivative,hp.2]⟩
+
+/-- The zero-degree case matters at the first step of the chain. -/
+theorem qar_a58_top_deriv_mul {P Q : ℝ[X]} {k j : ℕ} {u v : ℝ}
+    (hp : qarA58Top P k u) (hq : qarA58Top Q (j+1) v) :
+    qarA58Top (derivative P * Q) (k+j) (u*(k:ℝ)*v) := by
+  cases k with
+  | zero =>
+    have he := Polynomial.eq_C_of_natDegree_eq_zero (Nat.eq_zero_of_le_zero hp.1)
+    rw [he,derivative_C,zero_mul]
+    simp [qarA58Top]
+  | succ k =>
+    have h := qar_a58_top_mul (qar_a58_top_deriv hp) hq
+    rw [show k+1+j=k+(j+1) by omega]
+    simpa only [Nat.cast_succ] using h
+
+theorem qar_a58_top_second_mul {P Q : ℝ[X]} {k j : ℕ} {u v : ℝ}
+    (hp : qarA58Top P k u) (hq : qarA58Top Q (j+2) v) :
+    qarA58Top (derivative (derivative P) * Q) (k+j) (u*(k:ℝ)*((k:ℝ)-1)*v) := by
+  cases k with
+  | zero =>
+    have he := Polynomial.eq_C_of_natDegree_eq_zero (Nat.eq_zero_of_le_zero hp.1)
+    rw [he,derivative_C,map_zero,zero_mul]
+    simp [qarA58Top]
+  | succ k =>
+    have h := qar_a58_top_deriv_mul (j := j+1) (qar_a58_top_deriv hp) hq
+    rw [show k+1+j=k+(j+1) by omega]
+    simpa only [Nat.cast_succ,add_sub_cancel_right] using h
+
+theorem qar_a58_primitive (R : ℝ[X]) : ∃ U : ℝ[X], derivative U = R := by
+  induction R using Polynomial.induction_on' with
+  | add P Q ihP ihQ =>
+    obtain ⟨U,hU⟩ := ihP
+    obtain ⟨V,hV⟩ := ihQ
+    exact ⟨U+V,by rw [map_add,hU,hV]⟩
+  | monomial n a =>
+    refine ⟨monomial (n+1) (a/((n:ℝ)+1)),?_⟩
+    rw [derivative_monomial_succ,div_mul_cancel₀ _ (by positivity)]
+
+theorem qar_a58_primitive_top (U : ℝ[X]) (n : ℕ) (r : ℝ)
+    (h : qarA58Top (derivative U) n r) :
+    qarA58Top U (n+1) (r/((n:ℝ)+1)) := by
+  have hb := h.1
+  rw [Polynomial.natDegree_derivative] at hb
+  refine ⟨by omega,?_⟩
+  exact (eq_div_iff (by positivity : (n:ℝ)+1≠0)).mpr
+    ((coeff_derivative U n).symm.trans h.2)
+
+/-- Second time derivative written in the trajectory coordinate. -/
+def qarA58J (E A P : ℝ[X]) : ℝ[X] :=
+  derivative (derivative P) * E + derivative P * A
+
+/-- Derivative in the trajectory coordinate of the next descending coefficient. -/
+def qarA58R (E A H P : ℝ[X]) : ℝ[X] :=
+  C (-1/4 : ℝ) * (derivative (qarA58J E A P) +
+    C 4 * (derivative P * H) + C 2 * (P * derivative H))
+
+/-- Here D = d+1. The leading coefficient of the acceleration agrees
+with half the derivative of the energy polynomial. -/
+def qarA58Profile (w v : ℝ → ℝ) (E A : ℝ[X]) (d : ℕ) (e : ℝ) : Prop :=
+  qarA58Top E (d+1+2) e ∧ qarA58Top A (d+1+1) (e*((d:ℝ)+3)/2) ∧
+  (∀ t, HasDerivAt w (v t) t) ∧ (∀ t, HasDerivAt v (A.eval (w t)) t) ∧
+  (∀ t, (v t)^2 = E.eval (w t))
+
+/-- The predicted leading coefficient vanishes at a triangular resonance. -/
+def qarA58Scale (d : ℕ) (e : ℝ) (i : ℕ) : ℝ :=
+  -e*((d:ℝ)+1)^2/2 * qarA27Tri i
+
+theorem qar_a58_indicial {w v : ℝ → ℝ} {E A H P : ℝ[X]} {d i : ℕ} {e x u : ℝ}
+    (hw : qarA58Profile w v E A d e) (hh : qarA58Top H (d+1) x)
+    (hp : qarA58Top P (i*(d+1)) u) :
+    qarA58Top (qarA58R E A H P) (i*(d+1)+d)
+      (-u*((i:ℝ)+1/2)*((d:ℝ)+1)*(x-qarA58Scale d e i)) := by
+  have hj := qar_a58_top_add
+    (qar_a58_top_second_mul (j := d+1) hp hw.1)
+    (qar_a58_top_deriv_mul (j := d+1) hp hw.2.1)
+  have hr := qar_a58_top_scale (-1/4 : ℝ) (qar_a58_top_add
+    (qar_a58_top_add (qar_a58_top_deriv (k := i*(d+1)+d) hj)
+      (qar_a58_top_scale 4 (qar_a58_top_deriv_mul hp hh)))
+    (qar_a58_top_scale 2 (qar_a58_top_mul hp (qar_a58_top_deriv hh))))
+  refine ⟨hr.1,hr.2.trans ?_⟩
+  unfold qarA58Scale qarA27Tri
+  push_cast
+  ring
+
+
+/-- The chain rule is used without dividing by the speed, including at
+turning points of the real trajectory. -/
+theorem qar_a58_eval_deriv {w v : ℝ → ℝ} (hw : ∀ t, HasDerivAt w (v t) t)
+    (P : ℝ[X]) (t : ℝ) :
+    HasDerivAt (fun s => P.eval (w s)) ((derivative P).eval (w t)*v t) t :=
+  (P.hasDerivAt (w t)).comp t (hw t)
+
+theorem qar_a58_time_jets {w v : ℝ → ℝ} {E A : ℝ[X]} {d : ℕ} {e : ℝ}
+    (hw : qarA58Profile w v E A d e) (P : ℝ[X]) (p g j k : ℝ → ℝ)
+    (h : ∀ t, p t=P.eval (w t)) (hp : ∀ t, HasDerivAt p (g t) t)
+    (hg : ∀ t, HasDerivAt g (j t) t) (hj : ∀ t, HasDerivAt j (k t) t) :
+    (∀ t, g t=(derivative P).eval (w t)*v t) ∧
+    (∀ t, k t=(derivative (qarA58J E A P)).eval (w t)*v t) := by
+  obtain ⟨_,_,hd,hv,he⟩ := hw
+  have h0 : p = fun t => P.eval (w t) := funext h
+  have h1 : g = fun t => (derivative P).eval (w t)*v t := by
+    funext t
+    apply (hp t).unique
+    rw [h0]
+    exact qar_a58_eval_deriv hd P t
+  have h2 : j = fun t => (qarA58J E A P).eval (w t) := by
+    funext t
+    apply (hg t).unique
+    rw [h1]
+    apply ((qar_a58_eval_deriv hd (derivative P) t).mul (hv t)).congr_deriv
+    simp only [qarA58J,eval_add,eval_mul,← he t]
+    ring
+  refine ⟨fun t => congrFun h1 t,?_⟩
+  intro t
+  apply (hj t).unique
+  rw [h2]
+  exact qar_a58_eval_deriv hd _ t
+
+/-- An actual finite stationary chain. The last entry vanishes identically. -/
+def qarA58Chain (Q : ℝ → ℝ) (m : ℕ) (p : ℕ → ℝ → ℝ) : Prop :=
+  (∀ t, p 0 t=1) ∧ (∀ t, p (m+1) t=0) ∧
+  ∀ i ≤ m, ∃ g j k : ℝ → ℝ, (∀ t, HasDerivAt (p i) (g t) t) ∧
+    (∀ t, HasDerivAt g (j t) t) ∧ (∀ t, HasDerivAt j (k t) t) ∧
+    ∀ t, HasDerivAt (p (i+1))
+      ((-1/4)*(k t+4*Q t*g t+2*deriv Q t*p i t)) t
+
+theorem qar_a58_next_polynomial {w v : ℝ → ℝ} {E A : ℝ[X]} {d : ℕ} {e : ℝ}
+    (hw : qarA58Profile w v E A d e) (H P : ℝ[X]) {m i : ℕ}
+    {p : ℕ → ℝ → ℝ} (hc : qarA58Chain (fun t => H.eval (w t)) m p)
+    (hi : i ≤ m) (h : ∀ t, p i t=P.eval (w t)) :
+    ∃ U : ℝ[X], derivative U=qarA58R E A H P ∧ ∀ t, p (i+1) t=U.eval (w t) := by
+  obtain ⟨g,j,k,hp,hg,hj,hn⟩ := hc.2.2 i hi
+  obtain ⟨hg',hk'⟩ := qar_a58_time_jets hw P (p i) g j k h hp hg hj
+  obtain ⟨U,hU⟩ := qar_a58_primitive (qarA58R E A H P)
+  have hd := hw.2.2.1
+  let F := fun t => p (i+1) t-U.eval (w t)
+  have hz (t : ℝ) : HasDerivAt F 0 t := by
+    apply ((hn t).sub (qar_a58_eval_deriv hd U t)).congr_deriv
+    rw [hg' t,hk' t,h t,(qar_a58_eval_deriv hd H t).deriv,hU]
+    simp only [qarA58R,eval_mul,eval_add,eval_C]
+    ring
+  refine ⟨U+C (F 0),by rw [map_add,derivative_C,add_zero,hU],?_⟩
+  intro t
+  have he := is_const_of_deriv_eq_zero (fun s => (hz s).differentiableAt)
+    (fun s => (hz s).deriv) t 0
+  change p (i+1) t-U.eval (w t)=F 0 at he
+  rw [eval_add,eval_C]
+  linarith only [he]
+
+/-- If no resonance occurs, all coefficients up to and including the
+terminal zero must have nonzero top coefficient in the trajectory variable. -/
+theorem qar_a58_chain_quantization {w v : ℝ → ℝ} {E A H : ℝ[X]} {d m : ℕ} {e x : ℝ}
+    (hw : qarA58Profile w v E A d e) (hn : ¬ ∀ t, w t=w 0)
+    (hh : qarA58Top H (d+1) x) {p : ℕ → ℝ → ℝ}
+    (hc : qarA58Chain (fun t => H.eval (w t)) m p) :
+    ∃ i ≤ m, x=qarA58Scale d e i := by
+  by_contra h
+  have aux (i : ℕ) (hi : i ≤ m+1) :
+      ∃ (P : ℝ[X]) (u : ℝ), u≠0 ∧ qarA58Top P (i*(d+1)) u ∧
+        ∀ t, p i t=P.eval (w t) := by
+    induction i with
+    | zero =>
+      refine ⟨1,1,one_ne_zero,by simp [qarA58Top],?_⟩
+      intro t
+      rw [hc.1 t,eval_one]
+    | succ i ih =>
+      have him : i ≤ m := by omega
+      obtain ⟨P,u,hu,hP,he⟩ := ih (by omega)
+      obtain ⟨U,hU,hf⟩ := qar_a58_next_polynomial hw H P hc him he
+      have ht := qar_a58_indicial (i := i) hw hh hP
+      rw [← hU] at ht
+      have hb := qar_a58_primitive_top U _ _ ht
+      have hx : x-qarA58Scale d e i ≠ 0 :=
+        sub_ne_zero.mpr (fun hx => h ⟨i,him,hx⟩)
+      rw [show (i+1)*(d+1)=i*(d+1)+d+1 by ring]
+      refine ⟨U,_,?_,hb,hf⟩
+      exact div_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (neg_ne_zero.mpr hu)
+        (by positivity)) (by positivity)) hx) (by positivity)
+  obtain ⟨P,u,hu,hP,he⟩ := aux (m+1) le_rfl
+  have hz := qar_a32_poly_zero_on_range w
+    (continuous_iff_continuousAt.mpr (fun t => (hw.2.2.1 t).continuousAt)) hn P
+    (fun t => (he t).symm.trans (hc.2.1 t))
+  apply hu
+  rw [← hP.2,hz,coeff_zero]
+
+
+/-- Read the real recurrence from the coefficients of a monic stationary
+polynomial, with the endpoint at spectral degree zero treated separately. -/
+theorem qar_a58_read_chain (Q D : ℝ → ℝ) (m : ℕ) (P G J K : ℝ → ℝ[X])
+    (hm : ∀ t, (P t).Monic ∧ (P t).natDegree=m)
+    (hd : ∀ t, HasDerivAt Q (D t) t)
+    (h1 : ∀ j t, HasDerivAt (fun s => (P s).coeff j) ((G t).coeff j) t)
+    (h2 : ∀ j t, HasDerivAt (fun s => (G s).coeff j) ((J t).coeff j) t)
+    (h3 : ∀ j t, HasDerivAt (fun s => (J s).coeff j) ((K t).coeff j) t)
+    (hs : ∀ t, K t+C 4*(X+C (Q t))*G t+C (2*D t)*P t=0) :
+    ∃ p, qarA58Chain Q m p := by
+  let p : ℕ → ℝ → ℝ := fun i t => if i ≤ m then (P t).coeff (m-i) else 0
+  have hin (i : ℕ) (hi : i ≤ m) : p i = fun t => (P t).coeff (m-i) := by
+    funext t
+    simp only [p,hi,ite_true]
+  have hout : p (m+1) = fun _ => 0 := by
+    funext t
+    simp [p]
+  refine ⟨p,?_,?_,?_⟩
+  · intro t
+    rw [hin 0 (Nat.zero_le m),Nat.sub_zero]
+    exact (congrArg (fun n => (P t).coeff n) (hm t).2).symm.trans (hm t).1.coeff_natDegree
+  · intro t
+    rw [hout]
+  · intro i hi
+    refine ⟨fun t => (G t).coeff (m-i),fun t => (J t).coeff (m-i),
+      fun t => (K t).coeff (m-i),?_,h2 (m-i),h3 (m-i),?_⟩
+    · rw [hin i hi]
+      exact h1 (m-i)
+    · intro t
+      rw [hin i hi,(hd t).deriv]
+      by_cases he : i=m
+      · subst i
+        rw [hout,Nat.sub_self]
+        have hr := SAP.hill_lax_stationary_coefficient_zero (Q t) (D t) (P t) (G t) (K t) (hs t)
+        apply (hasDerivAt_const t (0:ℝ)).congr_deriv
+        ring_nf at hr ⊢
+        <;> linarith only [hr]
+      · have hi' : i+1 ≤ m := by omega
+        rw [hin (i+1) hi',show m-i=m-(i+1)+1 by omega]
+        have hr := SAP.hill_lax_stationary_coefficient_succ (Q t) (D t) (P t) (G t) (K t)
+          (hs t) (m-(i+1))
+        apply (h1 (m-(i+1)) t).congr_deriv
+        ring_nf at hr ⊢
+        <;> linarith only [hr]
+
+theorem qar_a58_actual_chain {L : ℝ} (a : SAP.HillS300AdmissibleData L) :
+    ∃ p, qarA58Chain (SAP.hillS300DataPotential a) a.m p := by
+  obtain ⟨θ,hθ,_,_,he⟩ := qar_a31_actual_flow a
+  rw [← he]
+  let c := qarA31Curve a
+  let P := SAP.hillS295P c θ
+  let G := SAP.hillS295G c θ
+  let J := SAP.hillS295J c θ
+  let K := SAP.hillS295K c θ
+  have hP : ∀ t, (P t).natDegree ≤ a.m := fun t => (SAP.hill_s295_P_degree c θ t).le
+  have hG : ∀ t, (G t).natDegree ≤ a.m := SAP.hill_s295_G_degree c θ
+  have hJ : ∀ t, (J t).natDegree ≤ a.m := SAP.hill_s295_J_degree c θ
+  have hK : ∀ t, (K t).natDegree ≤ a.m := SAP.hill_s295_K_degree c θ
+  exact qar_a58_read_chain _ (SAP.hillS295PotentialJet c θ) a.m P G J K
+    (fun t => ⟨SAP.hill_s295_P_monic c θ t,SAP.hill_s295_P_degree c θ t⟩)
+    (SAP.hill_s295_potential_jet c θ hθ)
+    (SAP.hill_polynomial_coeff_time_derivative P G hP hG (SAP.hill_s295_P_jet c θ hθ))
+    (SAP.hill_polynomial_coeff_time_derivative G J hG hJ (SAP.hill_s295_G_jet c θ hθ))
+    (SAP.hill_polynomial_coeff_time_derivative J K hJ hK (SAP.hill_s295_J_jet c θ hθ))
+    (SAP.hill_s295_reconstructed_stationary c θ hθ)
+
+/-- Main obstruction, with a genus bound on the resonance index. Neither a
+complex extension nor any restriction on the real spectral shift is required. -/
+theorem qar_a58_polynomial_genus {w v : ℝ → ℝ} {E A H : ℝ[X]} {d N : ℕ} {e x : ℝ}
+    (hw : qarA58Profile w v E A d e) (hn : ¬ ∀ t, w t=w 0)
+    (hh : qarA58Top H (d+1) x) (hs : qarA33GenusTail N (fun t => H.eval (w t))) :
+    ∃ i ≤ N, x=qarA58Scale d e i := by
+  obtain ⟨b,L,_,a,hm,he⟩ := hs
+  obtain ⟨p,hp⟩ := qar_a58_actual_chain a
+  have he' : SAP.hillS300DataPotential a = fun t => (H+C b).eval (w t) := by
+    rw [he]
+    funext t
+    rw [eval_add,eval_C]
+  rw [he'] at hp
+  obtain ⟨i,hi,hx⟩ := qar_a58_chain_quantization hw hn (qar_a58_top_offset hh b) hp
+  exact ⟨i,hi.trans hm,hx⟩
+
+theorem qar_a58_polynomial_tail {w v : ℝ → ℝ} {E A H : ℝ[X]} {d : ℕ} {e x : ℝ}
+    (hw : qarA58Profile w v E A d e) (hn : ¬ ∀ t, w t=w 0)
+    (hh : qarA58Top H (d+1) x) (hs : qarA6Tail (fun t => H.eval (w t))) :
+    ∃ i, x=qarA58Scale d e i := by
+  obtain ⟨b,L,hL,a,he⟩ := qar_a31_tail_data _ hs
+  obtain ⟨i,_,hi⟩ := qar_a58_polynomial_genus hw hn hh
+    (N := a.m) ⟨b,L,hL,a,le_rfl,he⟩
+  exact ⟨i,hi⟩
+
+/-- If the leading energy coefficient vanishes at the prescribed
+degree, the corresponding potential coefficient must vanish as well. -/
+theorem qar_a58_no_excess_degree {w v : ℝ → ℝ} {E A H : ℝ[X]} {d : ℕ}
+    (hw : qarA58Profile w v E A d 0) (hn : ¬ ∀ t, w t=w 0)
+    (hh : H.natDegree ≤ d+1) (hs : qarA6Tail (fun t => H.eval (w t))) :
+    H.coeff (d+1)=0 := by
+  obtain ⟨i,hi⟩ := qar_a58_polynomial_tail hw hn
+    (show qarA58Top H (d+1) (H.coeff (d+1)) from ⟨hh,rfl⟩) hs
+  simpa [qarA58Scale] using hi
+
+/-- Any polynomial potential over a real algebraic trajectory is subject
+to an absolute degree bound. This also excludes all nonconstant polynomial
+potentials on harmonic trajectories. -/
+theorem qar_a58_degree_ceiling {w v : ℝ → ℝ} {E A H : ℝ[X]} (r : ℕ)
+    (hE : E.natDegree ≤ r+2) (hA : A.natDegree ≤ r+1)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (A.eval (w t)) t)
+    (he : ∀ t, (v t)^2=E.eval (w t)) (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA6Tail (fun t => H.eval (w t))) : H.natDegree ≤ r := by
+  by_contra! h
+  let d := H.natDegree-1
+  have hk : H.natDegree=d+1 := by dsimp [d]; omega
+  have hw : qarA58Profile w v E A d 0 := by
+    refine ⟨⟨by omega,coeff_eq_zero_of_natDegree_lt (by omega)⟩,⟨by omega,?_⟩,hd,hv,he⟩
+    rw [coeff_eq_zero_of_natDegree_lt (by omega : A.natDegree < d+1+1)]
+    ring
+  have hz := qar_a58_no_excess_degree hw hn hk.le hs
+  have hzero : H=0 := by
+    apply Polynomial.leadingCoeff_eq_zero.mp
+    change H.coeff H.natDegree=0
+    rw [hk,hz]
+  rw [hzero,natDegree_zero] at h
+  omega
+
+
+/-- Failure of the tail condition gives open forbidden bands above
+every real threshold, not just a single low-lying instability. -/
+theorem qar_a58_arbitrarily_high_gaps (Q : ℝ → ℝ) (L : ℝ) (hL : 0 < L)
+    (hq : Continuous Q) (hp : Function.Periodic Q L) (ht : ¬ qarA6Tail Q) (B : ℝ) :
+    ∃ l r : ℝ, B < l ∧ l < r ∧ ∀ x∈Set.Ioo l r, 4 < (SAP.hillEnergyTrace Q L hL hq hp x)^2 := by
+  have hg : ∃ x : ℝ, max B 0+1 ≤ x ∧ 4 < (SAP.hillEnergyTrace Q L hL hq hp x)^2 := by
+    by_contra! h
+    apply ht
+    apply (qar_a6_tail_spectral_iff Q).mpr
+    refine ⟨L,hL,hq,hp,max B 0+1,?_⟩
+    rw [SAP.hill_real_spectrum_eq_discriminant hq hp hL]
+    exact fun x hx => h x hx
+  obtain ⟨x,hx,hg'⟩ := hg
+  have hb : B < x := by linarith [le_max_left B (0:ℝ)]
+  have hx' : 0 < x := by linarith [le_max_right B (0:ℝ)]
+  obtain ⟨l,r,_,hl,hr,hu⟩ := qar_a8_open_positive_gap Q L hL hq hp x hx' hg'
+  refine ⟨max l ((B+x)/2),r,lt_of_lt_of_le (by linarith : B < (B+x)/2)
+    (le_max_right _ _),max_lt (hl.trans hr) (by linarith),?_⟩
+  intro y hy
+  exact hu y ⟨lt_of_le_of_lt (le_max_left _ _) hy.1,hy.2⟩
+
+theorem qar_a58_no_tail_sample_growth (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hn : ¬ qarA6Tail M.q) :
+    ∃ A R : ℝ, 0 < A ∧ 1 < R ∧ ∃ B : ℝ, ∀ n, A*R^n-B ≤ qarA41SampleEnergy M n := by
+  apply qar_a41_momentum_gap_growth M hb
+  by_contra! h
+  exact hn (qar_a6_admissible_tail _ (qar_a41_spectrum_anyperiod M
+    (qar_a8_positive_trace_halfline _ M.L M.hL M.hq.continuous M.hp h)))
+
+/-- Package the arithmetic failure and its dynamical consequence at the
+actual, finite, sampled state difference. -/
+theorem qar_a58_off_grid_instability (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    {w v : ℝ → ℝ} {E A H : ℝ[X]} {d : ℕ} {e x : ℝ}
+    (hw : qarA58Profile w v E A d e) (hn : ¬ ∀ t, w t=w 0)
+    (hh : qarA58Top H (d+1) x) (hq : M.q=fun t => H.eval (w t))
+    (hoff : ∀ i, x≠qarA58Scale d e i) :
+    (∀ B : ℝ, ∃ l r : ℝ, B < l ∧ l < r ∧ ∀ y∈Set.Ioo l r,
+      4 < (SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp y)^2) ∧
+    (∃ a R : ℝ, 0 < a ∧ 1 < R ∧ ∃ b : ℝ, ∀ n, a*R^n-b ≤ qarA41SampleEnergy M n) := by
+  have ht : ¬ qarA6Tail M.q := by
+    intro h
+    rw [hq] at h
+    obtain ⟨i,hi⟩ := qar_a58_polynomial_tail hw hn hh h
+    exact hoff i hi
+  exact ⟨qar_a58_arbitrarily_high_gaps _ M.L M.hL M.hq.continuous M.hp ht,
+    qar_a58_no_tail_sample_growth M hb ht⟩
+
+/-- Horner construction for explicit energy and acceleration polynomials. -/
+def qarA58Push (P : ℝ[X]) (b : ℝ) : ℝ[X] := P*X+C b
+
+theorem qar_a58_push_top {P : ℝ[X]} {k : ℕ} {u : ℝ}
+    (hp : qarA58Top P k u) (b : ℝ) : qarA58Top (qarA58Push P b) (k+1) u := by
+  have hX : qarA58Top X 1 1 := ⟨by simp,by simp⟩
+  simpa only [qarA58Push,mul_one] using qar_a58_top_offset (qar_a58_top_mul hp hX) b
+
+theorem qar_a58_constant_top (x : ℝ) : qarA58Top (C x) 0 x := ⟨by simp,by simp⟩
+
+/-- All one-gap input trajectories give a real cubic energy profile. -/
+theorem qar_a58_cubic_profile (q : ℝ → ℝ) (h : qarA32QuadraticODE q) :
+    ∃ (v : ℝ → ℝ) (E A : ℝ[X]), qarA58Profile q v E A 0 (-2) := by
+  obtain ⟨a,b,v,hv⟩ := h
+  have hacc (t : ℝ) : HasDerivAt v (0*(q t)^3+(-3)*(q t)^2+a*q t+b) t := by
+    apply (hv t).2.congr_deriv
+    ring
+  obtain ⟨K,hK⟩ := qar_a32_cubic_energy q v 0 (-3) a b (fun t => (hv t).1) hacc
+  let E := qarA58Push (qarA58Push (qarA58Push (C (-2)) a) (2*b)) K
+  let A := qarA58Push (qarA58Push (C (-3)) a) b
+  refine ⟨v,E,A,qar_a58_push_top (qar_a58_push_top
+    (qar_a58_push_top (qar_a58_constant_top (-2)) a) (2*b)) K,?_,fun t => (hv t).1,?_,?_⟩
+  · rw [show (-2:ℝ)*(((0:ℕ):ℝ)+3)/2= -3 by norm_num]
+    exact qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top (-3)) a) b
+  · intro t
+    apply (hv t).2.congr_deriv
+    simp only [A,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+    ring
+  · intro t
+    rw [hK t]
+    simp only [E,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+    ring
+
+/-- Extension of the genus-two obstruction of A34 to every target genus. -/
+theorem qar_a58_one_gap_genus_scale (q : ℝ → ℝ) (hq : qarA32QuadraticODE q)
+    (hn : ¬ ∀ t, q t=q 0) (x b : ℝ) (N : ℕ)
+    (hs : qarA33GenusTail N (fun t => x*q t+b)) :
+    ∃ i ≤ N, x=qarA27Tri i := by
+  obtain ⟨v,E,A,hw⟩ := qar_a58_cubic_profile q hq
+  have hh := qar_a58_push_top (qar_a58_constant_top x) b
+  have he : (fun t => x*q t+b) = fun t => (qarA58Push (C x) b).eval (q t) := by
+    funext t
+    simp [qarA58Push]
+  rw [he] at hs
+  obtain ⟨i,hi,hx⟩ := qar_a58_polynomial_genus hw hn hh hs
+  exact ⟨i,hi,hx.trans (by norm_num [qarA58Scale])⟩
+
+/-- No genus cap, elliptic lattice, pole witness, or theta hypothesis. -/
+theorem qar_a58_one_gap_tail_scale (q : ℝ → ℝ) (hq : qarA32LowGenusTail q)
+    (hn : ¬ ∀ t, q t=q 0) (x b : ℝ) (hs : qarA6Tail (fun t => x*q t+b)) :
+    ∃! i : ℕ, x=qarA27Tri i := by
+  obtain ⟨c,L,hL,a,he⟩ := qar_a31_tail_data _ hs
+  obtain ⟨i,_,hi⟩ := qar_a58_one_gap_genus_scale q (qar_a32_low_genus_quadratic q hq)
+    hn x b a.m ⟨c,L,hL,a,le_rfl,he⟩
+  exact ⟨i,hi,fun j hj => qar_a27_tri_injective (hj.symm.trans hi)⟩
+
+theorem qar_a58_one_gap_scale_separation (q : ℝ → ℝ) (hq : qarA32LowGenusTail q)
+    (hn : ¬ ∀ t, q t=q 0) (x y b c : ℝ) (hne : x≠y)
+    (hx : qarA6Tail (fun t => x*q t+b)) (hy : qarA6Tail (fun t => y*q t+c)) :
+    1 ≤ |x-y| := by
+  obtain ⟨i,hi,_⟩ := qar_a58_one_gap_tail_scale q hq hn x b hx
+  obtain ⟨j,hj,_⟩ := qar_a58_one_gap_tail_scale q hq hn y c hy
+  refine integral_distinct_separated ?_ ?_ hne
+  · rw [hi]
+    exact qar_a27_tri_integral i
+  · rw [hj]
+    exact qar_a27_tri_integral j
+
+/-- A constant and a nonconstant one-gap sample fix the arithmetic
+positions of all further admissible samples, even outside their segment. -/
+theorem qar_a58_constant_one_gap_line (q0 q1 : ℝ → ℝ) (h0 : ∀ t, q0 t=q0 0)
+    (h1 : qarA32LowGenusTail q1) (hn : ¬ ∀ t, q1 t=q1 0)
+    (r : ℝ) (hr : qarA6Tail (qarA27Line q0 q1 r)) :
+    ∃! i : ℕ, r=qarA27Tri i := by
+  apply qar_a58_one_gap_tail_scale q1 h1 hn r ((1-r)*q0 0)
+  have he : qarA27Line q0 q1 r=fun t => r*q1 t+(1-r)*q0 0 := by
+    funext t
+    unfold qarA27Line
+    rw [h0 t,add_comm]
+  rwa [← he]
+
+/-- Every nonconstant polynomial deformation of degree at least two
+destroys the finite-gap tail on a nonconstant one-gap trajectory. -/
+theorem qar_a58_one_gap_degree (q : ℝ → ℝ) (hq : qarA32QuadraticODE q)
+    (hn : ¬ ∀ t, q t=q 0) (H : ℝ[X]) (hs : qarA6Tail (fun t => H.eval (q t))) :
+    H.natDegree ≤ 1 := by
+  obtain ⟨v,E,A,hw⟩ := qar_a58_cubic_profile q hq
+  exact qar_a58_degree_ceiling 1 hw.1.1 hw.2.1.1 hw.2.2.1 hw.2.2.2.1 hw.2.2.2.2 hn hs
+
+
+/-- Real cubic acceleration with arbitrary lower-order terms. -/
+theorem qar_a58_quartic_profile (w v : ℝ → ℝ) (a b c f : ℝ)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+f) t) :
+    ∃ E A : ℝ[X], qarA58Profile w v E A 1 (a/2) := by
+  obtain ⟨K,hK⟩ := qar_a32_cubic_energy w v a b c f hd hv
+  let E := qarA58Push (qarA58Push (qarA58Push (qarA58Push (C (a/2)) (2*b/3)) c) (2*f)) K
+  let A := qarA58Push (qarA58Push (qarA58Push (C a) b) c) f
+  refine ⟨E,A,qar_a58_push_top (qar_a58_push_top (qar_a58_push_top
+    (qar_a58_push_top (qar_a58_constant_top (a/2)) (2*b/3)) c) (2*f)) K,?_,hd,?_,?_⟩
+  · rw [show a/2*(((1:ℕ):ℝ)+3)/2=a by norm_num <;> ring]
+    exact qar_a58_push_top (qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top a) b) c) f
+  · intro t
+    apply (hv t).congr_deriv
+    simp only [A,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+    ring
+  · intro t
+    rw [hK t]
+    simp only [E,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+    ring
+
+theorem qar_a58_quartic_genus (w v : ℝ → ℝ) (a b c f x y z : ℝ) (N : ℕ)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+f) t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA33GenusTail N (fun t => x*(w t)^2+y*w t+z)) :
+    ∃ i ≤ N, x= -a*qarA27Tri i := by
+  obtain ⟨E,A,hw⟩ := qar_a58_quartic_profile w v a b c f hd hv
+  have hh := qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top x) y) z
+  have he : (fun t => x*(w t)^2+y*w t+z) =
+      fun t => (qarA58Push (qarA58Push (C x) y) z).eval (w t) := by
+    funext t
+    simp only [qarA58Push,eval_add,eval_mul,eval_C,eval_X]
+    ring
+  rw [he] at hs
+  obtain ⟨i,hi,hx⟩ := qar_a58_polynomial_genus hw hn hh hs
+  refine ⟨i,hi,hx.trans ?_⟩
+  unfold qarA58Scale
+  push_cast
+  ring
+
+theorem qar_a58_quartic_tail (w v : ℝ → ℝ) (a b c f x y z : ℝ)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+f) t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA6Tail (fun t => x*(w t)^2+y*w t+z)) :
+    ∃ i : ℕ, x= -a*qarA27Tri i := by
+  obtain ⟨s,L,hL,u,he⟩ := qar_a31_tail_data _ hs
+  obtain ⟨i,_,hi⟩ := qar_a58_quartic_genus w v a b c f x y z u.m hd hv hn
+    ⟨s,L,hL,u,le_rfl,he⟩
+  exact ⟨i,hi⟩
+
+/-- All polynomial deformations on a quartic trajectory have degree at
+most two if they have a spectral tail. -/
+theorem qar_a58_quartic_degree (w v : ℝ → ℝ) (a b c f : ℝ)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+f) t)
+    (hn : ¬ ∀ t, w t=w 0) (H : ℝ[X]) (hs : qarA6Tail (fun t => H.eval (w t))) :
+    H.natDegree ≤ 2 := by
+  obtain ⟨E,A,hw⟩ := qar_a58_quartic_profile w v a b c f hd hv
+  exact qar_a58_degree_ceiling 2 hw.1.1 hw.2.1.1 hw.2.2.1 hw.2.2.2.1 hw.2.2.2.2 hn hs
+
+/-- Squared mass selection in the sign convention of A12.
+The additive shift is unrestricted. No assertion of sufficiency. -/
+theorem qar_a58_coupled_mass (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA6Tail (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)) :
+    ∃ i : ℕ, μ=a*(κ-qarA27Tri i) := by
+  have hacc (t : ℝ) : HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+0) t := by
+    rw [add_zero,← hj t]
+    exact hv t
+  have he : (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s) =
+      fun t => (μ-κ*a)*(w t)^2+(-κ*b)*w t+(s-κ*c) := by
+    funext t
+    unfold qarA12Coupled qarA8Minimal
+    rw [hj t]
+    field_simp [(hpos t).ne']
+    <;> ring
+  rw [he] at hs
+  obtain ⟨i,hi⟩ := qar_a58_quartic_tail w v a b c 0 _ _ _ hd hacc hn hs
+  refine ⟨i,?_⟩
+  linear_combination hi
+
+/-- A nonconstant profile with two distinct squared masses forces a
+positive separation fixed by the cubic acceleration coefficient. -/
+theorem qar_a58_mass_spacing (w v j : ℝ → ℝ) (a b c κ μ ν s r : ℝ)
+    (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0) (hne : μ≠ν)
+    (hu : qarA6Tail (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s))
+    (ht : qarA6Tail (fun t => qarA12Coupled w j κ t+ν*(w t)^2+r)) :
+    0 < |a| ∧ |a| ≤ |μ-ν| := by
+  obtain ⟨i,hi⟩ := qar_a58_coupled_mass w v j a b c κ μ s hpos hd hv hj hn hu
+  obtain ⟨k,hk⟩ := qar_a58_coupled_mass w v j a b c κ ν r hpos hd hv hj hn ht
+  have he : μ-ν=a*(qarA27Tri k-qarA27Tri i) := by rw [hi,hk]; ring
+  have hm : a*(qarA27Tri k-qarA27Tri i) ≠ 0 := by
+    rw [← he]
+    exact sub_ne_zero.mpr hne
+  have ha : a≠0 := fun h => hm (by rw [h,zero_mul])
+  have ht' : qarA27Tri k≠qarA27Tri i := fun h => hm (by rw [h,sub_self,mul_zero])
+  have hs := integral_distinct_separated (qar_a27_tri_integral k) (qar_a27_tri_integral i) ht'
+  rw [he,abs_mul]
+  exact ⟨abs_pos.mpr ha,le_mul_of_one_le_right (abs_nonneg a) hs⟩
+
+/-- Recurrence of the A41 observable suffices for the mass law. -/
+theorem qar_a58_recurrent_mass (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hq : M.q=fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)
+    (hr : qarA39SubexpReturns (qarA41SampleEnergy M)) :
+    ∃ i : ℕ, μ=a*(κ-qarA27Tri i) := by
+  apply qar_a58_coupled_mass w v j a b c κ μ s hpos hd hv hj hn
+  rw [← hq]
+  exact qar_a6_admissible_tail _ (qar_a41_spectrum_anyperiod M (qar_a41_momentum_selection M hb hr))
+
+/-- Off the necessary mass grid there are open high-energy gaps and an
+exponential lower bound for the sampled energy, with no return assumption. -/
+theorem qar_a58_off_grid_mass (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hq : M.q=fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)
+    (hoff : ∀ i, μ≠a*(κ-qarA27Tri i)) :
+    (∀ B : ℝ, ∃ l r : ℝ, B < l ∧ l < r ∧ ∀ y∈Set.Ioo l r,
+      4 < (SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp y)^2) ∧
+    (∃ u R : ℝ, 0 < u ∧ 1 < R ∧ ∃ b' : ℝ, ∀ n, u*R^n-b' ≤ qarA41SampleEnergy M n) := by
+  have ht : ¬ qarA6Tail M.q := by
+    intro h
+    rw [hq] at h
+    obtain ⟨i,hi⟩ := qar_a58_coupled_mass w v j a b c κ μ s hpos hd hv hj hn h
+    exact hoff i hi
+  exact ⟨qar_a58_arbitrarily_high_gaps _ M.L M.hL M.hq.continuous M.hp ht,
+    qar_a58_no_tail_sample_growth M hb ht⟩
+
+end
+end A58RealHierarchy
+end QAR
+
+
+namespace QAR
+section A58Three
+open Polynomial
+noncomputable section
+
+/-- Three points on any translated triangular grid have rational
+relative position whenever the first two are distinct. -/
+theorem qar_a58_grid_three (u s x y z : ℝ) (hne : y≠x)
+    (hr : NoIntRatio ((z-x)/(y-x)))
+    (hx : ∃ i, x=u+s*qarA27Tri i) (hy : ∃ i, y=u+s*qarA27Tri i)
+    (hz : ∃ i, z=u+s*qarA27Tri i) : False := by
+  obtain ⟨i,hi⟩ := hx
+  obtain ⟨j,hj⟩ := hy
+  obtain ⟨k,hk⟩ := hz
+  have hs : s≠0 := by
+    intro h
+    apply hne
+    rw [hi,hj,h,zero_mul,zero_mul]
+  let r := (z-x)/(y-x)
+  have hrel : r*(y-x)=z-x := div_mul_cancel₀ _ (sub_ne_zero.mpr hne)
+  have he : qarA27Tri k=(1-r)*qarA27Tri i+r*qarA27Tri j := by
+    apply mul_left_cancel₀ hs
+    rw [hi,hj,hk] at hrel
+    linear_combination -hrel
+  have heq := (integral_affine_three (r := r) hr (qar_a27_tri_integral i)
+    (qar_a27_tri_integral j) (qar_a27_tri_integral k) he).1
+  apply hne
+  rw [hj,hi,heq]
+
+/-- A real, theta-free three-sample theorem. The three lower-order
+polynomial parts can vary independently, as can their target genera. -/
+theorem qar_a58_polynomial_three {w v : ℝ → ℝ} {E A P Q R : ℝ[X]} {d : ℕ} {e x y z : ℝ}
+    (hw : qarA58Profile w v E A d e)
+    (hP : qarA58Top P (d+1) x) (hQ : qarA58Top Q (d+1) y) (hR : qarA58Top R (d+1) z)
+    (hne : y≠x) (hr : NoIntRatio ((z-x)/(y-x)))
+    (hp : qarA6Tail (fun t => P.eval (w t))) (hq : qarA6Tail (fun t => Q.eval (w t)))
+    (hs : qarA6Tail (fun t => R.eval (w t))) : ∀ t, w t=w 0 := by
+  by_contra hn
+  apply qar_a58_grid_three 0 (-e*((d:ℝ)+1)^2/2) x y z hne hr
+  · simpa only [zero_add,qarA58Scale] using qar_a58_polynomial_tail hw hn hP hp
+  · simpa only [zero_add,qarA58Scale] using qar_a58_polynomial_tail hw hn hQ hq
+  · simpa only [zero_add,qarA58Scale] using qar_a58_polynomial_tail hw hn hR hs
+
+/-- Three squared masses at fixed coupling. Each may have its own
+spectral shift. The result is constancy of the original scale factor. -/
+theorem qar_a58_three_mass_rigidity (w v j : ℝ → ℝ) (a b c κ x y z s t u : ℝ)
+    (hpos : ∀ r, 0 < w r) (hd : ∀ r, HasDerivAt w (v r) r)
+    (hv : ∀ r, HasDerivAt v (j r) r)
+    (hj : ∀ r, j r=a*(w r)^3+b*(w r)^2+c*w r)
+    (hne : y≠x) (hr : NoIntRatio ((z-x)/(y-x)))
+    (hx : qarA6Tail (fun r => qarA12Coupled w j κ r+x*(w r)^2+s))
+    (hy : qarA6Tail (fun r => qarA12Coupled w j κ r+y*(w r)^2+t))
+    (hz : qarA6Tail (fun r => qarA12Coupled w j κ r+z*(w r)^2+u)) :
+    ∀ r, w r=w 0 := by
+  by_contra hn
+  have aux (μ δ : ℝ) (h : qarA6Tail (fun r => qarA12Coupled w j κ r+μ*(w r)^2+δ)) :
+      ∃ i, μ=a*κ+(-a)*qarA27Tri i := by
+    obtain ⟨i,hi⟩ := qar_a58_coupled_mass w v j a b c κ μ δ hpos hd hv hj hn h
+    exact ⟨i,by rw [hi]; ring⟩
+  exact qar_a58_grid_three (a*κ) (-a) x y z hne hr (aux x s hx) (aux y t hy) (aux z u hz)
+
+end
+end A58Three
+end QAR
+
+
+/-
+Research handoff for A59. This is an unformalized target, not part of the audit.
+
+The next test is the SECOND coefficient, not a further list of genera.
+For the cubic acceleration w'' = a w^3 + b w^2 + c w + f, a nonzero, put
+u = w + b/(3a). In u the acceleration has no quadratic term, so the
+quartic energy has no cubic term. Put e=a/2 and H(u)=x u^2 + Y u + Z.
+The suggested goal is that a spectral tail forces Y=0.
+
+Reuse qar_a58_next_polynomial, qar_a58_actual_chain and the constant
+shift argument of qar_a58_polynomial_genus. Track coefficients U_i,V_i
+at powers 2i and 2i-1 of P_i (U_0=1, V_0=0 by convention). A candidate
+recurrence, obtained by expanding qarA58R, is
+
+  F(k) = -(k+1)/(k+2) * (x + e*k*(k+2)/4)
+  U_(i+1) = F(2i) U_i
+  V_(i+1) = F(2i-1) V_i - Y*(4i+1)/(4i+2) U_i.
+
+Use a separate base step V_1 = -Y/2 to avoid natural subtraction.
+For x = -e*n*(n+1), F(k)/e is positive for 0 <= k < 2n.
+Thus U_i/e^i is positive through i=n. If Y is nonzero, V_(i+1)/(-Y*e^i)
+is positive through i=n. After that U vanishes but F(2i-1) never vanishes,
+so V cannot terminate. Include n=0. The integration constants are harmless.
+For the A12 potential of qar_a58_coupled_mass the centered linear
+coefficient is -b*(a*κ+2*μ)/(3*a). Establishing the proposed lemma
+would give a second, independent obstruction b*(a*κ+2*μ)=0.
+No sufficiency, period existence or stress identification follows from this.
+-/
+
