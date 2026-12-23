@@ -86456,3 +86456,129 @@ theorem qar_a60_mixing_obstruction (n : ℕ) (Y : ℝ) (U W : ℕ → ℝ)
 end
 end A60SecondCoefficient
 end QAR
+
+namespace QAR
+section A61LowGenus
+open Polynomial
+noncomputable section
+theorem qar_a61_quadratic_profile_second (q w g v : ℝ → ℝ)
+    (A B C a b f3 f2 f1 f0 : ℝ)
+    (hq : ∀ t, q t=A*(g t)^2+B*g t+C)
+    (hqd : ∀ t, HasDerivAt q (w t) t)
+    (hwd : ∀ t, HasDerivAt w (-3*(q t)^2+a*q t+b) t)
+    (hgd : ∀ t, HasDerivAt g (v t) t)
+    (hvd : ∀ t, HasDerivAt v (f3*(g t)^3+f2*(g t)^2+f1*g t+f0) t)
+    (hn : ¬ ∀ t, g t=g 0) : 6*A*B+10*A*f2/3+B*f3=0 := by
+  have hqf : q=fun t => A*(g t)^2+B*g t+C := funext hq
+  have hw (t : ℝ) : w t=(2*A*g t+B)*v t := by
+    have hh := ((((hgd t).pow 2).const_mul A).add ((hgd t).const_mul B)).add_const C
+    have hh' : HasDerivAt q ((2*A*g t+B)*v t) t := by
+      rw [hqf]
+      convert hh using 1 ; ring
+    exact (hqd t).unique hh'
+  have hwf : w=fun t => (2*A*g t+B)*v t := funext hw
+  obtain ⟨K,hK⟩ := qar_a32_cubic_energy g v f3 f2 f1 f0 hgd hvd
+  have hacc (t : ℝ) :
+      -3*(q t)^2+a*q t+b=2*A*(v t)^2+(2*A*g t+B)*(f3*(g t)^3+f2*(g t)^2+f1*g t+f0) := by
+    have hh := (((hgd t).const_mul (2*A)).add_const B).mul (hvd t)
+    have hh' : HasDerivAt w (2*A*(v t)^2+(2*A*g t+B)*(f3*(g t)^3+f2*(g t)^2+f1*g t+f0)) t := by
+      rw [hwf]
+      convert hh using 1 ; ring
+    exact (hwd t).unique hh'
+  let P : ℝ[X] := Polynomial.C (3*A^2+3*A*f3)*X^4+Polynomial.C (6*A*B+10*A*f2/3+B*f3)*X^3+
+    Polynomial.C (6*A*C+4*A*f1-A*a+3*B^2+B*f2)*X^2+Polynomial.C (6*A*f0+6*B*C+B*f1-B*a)*X+
+    Polynomial.C (2*A*K+B*f0+3*C^2-C*a-b)
+  have hz : P=0 := by
+    apply qar_a32_poly_zero_on_range g
+      (continuous_iff_continuousAt.mpr (fun t => (hgd t).continuousAt)) hn
+    intro t
+    simp only [P,eval_add,eval_mul,eval_pow,eval_C,eval_X]
+    have he := hacc t
+    rw [hq t,hK t] at he
+    linear_combination -he
+  have hh := congrArg (fun P : ℝ[X] => P.coeff 3) hz
+  simpa [P,Polynomial.coeff_add,Polynomial.coeff_C_mul,Polynomial.coeff_X_pow,Polynomial.coeff_X] using hh
+
+/-- In the actual zero/one-gap sector the second coefficient is forced,
+without any complex theta construction. -/
+theorem qar_a61_low_genus_second (w v : ℝ → ℝ) (a b c f x y z : ℝ)
+    (ha : a ≠ 0) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+f) t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA32LowGenusTail (fun t => x*(w t)^2+y*w t+z)) :
+    3*a*y=2*b*x := by
+  obtain ⟨A,B,u,hu⟩ := qar_a32_low_genus_quadratic _ hs
+  have h1 := qar_a32_quadratic_profile_obstruction _ u w v x y z A B a b c f
+    (fun _ => rfl) (fun t => (hu t).1) (fun t => (hu t).2) hd hv hn
+  have h2 := qar_a61_quadratic_profile_second _ u w v x y z A B a b c f
+    (fun _ => rfl) (fun t => (hu t).1) (fun t => (hu t).2) hd hv hn
+  have hx : x=0 ∨ x= -a := by
+    have he : x*(x+a)=0 := by nlinarith only [h1]
+    rcases mul_eq_zero.mp he with h|h
+    · exact Or.inl h
+    · exact Or.inr (by linarith)
+  rcases hx with h|h
+  · subst x
+    have hy : y*a=0 := by nlinarith only [h2]
+    have hy' := (mul_eq_zero.mp hy).resolve_right ha
+    simp [hy']
+  · subst x
+    have he : a*(3*y+2*b)=0 := by nlinarith only [h2]
+    have he' := (mul_eq_zero.mp he).resolve_left ha
+    linear_combination a*he'
+
+/-- Physical coupled potential: the second selection rule is unconditional
+within the certified low-genus data class and the cubic profile assumptions. -/
+theorem qar_a61_low_genus_mass_second (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (ha : a ≠ 0) (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA32LowGenusTail (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)) :
+    b*(a*κ+2*μ)=0 := by
+  have hacc (t : ℝ) : HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+0) t := by
+    rw [add_zero,← hj t]
+    exact hv t
+  have he : (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s) =
+      fun t => (μ-κ*a)*(w t)^2+(-κ*b)*w t+(s-κ*c) := by
+    funext t
+    unfold qarA12Coupled qarA8Minimal
+    rw [hj t]
+    field_simp [(hpos t).ne']
+    ring
+  rw [he] at hs
+  have h := qar_a61_low_genus_second w v a b c 0 (μ-κ*a) (-κ*b) (s-κ*c) ha hd hacc hn hs
+  linear_combination -h
+
+/-- A positive coupling and squared mass rule out a quadratic acceleration
+term for a nonconstant low-genus admissible geometry. -/
+theorem qar_a61_low_genus_no_quadratic_acceleration (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (ha : 0 < a) (hk : 0 ≤ κ) (hm : 0 < μ)
+    (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA32LowGenusTail (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)) : b=0 := by
+  have hp : 0 < a*κ+2*μ := by
+    have h := mul_nonneg ha.le hk
+    linarith
+  exact (mul_eq_zero.mp (qar_a61_low_genus_mass_second w v j a b c κ μ s ha.ne' hpos hd hv hj hn hs)).resolve_right hp.ne'
+
+/-- Two distinct squared masses cannot both have low-genus tails
+on a nonconstant cubic profile with a nonzero quadratic acceleration term. -/
+theorem qar_a61_low_genus_two_mass_static (w v j : ℝ → ℝ) (a b c κ μ ν s r : ℝ)
+    (ha : a ≠ 0) (hb : b ≠ 0) (hm : μ ≠ ν)
+    (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hs : qarA32LowGenusTail (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s))
+    (hr : qarA32LowGenusTail (fun t => qarA12Coupled w j κ t+ν*(w t)^2+r)) :
+    ∀ t, w t=w 0 := by
+  by_contra hn
+  have h1 := (mul_eq_zero.mp (qar_a61_low_genus_mass_second w v j a b c κ μ s ha hpos hd hv hj hn hs)).resolve_left hb
+  have h2 := (mul_eq_zero.mp (qar_a61_low_genus_mass_second w v j a b c κ ν r ha hpos hd hv hj hn hr)).resolve_left hb
+  exact hm (by linarith only [h1,h2])
+
+end
+end A61LowGenus
+end QAR
