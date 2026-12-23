@@ -86657,7 +86657,7 @@ noncomputable section
 
 /-- The missing quadratic endpoint of the second-coefficient identity. -/
 theorem qar_a63_quadratic_second (E A H P : ℝ[X]) (e x Y : ℝ)
-    (he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
+    (_he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
     (ha : qarA58Top A 3 (2*e)) (ha2 : A.coeff 2=0)
     (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
     (hp : P.natDegree ≤ 2) :
@@ -86675,16 +86675,13 @@ theorem qar_a63_quadratic_second (E A H P : ℝ[X]) (e x Y : ℝ)
   norm_num at hj2 hj3 hj4
   unfold qarA58R qarA58J
   rw [coeff_C_mul,coeff_add,coeff_add,coeff_derivative,coeff_add]
-  norm_num
-  rw [hj1,hj2,hj3,hj4,ha2,ha.2,hh1,hh.2]
-  simp only [coeff_derivative]
-  norm_num
-  rw [hh1,hh.2]
-  ring
+  rw [hj1,hj2,coeff_C_mul,hj3,coeff_C_mul,hj4]
+  simp only [coeff_derivative, ha2, ha.2, hh1, hh.2]
+  norm_num <;> ring
 
 /-- Uniform second coefficient at every positive even degree. -/
 theorem qar_a63_even_second (E A H P : ℝ[X]) (i : ℕ) (e x Y : ℝ)
-    (hi : 0<i) (he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
+    (hi : 0 < i) (he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
     (ha : qarA58Top A 3 (2*e)) (ha2 : A.coeff 2=0)
     (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
     (hp : P.natDegree ≤ 2*i) :
