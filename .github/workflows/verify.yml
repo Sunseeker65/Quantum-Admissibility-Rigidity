@@ -45,7 +45,7 @@ jobs:
           lean --version > qar-report/lean-version.txt 2>&1
           rm -f qar-report/lean-report.json qar-report/axioms.log qar-report/build.log
           python3 -u verify.py > qar-report/verification.log 2>&1
-      - name: Full dynamic axiom and diagnostics report
+      - name: Compact QAR report
         if: always()
         env:
           PREPARE: ${{ steps.prepare.outcome }}
@@ -54,8 +54,27 @@ jobs:
           LEAN_CHECKS: ${{ steps.lean_checks.outcome }}
         run: |
           python3 -c "import pathlib,hashlib; assert hashlib.sha256(pathlib.Path('qar_report.py').read_text().encode()).hexdigest() == '22e7d30c6711508059f6b064ffe6d5a2b6c4c62c88bba4671354959b1f82b2ee', 'Incomplete or changed qar_report.py'"
-          python3 -u qar_report.py
+          mkdir -p qar-report
+          status=0
+          python3 -u qar_report.py > qar-report/gate-console.log 2>&1 || status=$?
+          if [ "$status" -ne 0 ]; then
+            cat qar-report/gate-console.log
+            exit "$status"
+          fi
           test -s qar-report/diagnostics.txt
+          python3 - <<'PY'
+          import json, pathlib
+          r = pathlib.Path('qar-report')
+          a = json.loads((r/'lean-report.json').read_text())
+          p = json.loads((r/'python-report.json').read_text())
+          report = (r/'diagnostics.txt').read_text()
+          print('QAR: GREEN')
+          print('Commit:', (r/'commit.txt').read_text().strip())
+          print(f"Lean: {a['accepted']}/{a['expected']} | Python: {p['passed']}/{p['total']}")
+          print('Full axiom audit and source integrity: PASS')
+          warnings = list(dict.fromkeys(line for line in report.splitlines() if line.startswith('warning:')))
+          print('Linter: ' + ('\n' + '\n'.join(warnings) if warnings else 'none'))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
