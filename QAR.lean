@@ -86626,6 +86626,7 @@ theorem qar_a62_actual_second_operator (E A H P : ℝ[X]) (k : ℕ)
     coeff_add,hj1,hj2,coeff_C_mul,hj3,coeff_C_mul,hj4]
   rw [he3,he.2,ha2,ha.2,hh1,hh.2]
   simp only [coeff_derivative, Nat.cast_add, Nat.cast_ofNat]
+  simp only [hh1, hh.2]
   ring
 
 /-- Integrating the actual second coefficient does not introduce any
@@ -86642,6 +86643,8 @@ theorem qar_a62_actual_second_primitive (E A H P U : ℝ[X]) (k : ℕ)
   have h := qar_a62_actual_second_operator E A H P k e x Y he he3 ha ha2 hh hh1 hp
   rw [← hu,coeff_derivative] at h
   push_cast at h
+  rw [show k+3+1=k+4 by omega] at h
+  rw [show (k:ℝ)+3+1=(k:ℝ)+4 by ring] at h
   exact h
 
 end
