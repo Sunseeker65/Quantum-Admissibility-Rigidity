@@ -85460,3 +85460,81 @@ theorem qar_a55_observed_exclusion (M : QARModelA18)
 end
 end A55SelectionStability
 end QAR
+
+namespace QAR
+section A56ThetaSemigroup
+noncomputable section
+
+/-- Quadratic exponential type is preserved under multiplication. -/
+theorem qar_a56_growth_mul (F G : ℂ → ℂ)
+    (hF : QuadraticEntireGrowth F) (hG : QuadraticEntireGrowth G) :
+    QuadraticEntireGrowth (fun z => F z * G z) := by
+  obtain ⟨a,ha,hfa⟩ := hF
+  obtain ⟨b,hb,hgb⟩ := hG
+  refine ⟨a+b,add_nonneg ha hb,?_⟩
+  intro z
+  rw [norm_mul]
+  calc
+    ‖F z‖ * ‖G z‖ ≤ Real.exp (a*(1+‖z‖^2)) * Real.exp (b*(1+‖z‖^2)) :=
+      mul_le_mul (hfa z) (hgb z) (norm_nonneg _) (Real.exp_nonneg _)
+    _ = Real.exp ((a+b)*(1+‖z‖^2)) := by rw [← Real.exp_add]; congr 1; ring
+
+/-- The realization class is closed under addition, via actual products of
+entire witnesses, not via an assumed inverse spectral representation. -/
+theorem qar_a56_theta_add (q r : ℝ → ℝ) (hq : ThetaRealizable q)
+    (hr : ThetaRealizable r) : ThetaRealizable (fun t => q t+r t) := by
+  obtain ⟨F,C,hF,hgF,hnF,heF⟩ := hq
+  obtain ⟨G,D,hG,hgG,hnG,heG⟩ := hr
+  refine ⟨fun z => F z*G z,C+D,fun z => (hF z).mul (hG z),
+    qar_a56_growth_mul F G hgF hgG,fun t => mul_ne_zero (hnF t) (hnG t),?_⟩
+  intro t
+  have h := qar_actual_logJet_product F G (t:ℂ) (hF _) (hG _) (hnF t) (hnG t)
+  unfold thetaPotential at heF heG ⊢
+  rw [h,Complex.ofReal_add]
+  linear_combination heF t + heG t
+
+/-- A constant offset changes only the reconstruction constant. -/
+theorem qar_a56_theta_offset (q : ℝ → ℝ) (b : ℝ) (hq : ThetaRealizable q) :
+    ThetaRealizable (fun t => q t+b) := by
+  obtain ⟨F,C,hF,hg,hn,he⟩ := hq
+  refine ⟨F,C-(b:ℂ),hF,hg,hn,?_⟩
+  intro t
+  unfold thetaPotential at he ⊢
+  rw [Complex.ofReal_add]
+  linear_combination he t
+
+theorem qar_a56_theta_offset_iff (q : ℝ → ℝ) (b : ℝ) :
+    ThetaRealizable (fun t => q t+b) ↔ ThetaRealizable q := by
+  constructor
+  · intro h
+    simpa only [add_assoc,add_neg_cancel,add_zero] using
+      qar_a56_theta_offset (fun t => q t+b) (-b) h
+  · exact qar_a56_theta_offset q b
+
+/-- Actual constant witness, including the entire growth estimate. -/
+theorem qar_a56_theta_constant (b : ℝ) : ThetaRealizable (fun _ => b) := by
+  refine ⟨fun _ => 1,-(b:ℂ),fun _ => analyticAt_const,?_,?_,?_⟩
+  · refine ⟨0,le_rfl,?_⟩
+    intro z
+    simp
+  · intro t
+    exact one_ne_zero
+  · intro t
+    simp [thetaPotential,actualLogJet,logJet]
+
+/-- Every nonnegative integer multiple has an actual entire witness. -/
+theorem qar_a56_theta_nsmul (q : ℝ → ℝ) (hq : ThetaRealizable q) (n : ℕ) :
+    ThetaRealizable (fun t => (n:ℝ)*q t) := by
+  induction n with
+  | zero => simpa using qar_a56_theta_constant 0
+  | succ n ih =>
+    simpa only [Nat.cast_succ,add_mul,one_mul] using qar_a56_theta_add _ _ ih hq
+
+/-- The full affine integer ray is realized once its seed is realized. -/
+theorem qar_a56_theta_integer_ray (q : ℝ → ℝ) (hq : ThetaRealizable q)
+    (n : ℕ) (b s : ℝ) : ThetaRealizable (fun t => (n:ℝ)*q (t+s)+b) :=
+  qar_a56_theta_offset _ b (qar_a56_theta_nsmul _ (qar_a55_theta_translate q s hq) n)
+
+end
+end A56ThetaSemigroup
+end QAR
