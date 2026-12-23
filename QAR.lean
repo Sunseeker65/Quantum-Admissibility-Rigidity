@@ -85538,3 +85538,50 @@ theorem qar_a56_theta_integer_ray (q : ℝ → ℝ) (hq : ThetaRealizable q)
 end
 end A56ThetaSemigroup
 end QAR
+
+namespace QAR
+section A57EllipticNormalForm
+
+/-- Exact affine normalization of a cubic first integral to Weierstrass
+form. This is an algebraic equivalence, not elliptic uniformization. -/
+theorem qar_a57_weierstrass_normal_form (a b c d x v : ℝ) (ha : a ≠ 0) :
+    v^2 = a*x^3+b*x^2+c*x+d ↔
+    (a*v/4)^2 = 4*(a*x/4+b/12)^3 -
+      (b^2/12-a*c/4)*(a*x/4+b/12) -
+      (a*b*c/48-b^3/216-a^2*d/16) := by
+  have ha2 : a^2 ≠ 0 := pow_ne_zero _ ha
+  constructor
+  · intro h
+    linear_combination (a^2/16)*h
+  · intro h
+    have hz : a^2*(v^2-(a*x^3+b*x^2+c*x+d)) = 0 := by
+      linear_combination 16*h
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left ha2)
+
+/-- The normalization loses no initial-value information. -/
+theorem qar_a57_weierstrass_initial_inverse (a b x v : ℝ) (ha : a ≠ 0) :
+    (4*(a*x/4+b/12)-b/3)/a = x ∧ 4*(a*v/4)/a = v := by
+  constructor <;> field_simp [ha] <;> ring
+
+/-- The normalized cubic has a multiple root exactly when the original
+cubic and its derivative vanish at the corresponding point. -/
+theorem qar_a57_weierstrass_multiple_root (a b c d x : ℝ) (ha : a ≠ 0) :
+    (a*x^3+b*x^2+c*x+d = 0 ∧ 3*a*x^2+2*b*x+c = 0) ↔
+    (4*(a*x/4+b/12)^3-(b^2/12-a*c/4)*(a*x/4+b/12)-
+      (a*b*c/48-b^3/216-a^2*d/16) = 0 ∧
+      12*(a*x/4+b/12)^2-(b^2/12-a*c/4) = 0) := by
+  constructor
+  · rintro ⟨h,k⟩
+    constructor
+    · linear_combination (a^2/16)*h
+    · linear_combination (a/4)*k
+  · rintro ⟨h,k⟩
+    have hh : a^2*(a*x^3+b*x^2+c*x+d) = 0 := by
+      linear_combination 16*h
+    have hk : a*(3*a*x^2+2*b*x+c) = 0 := by
+      linear_combination 4*k
+    exact ⟨(mul_eq_zero.mp hh).resolve_left (pow_ne_zero _ ha),
+      (mul_eq_zero.mp hk).resolve_left ha⟩
+
+end A57EllipticNormalForm
+end QAR
