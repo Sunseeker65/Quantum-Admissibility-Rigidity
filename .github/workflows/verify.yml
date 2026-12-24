@@ -68,12 +68,16 @@ jobs:
           a = json.loads((r/'lean-report.json').read_text())
           p = json.loads((r/'python-report.json').read_text())
           report = (r/'diagnostics.txt').read_text()
-          print('QAR: GREEN')
+          warnings = list(dict.fromkeys(line.strip() for line in report.splitlines() if line.lstrip().startswith('warning:')))
+          print('QAR verification')
           print('Commit:', (r/'commit.txt').read_text().strip())
-          print(f"Lean: {a['accepted']}/{a['expected']} | Python: {p['passed']}/{p['total']}")
+          print(f"Lean: {a['accepted']}/{a['expected']}")
+          print(f"Python: {p['passed']}/{p['total']}")
           print('Full axiom audit and source integrity: PASS')
-          warnings = list(dict.fromkeys(line for line in report.splitlines() if line.startswith('warning:')))
           print('Linter: ' + ('\n' + '\n'.join(warnings) if warnings else 'none'))
+          print('Verification: ' + ('FAILED' if warnings else 'GREEN'))
+          if warnings:
+              raise SystemExit(1)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
