@@ -87059,3 +87059,50 @@ theorem qar_a67_second_obstruction_growth (M : QARModelA18) (hb : Function.Perio
 end
 end A67JointSelection
 end QAR
+
+namespace QAR
+section A68JointReturns
+noncomputable section
+
+/-- Sparse subexponential returns force finite spectral tail. -/
+theorem qar_a68_returns_tail (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hr : qarA39SubexpReturns (qarA41SampleEnergy M)) : qarA6Tail M.q := by
+  by_contra hn
+  obtain ⟨A,R,hA,hR,B,hB⟩ := qar_a58_no_tail_sample_growth M hb hn
+  exact qar_a39_exponential_excludes_returns _ A R B hA hR hB hr
+
+/-- Reconstruction from sparse returns, allowing the spectral offset. -/
+theorem qar_a68_returns_inverse (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hr : qarA39SubexpReturns (qarA41SampleEnergy M)) :
+    ∃ b L : ℝ, 0 < L ∧ ∃ d : SAP.HillS300AdmissibleData L,
+      SAP.hillS300DataPotential d = fun t => M.q t+b :=
+  qar_a31_tail_data _ (qar_a68_returns_tail M hb hr)
+
+/-- Both geometric selection rules from the same sparse energy hypothesis. -/
+theorem qar_a68_returns_joint (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (ha : a ≠ 0) (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hq : M.q=fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)
+    (hr : qarA39SubexpReturns (qarA41SampleEnergy M)) :
+    (∃ i : ℕ, μ=a*(κ-qarA27Tri i)) ∧ b*(a*κ+2*μ)=0 := by
+  have ht := qar_a68_returns_tail M hb hr
+  rw [hq] at ht
+  exact ⟨qar_a58_coupled_mass w v j a b c κ μ s hpos hd hv hj hn ht,
+    qar_a66_mass_second w v j a b c κ μ s ha hpos hd hv hj hn ht⟩
+
+/-- A theta witness for a reconstructed offset is sufficient for the original potential. -/
+theorem qar_a68_inverse_theta (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hr : qarA39SubexpReturns (qarA41SampleEnergy M))
+    (hθ : ∀ (L : ℝ) (d : SAP.HillS300AdmissibleData L),
+      ThetaRealizable (SAP.hillS300DataPotential d)) : ThetaRealizable M.q := by
+  obtain ⟨b,L,_,d,hd⟩ := qar_a68_returns_inverse M hb hr
+  have ht := hθ L d
+  rw [hd] at ht
+  exact (qar_a56_theta_offset_iff M.q b).mp ht
+
+end
+end A68JointReturns
+end QAR
