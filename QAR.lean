@@ -87008,3 +87008,54 @@ theorem qar_a66_mass_second (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
 end
 end A66UncenteredClosure
 end QAR
+
+namespace QAR
+section A67JointSelection
+noncomputable section
+
+/-- Two distinct spectral-tail masses exclude the quadratic acceleration term,
+without sign assumptions on the coupling or the masses. -/
+theorem qar_a67_two_mass_geometry (w v j : ℝ → ℝ) (a b c κ μ ν s r : ℝ)
+    (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0) (hne : μ≠ν)
+    (hu : qarA6Tail (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s))
+    (ht : qarA6Tail (fun t => qarA12Coupled w j κ t+ν*(w t)^2+r)) :
+    a ≠ 0 ∧ b = 0 := by
+  have ha := (qar_a58_mass_spacing w v j a b c κ μ ν s r hpos hd hv hj hn hne hu ht).1
+  have ha0 : a ≠ 0 := by
+    intro h
+    simp [h] at ha
+  have h1 := qar_a66_mass_second w v j a b c κ μ s ha0 hpos hd hv hj hn hu
+  have h2 := qar_a66_mass_second w v j a b c κ ν r ha0 hpos hd hv hj hn ht
+  refine ⟨ha0, ?_⟩
+  by_contra hb
+  have h3 := (mul_eq_zero.mp h1).resolve_left hb
+  have h4 := (mul_eq_zero.mp h2).resolve_left hb
+  apply hne
+  linarith
+
+/-- Failure of the second selection rule produces arbitrarily high gaps
+and exponential sampled-energy growth, even on the first mass grid. -/
+theorem qar_a67_second_obstruction_growth (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (ha : a ≠ 0) (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hq : M.q=fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)
+    (hoff : b*(a*κ+2*μ) ≠ 0) :
+    (∀ B : ℝ, ∃ l r : ℝ, B < l ∧ l < r ∧ ∀ y∈Set.Ioo l r,
+      4 < (SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp y)^2) ∧
+    (∃ u R : ℝ, 0 < u ∧ 1 < R ∧ ∃ b' : ℝ, ∀ n, u*R^n-b' ≤ qarA41SampleEnergy M n) := by
+  have ht : ¬ qarA6Tail M.q := by
+    intro h
+    rw [hq] at h
+    exact hoff (qar_a66_mass_second w v j a b c κ μ s ha hpos hd hv hj hn h)
+  exact ⟨qar_a58_arbitrarily_high_gaps _ M.L M.hL M.hq.continuous M.hp ht,
+    qar_a58_no_tail_sample_growth M hb ht⟩
+
+end
+end A67JointSelection
+end QAR
