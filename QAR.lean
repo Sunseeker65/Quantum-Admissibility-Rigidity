@@ -87106,3 +87106,53 @@ theorem qar_a68_inverse_theta (M : QARModelA18) (hb : Function.Periodic M.b M.L)
 end
 end A68JointReturns
 end QAR
+
+namespace QAR
+section A69RobustSelection
+noncomputable section
+
+/-- One-sided observational error permits exact reconstruction at the original period,
+without an auxiliary spectral offset. -/
+theorem qar_a69_robust_exact_inverse (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (R e : ℕ → ℝ) (h : ∀ n, qarA41SampleEnergy M n ≤ R n+e n)
+    (hR : qarA39SubexpReturns R) (he : qarA41SubexpError e) :
+    ∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d=M.q :=
+  qar_a41_spectrum_actual_data M (qar_a41_comparison_error_selection M hb R e h hR he)
+
+/-- Exact reconstruction from sparse returns needs no offset. -/
+theorem qar_a69_returns_exact_inverse (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hr : qarA39SubexpReturns (qarA41SampleEnergy M)) :
+    ∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d=M.q :=
+  qar_a41_spectrum_actual_data M (qar_a41_momentum_selection M hb hr)
+
+/-- Robust joint geometric selection under one-sided subexponential error. -/
+theorem qar_a69_robust_joint (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (ha : a ≠ 0) (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hq : M.q=fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)
+    (R e : ℕ → ℝ) (h : ∀ n, qarA41SampleEnergy M n ≤ R n+e n)
+    (hR : qarA39SubexpReturns R) (he : qarA41SubexpError e) :
+    (∃ i : ℕ, μ=a*(κ-qarA27Tri i)) ∧ b*(a*κ+2*μ)=0 :=
+  qar_a68_returns_joint M hb w v j a b c κ μ s ha hpos hd hv hj hn hq
+    (qar_a41_returns_mono _ _ h (qar_a41_returns_add_error R e hR he))
+
+/-- Positive mass and positive cubic coefficient exclude negative coupling
+under the joint selection hypothesis. -/
+theorem qar_a69_positive_mass_geometry (a b κ μ : ℝ)
+    (ha : 0<a) (hm : 0<μ)
+    (h : (∃ i : ℕ, μ=a*(κ-qarA27Tri i)) ∧ b*(a*κ+2*μ)=0) :
+    0<κ ∧ b=0 := by
+  obtain ⟨⟨i,hi⟩,hb⟩ := h
+  have ht := qar_a27_tri_nonnegative i
+  have hk : 0<κ := by
+    by_contra! hn
+    have hz : a*(κ-qarA27Tri i) ≤ 0 := mul_nonpos_of_nonneg_of_nonpos ha.le (by linarith)
+    linarith
+  exact ⟨hk,(mul_eq_zero.mp hb).resolve_right (by positivity)⟩
+
+end
+end A69RobustSelection
+end QAR
