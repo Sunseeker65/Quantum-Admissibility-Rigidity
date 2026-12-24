@@ -86786,7 +86786,7 @@ theorem qar_a64_coherent_chain {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x : ℝ}
       derivative (P (i+1))=qarA58R E A H (P i) ∧ ∀ t, p (i+1) t=(P (i+1)).eval (w t) := by
     rw [hrec]
     unfold next
-    rw [dif_pos (And.intro hi hf)]
+    rw [dite_eq_left (And.intro hi hf)]
     exact Classical.choose_spec (step i (P i) hi hf)
   have bound : ∀ i ≤ m+1, (P i).natDegree ≤ 2*i ∧ ∀ t, p i t=(P i).eval (w t) := by
     intro i
@@ -86820,4 +86820,89 @@ theorem qar_a64_coherent_zero {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x : ℝ}
 
 end
 end A64FiniteBridge
+end QAR
+
+namespace QAR
+section A65CenteredClosure
+open Polynomial
+noncomputable section
+
+/-- Normalization of the actual even coefficients at resonance. -/
+theorem qar_a65_even_transfer {w v : ℝ → ℝ} {E A H P U : ℝ[X]}
+    {e x : ℝ} (hw : qarA58Profile w v E A 1 e) (hh : qarA58Top H 2 x)
+    (he : e ≠ 0) (n i : ℕ) (hx : x = -e*(n:ℝ)*((n:ℝ)+1))
+    (hp : P.natDegree ≤ 2*i) (hr : derivative U = qarA58R E A H P) :
+    U.coeff (2*(i+1))/e^(i+1) = qarA59Even n i*(P.coeff (2*i)/e^i) := by
+  have ht := qar_a58_indicial (i := i) hw hh
+    (show qarA58Top P (i*(1+1)) (P.coeff (2*i)) from ⟨by omega,by congr 1; omega⟩)
+  rw [← hr] at ht
+  have h := (qar_a58_primitive_top U _ _ ht).2
+  rw [show i*(1+1)+1+1=2*(i+1) by omega] at h
+  rw [h, hx]
+  unfold qarA58Scale qarA27Tri qarA59Even
+  push_cast
+  rw [pow_succ]
+  field_simp [he]
+  <;> ring
+
+/-- Normalization of the actual odd coefficients at resonance. -/
+theorem qar_a65_odd_transfer (E A H P U : ℝ[X]) (n i : ℕ) (e x Y : ℝ)
+    (hi : 0 < i) (he0 : e ≠ 0) (hx : x = -e*(n:ℝ)*((n:ℝ)+1))
+    (he : qarA58Top E 4 e) (he3 : E.coeff 3=0)
+    (ha : qarA58Top A 3 (2*e)) (ha2 : A.coeff 2=0)
+    (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
+    (hp : P.natDegree ≤ 2*i) (hr : derivative U=qarA58R E A H P) :
+    -U.coeff (2*(i+1)-1)/e^i =
+      qarA59Odd n i*(-P.coeff (2*i-1)/e^(i-1)) + Y*qarA59Mix i*(P.coeff (2*i)/e^i) := by
+  have h := qar_a63_even_second E A H P i e x Y hi he he3 ha ha2 hh hh1 hp
+  rw [← hr, coeff_derivative] at h
+  rw [show 2*i+1=2*(i+1)-1 by omega] at h
+  have hd : (2*(i:ℝ)+1) ≠ 0 := by positivity
+  have hcast : ((2*(i+1)-1 : ℕ):ℝ)=2*(i:ℝ)+1 := by
+    rw [show 2*(i+1)-1=2*i+1 by omega]; push_cast; ring
+  rw [hcast] at h
+  have hU := (eq_div_iff hd).2 h
+  rw [hU,hx]
+  unfold qarA59Odd qarA59Mix
+  have hpow : e^i=e^(i-1)*e := by
+    conv_lhs => rw [show i=(i-1)+1 by omega,pow_succ]
+  rw [hpow]
+  field_simp [he0]
+  <;> ring
+
+/-- The first odd coefficient is fixed independently of integration constants. -/
+theorem qar_a65_first_odd (E A H U : ℝ[X]) (Y : ℝ)
+    (hh : H.coeff 1=Y) (hr : derivative U=qarA58R E A H 1) :
+    -U.coeff 1=Y/2 := by
+  have h := congrArg (fun P : ℝ[X] => P.coeff 0) hr
+  simp [qarA58R,qarA58J,coeff_derivative,coeff_C_mul,hh] at h
+  linarith
+
+/-- Centered quartic rigidity at arbitrary stationary genus. -/
+theorem qar_a65_centered_rigidity {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x Y : ℝ}
+    (hw : qarA58Profile w v E A 1 e) (hn : ¬ ∀ t, w t=w 0)
+    (he0 : e ≠ 0) (he3 : E.coeff 3=0) (ha2 : A.coeff 2=0)
+    (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
+    {m : ℕ} {p : ℕ → ℝ → ℝ} (hc : qarA58Chain (fun t => H.eval (w t)) m p) : Y=0 := by
+  obtain ⟨n,_,hx⟩ := qar_a58_chain_quantization hw hn hh hc
+  have hx' : x = -e*(n:ℝ)*((n:ℝ)+1) := by
+    rw [hx]; unfold qarA58Scale qarA27Tri; norm_num; ring
+  obtain ⟨P,h0,hz,hb,hr⟩ := qar_a64_coherent_zero hw hn hh hc
+  let U (i : ℕ) := (P i).coeff (2*i)/e^i
+  let W (i : ℕ) := -(P i).coeff (2*i-1)/e^(i-1)
+  have ha : qarA58Top A 3 (2*e) := by
+    convert hw.2.1 using 1 <;> norm_num <;> ring
+  apply qar_a64_finite_mixing n (m+1) Y U W (by omega)
+  · simp [U,h0]
+  · have h := hr 0 (by omega)
+    rw [h0] at h
+    simpa [W] using qar_a65_first_odd E A H (P 1) Y hh1 h
+  · intro i hi
+    exact qar_a65_even_transfer hw hh he0 n i hx' (hb i (by omega)) (hr i (by omega))
+  · intro i hi hip
+    exact qar_a65_odd_transfer E A H (P i) (P (i+1)) n i e x Y hip he0 hx' hw.1 he3 ha ha2 hh hh1 (hb i (by omega)) (hr i (by omega))
+  · simp [U,W,hz]
+
+end
+end A65CenteredClosure
 end QAR
