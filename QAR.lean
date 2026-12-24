@@ -86843,7 +86843,7 @@ theorem qar_a65_even_transfer {w v : ℝ → ℝ} {E A H P U : ℝ[X]}
   push_cast
   rw [pow_succ]
   field_simp [he]
-  <;> ring
+  ring
 
 /-- Normalization of the actual odd coefficients at resonance. -/
 theorem qar_a65_odd_transfer (E A H P U : ℝ[X]) (n i : ℕ) (e x Y : ℝ)
@@ -86858,8 +86858,7 @@ theorem qar_a65_odd_transfer (E A H P U : ℝ[X]) (n i : ℕ) (e x Y : ℝ)
   rw [← hr, coeff_derivative] at h
   rw [show 2*i+1=2*(i+1)-1 by omega] at h
   have hd : (2*(i:ℝ)+1) ≠ 0 := by positivity
-  have hcast : ((2*(i+1)-1 : ℕ):ℝ)=2*(i:ℝ)+1 := by
-    rw [show 2*(i+1)-1=2*i+1 by omega]; push_cast; ring
+  have hcast : ((2*i : ℕ):ℝ)=2*(i:ℝ) := by push_cast; ring
   rw [hcast] at h
   have hU := (eq_div_iff hd).2 h
   rw [hU,hx]
@@ -86875,7 +86874,7 @@ theorem qar_a65_first_odd (E A H U : ℝ[X]) (Y : ℝ)
     (hh : H.coeff 1=Y) (hr : derivative U=qarA58R E A H 1) :
     -U.coeff 1=Y/2 := by
   have h := congrArg (fun P : ℝ[X] => P.coeff 0) hr
-  simp [qarA58R,qarA58J,coeff_derivative,coeff_C_mul,hh] at h
+  simp [qarA58R,qarA58J,coeff_derivative,hh] at h
   linarith
 
 /-- Centered quartic rigidity at arbitrary stationary genus. -/
@@ -86891,7 +86890,7 @@ theorem qar_a65_centered_rigidity {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x Y : 
   let U (i : ℕ) := (P i).coeff (2*i)/e^i
   let W (i : ℕ) := -(P i).coeff (2*i-1)/e^(i-1)
   have ha : qarA58Top A 3 (2*e) := by
-    convert hw.2.1 using 1 <;> norm_num <;> ring
+    convert hw.2.1 using 1; norm_num; ring
   apply qar_a64_finite_mixing n (m+1) Y U W (by omega)
   · simp [U,h0]
   · have h := hr 0 (by omega)
