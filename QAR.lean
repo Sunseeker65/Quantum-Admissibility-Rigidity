@@ -86744,7 +86744,7 @@ theorem qar_a64_finite_mixing (n j : ℕ) (Y : ℝ) (U W : ℕ → ℝ)
   have hu' (i : ℕ) : u (i+1)=qarA59Even n i*u i := rfl
   have hw' (i : ℕ) (hi : 0 < i) : w (i+1)=qarA59Odd n i*w i+Y*qarA59Mix i*u i := by
     change (if i=0 then Y/2 else _) = _
-    rw [if_neg (by omega : i ≠ 0)]
+    rw [ite_eq_right (by omega : i ≠ 0)]
   have h1 : w 1=Y/2 := rfl
   have eu : ∀ i ≤ j, u i=U i := by
     intro i
@@ -86779,10 +86779,12 @@ theorem qar_a64_coherent_chain {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x : ℝ}
     if h : i ≤ m ∧ ∀ t, p i t=R.eval (w t) then Classical.choose (step i R h.1 h.2) else 0
   let P : ℕ → ℝ[X] := Nat.rec 1 next
   have base : P 0=1 := rfl
-  have rec (i : ℕ) : P (i+1)=next i (P i) := rfl
+  have hrec (i : ℕ) : P (i+1)=next i (P i) := by
+    change Nat.rec 1 next (Nat.succ i) = next i (Nat.rec 1 next i)
+    rfl
   have spec (i : ℕ) (hi : i ≤ m) (hf : ∀ t, p i t=(P i).eval (w t)) :
       derivative (P (i+1))=qarA58R E A H (P i) ∧ ∀ t, p (i+1) t=(P (i+1)).eval (w t) := by
-    rw [rec]
+    rw [hrec]
     unfold next
     rw [dif_pos (And.intro hi hf)]
     exact Classical.choose_spec (step i (P i) hi hf)
