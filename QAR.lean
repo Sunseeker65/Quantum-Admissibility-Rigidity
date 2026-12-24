@@ -86946,8 +86946,8 @@ theorem qar_a66_centered_profile (w v : ℝ → ℝ) (a c f : ℝ)
     rw [hK t]
     simp only [E,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
     ring
-  · simp [E,qarA58Push,coeff_add,coeff_mul_X]
-  · simp [A,qarA58Push,coeff_add,coeff_mul_X]
+  · simp [E,qarA58Push,coeff_mul_X]
+  · simp [A,qarA58Push,coeff_mul_X]
 
 /-- Arbitrary-genus second selection rule in the original coordinates. -/
 theorem qar_a66_quartic_second (w v : ℝ → ℝ) (a b c f x y z : ℝ)
@@ -86973,7 +86973,9 @@ theorem qar_a66_quartic_second (w v : ℝ → ℝ) (a b c f x y z : ℝ)
   obtain ⟨E,A,hw,he3,ha2⟩ := qar_a66_centered_profile u v a (c-3*a*d^2) (f-c*d+2*a*d^3) hdu hvu
   let H := qarA58Push (qarA58Push (C x) (y-2*x*d)) (z-y*d+x*d^2)
   have hh : qarA58Top H 2 x := qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top x) _) _
-  have hh1 : H.coeff 1=y-2*x*d := by simp [H,qarA58Push,coeff_add,coeff_mul_X]
+  have hh1 : H.coeff 1=y-2*x*d := by
+    simp [H,qarA58Push,coeff_mul_X]
+    simp [Polynomial.coeff_C]
   have hfun : (fun t => x*(w t)^2+y*w t+z) = fun t => H.eval (u t) := by
     funext t
     simp only [H,u,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
