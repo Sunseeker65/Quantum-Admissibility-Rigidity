@@ -86974,7 +86974,7 @@ theorem qar_a66_quartic_second (w v : ℝ → ℝ) (a b c f x y z : ℝ)
   let H := qarA58Push (qarA58Push (C x) (y-2*x*d)) (z-y*d+x*d^2)
   have hh : qarA58Top H 2 x := qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top x) _) _
   have hh1 : H.coeff 1=y-2*x*d := by
-    simp [H,qarA58Push,coeff_mul_X,Polynomial.coeff_C]
+    simp only [H, qarA58Push, coeff_add, coeff_mul_X, Polynomial.coeff_C]; norm_num
   have hfun : (fun t => x*(w t)^2+y*w t+z) = fun t => H.eval (u t) := by
     funext t
     simp only [H,u,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
