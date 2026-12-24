@@ -86866,8 +86866,7 @@ theorem qar_a65_odd_transfer (E A H P U : ℝ[X]) (n i : ℕ) (e x Y : ℝ)
   have hpow : e^i=e^(i-1)*e := by
     conv_lhs => rw [show i=(i-1)+1 by omega,pow_succ]
   rw [hpow]
-  field_simp [he0]
-  <;> ring
+  field_simp [he0]; ring
 
 /-- The first odd coefficient is fixed independently of integration constants. -/
 theorem qar_a65_first_odd (E A H U : ℝ[X]) (Y : ℝ)
@@ -86904,4 +86903,107 @@ theorem qar_a65_centered_rigidity {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x Y : 
 
 end
 end A65CenteredClosure
+end QAR
+
+namespace QAR
+section A66UncenteredClosure
+open Polynomial
+noncomputable section
+
+/-- The centered obstruction survives an arbitrary spectral offset. -/
+theorem qar_a66_centered_tail {w v : ℝ → ℝ} {E A H : ℝ[X]} {e x Y : ℝ}
+    (hw : qarA58Profile w v E A 1 e) (hn : ¬ ∀ t, w t=w 0)
+    (he0 : e ≠ 0) (he3 : E.coeff 3=0) (ha2 : A.coeff 2=0)
+    (hh : qarA58Top H 2 x) (hh1 : H.coeff 1=Y)
+    (hs : qarA6Tail (fun t => H.eval (w t))) : Y=0 := by
+  obtain ⟨b,L,_,d,hd⟩ := qar_a31_tail_data _ hs
+  obtain ⟨p,hp⟩ := qar_a58_actual_chain d
+  have he : SAP.hillS300DataPotential d = fun t => (H+C b).eval (w t) := by
+    rw [hd]
+    funext t
+    rw [eval_add,eval_C]
+  rw [he] at hp
+  apply qar_a65_centered_rigidity hw hn he0 he3 ha2 (qar_a58_top_offset hh b) _ hp
+  simpa [coeff_add] using hh1
+
+/-- Translation of the actual cubic acceleration, with its energy integral. -/
+theorem qar_a66_centered_profile (w v : ℝ → ℝ) (a c f : ℝ)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+c*w t+f) t) :
+    ∃ E A : ℝ[X], qarA58Profile w v E A 1 (a/2) ∧ E.coeff 3=0 ∧ A.coeff 2=0 := by
+  obtain ⟨K,hK⟩ := qar_a32_cubic_energy w v a 0 c f hd (fun t => by simpa using hv t)
+  let E := qarA58Push (qarA58Push (qarA58Push (qarA58Push (C (a/2)) 0) c) (2*f)) K
+  let A := qarA58Push (qarA58Push (qarA58Push (C a) 0) c) f
+  refine ⟨E,A,⟨qar_a58_push_top (qar_a58_push_top (qar_a58_push_top
+    (qar_a58_push_top (qar_a58_constant_top (a/2)) 0) c) (2*f)) K,?_,hd,?_,?_⟩,?_,?_⟩
+  · rw [show a/2*(((1:ℕ):ℝ)+3)/2=a by norm_num; ring]
+    exact qar_a58_push_top (qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top a) 0) c) f
+  · intro t
+    apply (hv t).congr_deriv
+    simp only [A,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+    ring
+  · intro t
+    rw [hK t]
+    simp only [E,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+    ring
+  · simp [E,qarA58Push,coeff_add,coeff_mul_X]
+  · simp [A,qarA58Push,coeff_add,coeff_mul_X]
+
+/-- Arbitrary-genus second selection rule in the original coordinates. -/
+theorem qar_a66_quartic_second (w v : ℝ → ℝ) (a b c f x y z : ℝ)
+    (ha : a ≠ 0) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+f) t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA6Tail (fun t => x*(w t)^2+y*w t+z)) : 3*a*y=2*b*x := by
+  let d : ℝ := b/(3*a)
+  let u : ℝ → ℝ := fun t => w t+d
+  have hdu : ∀ t, HasDerivAt u (v t) t := fun t => (hd t).add_const d
+  have hrel : 3*a*d=b := by dsimp [d]; field_simp
+  have hvu (t : ℝ) : HasDerivAt v (a*(u t)^3+(c-3*a*d^2)*u t+(f-c*d+2*a*d^3)) t := by
+    apply (hv t).congr_deriv
+    dsimp [u]
+    first | linear_combination ((w t)^2)*hrel | linear_combination -((w t)^2)*hrel
+  have hnu : ¬ ∀ t, u t=u 0 := by
+    intro h
+    apply hn
+    intro t
+    have ht := h t
+    dsimp [u] at ht
+    linarith
+  obtain ⟨E,A,hw,he3,ha2⟩ := qar_a66_centered_profile u v a (c-3*a*d^2) (f-c*d+2*a*d^3) hdu hvu
+  let H := qarA58Push (qarA58Push (C x) (y-2*x*d)) (z-y*d+x*d^2)
+  have hh : qarA58Top H 2 x := qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top x) _) _
+  have hh1 : H.coeff 1=y-2*x*d := by simp [H,qarA58Push,coeff_add,coeff_mul_X]
+  have hfun : (fun t => x*(w t)^2+y*w t+z) = fun t => H.eval (u t) := by
+    funext t
+    simp only [H,u,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+    ring
+  rw [hfun] at hs
+  have hz := qar_a66_centered_tail hw hnu (show a/2 ≠ 0 by exact div_ne_zero ha (by norm_num)) he3 ha2 hh hh1 hs
+  linear_combination 3*a*hz+2*x*hrel
+
+/-- The second mass selection condition for arbitrary finite spectral genus. -/
+theorem qar_a66_mass_second (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (ha : a ≠ 0) (hpos : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t=w 0)
+    (hs : qarA6Tail (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)) :
+    b*(a*κ+2*μ)=0 := by
+  have hacc (t : ℝ) : HasDerivAt v (a*(w t)^3+b*(w t)^2+c*w t+0) t := by
+    rw [add_zero,← hj t]
+    exact hv t
+  have he : (fun t => qarA12Coupled w j κ t+μ*(w t)^2+s) =
+      fun t => (μ-κ*a)*(w t)^2+(-κ*b)*w t+(s-κ*c) := by
+    funext t
+    unfold qarA12Coupled qarA8Minimal
+    rw [hj t]
+    field_simp [(hpos t).ne']
+    ring
+  rw [he] at hs
+  have h := qar_a66_quartic_second w v a b c 0 (μ-κ*a) (-κ*b) (s-κ*c) ha hd hacc hn hs
+  linear_combination -h
+
+end
+end A66UncenteredClosure
 end QAR
