@@ -87156,3 +87156,70 @@ theorem qar_a69_positive_mass_geometry (a b κ μ : ℝ)
 end
 end A69RobustSelection
 end QAR
+
+namespace QAR
+section A70EllipticReduction
+
+/-- The quadratic acceleration equation has an actual cubic first integral. -/
+theorem qar_a70_cubic_integral (q v : ℝ → ℝ) (a b c : ℝ)
+    (hq : ∀ t, HasDerivAt q (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(q t)^2+b*q t+c) t) :
+    ∃ d : ℝ, ∀ t, (v t)^2=(2*a/3)*(q t)^3+b*(q t)^2+2*c*q t+d := by
+  let F : ℝ → ℝ := fun t => (v t)^2-(2*a/3)*(q t)^3-b*(q t)^2-2*c*q t
+  have hd (t : ℝ) : HasDerivAt F 0 t := by
+    apply (((((hv t).pow 2).sub (((hq t).pow 3).const_mul (2*a/3))).sub
+      (((hq t).pow 2).const_mul b)).sub ((hq t).const_mul (2*c))).congr_deriv
+    ring
+  refine ⟨F 0,?_⟩
+  intro t
+  have h := is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt)
+    (fun s => (hd s).deriv) t 0
+  change (v t)^2-(2*a/3)*(q t)^3-b*(q t)^2-2*c*q t=F 0 at h
+  linarith only [h]
+
+/-- Two distinct turning values determine the remaining root and the entire cubic. -/
+theorem qar_a70_cubic_factor (A B C D l r : ℝ) (hA : A ≠ 0) (hlr : l < r)
+    (hl : A*l^3+B*l^2+C*l+D=0) (hr : A*r^3+B*r^2+C*r+D=0) :
+    ∃ s : ℝ, ∀ x : ℝ, A*x^3+B*x^2+C*x+D=A*(x-l)*(x-r)*(x-s) := by
+  let s := -B/A-l-r
+  have hs : A*s = -B-A*l-A*r := by
+    dsimp [s]
+    field_simp [hA]
+    <;> ring
+  have hC : C=A*(l*r+l*s+r*s) := by
+    have hh : (r-l)*(C-A*(l*r+l*s+r*s))=0 := by
+      linear_combination hr-hl-(r^2-l^2)*hs
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hh).resolve_left (sub_ne_zero.mpr (ne_of_gt hlr)))
+  have hD : D= -A*l*r*s := by
+    linear_combination hl-l*hC-l^2*hs
+  refine ⟨s,fun x => ?_⟩
+  linear_combination x*hC+hD+x^2*hs
+
+/-- A positive leading coefficient and a simple upper turning point place
+ the third root strictly above the oscillation interval. -/
+theorem qar_a70_upper_root_order (A l r s : ℝ) (hA : 0<A) (hlr : l<r)
+    (h : A*(r-l)*(r-s)<0) : r<s := by
+  by_contra! hn
+  have hp : 0 ≤ A*(r-l)*(r-s) := mul_nonneg (mul_nonneg hA.le (sub_nonneg.mpr hlr.le)) (sub_nonneg.mpr hn)
+  linarith
+
+/-- The Jacobi parameter of the bounded real oscillation is nondegenerate. -/
+theorem qar_a70_jacobi_parameter (l r s : ℝ) (hlr : l<r) (hrs : r<s) :
+    0<(r-l)/(s-l) ∧ (r-l)/(s-l)<1 := by
+  have hsl : 0<s-l := sub_pos.mpr (lt_trans hlr hrs)
+  exact ⟨div_pos (sub_pos.mpr hlr) hsl,(div_lt_iff₀ hsl).2 (by linarith)⟩
+
+/-- Exact Jacobi reduction of the cubic first integral. The variable u is
+ the normalized squared elliptic coordinate, not an assumed theta witness. -/
+theorem qar_a70_jacobi_reduction (A l r s x v : ℝ) (hlr : l<r) (hrs : r<s)
+    (h : v^2=A*(x-l)*(x-r)*(x-s)) :
+    (v/(r-l))^2=A*(s-l)*((x-l)/(r-l))*(1-(x-l)/(r-l))*
+      (1-((r-l)/(s-l))*((x-l)/(r-l))) := by
+  have hrl : r-l ≠ 0 := sub_ne_zero.mpr (ne_of_gt hlr)
+  have hsl : s-l ≠ 0 := sub_ne_zero.mpr (ne_of_gt (lt_trans hlr hrs))
+  rw [div_pow,h]
+  field_simp [hrl,hsl]
+  <;> ring
+
+end A70EllipticReduction
+end QAR
