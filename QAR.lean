@@ -87185,7 +87185,6 @@ theorem qar_a70_cubic_factor (A B C D l r : ℝ) (hA : A ≠ 0) (hlr : l < r)
   have hs : A*s = -B-A*l-A*r := by
     dsimp [s]
     field_simp [hA]
-    <;> ring
   have hC : C=A*(l*r+l*s+r*s) := by
     have hh : (r-l)*(C-A*(l*r+l*s+r*s))=0 := by
       linear_combination hr-hl-(r^2-l^2)*hs
@@ -87218,8 +87217,71 @@ theorem qar_a70_jacobi_reduction (A l r s x v : ℝ) (hlr : l<r) (hrs : r<s)
   have hrl : r-l ≠ 0 := sub_ne_zero.mpr (ne_of_gt hlr)
   have hsl : s-l ≠ 0 := sub_ne_zero.mpr (ne_of_gt (lt_trans hlr hrs))
   rw [div_pow,h]
-  field_simp [hrl,hsl]
-  <;> ring
+  field_simp [hrl,hsl]; ring
 
 end A70EllipticReduction
+end QAR
+
+namespace QAR
+section A71Parallel
+
+/-- The normalized Jacobi coordinate satisfies the second order equation even
+at turning points, without dividing by its velocity. -/
+theorem qar_a71_jacobi_acceleration (q v : ℝ → ℝ) (A l r s : ℝ)
+    (hlr : l < r)
+    (hv : ∀ t, HasDerivAt v (A/2*(3*(q t)^2-2*(l+r+s)*q t+l*r+l*s+r*s)) t) :
+    ∀ t, HasDerivAt (fun t => v t/(r-l))
+      (A/2*((s-l)-2*(r+s-2*l)*((q t-l)/(r-l))+
+        3*(r-l)*((q t-l)/(r-l))^2)) t := by
+  intro t
+  apply ((hv t).div_const (r-l)).congr_deriv
+  have hn : r-l ≠ 0 := sub_ne_zero.mpr (ne_of_gt hlr)
+  field_simp [hn]
+  <;> ring
+
+/-- Strict upper acceleration determines the third root directly from
+ the original quadratic acceleration coefficients. -/
+theorem qar_a71_turning_root (A B C D l r : ℝ) (hA : 0<A) (hlr : l<r)
+    (hl : A*l^3+B*l^2+C*l+D=0) (hr : A*r^3+B*r^2+C*r+D=0)
+    (ha : 3*A*r^2+2*B*r+C<0) :
+    ∃ s : ℝ, r<s ∧ ∀ x : ℝ, A*x^3+B*x^2+C*x+D=A*(x-l)*(x-r)*(x-s) := by
+  obtain ⟨s,hs⟩ := qar_a70_cubic_factor A B C D l r hA.ne' hlr hl hr
+  have hd := congrArg (fun f : ℝ → ℝ => deriv f r) (funext hs)
+  have hleft : HasDerivAt (fun x : ℝ => A*x^3+B*x^2+C*x+D) (3*A*r^2+2*B*r+C) r := by
+    convert (((((hasDerivAt_id r).pow 3).const_mul A).add (((hasDerivAt_id r).pow 2).const_mul B)).add ((hasDerivAt_id r).const_mul C)).add_const D using 1 <;> ring
+  have hright : HasDerivAt (fun x : ℝ => A*(x-l)*(x-r)*(x-s)) (A*(r-l)*(r-s)) r := by
+    convert (((((hasDerivAt_id r).sub_const l).const_mul A).mul ((hasDerivAt_id r).sub_const r)).mul ((hasDerivAt_id r).sub_const s)) using 1 <;> ring
+  change deriv (fun x : ℝ => A*x^3+B*x^2+C*x+D) r = deriv (fun x : ℝ => A*(x-l)*(x-r)*(x-s)) r at hd
+  rw [hleft.deriv,hright.deriv] at hd
+  exact ⟨s,qar_a70_upper_root_order A l r s hA hlr (by linarith),hs⟩
+
+/-- An eventual comparison, rather than a comparison at every sample,
+ suffices for the sparse-return selection mechanism. -/
+theorem qar_a71_eventual_returns (R S : ℕ → ℝ) (N : ℕ)
+    (h : ∀ n ≥ N, R n ≤ S n) (hs : qarA39SubexpReturns S) : qarA39SubexpReturns R := by
+  intro ρ hρ ε hε K
+  obtain ⟨n,hn,he⟩ := hs ρ hρ ε hε (max N K)
+  exact ⟨n,(le_max_right N K).trans hn,(h n ((le_max_left N K).trans hn)).trans he⟩
+
+/-- Inverse reconstruction is insensitive to arbitrary finite initial
+ observation errors. -/
+theorem qar_a71_eventual_inverse (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (R e : ℕ → ℝ) (N : ℕ) (h : ∀ n ≥ N, qarA41SampleEnergy M n ≤ R n+e n)
+    (hR : qarA39SubexpReturns R) (he : qarA41SubexpError e) :
+    ∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d=M.q :=
+  qar_a69_returns_exact_inverse M hb
+    (qar_a71_eventual_returns _ _ N h (qar_a41_returns_add_error R e hR he))
+
+/-- Positive mass bounds the admissible genus by the coupling. -/
+theorem qar_a71_genus_bound (a κ μ : ℝ) (i : ℕ) (ha : 0<a) (hm : 0<μ)
+    (h : μ=a*(κ-qarA27Tri i)) : (i:ℝ)^2 < 2*κ := by
+  have hp : 0 < κ-qarA27Tri i := by
+    by_contra! hn
+    have hz := mul_nonpos_of_nonneg_of_nonpos ha.le hn
+    linarith
+  unfold qarA27Tri at hp
+  have hi : 0 ≤ (i:ℝ) := by positivity
+  nlinarith only [hp,hi]
+
+end A71Parallel
 end QAR
