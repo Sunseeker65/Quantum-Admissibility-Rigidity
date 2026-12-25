@@ -88741,3 +88741,534 @@ theorem qar_a77_finite_violation (M N : QARModelA18)
 end
 end A77
 end QAR
+
+namespace QAR
+section A78
+noncomputable section
+open Set Filter MeasureTheory
+open scoped Topology
+set_option maxHeartbeats 5000000
+
+/-! Continuation by doubling. Only the germ at zero is analytic input.
+The companion coordinate permits a coupled quartic duplication law. -/
+abbrev QARA78Pair := ℂ × ℂ
+
+def qarA78Lift (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78Pair) :
+    ℕ → ℂ → QARA78Pair
+  | 0 => f
+  | n+1 => fun z => P (qarA78Lift P f n (z/2))
+
+theorem qar_a78_disk (r : ℝ) (hr : 0 < r) (z : ℂ) :
+    ∃ n : ℕ, ‖z‖ < 2^n * r := by
+  have h : Tendsto (fun n : ℕ => (2 : ℝ)^n) atTop atTop :=
+    tendsto_pow_atTop_atTop_of_one_lt (by norm_num)
+  obtain ⟨n,hn⟩ := (h.eventually (eventually_gt_atTop (‖z‖ / r))).exists
+  exact ⟨n,(div_lt_iff₀ hr).mp hn⟩
+
+theorem qar_a78_norm_two : ‖(2 : ℂ)‖ = (2 : ℝ) := by
+  rw [show (2 : ℂ) = ((2 : ℝ) : ℂ) by norm_num, Complex.norm_real, Real.norm_eq_abs]
+  norm_num
+
+theorem qar_a78_half (z : ℂ) (n : ℕ) (r : ℝ) (h : ‖z‖ < 2^(n+1) * r) :
+    ‖z / 2‖ < 2^n * r := by
+  rw [norm_div, qar_a78_norm_two]
+  rw [pow_succ] at h
+  linarith
+
+theorem qar_a78_germ_identity (f g : ℂ → QARA78Pair)
+    (hf : AnalyticAt ℂ f 0) (hg : AnalyticAt ℂ g 0)
+    (he : ∀ᶠ t : ℝ in 𝓝 0, f (t : ℂ) = g (t : ℂ)) :
+    f =ᶠ[𝓝 0] g := by
+  rcases hf.eventually_eq_or_eventually_ne hg with h|h
+  · exact h
+  · have ht : Tendsto (fun t : ℝ => (t : ℂ)) (𝓝[≠] 0) (𝓝[≠] 0) := by
+      apply tendsto_nhdsWithin_iff.mpr
+      constructor
+      · have hc : Continuous (fun t : ℝ => (t : ℂ)) := Complex.continuous_ofReal
+        have hh : Tendsto (fun t : ℝ => (t : ℂ)) (𝓝 (0 : ℝ)) (𝓝 (0 : ℂ)) := by
+          simpa only [Complex.ofReal_zero] using (hc.continuousAt (x := 0)).tendsto
+        exact hh.mono_left nhdsWithin_le_nhds
+      · filter_upwards [self_mem_nhdsWithin] with t ht
+        exact Complex.ofReal_ne_zero.mpr ht
+    obtain ⟨t,h1,h2⟩ := ((he.filter_mono nhdsWithin_le_nhds).and (ht.eventually h)).exists
+    exact False.elim (h2 h1)
+
+/-- A real identity suffices for complex compatibility of the local lifts. -/
+theorem qar_a78_local_disk (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78Pair)
+    (u : ℝ → QARA78Pair) (hP : ∀ x, AnalyticAt ℂ P x) (hf : AnalyticAt ℂ f 0)
+    (ht : ∀ᶠ t : ℝ in 𝓝 0, f (t : ℂ) = u t)
+    (hu : ∀ t, u t = P (u (t/2))) :
+    ∃ r : ℝ, 0 < r ∧
+      (∀ z : ℂ, ‖z‖ < r → AnalyticAt ℂ f z ∧ f z = P (f (z/2))) ∧
+      (∀ t : ℝ, ‖(t : ℂ)‖ < r → f (t : ℂ) = u t) := by
+  have hh : AnalyticAt ℂ (fun z : ℂ => z / 2) 0 := by fun_prop
+  have hf' : AnalyticAt ℂ f ((0 : ℂ)/2) := by rw [zero_div]; exact hf
+  have hcomp : AnalyticAt ℂ (fun z : ℂ => f (z/2)) 0 :=
+    hf'.comp (f := fun z : ℂ => z/2) (g := f) hh
+  have hG : AnalyticAt ℂ (fun z : ℂ => P (f (z/2))) 0 :=
+    (hP (f (0/2))).comp (f := fun z : ℂ => f (z/2)) (g := P) hcomp
+  have hs : Tendsto (fun t : ℝ => t/2) (𝓝 0) (𝓝 0) := by
+    have hc : Continuous (fun t : ℝ => t/2) := by fun_prop
+    simpa only [zero_div] using (hc.continuousAt (x := 0)).tendsto
+  have he : f =ᶠ[𝓝 0] (fun z : ℂ => P (f (z/2))) := by
+    apply qar_a78_germ_identity _ _ hf hG
+    filter_upwards [ht, hs.eventually ht] with t h1 h2
+    have h3 : f ((t : ℂ) / 2) = u (t/2) := by
+      rw [← show ((t / 2 : ℝ) : ℂ) = (t : ℂ) / 2 by norm_cast]
+      exact h2
+    exact h1.trans ((hu t).trans (congrArg P h3.symm))
+  obtain ⟨a,ha,ha'⟩ := Metric.mem_nhds_iff.mp (hf.eventually_analyticAt.and he)
+  obtain ⟨b,hb,hb'⟩ := Metric.mem_nhds_iff.mp ht
+  refine ⟨min a b,lt_min ha hb,?_,?_⟩
+  · intro z hz
+    exact ha' (show z ∈ Metric.ball (0 : ℂ) a by
+      rw [Metric.mem_ball, dist_zero_right]; exact lt_of_lt_of_le hz (min_le_left _ _))
+  · intro t ht'
+    exact hb' (show t ∈ Metric.ball (0 : ℝ) b by
+      rw [Metric.mem_ball, dist_zero_right]
+      rw [Complex.norm_real] at ht'
+      exact lt_of_lt_of_le ht' (min_le_right _ _))
+
+theorem qar_a78_lift_analytic (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78Pair)
+    (r : ℝ) (hP : ∀ x, AnalyticAt ℂ P x)
+    (hf : ∀ z : ℂ, ‖z‖ < r → AnalyticAt ℂ f z ∧ f z = P (f (z/2)))
+    (n : ℕ) (z : ℂ) (hz : ‖z‖ < 2^n * r) : AnalyticAt ℂ (qarA78Lift P f n) z := by
+  induction n generalizing z with
+  | zero =>
+    rw [pow_zero, one_mul] at hz
+    exact (hf z hz).1
+  | succ n ih =>
+    have hh : AnalyticAt ℂ (fun w : ℂ => w / 2) z := by fun_prop
+    have h := (ih (z/2) (qar_a78_half z n r hz)).comp (f := fun w : ℂ => w/2)
+      (g := qarA78Lift P f n) hh
+    exact (hP (qarA78Lift P f n (z/2))).comp (g := P)
+      (f := fun w : ℂ => qarA78Lift P f n (w/2)) h
+
+theorem qar_a78_lift_step (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78Pair)
+    (r : ℝ) (hf : ∀ z : ℂ, ‖z‖ < r → AnalyticAt ℂ f z ∧ f z = P (f (z/2)))
+    (n : ℕ) (z : ℂ) (hz : ‖z‖ < 2^n * r) :
+    qarA78Lift P f (n+1) z = qarA78Lift P f n z := by
+  induction n generalizing z with
+  | zero =>
+    rw [pow_zero,one_mul] at hz
+    exact (hf z hz).2.symm
+  | succ n ih => exact congrArg P (ih (z/2) (qar_a78_half z n r hz))
+
+theorem qar_a78_lift_stable (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78Pair)
+    (r : ℝ) (hr : 0 < r) (hf : ∀ z : ℂ, ‖z‖ < r → AnalyticAt ℂ f z ∧ f z = P (f (z/2)))
+    (n m : ℕ) (hn : n ≤ m) (z : ℂ) (hz : ‖z‖ < 2^n * r) :
+    qarA78Lift P f m z = qarA78Lift P f n z := by
+  induction m, hn using Nat.le_induction with
+  | base => rfl
+  | succ m hm ih =>
+    have hm' := mul_le_mul_of_nonneg_right
+      (pow_le_pow_right₀ (by norm_num : (1 : ℝ) ≤ 2) hm) hr.le
+    exact (qar_a78_lift_step P f r hf m z (hz.trans_le hm')).trans ih
+
+/-- Overlap compatibility makes the choice of disk irrelevant. -/
+theorem qar_a78_global_pair (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78Pair)
+    (u : ℝ → QARA78Pair) (hP : ∀ x, AnalyticAt ℂ P x) (hf : AnalyticAt ℂ f 0)
+    (ht : ∀ᶠ t : ℝ in 𝓝 0, f (t : ℂ) = u t)
+    (hu : ∀ t, u t = P (u (t/2))) :
+    ∃ G : ℂ → QARA78Pair, (∀ z, AnalyticAt ℂ G z) ∧
+      (∀ t : ℝ, G (t : ℂ) = u t) ∧ ∀ z, G z = P (G (z/2)) := by
+  obtain ⟨r,hr,hf',ht'⟩ := qar_a78_local_disk P f u hP hf ht hu
+  choose N hN using qar_a78_disk r hr
+  let G := fun z => qarA78Lift P f (N z) z
+  have he (n : ℕ) (z : ℂ) (hz : ‖z‖ < 2^n * r) : qarA78Lift P f n z = G z := by
+    rcases le_total n (N z) with h|h
+    · exact (qar_a78_lift_stable P f r hr hf' n (N z) h z hz).symm
+    · exact qar_a78_lift_stable P f r hr hf' (N z) n h z (hN z)
+  refine ⟨G,?_,?_,?_⟩
+  · intro z
+    apply (qar_a78_lift_analytic P f r hP hf' (N z) z (hN z)).congr
+    filter_upwards [continuous_norm.continuousAt.eventually (gt_mem_nhds (hN z))] with w hw
+    exact he (N z) w hw
+  · have aux (n : ℕ) (t : ℝ) (h : ‖(t : ℂ)‖ < 2^n * r) :
+        qarA78Lift P f n (t : ℂ) = u t := by
+      induction n generalizing t with
+      | zero =>
+        rw [pow_zero,one_mul] at h
+        exact ht' t h
+      | succ n ih =>
+        have hc : ((t / 2 : ℝ) : ℂ) = (t : ℂ) / 2 := by norm_cast
+        have hh := qar_a78_half _ n r h
+        rw [← hc] at hh
+        rw [qarA78Lift, ← hc, ih (t/2) hh]
+        exact (hu t).symm
+    intro t
+    exact aux (N (t : ℂ)) t (hN _)
+  · intro z
+    let n := N (z/2)
+    have hh : ‖z/2‖ < 2^n * r := hN _
+    have hz : ‖z‖ < 2^(n+1) * r := by
+      rw [norm_div, qar_a78_norm_two] at hh
+      rw [pow_succ]
+      linarith
+    rw [← he (n+1) z hz, qarA78Lift, he n (z/2) hh]
+
+/-- Compactness on the unit ball supplies a uniform quartic bound. -/
+theorem qar_a78_quartic_bound (P : QARA78Pair → QARA78Pair)
+    (hP : ∀ x, AnalyticAt ℂ P x)
+    (hh : ∀ (s : ℝ) x, P (s • x) = (s^4) • P x) :
+    ∃ K : ℝ, 0 ≤ K ∧ ∀ x, ‖P x‖ ≤ Real.exp K * ‖x‖^4 := by
+  have hc : Continuous P := continuous_iff_continuousAt.mpr (fun x => (hP x).continuousAt)
+  obtain ⟨B,hB⟩ := (isCompact_closedBall (0 : QARA78Pair) 1).exists_bound_of_continuousOn hc.continuousOn
+  refine ⟨max B 0,le_max_right _ _,?_⟩
+  intro x
+  by_cases hx : x = 0
+  · have hz := hh 0 x
+    simp only [zero_smul, zero_pow (by decide : (4 : ℕ) ≠ 0)] at hz
+    simp [hx,hz]
+  have hn := norm_pos_iff.mpr hx
+  let y := ‖x‖⁻¹ • x
+  have hy : y ∈ Metric.closedBall (0 : QARA78Pair) 1 := by
+    rw [Metric.mem_closedBall, dist_zero_right]
+    unfold y
+    rw [norm_smul,Real.norm_eq_abs,abs_of_pos (inv_pos.mpr hn),inv_mul_cancel₀ hn.ne']
+  have hxy : ‖x‖ • y = x := smul_inv_smul₀ hn.ne' x
+  have he := hh ‖x‖ y
+  rw [hxy] at he
+  rw [he, norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity : 0 ≤ ‖x‖^4), mul_comm]
+  apply mul_le_mul_of_nonneg_right _ (by positivity)
+  exact (hB y hy).trans (by linarith [le_max_left B 0,Real.add_one_le_exp (max B 0)])
+
+/-- The borderline degree four gives quadratic exponential growth. -/
+theorem qar_a78_growth (G : ℂ → QARA78Pair) (hc : Continuous G)
+    (K : ℝ) (hK : 0 ≤ K) (hd : ∀ z, ‖G z‖ ≤ Real.exp K * ‖G (z/2)‖^4) :
+    QuadraticEntireGrowth (fun z => (G z).1) := by
+  obtain ⟨B,hB⟩ := (isCompact_closedBall (0 : ℂ) 2).exists_bound_of_continuousOn hc.continuousOn
+  let C := max B 0 + K
+  have hC : 0 ≤ C := add_nonneg (le_max_right _ _) hK
+  have aux (n : ℕ) (z : ℂ) (hz : ‖z‖ < 2^n * 2) :
+      ‖G z‖ ≤ Real.exp (C * max 1 (‖z‖^2) - K) := by
+    induction n generalizing z with
+    | zero =>
+      rw [pow_zero,one_mul] at hz
+      have hb := hB z (by rw [Metric.mem_closedBall,dist_zero_right]; exact hz.le)
+      apply hb.trans
+      have hm := mul_le_mul_of_nonneg_left (le_max_left (1 : ℝ) (‖z‖^2)) hC
+      have he := Real.add_one_le_exp (C * max 1 (‖z‖^2) - K)
+      have hcb : B ≤ C - K := by unfold C; linarith [le_max_left B 0]
+      linarith
+    | succ n ih =>
+      by_cases h : ‖z‖ < 2
+      · exact ih z (h.trans_le (by
+          have h1 : (1 : ℝ) ≤ 2^n := one_le_pow₀ (by norm_num)
+          linarith))
+      have h2 : 2 ≤ ‖z‖ := le_of_not_gt h
+      have hb := ih (z/2) (qar_a78_half z n 2 hz)
+      rw [norm_div, qar_a78_norm_two,
+        max_eq_right (show 1 ≤ (‖z‖/2)^2 by nlinarith)] at hb
+      apply (hd z).trans
+      apply (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) hb 4) (Real.exp_pos K).le).trans
+      rw [← Real.exp_nat_mul, ← Real.exp_add, Real.exp_le_exp,
+        max_eq_right (show 1 ≤ ‖z‖^2 by nlinarith)]
+      norm_num
+      linear_combination 2 * hK
+  refine ⟨C,hC,?_⟩
+  intro z
+  obtain ⟨n,hn⟩ := qar_a78_disk 2 (by norm_num) z
+  have hp : ‖(G z).1‖ ≤ ‖G z‖ := by rw [Prod.norm_def]; exact le_max_left _ _
+  apply (hp.trans (aux n z hn)).trans
+  apply Real.exp_le_exp.mpr
+  have hm : max 1 (‖z‖^2) ≤ 1 + ‖z‖^2 := max_le (by nlinarith [sq_nonneg ‖z‖]) (by linarith)
+  exact (sub_le_self _ hK).trans (mul_le_mul_of_nonneg_left hm hC)
+
+/-- Global continuation and order two are conclusions, not hypotheses. -/
+theorem qar_a78_doubling_extension (q : ℝ → ℝ) (T : ℝ)
+    (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78Pair) (u : ℝ → QARA78Pair)
+    (hP : ∀ x, AnalyticAt ℂ P x) (hh : ∀ (s : ℝ) x, P (s • x) = (s^4) • P x)
+    (hf : AnalyticAt ℂ f 0) (ht : ∀ᶠ t : ℝ in 𝓝 0, f (t : ℂ) = u t)
+    (hu : ∀ t, u t = P (u (t/2))) (h1 : ∀ t, (u t).1 = (qarA77Tau q T t : ℂ)) :
+    qarA77Extension q T := by
+  obtain ⟨G,hG,hR,hD⟩ := qar_a78_global_pair P f u hP hf ht hu
+  obtain ⟨K,hK,hb⟩ := qar_a78_quartic_bound P hP hh
+  have hc := continuous_iff_continuousAt.mpr (fun z => (hG z).continuousAt)
+  have hd (z : ℂ) : ‖G z‖ ≤ Real.exp K * ‖G (z/2)‖^4 := by
+    rw [hD z]
+    exact hb _
+  refine ⟨fun z => (G z).1,?_,qar_a78_growth G hc K hK hd,?_⟩
+  · intro z
+    apply Differentiable.analyticAt
+    intro w
+    exact (hG w).differentiableAt.fst
+  · intro t
+    rw [hR, h1]
+
+/-- Homogeneous numerator pair for the dn duplication formula.
+The denominator m is a fixed parameter, independent of the argument. -/
+def qarA78Quartic (m : ℂ) (x : QARA78Pair) : QARA78Pair :=
+  ((m*x.1^4 - (x.1^2-x.2^2)^2)/m,
+   (m*x.1^2*x.2^2 - (x.1^2-x.2^2)*(x.2^2-(1-m)*x.1^2))/m)
+
+theorem qar_a78_quartic_analytic (m : ℂ) (x : QARA78Pair) :
+    AnalyticAt ℂ (qarA78Quartic m) x := by
+  apply Differentiable.analyticAt
+  unfold qarA78Quartic
+  fun_prop
+
+theorem qar_a78_quartic_homogeneous (m : ℂ) (s : ℝ) (x : QARA78Pair) :
+    qarA78Quartic m (s • x) = (s^4) • qarA78Quartic m x := by
+  apply Prod.ext
+  · change (m*(s • x.1)^4 - ((s • x.1)^2-(s • x.2)^2)^2)/m =
+      (s^4) • ((m*x.1^4 - (x.1^2-x.2^2)^2)/m)
+    simp only [Complex.real_smul, Complex.ofReal_pow]
+    ring
+  · change (m*(s • x.1)^2*(s • x.2)^2 -
+      ((s • x.1)^2-(s • x.2)^2)*((s • x.2)^2-(1-m)*(s • x.1)^2))/m =
+      (s^4) • ((m*x.1^2*x.2^2 - (x.1^2-x.2^2)*(x.2^2-(1-m)*x.1^2))/m)
+    simp only [Complex.real_smul, Complex.ofReal_pow]
+    ring
+
+def qarA78Orbit (a l r t : ℝ) : QARA78Pair :=
+  let F := qarA77Tau (qarA76Seed a l r) (qarA77Period a l r) t
+  ((F : ℂ), ((F * qarA76Wave (Real.sqrt (-2*a)) l r t / Real.sqrt r : ℝ) : ℂ))
+
+/-- Local germ and real duplication are the remaining seed obligations. -/
+def qarA78LocalSeed (a l r : ℝ) : Prop :=
+  (∃ f : ℂ → QARA78Pair, AnalyticAt ℂ f 0 ∧
+    ∀ᶠ t : ℝ in 𝓝 0, f (t : ℂ) = qarA78Orbit a l r t) ∧
+  ∀ t : ℝ, qarA78Orbit a l r t =
+    qarA78Quartic ((1 - l/r : ℝ) : ℂ) (qarA78Orbit a l r (t/2))
+
+theorem qar_a78_seed_extension (a l r : ℝ) (h : qarA78LocalSeed a l r) :
+    qarA77Extension (qarA76Seed a l r) (qarA77Period a l r) := by
+  obtain ⟨⟨f,hf,ht⟩,hu⟩ := h
+  exact qar_a78_doubling_extension _ _ _ f (qarA78Orbit a l r)
+    (qar_a78_quartic_analytic _) (qar_a78_quartic_homogeneous _) hf ht hu (fun _ => rfl)
+
+theorem qar_a78_local_cut_theta (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c μ s : ℝ) (hm : 0 < μ) (hp : Function.Periodic w M.L)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hq : M.q = fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s)
+    (hr : qarA76CutReturns M w)
+    (hseed : a < 0 → ∀ l r : ℝ, 0 < l → l < r → c = -a * (l + r) / 2 →
+      qarA78LocalSeed a l r) : ThetaRealizable M.q := by
+  apply qar_a77_cut_theta M hb w v j a b c μ s hm hp hw hd hv hj hq hr
+  intro ha l r hl hlr hc
+  exact qar_a78_seed_extension a l r (hseed ha l r hl hlr hc)
+
+/-! Inverse identification with arbitrary real couplings. -/
+def qarA78Match (κ η μ ν a : ℝ) (i j : ℕ) : Prop :=
+  μ = a*(κ - qarA27Tri i) ∧ ν = a*(η - qarA27Tri j)
+
+theorem qar_a78_match_line (κ η μ ν a : ℝ) (i j : ℕ) (hm : μ ≠ 0)
+    (h : qarA78Match κ η μ ν a i j) :
+    ν/μ * (κ - qarA27Tri i) = η - qarA27Tri j := by
+  have ha : a ≠ 0 := by
+    intro hz
+    apply hm
+    rw [h.1,hz,zero_mul]
+  apply mul_left_cancel₀ ha
+  calc
+    _ = ν/μ * (a*(κ - qarA27Tri i)) := by ring
+    _ = _ := by rw [← h.1, div_mul_cancel₀ _ hm, ← h.2]
+
+/-- If a match exists, the resonance pair and the cubic coefficient are
+unique, even for two unrelated irrational real couplings. -/
+theorem qar_a78_match_unique (κ η μ ν a a' : ℝ) (i j k m : ℕ)
+    (hm : μ ≠ 0) (hir : NoIntRatio (ν/μ))
+    (h : qarA78Match κ η μ ν a i j) (h' : qarA78Match κ η μ ν a' k m) :
+    i = k ∧ j = m ∧ a = a' := by
+  have h1 := qar_a78_match_line κ η μ ν a i j hm h
+  have h2 := qar_a78_match_line κ η μ ν a' k m hm h'
+  have he : ν/μ * (qarA27Tri i - qarA27Tri k) = qarA27Tri j - qarA27Tri m := by
+    linear_combination h2 - h1
+  have hi := integral_sub (qar_a27_tri_integral i) (qar_a27_tri_integral k)
+  have hj := integral_sub (qar_a27_tri_integral j) (qar_a27_tri_integral m)
+  have hz := integral_irrational_product_zero hir hi (by rw [he]; exact hj)
+  have hik := qar_a27_tri_injective (sub_eq_zero.mp hz)
+  rw [hz,mul_zero] at he
+  have hjm := qar_a27_tri_injective (sub_eq_zero.mp he.symm)
+  have hne : κ - qarA27Tri i ≠ 0 := by
+    intro hz'
+    apply hm
+    rw [h.1,hz',mul_zero]
+  refine ⟨hik,hjm,mul_right_cancel₀ hne ?_⟩
+  exact h.1.symm.trans (by rw [hik]; exact h'.1)
+
+/-- A nonzero quadratic acceleration term would force both masses
+onto the same rational ray, independently of the couplings. -/
+theorem qar_a78_pair_center (κ η μ ν a b : ℝ) (i j : ℕ)
+    (hm : μ ≠ 0) (hir : NoIntRatio (ν/μ))
+    (h : qarA78Match κ η μ ν a i j)
+    (h1 : b*(a*κ+2*μ) = 0) (h2 : b*(a*η+2*ν) = 0) : b = 0 := by
+  by_contra hb
+  have hκ := (mul_eq_zero.mp h1).resolve_left hb
+  have hη := (mul_eq_zero.mp h2).resolve_left hb
+  have hi : a * qarA27Tri i = -3*μ := by linear_combination h.1 + hκ
+  have hj : a * qarA27Tri j = -3*ν := by linear_combination h.2 + hη
+  have ha : a ≠ 0 := by
+    intro hz
+    rw [hz,zero_mul] at hi
+    exact hm (by linarith)
+  have he : ν/μ * qarA27Tri i = qarA27Tri j := by
+    apply mul_left_cancel₀ ha
+    calc
+      _ = ν/μ * (a * qarA27Tri i) := by ring
+      _ = _ := by
+        rw [hi,hj]
+        linear_combination (-3 : ℝ) * div_mul_cancel₀ ν hm
+  have hz := integral_irrational_product_zero hir (qar_a27_tri_integral i)
+    (by rw [he]; exact qar_a27_tri_integral j)
+  rw [hz,mul_zero] at hi
+  exact hm (by linarith)
+
+theorem qar_a78_joint_inverse (w v j : ℝ → ℝ) (a b c κ η μ ν s u T : ℝ)
+    (hm : 0 < μ) (hir : NoIntRatio (ν/μ)) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3 + b*(w t)^2 + c*w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hμ : qarA6Tail (fun t => qarA12Coupled w j κ t + μ*(w t)^2 + s))
+    (hν : qarA6Tail (fun t => qarA12Coupled w j η t + ν*(w t)^2 + u)) :
+    a < 0 ∧ b = 0 ∧
+    (∃ i k : ℕ, qarA78Match κ η μ ν a i k ∧
+      ∀ (a' : ℝ) (i' k' : ℕ), qarA78Match κ η μ ν a' i' k' → i = i' ∧ k = k' ∧ a = a') ∧
+    ∃ l r τ : ℝ, 0 < l ∧ l < r ∧ c = -a*(l+r)/2 ∧
+      ∀ t, w t = qarA76Wave (Real.sqrt (-2*a)) l r (t-τ) := by
+  have ha := qar_a72_tail_negative_cubic w v j a b c κ μ s T hm hT hp hw hd hv hj hn hμ
+  obtain ⟨i,hi⟩ := qar_a58_coupled_mass w v j a b c κ μ s hw hd hv hj hn hμ
+  obtain ⟨k,hk⟩ := qar_a58_coupled_mass w v j a b c η ν u hw hd hv hj hn hν
+  have h : qarA78Match κ η μ ν a i k := ⟨hi,hk⟩
+  have hb := qar_a78_pair_center κ η μ ν a b i k hm.ne' hir h
+    (qar_a66_mass_second w v j a b c κ μ s ha.ne hw hd hv hj hn hμ)
+    (qar_a66_mass_second w v j a b c η ν u ha.ne hw hd hv hj hn hν)
+  refine ⟨ha,hb,⟨i,k,h,fun a' i' k' h' =>
+    qar_a78_match_unique κ η μ ν a a' i k i' k' hm.ne' hir h h'⟩,?_⟩
+  apply qar_a76_periodic_reconstruction w v a c T ha hT hp hw hd _ hn
+  intro t
+  apply (hv t).congr_deriv
+  rw [hj t,hb,zero_mul,add_zero]
+
+/-! Finite renormalized observations, with arbitrary sparse sampling. -/
+def qarA78Measured (M : QARModelA18) (a : ℝ → ℝ) (R : ℕ → ℝ → ℝ) (n j : ℕ) : ℝ :=
+  ∫ t : ℝ, (M.w t * (a t)^4) *
+    ((qarA42RawCut M (a (t + (n : ℝ)*M.L)) (t + (n : ℝ)*M.L) j - R j (t + (n : ℝ)*M.L)) -
+     (qarA42RawCut M (a t) t j - R j t))
+
+/-- No separate upper bound or convergence of the counterterms. -/
+theorem qar_a78_counterterm (M : QARModelA18) (a : ℝ → ℝ) (R : ℕ → ℝ → ℝ)
+    (hR : ∀ j, Function.Periodic (R j) M.L) (n j : ℕ) :
+    qarA78Measured M a R n j = qarA76RawSample M a n j := by
+  have hp (t : ℝ) : R j (t + (n : ℝ)*M.L) = R j t := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [Nat.cast_succ, add_mul, one_mul, ← add_assoc, hR j, ih]
+  unfold qarA78Measured qarA76RawSample
+  apply integral_congr_ae
+  filter_upwards with t
+  rw [hp t]
+  ring
+
+/-- In the unstable case all sufficiently late, sufficiently wide
+observations grow exponentially, uniformly over the two indices. -/
+theorem qar_a78_unstable (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (hs : ¬ Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous) :
+    ∃ A ρ : ℝ, 0 < A ∧ 1 < ρ ∧ ∃ N J : ℕ, ∀ n j : ℕ, N ≤ n → J ≤ j →
+      A * ρ^n ≤ qarA76RawSample M a n j := by
+  have hg : ∃ E : ℝ, 0 < E ∧
+      4 < (SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp E)^2 := by
+    by_contra! h
+    exact hs (qar_a8_positive_trace_halfline _ M.L M.hL M.hq.continuous M.hp h)
+  obtain ⟨E,hE,he⟩ := hg
+  obtain ⟨A,ρ,hA,hρ,B,J,h⟩ := qar_a76_uniform_cut_growth M hb a ha h0 E hE he
+  have ht : Tendsto (fun n : ℕ => ρ^n) atTop atTop := tendsto_pow_atTop_atTop_of_one_lt hρ
+  obtain ⟨N,hN⟩ := eventually_atTop.1 (ht (eventually_ge_atTop (B / (A/2))))
+  refine ⟨A/2,ρ,by positivity,hρ,N,J,?_⟩
+  intro n j hn hj
+  have hB := (div_le_iff₀ (by positivity : 0 < A/2)).mp (hN n hn)
+  linarith only [hB,h n j hj]
+
+/-- A test on any cofinal sequence of pairs. Growth is measured per
+physical cycle, not per observation number. -/
+def qarA78Sparse (n : ℕ → ℕ) (V : ℕ → ℝ) : Prop :=
+  ∀ ρ : ℝ, 1 < ρ → ∀ ε : ℝ, 0 < ε → ∀ K : ℕ,
+    ∃ k ≥ K, V k ≤ ε * ρ^(n k)
+
+theorem qar_a78_sparse_iff (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (R : ℕ → ℝ → ℝ) (hR : ∀ j, Function.Periodic (R j) M.L)
+    (n j : ℕ → ℕ) (hn : Tendsto n atTop atTop) (hj : Tendsto j atTop atTop)
+    (V e : ℕ → ℝ) (he : qarA41SubexpError e)
+    (herr : ∀ᶠ k in atTop, |V k - qarA78Measured M a R (n k) (j k)| ≤ e (n k)) :
+    Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous ↔ qarA78Sparse n V := by
+  have hh : ∀ᶠ k in atTop, |V k - qarA76RawSample M a (n k) (j k)| ≤ e (n k) := by
+    filter_upwards [herr] with k hk
+    rwa [qar_a78_counterterm M a R hR] at hk
+  constructor
+  · intro hs ρ hρ ε hε K
+    obtain ⟨N,hN⟩ := qar_a77_quadratic_error (qarA41SampleEnergy M 1) ρ hρ (ε/2) (by positivity)
+    obtain ⟨L,hL⟩ := he ρ hρ (ε/2) (by positivity)
+    obtain ⟨k,hk,hk',hk''⟩ := ((eventually_ge_atTop K).and
+      (hh.and (hn.eventually (eventually_ge_atTop (max N L))))).exists
+    refine ⟨k,hk,?_⟩
+    have hbnd := (qar_a77_cut_le_full M hb a ha h0 (n k) (j k)).trans
+      ((qar_a77_energy_bound M hb hs _).trans (hN _ ((le_max_left N L).trans hk'')))
+    linarith only [(abs_le.mp hk').2,hbnd,hL (n k) ((le_max_right N L).trans hk'')]
+  · intro hv
+    by_contra hs
+    obtain ⟨A,ρ,hA,hρ,N,J,hg⟩ := qar_a78_unstable M hb a ha h0 hs
+    obtain ⟨L,hL⟩ := he ρ hρ (A/4) (by positivity)
+    obtain ⟨K,hK⟩ := eventually_atTop.1 (hh.and
+      ((hn.eventually (eventually_ge_atTop (max N L))).and (hj.eventually (eventually_ge_atTop J))))
+    obtain ⟨k,hk,hv'⟩ := hv ρ hρ (A/4) (by positivity) K
+    obtain ⟨h1,h2,h3⟩ := hK k hk
+    have hpos : 0 < A * ρ^(n k) := by positivity
+    linarith only [hpos,hv',(abs_le.mp h1).1,hL (n k) ((le_max_right N L).trans h2),
+      hg (n k) (j k) ((le_max_left N L).trans h2) h3]
+
+theorem qar_a78_sparse_inverse (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (R : ℕ → ℝ → ℝ) (hR : ∀ j, Function.Periodic (R j) M.L)
+    (n j : ℕ → ℕ) (hn : Tendsto n atTop atTop) (hj : Tendsto j atTop atTop)
+    (V e : ℕ → ℝ) (he : qarA41SubexpError e)
+    (herr : ∀ᶠ k in atTop, |V k - qarA78Measured M a R (n k) (j k)| ≤ e (n k))
+    (hv : qarA78Sparse n V) :
+    ∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d = M.q :=
+  qar_a41_spectrum_actual_data M ((qar_a78_sparse_iff M hb a ha h0 R hR n j hn hj V e he herr).2 hv)
+
+/-- An incompatible pair forces a *fixed* experiment to grow uniformly
+for all sufficiently large cycle counts and annuli. -/
+def qarA78Runaway (M : QARModelA18) (w : ℝ → ℝ) : Prop :=
+  ∃ A ρ : ℝ, 0 < A ∧ 1 < ρ ∧ ∃ N J : ℕ, ∀ n j : ℕ, N ≤ n → J ≤ j →
+    A * ρ^n ≤ qarA76RawSample M w n j
+
+theorem qar_a78_pair_exclusion (M N : QARModelA18)
+    (hbM : Function.Periodic M.b M.L) (hbN : Function.Periodic N.b N.L)
+    (w v j : ℝ → ℝ) (a b c κ η μ ν s u : ℝ)
+    (hm : 0 < μ) (hir : NoIntRatio (ν/μ))
+    (hp : Function.Periodic w M.L) (hp' : Function.Periodic w N.L)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3 + b*(w t)^2 + c*w t)
+    (hqM : M.q = fun t => qarA12Coupled w j κ t + μ*(w t)^2 + s)
+    (hqN : N.q = fun t => qarA12Coupled w j η t + ν*(w t)^2 + u)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hoff : 0 ≤ a ∨ b ≠ 0 ∨ ¬ ∃ i k : ℕ, qarA78Match κ η μ ν a i k) :
+    qarA78Runaway M w ∨ qarA78Runaway N w := by
+  have h0 : ∀ t, w t ≠ 0 := fun t => (hw t).ne'
+  by_cases hM : Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous
+  · right
+    apply qar_a78_unstable N hbN w hp' h0
+    intro hN
+    have htM := (qar_a6_tail_spectral_iff M.q).2 ⟨M.L,M.hL,M.hq.continuous,M.hp,0,hM⟩
+    have htN := (qar_a6_tail_spectral_iff N.q).2 ⟨N.L,N.hL,N.hq.continuous,N.hp,0,hN⟩
+    rw [hqM] at htM
+    rw [hqN] at htN
+    obtain ⟨ha,hb,⟨i,k,hik,_⟩,_⟩ := qar_a78_joint_inverse w v j a b c κ η μ ν s u M.L
+      hm hir M.hL hp hw hd hv hj hn htM htN
+    rcases hoff with h|h|h
+    · exact (not_lt_of_ge h) ha
+    · exact h hb
+    · exact h ⟨i,k,hik⟩
+  · exact Or.inl (qar_a78_unstable M hbM w hp h0 hM)
+
+end
+end A78
+end QAR
