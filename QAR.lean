@@ -87669,7 +87669,85 @@ theorem qar_a74_reciprocal_jacobi (a l r x y : ℝ)
   calc
     (r*y/x^2)^2 = r^2*y^2/x^4 := by ring
     _ = r^2*(2*a*x*(x-l)*(x-r))/x^4 := by rw [he]
-    _ = _ := by field_simp [hx.ne',hr] <;> ring
+    _ = _ := by field_simp [hx.ne',hr]; ring
 
 end A74Closure
+end QAR
+
+namespace QAR
+section A75Closure
+
+/-- Normalized reciprocal coordinate with turning values zero and one.
+The negative Jacobi parameter is explicit, not an existential parameter. -/
+theorem qar_a75_normalized_reciprocal (a l r x y : ℝ)
+    (hl : 0<l) (hlr : l<r) (hx : 0<x)
+    (he : y^2=2*a*x*(x-l)*(x-r)) :
+    (r*l*y/((r-l)*x^2))^2 =
+      (-2*a*l)*(l*(r-x)/((r-l)*x))*(1-l*(r-x)/((r-l)*x))*
+        (1+(r-l)/l*(l*(r-x)/((r-l)*x))) := by
+  have hd : r-l≠0 := sub_ne_zero.mpr hlr.ne'
+  calc
+    _ = (r*l)^2*y^2/((r-l)^2*x^4) := by ring
+    _ = (r*l)^2*(2*a*x*(x-l)*(x-r))/((r-l)^2*x^4) := by rw [he]
+    _ = _ := by field_simp [hd,hx.ne',hl.ne']; ring
+
+/-- The normalized reciprocal coordinate remains in the real Jacobi interval. -/
+theorem qar_a75_normalized_interval (l r x : ℝ)
+    (hl : 0<l) (hlr : l<r) (hx : l≤x) (hr : x≤r) :
+    0≤l*(r-x)/((r-l)*x) ∧ l*(r-x)/((r-l)*x)≤1 := by
+  have hp : 0<(r-l)*x := mul_pos (sub_pos.mpr hlr) (hl.trans_le hx)
+  constructor
+  · exact div_nonneg (mul_nonneg hl.le (sub_nonneg.mpr hr)) hp.le
+  · apply (div_le_iff₀ hp).2
+    have h := mul_nonneg (hl.trans hlr).le (sub_nonneg.mpr hx)
+    nlinarith only [h]
+
+/-- Relative field equation gives a genuine theta witness in the nonnegative
+cubic sector without assuming periodicity of the geometric profile. -/
+theorem qar_a75_field_theta (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j A G T : ℝ → ℝ) (a b c κ μ s k : ℝ)
+    (ha : 0≤a) (hm : 0<μ) (hw : ∀ t, 0<w t)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hq : M.q=fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)
+    (hA : ∀ t,A t≠0) (hk : k≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=k*qarA41SplitDifference M 1 (A t) t+(T (t+M.L)-T t)) :
+    (∀ t,M.q t=M.q 0) ∧ ThetaRealizable M.q ∧
+      ∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d=M.q := by
+  have hz := qar_a44_relative_field_energy_zero M A G T hA k hk hG hT he
+  have hr : qarA39SubexpReturns (qarA41SampleEnergy M) := by
+    intro ρ hρ ε hε N
+    refine ⟨N,le_rfl,?_⟩
+    rw [qar_a43_one_cycle_all_energies M hb hz N]
+    positivity
+  obtain ⟨hc,ht⟩ := qar_a72_tail_theta M.q w v j a b c κ μ s ha hm hw hd hv hj hq
+    (qar_a68_returns_tail M hb hr)
+  exact ⟨hc,ht,qar_a74_field_inverse M hb A G T k hA hk hG hT he⟩
+
+/-- Direct physical-model selection at unit coupling, without a separate
+return hypothesis. -/
+theorem qar_a75_field_unit_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j A G T : ℝ → ℝ) (a b c μ s P k : ℝ)
+    (hm : 0<μ) (hP : 0<P) (hp : Function.Periodic w P)
+    (hw : ∀ t,0<w t) (hd : ∀ t,HasDerivAt w (v t) t)
+    (hv : ∀ t,HasDerivAt v (j t) t)
+    (hj : ∀ t,j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t,w t=w 0)
+    (hq : M.q=fun t => qarA12Coupled w j 1 t+μ*(w t)^2+s)
+    (hA : ∀ t,A t≠0) (hk : k≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=k*qarA41SplitDifference M 1 (A t) t+(T (t+M.L)-T t)) :
+    a<0 ∧ b=0 ∧ -2*a≤μ ∧ ∃ i : ℕ,2≤i ∧ μ=(-a)*(qarA27Tri i-1) := by
+  have hz := qar_a44_relative_field_energy_zero M A G T hA k hk hG hT he
+  have hr : qarA39SubexpReturns (qarA41SampleEnergy M) := by
+    intro ρ hρ ε hε N
+    refine ⟨N,le_rfl,?_⟩
+    rw [qar_a43_one_cycle_all_energies M hb hz N]
+    positivity
+  have hs := qar_a68_returns_tail M hb hr
+  rw [hq] at hs
+  exact qar_a72_unit_selection w v j a b c μ s P hm hP hp hw hd hv hj hn hs
+
+end A75Closure
 end QAR
