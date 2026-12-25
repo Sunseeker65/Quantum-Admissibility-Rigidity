@@ -89793,3 +89793,312 @@ theorem qar_a79_cut_theta (M : QARModelA18) (hb : Function.Periodic M.b M.L)
 end
 end A79
 end QAR
+
+namespace QAR
+section A80
+noncomputable section
+open Set Filter
+set_option maxHeartbeats 5000000
+
+/-- No coupling, spectral genus or theta certificate is part of this class. -/
+def qarA80Profile (q : ℝ → ℝ) : Prop :=
+  ∃ (w v : ℝ → ℝ) (a c x y z T : ℝ), 0 < T ∧ Function.Periodic w T ∧
+    (∀ t, 0 < w t) ∧ (∀ t, HasDerivAt w (v t) t) ∧
+    (∀ t, HasDerivAt v (a*(w t)^3+c*w t) t) ∧
+    q = fun t => x*(w t)^2+y*w t+z
+
+theorem qar_a80_normal (w v : ℝ → ℝ) (a c x y z T : ℝ)
+    (ht : 0 < T) (hp : Function.Periodic w T) (hw : ∀ t, 0 < w t)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (a*(w t)^3+c*w t) t)
+    (hn : ¬ ∀ t, w t = w 0) (hs : qarA6Tail (fun t => x*(w t)^2+y*w t+z)) :
+    a < 0 ∧ y = 0 ∧ (∃! i : ℕ, x = -a*qarA27Tri i) ∧
+    ∃ l r τ : ℝ, 0 < l ∧ l < r ∧ c = -a*(l+r)/2 ∧
+      ∀ t, w t = qarA76Wave (Real.sqrt (-2*a)) l r (t-τ) := by
+  have ha : a < 0 := by
+    by_contra! h
+    exact hn (qar_a72_centred_static w v _ a c T h ht hp hw hd hv (fun _ => rfl))
+  have hv' (t : ℝ) : HasDerivAt v (a*(w t)^3+0*(w t)^2+c*w t+0) t := by
+    simpa only [zero_mul,add_zero] using hv t
+  have hy := qar_a66_quartic_second w v a 0 c 0 x y z ha.ne hd hv' hn hs
+  rw [mul_zero,zero_mul] at hy
+  obtain ⟨i,hi⟩ := qar_a58_quartic_tail w v a 0 c 0 x y z hd hv' hn hs
+  refine ⟨ha,(mul_eq_zero.mp hy).resolve_left (mul_ne_zero (by norm_num) ha.ne),
+    ⟨i,hi,?_⟩,qar_a76_periodic_reconstruction w v a c T ha ht hp hw hd hv hn⟩
+  intro k hk
+  exact qar_a27_tri_injective (mul_left_cancel₀ (neg_ne_zero.mpr ha.ne) (hk.symm.trans hi))
+
+theorem qar_a80_classify (q : ℝ → ℝ) (hp : qarA80Profile q) (hs : qarA6Tail q) :
+    (∀ t, q t = q 0) ∨ ∃ (a l r τ z : ℝ) (i : ℕ), a < 0 ∧ 0 < l ∧ l < r ∧
+      0 < i ∧ q = fun t => qarA27Tri i * qarA76Seed a l r (t-τ)+z := by
+  obtain ⟨w,v,a,c,x,y,z,T,ht,hw,hp',hd,hv,rfl⟩ := hp
+  by_cases hn : ∀ t, w t = w 0
+  · left
+    intro t
+    simp only [hn t]
+  obtain ⟨ha,hy,⟨i,hi,_⟩,l,r,τ,hl,hlr,_,he⟩ :=
+    qar_a80_normal w v a c x y z T ht hw hp' hd hv hn hs
+  by_cases h : i = 0
+  · left
+    intro t
+    simp only [hi,h,qar_a27_tri_zero,hy,mul_zero,zero_mul]
+  right
+  refine ⟨a,l,r,τ,z,i,ha,hl,hlr,Nat.pos_of_ne_zero h,?_⟩
+  funext t
+  simp only [hi,hy,he t]
+  unfold qarA76Seed
+  ring
+
+theorem qar_a80_theta (q : ℝ → ℝ) (hp : qarA80Profile q) (hs : qarA6Tail q) :
+    ThetaRealizable q := by
+  rcases qar_a80_classify q hp hs with hc | ⟨a,l,r,τ,z,i,ha,hl,hlr,_,he⟩
+  · have hh : q = fun _ => q 0 := funext hc
+    rw [hh]
+    exact qar_a56_theta_constant _
+  have hnat (m : ℕ) : ∃ n : ℕ, qarA27Tri m = (n : ℝ) := by
+    induction m with
+    | zero => exact ⟨0, by rw [qar_a27_tri_zero,Nat.cast_zero]⟩
+    | succ m ih =>
+      obtain ⟨n,hn⟩ := ih
+      exact ⟨n+m+1,by rw [qar_a27_tri_succ,hn,Nat.cast_add,Nat.cast_add,Nat.cast_one]⟩
+  obtain ⟨n,hn⟩ := hnat i
+  rw [he,hn]
+  simpa only [sub_eq_add_neg] using
+    qar_a56_theta_integer_ray _ (qar_a79_seed_theta a l r ha hl hlr) n z (-τ)
+
+/-- A translation of the force centre and either sign of the translated wave. -/
+theorem qar_a80_translated (w v : ℝ → ℝ) (a c d x y z T : ℝ)
+    (ht : 0 < T) (hp : Function.Periodic w T)
+    (hw : (∀ t, d < w t) ∨ (∀ t, w t < d))
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t-d)^3+c*(w t-d)) t) :
+    qarA80Profile (fun t => x*(w t)^2+y*w t+z) := by
+  rcases hw with h | h
+  · refine ⟨fun t => w t-d,v,a,c,x,y+2*x*d,x*d^2+y*d+z,T,ht,?_,
+      fun t => sub_pos.mpr (h t),fun t => (hd t).sub_const d,hv,?_⟩
+    · intro t
+      simp only [hp t]
+    · funext t
+      ring
+  · refine ⟨fun t => d-w t,fun t => -v t,a,c,x,-y-2*x*d,x*d^2+y*d+z,T,ht,?_,
+      fun t => sub_pos.mpr (h t),fun t => (hd t).const_sub d,?_,?_⟩
+    · intro t
+      simp only [hp t]
+    · intro t
+      apply (hv t).neg.congr_deriv
+      ring
+    · funext t
+      ring
+
+/-- At arbitrary real coupling, failure of reconstruction forces an exact resonance. -/
+theorem qar_a80_coupling (q w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (hm : 0 < μ) (ht : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3+b*(w t)^2+c*w t)
+    (hq : q = fun t => qarA12Coupled w j κ t + μ*(w t)^2+s)
+    (hs : qarA6Tail q) :
+    ThetaRealizable q ∨ (a < 0 ∧ b ≠ 0 ∧ μ = -a*κ/2 ∧
+      ∃ i : ℕ, 3*κ = (i : ℝ)*((i : ℝ)+1)) := by
+  by_cases hn : ∀ t, w t = w 0
+  · left
+    have he : q = fun _ => q 0 := by
+      funext t
+      rw [hq]
+      simp only [qarA12Coupled,qarA8Minimal,hj,hn t]
+    rw [he]
+    exact qar_a56_theta_constant _
+  by_cases hb : b = 0
+  · left
+    refine qar_a80_theta q ?_ hs
+    refine ⟨w,v,a,c,μ-κ*a,0,s-κ*c,T,ht,hp,hw,hd,?_,?_⟩
+    · intro t
+      have h := hv t
+      rw [hj t,hb,zero_mul,add_zero] at h
+      exact h
+    · rw [hq]
+      funext t
+      unfold qarA12Coupled qarA8Minimal
+      rw [hj t,hb]
+      field_simp [(hw t).ne']
+      ring
+  rw [hq] at hs
+  have ha := qar_a72_tail_negative_cubic w v j a b c κ μ s T hm ht hp hw hd hv hj hn hs
+  obtain ⟨i,hi⟩ := qar_a58_coupled_mass w v j a b c κ μ s hw hd hv hj hn hs
+  have h2 := qar_a66_mass_second w v j a b c κ μ s ha.ne hw hd hv hj hn hs
+  obtain ⟨he,hu⟩ := (qar_a72_exceptional_coupling a b κ μ i ha.ne hi h2).resolve_left hb
+  exact Or.inr ⟨ha,hb,hu,i,he⟩
+
+/-- Two independent profiles suffice. No profile hypothesis at the third point. -/
+theorem qar_a80_three (f g : ℝ → ℝ) (u v w : ℝ) (hne : v ≠ u)
+    (hir : NoIntRatio (qarA27Parameter u v w))
+    (hu : qarA80Profile (fun t => f t+u*g t)) (hv : qarA80Profile (fun t => f t+v*g t))
+    (su : qarA6Tail (fun t => f t+u*g t)) (sv : qarA6Tail (fun t => f t+v*g t))
+    (sw : qarA6Tail (fun t => f t+w*g t)) : ∀ t, g t = g 0 :=
+  qar_a27_affine_three_tail f g u v w hne hir (qar_a80_theta _ hu su) (qar_a80_theta _ hv sv) sw
+
+theorem qar_a80_spacing (u s x y : ℝ) (m i j : ℕ) (hs : s ≠ 0)
+    (hx : x = u+(qarA27Tri i-(m:ℝ))/s) (hy : y = u+(qarA27Tri j-(m:ℝ))/s) :
+    2 * |s| * |x-y| = |(i:ℝ)-(j:ℝ)| * ((i:ℝ)+(j:ℝ)+1) := by
+  have he : 2*s*(x-y) = ((i:ℝ)-(j:ℝ))*((i:ℝ)+(j:ℝ)+1) := by
+    rw [hx,hy]
+    unfold qarA27Tri
+    field_simp
+    ring
+  have hh := congrArg abs he
+  rw [abs_mul,abs_mul,abs_of_pos (by norm_num : (0:ℝ) < 2),abs_mul,
+    abs_of_pos (by positivity : 0 < (i:ℝ)+(j:ℝ)+1)] at hh
+  exact hh
+
+theorem qar_a80_grid (f g : ℝ → ℝ) (u v : ℝ) (hne : v ≠ u)
+    (hu : qarA80Profile (fun t => f t+u*g t)) (hv : qarA80Profile (fun t => f t+v*g t))
+    (su : qarA6Tail (fun t => f t+u*g t)) (sv : qarA6Tail (fun t => f t+v*g t))
+    (hg : ¬ ∀ t, g t = g 0) :
+    ∃ (s : ℝ) (m : ℕ), s ≠ 0 ∧
+      (∀ x, qarA6Tail (fun t => f t+x*g t) → ∃! i : ℕ, x = u+(qarA27Tri i-(m:ℝ))/s) ∧
+      ∀ x y : ℝ, x ≠ y → qarA6Tail (fun t => f t+x*g t) →
+        qarA6Tail (fun t => f t+y*g t) →
+        ∃ i j : ℕ, i ≠ j ∧ (i:ℝ)+(j:ℝ)+1 ≤ 2 * |s| * |x-y| := by
+  obtain ⟨s,m,hs,h⟩ := qar_a27_affine_tail_triangular f g u v hne
+    (qar_a80_theta _ hu su) (qar_a80_theta _ hv sv) hg
+  refine ⟨s,m,hs,h,?_⟩
+  intro x y hxy hx hy
+  obtain ⟨i,hi,_⟩ := h x hx
+  obtain ⟨j,hj,_⟩ := h y hy
+  have hij : i ≠ j := by
+    intro he
+    rw [he] at hi
+    exact hxy (hi.trans hj.symm)
+  refine ⟨i,j,hij,?_⟩
+  rw [qar_a80_spacing u s x y m i j hs hi hj]
+  have hb : 1 ≤ |(i:ℝ)-(j:ℝ)| := by
+    rcases lt_or_gt_of_ne hij with hlt | hgt
+    · have hh : (i:ℝ)+1 ≤ (j:ℝ) := by exact_mod_cast (Nat.succ_le_of_lt hlt)
+      linarith [neg_le_abs ((i:ℝ)-(j:ℝ))]
+    · have hh : (j:ℝ)+1 ≤ (i:ℝ) := by exact_mod_cast (Nat.succ_le_of_lt hgt)
+      linarith [le_abs_self ((i:ℝ)-(j:ℝ))]
+  exact le_mul_of_one_le_left (by positivity) hb
+
+/-- Samples may revisit small cutoffs or early cycles arbitrarily often.
+The two indices must be large together at the selected observations. -/
+def qarA80Joint (n j : ℕ → ℕ) (V : ℕ → ℝ) : Prop :=
+  ∀ ρ : ℝ, 1 < ρ → ∀ ε : ℝ, 0 < ε → ∀ K : ℕ,
+    ∃ k, K ≤ n k ∧ K ≤ j k ∧ V k ≤ ε*ρ^(n k)
+
+def qarA80Readout (M : QARModelA18) (w : ℝ → ℝ) (n j : ℕ → ℕ) (V : ℕ → ℝ) : Prop :=
+  ∃ (δ C : ℝ) (e : ℕ → ℝ) (K : ℕ), 0 < δ ∧ 0 < C ∧ qarA41SubexpError e ∧
+    ∀ k, K ≤ n k → K ≤ j k →
+      δ*qarA76RawSample M w (n k) (j k)-e (n k) ≤ V k ∧
+      V k ≤ C*qarA76RawSample M w (n k) (j k)+e (n k)
+
+theorem qar_a80_readout (M : QARModelA18) (w : ℝ → ℝ) (n j : ℕ → ℕ) (V : ℕ → ℝ)
+    (R : ℕ → ℝ → ℝ) (hR : ∀ j, Function.Periodic (R j) M.L)
+    (e : ℕ → ℝ) (he : qarA41SubexpError e) (δ C : ℝ) (hd : 0 < δ) (hc : 0 < C)
+    (K : ℕ) (h : ∀ k, K ≤ n k → K ≤ j k →
+      δ*qarA78Measured M w R (n k) (j k)-e (n k) ≤ V k ∧
+      V k ≤ C*qarA78Measured M w R (n k) (j k)+e (n k)) :
+    qarA80Readout M w n j V := by
+  refine ⟨δ,C,e,K,hd,hc,he,?_⟩
+  intro k hn hj
+  simpa only [qar_a78_counterterm M w R hR] using h k hn hj
+
+theorem qar_a80_detect (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w : ℝ → ℝ) (hp : Function.Periodic w M.L) (hw : ∀ t, w t ≠ 0)
+    (n j : ℕ → ℕ) (V : ℕ → ℝ) (hr : qarA80Readout M w n j V)
+    (hv : qarA80Joint n j V) : Ici (0:ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous := by
+  by_contra hs
+  obtain ⟨A,ρ,hA,hρ,N,J,h⟩ := qar_a78_unstable M hb w hp hw hs
+  obtain ⟨δ,C,e,K,hd,_,he,hm⟩ := hr
+  obtain ⟨L,hl⟩ := he ρ hρ (δ*A/4) (by positivity)
+  obtain ⟨k,hn,hj,hv'⟩ := hv ρ hρ (δ*A/4) (by positivity) (K+N+J+L)
+  have hb' := (hm k (by omega) (by omega)).1
+  have hu := mul_le_mul_of_nonneg_left (h (n k) (j k) (by omega) (by omega)) hd.le
+  have hh : 0 < δ*A*ρ^(n k) := by positivity
+  linarith only [hh,hu,hb',hv',hl (n k) (by omega)]
+
+theorem qar_a80_joint_iff (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w : ℝ → ℝ) (hp : Function.Periodic w M.L) (hw : ∀ t, w t ≠ 0)
+    (n j : ℕ → ℕ) (V : ℕ → ℝ) (hr : qarA80Readout M w n j V)
+    (hco : ∀ K : ℕ, ∃ k, K ≤ n k ∧ K ≤ j k) :
+    Ici (0:ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous ↔ qarA80Joint n j V := by
+  refine ⟨?_,qar_a80_detect M hb w hp hw n j V hr⟩
+  intro hs ρ hρ ε hε B
+  obtain ⟨δ,C,e,K,_,hc,he,hm⟩ := hr
+  obtain ⟨L,hl⟩ := he ρ hρ (ε/2) (by positivity)
+  obtain ⟨N,hn⟩ := qar_a77_quadratic_error (C*qarA41SampleEnergy M 1) ρ hρ (ε/2) (by positivity)
+  obtain ⟨k,hk,hj⟩ := hco (K+B+L+N)
+  refine ⟨k,by omega,by omega,?_⟩
+  have hu := (hm k (by omega) (by omega)).2
+  have hh := mul_le_mul_of_nonneg_left ((qar_a77_cut_le_full M hb w hp hw (n k) (j k)).trans
+    (qar_a77_energy_bound M hb hs (n k))) hc.le
+  linarith only [hu,hh,hl (n k) (by omega),hn (n k) (by omega)]
+
+/-- Only measured data and calibration assumptions enter this predicate. -/
+def qarA80Observed (M : QARModelA18) : Prop :=
+  Function.Periodic M.b M.L ∧ ∃ (w : ℝ → ℝ) (n j : ℕ → ℕ) (V : ℕ → ℝ),
+    Function.Periodic w M.L ∧ (∀ t, w t ≠ 0) ∧ qarA80Readout M w n j V ∧ qarA80Joint n j V
+
+theorem qar_a80_spectrum (M : QARModelA18) (h : qarA80Observed M) :
+    Ici (0:ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous := by
+  obtain ⟨hb,w,n,j,V,hp,hw,hr,hv⟩ := h
+  exact qar_a80_detect M hb w hp hw n j V hr hv
+
+theorem qar_a80_tail (M : QARModelA18) (h : qarA80Observed M) : qarA6Tail M.q :=
+  (qar_a6_tail_spectral_iff M.q).2 ⟨M.L,M.hL,M.hq.continuous,M.hp,0,qar_a80_spectrum M h⟩
+
+theorem qar_a80_reconstruction (M : QARModelA18) (h : qarA80Observed M)
+    (hp : qarA80Profile M.q) :
+    (∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d = M.q) ∧
+    ThetaRealizable M.q :=
+  ⟨qar_a41_spectrum_actual_data M (qar_a80_spectrum M h),qar_a80_theta M.q hp (qar_a80_tail M h)⟩
+
+theorem qar_a80_observed_rigidity (M N P : QARModelA18)
+    (hm : qarA80Observed M) (hn : qarA80Observed N) (hp : qarA80Observed P)
+    (hu : qarA80Profile M.q) (hv : qarA80Profile N.q)
+    (f g : ℝ → ℝ) (u v w : ℝ) (hne : v ≠ u) (hir : NoIntRatio (qarA27Parameter u v w))
+    (em : M.q = fun t => f t+u*g t) (en : N.q = fun t => f t+v*g t)
+    (ep : P.q = fun t => f t+w*g t) : ∀ t, g t = g 0 := by
+  have sm := qar_a80_tail M hm
+  have sn := qar_a80_tail N hn
+  have sp := qar_a80_tail P hp
+  rw [em] at hu sm
+  rw [en] at hv sn
+  rw [ep] at sp
+  exact qar_a80_three f g u v w hne hir hu hv sm sn sp
+
+/-- Two observed references predict exponential growth at every incompatible
+third parameter, uniformly in all sufficiently large cutoffs. -/
+theorem qar_a80_exclusion (M N P : QARModelA18)
+    (hm : qarA80Observed M) (hn : qarA80Observed N)
+    (hu : qarA80Profile M.q) (hv : qarA80Profile N.q)
+    (f g : ℝ → ℝ) (u v w : ℝ) (hne : v ≠ u) (hir : NoIntRatio (qarA27Parameter u v w))
+    (em : M.q = fun t => f t+u*g t) (en : N.q = fun t => f t+v*g t)
+    (ep : P.q = fun t => f t+w*g t) (hg : ¬ ∀ t, g t = g 0)
+    (hb : Function.Periodic P.b P.L) (a : ℝ → ℝ) (ha : Function.Periodic a P.L)
+    (h0 : ∀ t, a t ≠ 0) : qarA78Runaway P a := by
+  apply qar_a78_unstable P hb a ha h0
+  intro hs
+  have sm := qar_a80_tail M hm
+  have sn := qar_a80_tail N hn
+  have sp : qarA6Tail P.q :=
+    (qar_a6_tail_spectral_iff P.q).2 ⟨P.L,P.hL,P.hq.continuous,P.hp,0,hs⟩
+  rw [em] at hu sm
+  rw [en] at hv sn
+  rw [ep] at sp
+  exact hg (qar_a80_three f g u v w hne hir hu hv sm sn sp)
+
+theorem qar_a80_measured_growth (P : QARModelA18) (a : ℝ → ℝ) (n j : ℕ → ℕ)
+    (V : ℕ → ℝ) (hr : qarA80Readout P a n j V) (hg : qarA78Runaway P a) :
+    ∃ A ρ : ℝ, 0 < A ∧ 1 < ρ ∧ ∃ K : ℕ, ∀ k, K ≤ n k → K ≤ j k →
+      A*ρ^(n k) ≤ V k := by
+  obtain ⟨A,ρ,hA,hρ,N,J,h⟩ := hg
+  obtain ⟨δ,C,e,K,hd,_,he,hm⟩ := hr
+  obtain ⟨L,hl⟩ := he ρ hρ (δ*A/2) (by positivity)
+  refine ⟨δ*A/2,ρ,by positivity,hρ,K+N+J+L,?_⟩
+  intro k hn hj
+  have hb := (hm k (by omega) (by omega)).1
+  have hu := mul_le_mul_of_nonneg_left (h (n k) (j k) (by omega) (by omega)) hd.le
+  linarith only [hb,hu,hl (n k) (by omega)]
+
+end
+end A80
+end QAR
