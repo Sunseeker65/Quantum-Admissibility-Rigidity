@@ -88296,3 +88296,448 @@ theorem qar_a76_unit_theta_reduction (q w v j : ℝ → ℝ) (a b c μ s T : ℝ
 end
 end A76RealReconstruction
 end QAR
+
+namespace QAR
+section A77
+noncomputable section
+open Set Filter MeasureTheory
+open scoped Topology
+set_option maxHeartbeats 5000000
+
+/-- The bound includes both parabolic endpoints. -/
+theorem qar_a77_linear_bound (τ : ℝ) (ht : τ^2 ≤ 4) (n : ℕ) :
+    |(qarA47Coefficients τ n).1| ≤ (n : ℝ) := by
+  induction n with
+  | zero => simp [qar_a47_coeff_zero]
+  | succ n ih =>
+    let x := (qarA47Coefficients τ n).1
+    let y := (qarA47Coefficients τ (n+1)).1
+    have he : y^2 - τ*y*x + x^2 = 1 := by
+      have h := qar_a47_coeff_invariant τ (n+1)
+      have h2 : (qarA47Coefficients τ (n+1)).2 = -x := rfl
+      rw [h2] at h
+      change y^2 + τ*y*(-x) + (-x)^2 = 1 at h
+      linear_combination h
+    have hb : |τ| ≤ 2 := by nlinarith only [ht, sq_abs τ]
+    have hprod : τ*y*x ≤ 2*|y|*|x| := by
+      apply (le_abs_self _).trans
+      rw [abs_mul, abs_mul]
+      exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hb (abs_nonneg _)) (abs_nonneg _)
+    have hs : (|y| - |x|)^2 ≤ 1 := by
+      nlinarith only [he, hprod, sq_abs x, sq_abs y]
+    have hd : |y| - |x| ≤ 1 := by nlinarith only [hs, sq_nonneg (|y| - |x| - 1)]
+    rw [Nat.cast_succ]
+    have hx : |x| ≤ (n : ℝ) := ih
+    exact (show |y| ≤ (n : ℝ) + 1 by linarith only [hd, hx])
+
+/-- Stability at the level of every sampled momentum. -/
+theorem qar_a77_density_bound (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hs : Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous) (n : ℕ) (p : avSpatial) :
+    qarA41SampleDensity M n p ≤ (n : ℝ)^2 * qarA41SampleDensity M 1 p := by
+  have h := qar_a77_linear_bound _ (qar_a47_spectrum_trace_bound M hs p) n
+  rw [qar_a47_sample_density_law M hb n p]
+  apply mul_le_mul_of_nonneg_right _ (qar_a41_sample_density_nonnegative M 1 p)
+  have hsq := pow_le_pow_left₀ (abs_nonneg _) h 2
+  rwa [sq_abs] at hsq
+
+theorem qar_a77_energy_bound (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (hs : Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous) (n : ℕ) :
+    qarA41SampleEnergy M n ≤ (n : ℝ)^2 * qarA41SampleEnergy M 1 := by
+  unfold qarA41SampleEnergy
+  rw [← MeasureTheory.integral_const_mul]
+  exact integral_mono (qar_a41_sample_density_integrable M n)
+    ((qar_a41_sample_density_integrable M 1).const_mul _) (qar_a77_density_bound M hb hs n)
+
+theorem qar_a77_cut_le_full (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0) (n j : ℕ) :
+    qarA76RawSample M a n j ≤ qarA41SampleEnergy M n := by
+  rw [qar_a76_raw_sample_identity M hb a ha h0]
+  have h := qar_a15_nonnegative_integral_mono volume univ (qarA42Cut j)
+    MeasurableSet.univ (qar_a42_cut_measurable j) (subset_univ _)
+    (qarA41SampleDensity M n) (qar_a41_sample_density_integrable M n).integrableOn
+    (fun p _ => qar_a41_sample_density_nonnegative M n p)
+  rw [setIntegral_univ] at h
+  exact h
+
+/-- One-cycle calibration uses the very same finite annulus. -/
+theorem qar_a77_cut_bound (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (hs : Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous) (n j : ℕ) :
+    qarA76RawSample M a n j ≤ (n : ℝ)^2 * qarA76RawSample M a 1 j := by
+  rw [qar_a76_raw_sample_identity M hb a ha h0, qar_a76_raw_sample_identity M hb a ha h0,
+    ← MeasureTheory.integral_const_mul]
+  exact integral_mono (qar_a41_sample_density_integrable M n).integrableOn
+    (((qar_a41_sample_density_integrable M 1).const_mul _).integrableOn)
+    (qar_a77_density_bound M hb hs n)
+
+theorem qar_a77_quadratic_error (C : ℝ) :
+    qarA41SubexpError (fun n => (n : ℝ)^2 * C) := by
+  intro ρ hρ ε hε
+  have h : Tendsto (fun n : ℕ => (n : ℝ)^2 / ρ^n * C) atTop (𝓝 (0 * C)) :=
+    (tendsto_pow_const_div_const_pow_of_one_lt 2 hρ).mul_const C
+  rw [zero_mul] at h
+  obtain ⟨N,hN⟩ := eventually_atTop.1 (h.eventually (gt_mem_nhds hε))
+  refine ⟨N,?_⟩
+  intro n hn
+  have hpos : 0 < ρ := by linarith
+  apply (div_le_iff₀ (pow_pos hpos n)).mp
+  calc
+    _ = (n : ℝ)^2 / ρ^n * C := by ring
+    _ ≤ ε := (hN n hn).le
+
+/-- A single unbounded observation path suffices. -/
+theorem qar_a77_path_iff (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (cut : ℕ → ℕ) (hc : Tendsto cut atTop atTop) :
+    Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous ↔
+      qarA39SubexpReturns (fun n => qarA76RawSample M a n (cut n)) := by
+  constructor
+  · intro hs ρ hρ ε hε N
+    obtain ⟨K,hK⟩ := qar_a77_quadratic_error (qarA41SampleEnergy M 1) ρ hρ ε hε
+    refine ⟨max N K, le_max_left _ _, ?_⟩
+    exact (qar_a77_cut_le_full M hb a ha h0 _ _).trans
+      ((qar_a77_energy_bound M hb hs _).trans (hK _ (le_max_right _ _)))
+  · intro h
+    apply qar_a76_cut_selection M hb a ha h0
+    intro ρ hρ ε hε N J
+    obtain ⟨K,hK⟩ := eventually_atTop.1 (hc (eventually_ge_atTop J))
+    obtain ⟨n,hn,hu⟩ := h ρ hρ ε hε (max N K)
+    exact ⟨n,cut n,(le_max_left _ _).trans hn,hK n ((le_max_right _ _).trans hn),hu⟩
+
+/-- Exact finite-observable criterion with no asymptotic hypothesis. -/
+theorem qar_a77_calibration_iff (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0) :
+    Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous ↔
+      ∀ n j : ℕ, qarA76RawSample M a n j ≤ (n : ℝ)^2 * qarA76RawSample M a 1 j := by
+  refine ⟨qar_a77_cut_bound M hb a ha h0,?_⟩
+  intro h
+  apply (qar_a77_path_iff M hb a ha h0 (fun n => n) tendsto_id).2
+  intro ρ hρ ε hε N
+  obtain ⟨K,hK⟩ := qar_a77_quadratic_error (qarA41SampleEnergy M 1) ρ hρ ε hε
+  let n := max N K
+  refine ⟨n,le_max_left _ _,?_⟩
+  exact (h n n).trans ((mul_le_mul_of_nonneg_left (qar_a77_cut_le_full M hb a ha h0 1 n)
+    (sq_nonneg (n : ℝ))).trans (hK n (le_max_right _ _)))
+
+/-! A normalized periodic real tau and a value-only extension criterion. -/
+def qarA77Mean (g : ℝ → ℝ) (T : ℝ) := primitive g 0 T / T
+def qarA77P (g : ℝ → ℝ) (T t : ℝ) := primitive g 0 t - t * qarA77Mean g T
+def qarA77Log (q : ℝ → ℝ) (T t : ℝ) := qarA77P (qarA77P q T) T t / 2
+def qarA77D (q : ℝ → ℝ) (T t : ℝ) :=
+  (qarA77P q T t - qarA77Mean (qarA77P q T) T) / 2
+def qarA77Tau (q : ℝ → ℝ) (T t : ℝ) := Real.exp (qarA77Log q T t)
+
+theorem qar_a77_primitive_deriv (g : ℝ → ℝ) (T : ℝ) (hg : Continuous g) (t : ℝ) :
+    HasDerivAt (qarA77P g T) (g t - qarA77Mean g T) t := by
+  apply ((ax97_primitive_derivative g hg 0 t).sub
+    ((hasDerivAt_id t).mul_const (qarA77Mean g T))).congr_deriv
+  rw [one_mul]
+
+theorem qar_a77_primitive_period (g : ℝ → ℝ) (T : ℝ) (hT : 0 < T)
+    (hg : Continuous g) (hp : Function.Periodic g T) :
+    Function.Periodic (qarA77P g T) T := by
+  let F := qarA77P g T
+  have hd (t : ℝ) : HasDerivAt (fun u => F (u + T) - F u) 0 t := by
+    have ha : HasDerivAt (fun u : ℝ => u + T) 1 t := (hasDerivAt_id t).add_const T
+    apply (((qar_a77_primitive_deriv g T hg (t + T)).comp t ha).sub
+      (qar_a77_primitive_deriv g T hg t)).congr_deriv
+    rw [hp t, mul_one, sub_self]
+  intro t
+  have he : F (t + T) - F t = F (0 + T) - F 0 :=
+    is_const_of_deriv_eq_zero (fun u => (hd u).differentiableAt) (fun u => (hd u).deriv) t 0
+  have hzero : F 0 = 0 := by simp [F, qarA77P, ax97_primitive_diagonal]
+  have hend : F T = 0 := by
+    unfold F qarA77P qarA77Mean
+    rw [mul_comm T, div_mul_cancel₀ _ hT.ne', sub_self]
+  rw [zero_add, hend, hzero, sub_self] at he
+  exact sub_eq_zero.mp he
+
+theorem qar_a77_tau_normalized (q : ℝ → ℝ) (T : ℝ) (hT : 0 < T)
+    (hq : Continuous q) (hp : Function.Periodic q T) :
+    qarA77Tau q T 0 = 1 ∧ (∀ t, 0 < qarA77Tau q T t) ∧
+      Function.Periodic (qarA77Tau q T) T := by
+  have hc : Continuous (qarA77P q T) :=
+    continuous_iff_continuousAt.mpr (fun t => (qar_a77_primitive_deriv q T hq t).continuousAt)
+  have hp' := qar_a77_primitive_period _ T hT hc (qar_a77_primitive_period q T hT hq hp)
+  refine ⟨?_,fun _ => Real.exp_pos _,?_⟩
+  · simp [qarA77Tau, qarA77Log, qarA77P, ax97_primitive_diagonal]
+  · intro t
+    unfold qarA77Tau qarA77Log
+    rw [hp' t]
+
+theorem qar_a77_log_derivatives (q : ℝ → ℝ) (T : ℝ) (hq : Continuous q) (t : ℝ) :
+    HasDerivAt (qarA77Log q T) (qarA77D q T t) t ∧
+    HasDerivAt (qarA77D q T) ((q t - qarA77Mean q T) / 2) t := by
+  have hc : Continuous (qarA77P q T) :=
+    continuous_iff_continuousAt.mpr (fun u => (qar_a77_primitive_deriv q T hq u).continuousAt)
+  exact ⟨(qar_a77_primitive_deriv _ T hc t).div_const 2,
+    ((qar_a77_primitive_deriv q T hq t).sub_const (qarA77Mean (qarA77P q T) T)).div_const 2⟩
+
+theorem qar_a77_real_tau_equation (q : ℝ → ℝ) (T : ℝ) (hq : Continuous q) (t : ℝ) :
+    HasDerivAt (qarA77Tau q T) (qarA77Tau q T t * qarA77D q T t) t ∧
+    HasDerivAt (fun u => qarA77Tau q T u * qarA77D q T u)
+      (qarA77Tau q T t * ((qarA77D q T t)^2 + (q t - qarA77Mean q T) / 2)) t := by
+  obtain ⟨h,h'⟩ := qar_a77_log_derivatives q T hq t
+  have hd : HasDerivAt (qarA77Tau q T) (qarA77Tau q T t * qarA77D q T t) t := h.exp
+  refine ⟨hd,?_⟩
+  apply (hd.mul h').congr_deriv
+  ring
+
+theorem qar_a77_restrict (F : ℂ → ℂ) (hF : ∀ z, AnalyticAt ℂ F z) (t : ℝ) :
+    HasDerivAt (fun u : ℝ => F (u : ℂ)) (deriv F (t : ℂ)) t := by
+  have h := qar_a27_slice_derivative F 0 t (hF ((t : ℂ) + 0))
+  have he : qarA27Slice F 0 = (fun u : ℝ => F (u : ℂ)) := by
+    funext u
+    change F ((u : ℂ) + 0) = F (u : ℂ)
+    rw [add_zero]
+  rw [he, add_zero] at h
+  exact h
+
+/-- Equality of values alone determines both complex derivatives. -/
+theorem qar_a77_trace_derivative (F : ℂ → ℂ) (f d : ℝ → ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (hf : ∀ t, HasDerivAt f (d t) t)
+    (he : ∀ t : ℝ, F (t : ℂ) = (f t : ℂ)) (t : ℝ) :
+    deriv F (t : ℂ) = (d t : ℂ) := by
+  have h := qar_a77_restrict F hF t
+  have hfun : (fun u : ℝ => F (u : ℂ)) = (fun u => (f u : ℂ)) := funext he
+  rw [hfun] at h
+  exact h.unique (hf t).ofReal_comp
+
+def qarA77Extension (q : ℝ → ℝ) (T : ℝ) : Prop :=
+  ∃ F : ℂ → ℂ, (∀ z, AnalyticAt ℂ F z) ∧ QuadraticEntireGrowth F ∧
+    ∀ t : ℝ, F (t : ℂ) = (qarA77Tau q T t : ℂ)
+
+theorem qar_a77_extension_theta (q : ℝ → ℝ) (T : ℝ) (hq : Continuous q)
+    (he : qarA77Extension q T) : ThetaRealizable q := by
+  obtain ⟨F,hF,hg,ht⟩ := he
+  let d := fun t => qarA77Tau q T t * qarA77D q T t
+  let e := fun t => qarA77Tau q T t * ((qarA77D q T t)^2 + (q t - qarA77Mean q T) / 2)
+  have hd := qar_a77_trace_derivative F (qarA77Tau q T) d hF
+    (fun t => (qar_a77_real_tau_equation q T hq t).1) ht
+  have hdd := qar_a77_trace_derivative (deriv F) d e (fun z => (hF z).deriv)
+    (fun t => (qar_a77_real_tau_equation q T hq t).2) hd
+  have hn (t : ℝ) : (qarA77Tau q T t : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr (Real.exp_pos _).ne'
+  refine ⟨F,-(qarA77Mean q T : ℂ),hF,hg,fun t => by rw [ht]; exact hn t,?_⟩
+  intro t
+  unfold thetaPotential actualLogJet logJet
+  rw [ht, hd, hdd]
+  dsimp only [d,e]
+  push_cast
+  field_simp [hn t]
+  ring
+
+/-- A Gaussian expansion need only match the explicit positive real trace. -/
+theorem qar_a77_gaussian_extension {I : Type*} (q : ℝ → ℝ) (T : ℝ)
+    (c u : I → ℂ) (A : I → ℝ) (a : ℝ) (ha : 0 < a)
+    (hA : ∀ i, ‖c i‖ * Real.exp (a * ‖u i‖^2) ≤ A i) (hs : Summable A)
+    (he : ∀ t : ℝ, (∑' i, c i * Complex.exp (u i * (t : ℂ))) = (qarA77Tau q T t : ℂ)) :
+    qarA77Extension q T :=
+  ⟨_,qar_a30_gaussian_entire c u A a ha hA hs,
+    qar_a28_gaussian_quadratic_growth c u A a ha hA hs,he⟩
+
+/-- Removal of the quadratic gauge preserves the required order. -/
+theorem qar_a77_gauge_growth (A B C : ℂ) :
+    QuadraticEntireGrowth (fun z => Complex.exp (A*z^2 + B*z + C)) := by
+  refine ⟨‖A‖ + ‖B‖ + ‖C‖,by positivity,?_⟩
+  intro z
+  rw [Complex.norm_exp]
+  apply Real.exp_le_exp.mpr
+  calc
+    _ ≤ ‖A*z^2 + B*z + C‖ := Complex.re_le_norm _
+    _ ≤ (‖A*z^2‖ + ‖B*z‖) + ‖C‖ :=
+      (norm_add_le _ _).trans (add_le_add (norm_add_le _ _) le_rfl)
+    _ ≤ _ := by
+      rw [norm_mul, norm_mul, norm_pow]
+      have hz : 0 ≤ 1 + ‖z‖^2 - ‖z‖ := by nlinarith [sq_nonneg (‖z‖ - 1)]
+      linarith only [norm_nonneg A, mul_nonneg (norm_nonneg B) hz,
+        mul_nonneg (norm_nonneg C) (sq_nonneg ‖z‖)]
+
+theorem qar_a77_log_slope (F : ℂ → ℂ) (C : ℂ) (q : ℝ → ℝ) (T : ℝ)
+    (hF : ∀ z, AnalyticAt ℂ F z) (hn : ∀ t : ℝ, F (t : ℂ) ≠ 0)
+    (he : ∀ t : ℝ, thetaPotential F C (t : ℂ) = -(q t : ℂ))
+    (hq : Continuous q) (t : ℝ) :
+    deriv F (t : ℂ) / F (t : ℂ) - (qarA77D q T t : ℂ) =
+      (C + (qarA77Mean q T : ℂ)) / 2 * (t : ℂ) +
+        (deriv F 0 / F 0 - (qarA77D q T 0 : ℂ)) := by
+  let b := (C + (qarA77Mean q T : ℂ)) / 2
+  let H := fun u : ℝ => deriv F (u : ℂ) / F (u : ℂ) - (qarA77D q T u : ℂ) - b * (u : ℂ)
+  have hd (u : ℝ) : HasDerivAt H 0 u := by
+    have h3 := (qar_a77_log_derivatives q T hq u).2.ofReal_comp
+    have h4 := (qar_a7_realcast_derivative u).const_mul b
+    have hh : HasDerivAt (fun x : ℝ => deriv F (x : ℂ) / F (x : ℂ))
+        (actualLogJet F (u : ℂ)) u := by
+      have hjet := logJet_hasDerivAt F (deriv F) (u : ℂ) (deriv (deriv F) (u : ℂ))
+        (hF _).differentiableAt.hasDerivAt (hF _).deriv.differentiableAt.hasDerivAt (hn u)
+      have hs := (hjet.hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt u
+        (qar_a7_realcast_derivative u)
+      apply hs.congr_deriv
+      change (1 : ℂ) * actualLogJet F (u : ℂ) = actualLogJet F (u : ℂ)
+      exact one_mul _
+    apply ((hh.sub h3).sub h4).congr_deriv
+    have h := he u
+    unfold thetaPotential at h
+    unfold b
+    push_cast
+    linear_combination (-1 / 2 : ℂ) * h
+  have h : H t = H 0 :=
+    is_const_of_deriv_eq_zero (fun u => (hd u).differentiableAt) (fun u => (hd u).deriv) t 0
+  dsimp only [H,b] at h
+  rw [Complex.ofReal_zero, mul_zero, sub_zero] at h
+  linear_combination h
+
+/-- No choice of complex logarithm along the orbit is necessary. Only
+the single base value F(0) is used to normalize the entire witness. -/
+theorem qar_a77_theta_extension (q : ℝ → ℝ) (T : ℝ) (hq : Continuous q)
+    (h : ThetaRealizable q) : qarA77Extension q T := by
+  obtain ⟨F,C,hF,hg,hn,he⟩ := h
+  let A := -(C + (qarA77Mean q T : ℂ)) / 4
+  let B := (qarA77D q T 0 : ℂ) - deriv F 0 / F 0
+  let D := -Complex.log (F 0)
+  let P := fun z : ℂ => A*z^2 + B*z + D
+  let G := fun z => F z * Complex.exp (P z)
+  have hP (z : ℂ) : AnalyticAt ℂ P z := by unfold P; fun_prop
+  have hE (z : ℂ) : AnalyticAt ℂ (fun w => Complex.exp (P w)) z := by
+    apply Differentiable.analyticAt
+    intro w
+    exact ((Complex.hasDerivAt_exp (P w)).comp w (hP w).differentiableAt.hasDerivAt).differentiableAt
+  refine ⟨G,fun z => (hF z).mul (hE z),qar_a56_growth_mul _ _ hg (qar_a77_gauge_growth A B D),?_⟩
+  let U := fun t : ℝ => P (t : ℂ) - (qarA77Log q T t : ℂ)
+  let W := fun t : ℝ => F (t : ℂ) * Complex.exp (U t)
+  have hw (t : ℝ) : HasDerivAt W 0 t := by
+    have hi := qar_a7_realcast_derivative t
+    have hu : HasDerivAt U (-(deriv F (t : ℂ) / F (t : ℂ))) t := by
+      have hp := ((((hi.pow 2).const_mul A).add (hi.const_mul B)).add_const D)
+      apply (hp.sub (qar_a77_log_derivatives q T hq t).1.ofReal_comp).congr_deriv
+      unfold A B
+      linear_combination qar_a77_log_slope F C q T hF hn he hq t
+    apply ((qar_a77_restrict F hF t).mul hu.cexp).congr_deriv
+    linear_combination (-(Complex.exp (U t))) * div_mul_cancel₀ (deriv F (t : ℂ)) (hn t)
+  have hn0 : F 0 ≠ 0 := by simpa only [Complex.ofReal_zero] using hn 0
+  have h0 : W 0 = 1 := by
+    have hz : qarA77Log q T 0 = 0 := by simp [qarA77Log,qarA77P,ax97_primitive_diagonal]
+    unfold W U P D
+    rw [hz, Complex.ofReal_zero, zero_pow (by decide : (2 : ℕ) ≠ 0), mul_zero, mul_zero,
+      zero_add, zero_add, sub_zero, Complex.exp_neg, Complex.exp_log hn0, mul_inv_cancel₀ hn0]
+  intro t
+  have ht : W t = W 0 :=
+    is_const_of_deriv_eq_zero (fun u => (hw u).differentiableAt) (fun u => (hw u).deriv) t 0
+  rw [h0] at ht
+  unfold W U at ht
+  rw [Complex.exp_sub, ← mul_div_assoc] at ht
+  unfold G qarA77Tau
+  rw [Complex.ofReal_exp]
+  have heq := (div_eq_iff (Complex.exp_ne_zero _)).mp ht
+  rw [one_mul] at heq
+  exact heq
+
+theorem qar_a77_extension_iff (q : ℝ → ℝ) (T : ℝ) (hq : Continuous q) :
+    ThetaRealizable q ↔ qarA77Extension q T :=
+  ⟨qar_a77_theta_extension q T hq,qar_a77_extension_theta q T hq⟩
+
+/-- The remaining extension problem is confined to the normalized seed.
+The period here is the integral clock of the actual two turning levels. -/
+def qarA77Period (a l r : ℝ) := qarA76Clock (Real.sqrt (-2*a)) l r (2 * Real.pi)
+
+theorem qar_a77_seed_data (a l r : ℝ) (ha : a < 0) (hl : 0 < l) (hlr : l < r) :
+    Continuous (qarA76Seed a l r) ∧ 0 < qarA77Period a l r ∧
+    Function.Periodic (qarA76Seed a l r) (qarA77Period a l r) := by
+  have hk : 0 < Real.sqrt (-2*a) := Real.sqrt_pos.mpr (by linarith)
+  obtain ⟨hT,hp,_,_⟩ := qar_a76_wave_period _ l r hk hl hlr
+  have hc : Continuous (qarA76Wave (Real.sqrt (-2*a)) l r) :=
+    continuous_iff_continuousAt.mpr (fun t =>
+      (qar_a76_wave_equation _ l r hk hl hlr t).2.1.continuousAt)
+  refine ⟨continuous_const.mul (hc.pow 2),hT,?_⟩
+  intro t
+  unfold qarA76Seed qarA77Period
+  rw [hp t]
+
+theorem qar_a77_seed_trace (a l r : ℝ) (ha : a < 0) (hl : 0 < l) (hlr : l < r) :
+    let q := qarA76Seed a l r
+    let T := qarA77Period a l r
+    qarA77Tau q T 0 = 1 ∧ (∀ t, 0 < qarA77Tau q T t) ∧
+    Function.Periodic (qarA77Tau q T) T ∧ (ThetaRealizable q ↔ qarA77Extension q T) := by
+  obtain ⟨hc,hT,hp⟩ := qar_a77_seed_data a l r ha hl hlr
+  obtain ⟨hz,hn,ht⟩ := qar_a77_tau_normalized _ _ hT hc hp
+  exact ⟨hz,hn,ht,qar_a77_extension_iff _ _ hc⟩
+
+theorem qar_a77_cut_theta (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c μ s : ℝ) (hm : 0 < μ) (hp : Function.Periodic w M.L)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hq : M.q = fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s)
+    (hr : qarA76CutReturns M w)
+    (hseed : a < 0 → ∀ l r : ℝ, 0 < l → l < r → c = -a * (l + r) / 2 →
+      qarA77Extension (qarA76Seed a l r) (qarA77Period a l r)) : ThetaRealizable M.q := by
+  apply qar_a76_unit_theta_reduction M.q w v j a b c μ s M.L hm M.hL hp hw hd hv hj hq
+    (qar_a76_cut_tail M hb w hp (fun t => (hw t).ne') hr)
+  intro ha l r hl hlr hc
+  exact (qar_a77_seed_trace a l r ha hl hlr).2.2.2.mpr (hseed ha l r hl hlr hc)
+
+/-- Independent rational couplings. The common denominator is an integer
+certificate and may be negative. No sign of the cubic coefficient is fixed. -/
+theorem qar_a77_rational_pair (w v j : ℝ → ℝ) (a b c κ κ₂ μ ν s u : ℝ)
+    (d : ℤ) (hd0 : d ≠ 0) (hk : Integral ((d : ℝ)*κ)) (hl : Integral ((d : ℝ)*κ₂))
+    (hm : μ ≠ 0) (hir : NoIntRatio (ν / μ))
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hμ : qarA6Tail (fun t => qarA12Coupled w j κ t + μ * (w t)^2 + s))
+    (hν : qarA6Tail (fun t => qarA12Coupled w j κ₂ t + ν * (w t)^2 + u)) :
+    ∀ t, w t = w 0 := by
+  by_contra hn
+  obtain ⟨i,hi⟩ := qar_a58_coupled_mass w v j a b c κ μ s hw hd hv hj hn hμ
+  obtain ⟨m,hj'⟩ := qar_a58_coupled_mass w v j a b c κ₂ ν u hw hd hv hj hn hν
+  have ha : a ≠ 0 := by
+    intro hz
+    apply hm
+    rw [hi,hz,zero_mul]
+  have hd' : (d : ℝ) ≠ 0 := by exact_mod_cast hd0
+  have hint : Integral (d : ℝ) := ⟨d,rfl⟩
+  have hgrid (x y : ℝ) (k : ℕ) (hx : Integral ((d : ℝ)*x))
+      (hy : y = a*(x - qarA27Tri k)) : Integral ((d : ℝ)*y/a) := by
+    rw [show (d : ℝ)*y/a = (d : ℝ)*x - (d : ℝ)*qarA27Tri k by
+      rw [hy]
+      apply (div_eq_iff ha).2
+      ring]
+    exact integral_sub hx (integral_mul hint (qar_a27_tri_integral k))
+  have he : ν / μ * ((d : ℝ)*μ/a) = (d : ℝ)*ν/a := by
+    rw [← mul_div_assoc]
+    apply congrArg (fun z : ℝ => z / a)
+    linear_combination (d : ℝ) * div_mul_cancel₀ ν hm
+  have hz := integral_irrational_product_zero hir (hgrid κ μ i hk hi)
+    (show Integral (ν / μ * ((d : ℝ)*μ/a)) by rw [he]; exact hgrid κ₂ ν m hl hj')
+  exact (div_ne_zero (mul_ne_zero hd' hm) ha) hz
+
+/-- A finite violation can be extracted in at least one experiment.
+The two cutoffs and periods need not be synchronized. -/
+theorem qar_a77_finite_violation (M N : QARModelA18)
+    (hbM : Function.Periodic M.b M.L) (hbN : Function.Periodic N.b N.L)
+    (w v j : ℝ → ℝ) (a b c κ κ₂ μ ν s u : ℝ)
+    (d : ℤ) (hd0 : d ≠ 0) (hk : Integral ((d : ℝ)*κ)) (hl : Integral ((d : ℝ)*κ₂))
+    (hm : μ ≠ 0) (hir : NoIntRatio (ν / μ))
+    (hp : Function.Periodic w M.L) (hp' : Function.Periodic w N.L)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hqM : M.q = fun t => qarA12Coupled w j κ t + μ * (w t)^2 + s)
+    (hqN : N.q = fun t => qarA12Coupled w j κ₂ t + ν * (w t)^2 + u)
+    (hn : ¬ ∀ t, w t = w 0) :
+    ∃ n k : ℕ, (n : ℝ)^2 * qarA76RawSample M w 1 k < qarA76RawSample M w n k ∨
+      (n : ℝ)^2 * qarA76RawSample N w 1 k < qarA76RawSample N w n k := by
+  by_contra h
+  have h0 : ∀ t, w t ≠ 0 := fun t => (hw t).ne'
+  have hM := (qar_a77_calibration_iff M hbM w hp h0).2
+    (fun n k => le_of_not_gt (fun hh => h ⟨n,k,Or.inl hh⟩))
+  have hN := (qar_a77_calibration_iff N hbN w hp' h0).2
+    (fun n k => le_of_not_gt (fun hh => h ⟨n,k,Or.inr hh⟩))
+  have htM := (qar_a6_tail_spectral_iff M.q).2 ⟨M.L,M.hL,M.hq.continuous,M.hp,0,hM⟩
+  have htN := (qar_a6_tail_spectral_iff N.q).2 ⟨N.L,N.hL,N.hq.continuous,N.hp,0,hN⟩
+  rw [hqM] at htM
+  rw [hqN] at htN
+  exact hn (qar_a77_rational_pair w v j a b c κ κ₂ μ ν s u d hd0 hk hl hm hir hw hd hv hj htM htN)
+
+end
+end A77
+end QAR
