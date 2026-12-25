@@ -87237,7 +87237,7 @@ theorem qar_a71_jacobi_acceleration (q v : ℝ → ℝ) (A l r s : ℝ)
   apply ((hv t).div_const (r-l)).congr_deriv
   have hn : r-l ≠ 0 := sub_ne_zero.mpr (ne_of_gt hlr)
   field_simp [hn]
-  <;> ring
+  ring
 
 /-- Strict upper acceleration determines the third root directly from
  the original quadratic acceleration coefficients. -/
@@ -87246,13 +87246,10 @@ theorem qar_a71_turning_root (A B C D l r : ℝ) (hA : 0<A) (hlr : l<r)
     (ha : 3*A*r^2+2*B*r+C<0) :
     ∃ s : ℝ, r<s ∧ ∀ x : ℝ, A*x^3+B*x^2+C*x+D=A*(x-l)*(x-r)*(x-s) := by
   obtain ⟨s,hs⟩ := qar_a70_cubic_factor A B C D l r hA.ne' hlr hl hr
-  have hd := congrArg (fun f : ℝ → ℝ => deriv f r) (funext hs)
-  have hleft : HasDerivAt (fun x : ℝ => A*x^3+B*x^2+C*x+D) (3*A*r^2+2*B*r+C) r := by
-    convert (((((hasDerivAt_id r).pow 3).const_mul A).add (((hasDerivAt_id r).pow 2).const_mul B)).add ((hasDerivAt_id r).const_mul C)).add_const D using 1 <;> ring
-  have hright : HasDerivAt (fun x : ℝ => A*(x-l)*(x-r)*(x-s)) (A*(r-l)*(r-s)) r := by
-    convert (((((hasDerivAt_id r).sub_const l).const_mul A).mul ((hasDerivAt_id r).sub_const r)).mul ((hasDerivAt_id r).sub_const s)) using 1 <;> ring
-  change deriv (fun x : ℝ => A*x^3+B*x^2+C*x+D) r = deriv (fun x : ℝ => A*(x-l)*(x-r)*(x-s)) r at hd
-  rw [hleft.deriv,hright.deriv] at hd
+  have h1 := hs (r+1)
+  have h2 := hs (r-1)
+  have he : 3*A*r^2+2*B*r+C = A*(r-l)*(r-s) := by
+    linear_combination (h1 - h2) / 2
   exact ⟨s,qar_a70_upper_root_order A l r s hA hlr (by linarith),hs⟩
 
 /-- An eventual comparison, rather than a comparison at every sample,
