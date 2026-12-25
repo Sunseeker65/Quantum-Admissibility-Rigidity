@@ -87540,3 +87540,83 @@ theorem qar_a72_excluded_growth (M : QARModelA18) (hb : Function.Periodic M.b M.
 
 end A72CubicRigidity
 end QAR
+
+namespace QAR
+section A73DynamicBridge
+
+/-- Squaring a centred cubic profile gives an exact quadratic acceleration
+law, including at turning points. The conserved quartic energy is constructed. -/
+theorem qar_a73_squared_profile (w v : ℝ → ℝ) (a c : ℝ)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+c*w t) t) :
+    ∃ E : ℝ, (∀ t, (v t)^2=a/2*(w t)^4+c*(w t)^2+E) ∧
+      (∀ t, HasDerivAt (fun u => 2*w u*v u)
+        (3*a*(w t)^4+4*c*(w t)^2+2*E) t) := by
+  let F : ℝ → ℝ := fun t => (v t)^2-a/2*(w t)^4-c*(w t)^2
+  have hf (t : ℝ) : HasDerivAt F 0 t := by
+    apply ((((hv t).pow 2).sub (((hd t).pow 4).const_mul (a/2))).sub
+      (((hd t).pow 2).const_mul c)).congr_deriv
+    ring
+  have he (t : ℝ) : (v t)^2=a/2*(w t)^4+c*(w t)^2+F 0 := by
+    have h := is_const_of_deriv_eq_zero (fun s => (hf s).differentiableAt)
+      (fun s => (hf s).deriv) t 0
+    change (v t)^2-a/2*(w t)^4-c*(w t)^2=F 0 at h
+    linarith only [h]
+  refine ⟨F 0,he,fun t => ?_⟩
+  apply ((((hd t).mul (hv t)).const_mul 2)).congr_deriv
+  linear_combination 2*he t
+
+/-- The squared profile has a cubic energy polynomial with a fixed root at
+zero. This removes the arbitrary third-root parameter in the elliptic reduction. -/
+theorem qar_a73_squared_energy (w v : ℝ → ℝ) (a c : ℝ)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+c*w t) t) :
+    ∃ E : ℝ, ∀ t, (2*w t*v t)^2 =
+      2*a*((w t)^2)^3+4*c*((w t)^2)^2+4*E*(w t)^2 := by
+  obtain ⟨E,he,_⟩ := qar_a73_squared_profile w v a c hd hv
+  exact ⟨E,fun t => by linear_combination 4*(w t)^2*he t⟩
+
+/-- Two positive turning values fix both the linear coefficient and energy. -/
+theorem qar_a73_turning_parameters (a c E l r : ℝ)
+    (hl : 0<l) (hlr : l<r)
+    (h1 : 2*a*l^3+4*c*l^2+4*E*l=0)
+    (h2 : 2*a*r^3+4*c*r^2+4*E*r=0) :
+    c= -a*(l+r)/2 ∧ E=a*l*r/2 := by
+  have hr : 0<r := hl.trans hlr
+  have hL : 2*a*l^2+4*c*l+4*E=0 := by
+    apply (mul_eq_zero.mp (show l*(2*a*l^2+4*c*l+4*E)=0 by linear_combination h1)).resolve_left hl.ne'
+  have hR : 2*a*r^2+4*c*r+4*E=0 := by
+    apply (mul_eq_zero.mp (show r*(2*a*r^2+4*c*r+4*E)=0 by linear_combination h2)).resolve_left hr.ne'
+  have hc : 2*a*(r+l)+4*c=0 := by
+    apply (mul_eq_zero.mp (show (r-l)*(2*a*(r+l)+4*c)=0 by linear_combination hR-hL)).resolve_left
+      (sub_ne_zero.mpr hlr.ne')
+  constructor
+  · linarith only [hc]
+  · linear_combination hL/4-l*hc/4
+
+/-- The actual relative field equation excludes all nonstatic positive
+periodic profiles in the nonnegative cubic sector, without a return premise. -/
+theorem qar_a73_field_static (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j A G T : ℝ → ℝ) (a b c κ μ s P k : ℝ)
+    (ha : 0≤a) (hm : 0<μ) (hP : 0<P) (hp : Function.Periodic w P)
+    (hw : ∀ t, 0<w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t=a*(w t)^3+b*(w t)^2+c*w t)
+    (hq : M.q=fun t => qarA12Coupled w j κ t+μ*(w t)^2+s)
+    (hA : ∀ t,A t≠0) (hk : k≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=k*qarA41SplitDifference M 1 (A t) t+(T (t+M.L)-T t)) :
+    ∀ t,w t=w 0 := by
+  have hz := qar_a44_relative_field_energy_zero M A G T hA k hk hG hT he
+  have hr : qarA39SubexpReturns (qarA41SampleEnergy M) := by
+    intro ρ hρ ε hε N
+    refine ⟨N,le_rfl,?_⟩
+    rw [qar_a43_one_cycle_all_energies M hb hz N]
+    positivity
+  have hs := qar_a68_returns_tail M hb hr
+  rw [hq] at hs
+  by_contra hn
+  exact (not_lt_of_ge ha) (qar_a72_tail_negative_cubic w v j a b c κ μ s P hm hP hp hw hd hv hj hn hs)
+
+end A73DynamicBridge
+end QAR
