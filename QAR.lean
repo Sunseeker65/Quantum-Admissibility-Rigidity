@@ -88055,7 +88055,8 @@ theorem qar_a76_raw_sample_identity (M : QARModelA18) (hb : Function.Periodic M.
       filter_upwards with p
       by_cases hp : p ∈ S
       · simp only [g, Set.indicator_of_mem hp, f, qarA41SampleDensity]
-      · simp only [g, Set.indicator_of_notMem hp, integral_zero]
+      · simp only [g, Set.indicator_of_notMem hp]
+        exact integral_zero
 
 theorem qar_a76_raw_sample_limit (M : QARModelA18) (hb : Function.Periodic M.b M.L)
     (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0) (n : ℕ) :
