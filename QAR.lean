@@ -89284,3 +89284,509 @@ theorem qar_a78_pair_exclusion (M N : QARModelA18)
 end
 end A78
 end QAR
+
+namespace QAR
+section A79
+noncomputable section
+open Filter Set
+open scoped Topology
+set_option maxHeartbeats 10000000
+
+def qarA79Germ (g : ℝ → ℝ) : Prop :=
+  ∃ F : ℂ → ℂ, AnalyticAt ℂ F 0 ∧ ∀ᶠ t : ℝ in 𝓝 0, F (t : ℂ) = (g t : ℂ)
+
+theorem qar_a79_cast : Tendsto (fun t : ℝ => (t : ℂ)) (𝓝 0) (𝓝 0) := by
+  simpa only [Complex.ofReal_zero] using (Complex.continuous_ofReal.continuousAt (x := 0)).tendsto
+
+theorem qar_a79_inverse (F : ℂ → ℂ) (hF : AnalyticAt ℂ F 0)
+    (hd : deriv F 0 ≠ 0) :
+    ∃ G : ℂ → ℂ, AnalyticAt ℂ G (F 0) ∧ ∀ᶠ z in 𝓝 (0 : ℂ), G (F z) = z := by
+  have h := hF.hasStrictDerivAt
+  let G := h.localInverse F (deriv F 0) 0 hd
+  have he : ∀ᶠ z in 𝓝 (0 : ℂ), G (F z) = z := h.eventually_left_inverse hd
+  have ha : ∀ᶠ w in 𝓝 (F 0), DifferentiableAt ℂ G w := by
+    rw [← h.map_nhds_eq hd, eventually_map]
+    filter_upwards [hF.eventually_analyticAt,hF.deriv.continuousAt.eventually_ne hd,
+      eventually_eventually_nhds.mpr he] with z hz hn hi
+    exact (hz.hasStrictDerivAt.to_local_left_inverse hn hi).hasDerivAt.differentiableAt
+  exact ⟨G,DifferentiableOn.analyticAt (s := {w | DifferentiableAt ℂ G w})
+    (fun _ hw => DifferentiableAt.differentiableWithinAt hw) ha,he⟩
+
+theorem qar_a79_antiderivative (g d : ℝ → ℝ) (hd : ∀ t, HasDerivAt g (d t) t)
+    (h : qarA79Germ d) : qarA79Germ g := by
+  obtain ⟨F,hF,he⟩ := h
+  obtain ⟨r,hr,hb⟩ := Metric.mem_nhds_iff.mp hF.eventually_analyticAt
+  have hf : DifferentiableOn ℂ F (Metric.ball 0 r) :=
+    fun z hz => (show AnalyticAt ℂ F z from hb hz).differentiableAt.differentiableWithinAt
+  obtain ⟨G,h0,hG⟩ := hf.isExactOn_ball.with_val_at 0 (g 0 : ℂ)
+  have hg : DifferentiableOn ℂ G (Metric.ball 0 r) :=
+    fun z hz => (hG z hz).differentiableAt.differentiableWithinAt
+  refine ⟨G,hg.analyticAt (Metric.ball_mem_nhds _ hr),?_⟩
+  let H := fun t : ℝ => G (t : ℂ) - (g t : ℂ)
+  have hh : ∀ᶠ t in 𝓝 (0 : ℝ), HasDerivAt H 0 t := by
+    filter_upwards [he,qar_a79_cast (Metric.ball_mem_nhds _ hr)] with t ht hm
+    have hs := ((hG _ hm).hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t (qar_a7_realcast_derivative t)
+    have hs' : HasDerivAt (fun x : ℝ => G (x : ℂ)) (d t : ℂ) t := by
+      apply hs.congr_deriv
+      change (1 : ℂ) * F (t : ℂ) = (d t : ℂ)
+      rw [one_mul, ht]
+    apply (hs'.sub (hd t).ofReal_comp).congr_deriv
+    exact sub_self _
+  obtain ⟨s,hs,hu⟩ := Metric.mem_nhds_iff.mp hh
+  have H' (t : ℝ) (ht : t ∈ Metric.ball (0 : ℝ) s) : HasDerivAt H 0 t := hu ht
+  filter_upwards [Metric.ball_mem_nhds (0 : ℝ) hs] with t ht
+  have hc := Metric.isOpen_ball.is_const_of_deriv_eq_zero (convex_ball (0 : ℝ) s).isPreconnected
+    (fun x hx => (H' x hx).differentiableAt.differentiableWithinAt)
+    (fun x hx => (H' x hx).deriv) ht (Metric.mem_ball_self hs)
+  have hz : H 0 = 0 := by unfold H; rw [Complex.ofReal_zero,h0,sub_self]
+  exact sub_eq_zero.mp (hc.trans hz)
+
+theorem qar_a79_real_inverse (g u : ℝ → ℝ) (hg : qarA79Germ g) (hz : g 0 = 0)
+    (hu : ContinuousAt u 0) (hu0 : u 0 = 0) (hi : ∀ t, g (u t) = t)
+    (d : ℝ) (hd : HasDerivAt g d 0) (hne : d ≠ 0) : qarA79Germ u := by
+  obtain ⟨F,hF,he⟩ := hg
+  have h0 := he.self_of_nhds
+  rw [Complex.ofReal_zero,hz,Complex.ofReal_zero] at h0
+  have hder : HasDerivAt (fun t : ℝ => F (t : ℂ)) (deriv F 0) 0 := by
+    have hA : AnalyticAt ℂ F ((0 : ℝ) : ℂ) := by rw [Complex.ofReal_zero]; exact hF
+    have hs := (hA.differentiableAt.hasDerivAt.hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt
+      (0 : ℝ) (qar_a7_realcast_derivative 0)
+    apply hs.congr_deriv
+    change (1 : ℂ) * deriv F ((0 : ℝ) : ℂ) = deriv F 0
+    rw [one_mul,Complex.ofReal_zero]
+  have hval : deriv F 0 = (d : ℂ) := hder.unique (hd.ofReal_comp.congr_of_eventuallyEq he)
+  obtain ⟨G,hG,hleft⟩ := qar_a79_inverse F hF (by rw [hval]; exact Complex.ofReal_ne_zero.mpr hne)
+  rw [h0] at hG
+  have htu : Tendsto u (𝓝 0) (𝓝 0) := by simpa only [hu0] using hu.tendsto
+  refine ⟨G,hG,?_⟩
+  filter_upwards [htu.eventually he,htu.eventually (qar_a79_cast.eventually hleft)] with t h1 h2
+  rw [hi] at h1
+  exact (congrArg G h1.symm).trans h2
+
+theorem qar_a79_root (g : ℝ → ℝ) (hg : qarA79Germ g) (hc : ContinuousAt g 0)
+    (hp : 0 < g 0) : qarA79Germ (fun t => Real.sqrt (g t)) := by
+  obtain ⟨F,hF,he⟩ := hg
+  let b : ℂ := (Real.sqrt (g 0) : ℂ)
+  let P := fun z : ℂ => (z+b)^2
+  have hP : AnalyticAt ℂ P 0 := by unfold P; fun_prop
+  have hb : b ≠ 0 := Complex.ofReal_ne_zero.mpr (Real.sqrt_pos.mpr hp).ne'
+  have hd : HasDerivAt P (2*b) 0 := by
+    apply (((hasDerivAt_id (0 : ℂ)).add_const b).pow 2).congr_deriv
+    simp
+  obtain ⟨G,hG,hleft⟩ := qar_a79_inverse P hP (by rw [hd.deriv]; exact mul_ne_zero (by norm_num) hb)
+  have h0 : P 0 = F 0 := by
+    have ht := he.self_of_nhds
+    rw [Complex.ofReal_zero] at ht
+    unfold P b
+    rw [zero_add, ← Complex.ofReal_pow, Real.sq_sqrt hp.le, ht]
+  rw [h0] at hG
+  refine ⟨fun z => G (F z) + b,(hG.comp (g := G) (f := F) hF).add analyticAt_const,?_⟩
+  have ht : Tendsto (fun t => (Real.sqrt (g t) : ℂ) - b) (𝓝 0) (𝓝 0) := by
+    have hh : ContinuousAt (fun t => (Real.sqrt (g t) : ℂ) - b) 0 :=
+      (Complex.continuous_ofReal.continuousAt.comp hc.sqrt).sub continuousAt_const
+    simpa [b] using hh.tendsto
+  filter_upwards [ht.eventually hleft,he,hc.eventually (Ioi_mem_nhds hp)] with t h1 h2 h3
+  have hu : P ((Real.sqrt (g t) : ℂ) - b) = F (t : ℂ) := by
+    unfold P
+    rw [sub_add_cancel, ← Complex.ofReal_pow, Real.sq_sqrt (le_of_lt h3), h2]
+  rw [hu] at h1
+  exact (eq_sub_iff_add_eq.mp h1)
+
+theorem qar_a79_wave_germ (k l r : ℝ) (hk : 0 < k) (hl : 0 < l) (hlr : l < r) :
+    qarA79Germ (qarA76Wave k l r) := by
+  have hr : 0 < qarA76Rad l r 0 := hl.trans_le (qar_a76_rad_bounds l r 0 hlr).1
+  have hc : Continuous (qarA76Rad l r) := by unfold qarA76Rad; fun_prop
+  have hg : qarA79Germ (qarA76Rad l r) := by
+    refine ⟨fun z => (((r+l)/2 : ℝ) : ℂ) + (((r-l)/2 : ℝ) : ℂ) * Complex.cos z,?_,?_⟩
+    · fun_prop
+    · filter_upwards with t
+      simp only [qarA76Rad,Complex.ofReal_add,Complex.ofReal_mul,Complex.ofReal_cos]
+  obtain ⟨F,hF,he⟩ := qar_a79_root _ hg hc.continuousAt hr
+  have hrate : qarA79Germ (qarA76Rate k l r) := by
+    have hz := he.self_of_nhds
+    rw [Complex.ofReal_zero] at hz
+    have hn : (k : ℂ) * F 0 ≠ 0 := by
+      rw [hz]
+      exact mul_ne_zero (Complex.ofReal_ne_zero.mpr hk.ne')
+        (Complex.ofReal_ne_zero.mpr (Real.sqrt_pos.mpr hr).ne')
+    refine ⟨fun z => ((k : ℂ) * F z)⁻¹,?_,?_⟩
+    · have h : AnalyticAt ℂ (fun z => (k : ℂ) * F z) 0 := analyticAt_const.mul hF
+      exact h.inv hn
+    · filter_upwards [he] with t ht
+      simp only [qarA76Rate,Complex.ofReal_inv,Complex.ofReal_mul,ht]
+  have hd := ax97_primitive_derivative _ (qar_a76_rate_continuous k l r hk hl hlr) 0
+  have hclock : qarA79Germ (qarA76Clock k l r) := qar_a79_antiderivative _ _ hd hrate
+  obtain ⟨hz,_,hi,_,hu⟩ := qar_a76_clock_inverse k l r hk hl hlr
+  have hn : qarA76Rate k l r 0 ≠ 0 := inv_ne_zero (mul_pos hk (Real.sqrt_pos.mpr hr)).ne'
+  obtain ⟨G,hG,hge⟩ := qar_a79_real_inverse _ _ hclock (ax97_primitive_diagonal _ 0)
+    (hu 0).continuousAt hz hi _ (hd 0) hn
+  have h0 := hge.self_of_nhds
+  rw [Complex.ofReal_zero,hz,Complex.ofReal_zero] at h0
+  have hfg : AnalyticAt ℂ F (G 0) := by rw [h0]; exact hF
+  have hθ : Tendsto (qarA76Angle k l r) (𝓝 0) (𝓝 0) := by
+    simpa only [hz] using (hu 0).continuousAt.tendsto
+  refine ⟨F ∘ G,hfg.comp (f := G) (g := F) hG,?_⟩
+  filter_upwards [hge,hθ.eventually he] with t h1 h2
+  exact (congrArg F h1).trans h2
+
+theorem qar_a79_tau_germ (q : ℝ → ℝ) (T : ℝ) (hc : Continuous q) (hg : qarA79Germ q) :
+    qarA79Germ (qarA77Tau q T) := by
+  obtain ⟨F,hF,he⟩ := hg
+  have h : qarA79Germ (fun t => (q t - qarA77Mean q T)/2) := by
+    refine ⟨fun z => (F z - (qarA77Mean q T : ℂ))/2,?_,?_⟩
+    · fun_prop
+    · filter_upwards [he] with t ht
+      simp [ht]
+  have hd := qar_a79_antiderivative (qarA77D q T) _ (fun t => (qar_a77_log_derivatives q T hc t).2) h
+  obtain ⟨G,hG,hg'⟩ := qar_a79_antiderivative (qarA77Log q T) _
+    (fun t => (qar_a77_log_derivatives q T hc t).1) hd
+  refine ⟨fun z => Complex.exp (G z),?_,?_⟩
+  · fun_prop
+  · filter_upwards [hg'] with t ht
+    simp only [ht,qarA77Tau,Complex.ofReal_exp]
+
+theorem qar_a79_orbit_germ (a l r : ℝ) (ha : a < 0) (hl : 0 < l) (hlr : l < r) :
+    ∃ f : ℂ → QARA78Pair, AnalyticAt ℂ f 0 ∧
+      ∀ᶠ t : ℝ in 𝓝 0, f (t : ℂ) = qarA78Orbit a l r t := by
+  obtain ⟨W,hW,hw⟩ := qar_a79_wave_germ (Real.sqrt (-2*a)) l r
+    (Real.sqrt_pos.mpr (by linarith)) hl hlr
+  have hg : qarA79Germ (qarA76Seed a l r) := by
+    refine ⟨fun z => ((-a : ℝ) : ℂ) * (W z)^2,analyticAt_const.mul (hW.pow 2),?_⟩
+    filter_upwards [hw] with t ht
+    simp only [qarA76Seed,Complex.ofReal_mul,Complex.ofReal_pow,ht]
+  obtain ⟨F,hF,hf⟩ := qar_a79_tau_germ _ (qarA77Period a l r) (qar_a77_seed_data a l r ha hl hlr).1 hg
+  have hd : AnalyticAt ℂ (fun z => F z * W z * (Real.sqrt r : ℂ)⁻¹) 0 :=
+    (hF.mul hW).mul analyticAt_const
+  refine ⟨_,hF.prod hd,?_⟩
+  filter_upwards [hw,hf] with t h1 h2
+  simp only [qarA78Orbit,h1,h2,Complex.ofReal_div,Complex.ofReal_mul,div_eq_mul_inv]
+
+/-- Zero initial data for a linear equation, with no global bound on its coefficient. -/
+theorem qar_a79_zero (u v c : ℝ → ℝ) (hc : Continuous c)
+    (hu : ∀ t, HasDerivAt u (v t) t) (hv : ∀ t, HasDerivAt v (c t * u t) t)
+    (h0 : u 0 = 0) (h1 : v 0 = 0) (t : ℝ) : u t = 0 := by
+  let E := fun s => u s ^ 2 + v s ^ 2
+  let k := fun s => 1 + (1 + c s)^2
+  let F := primitive k 0
+  have hf (s : ℝ) : HasDerivAt F (k s) s := ax97_primitive_derivative k (by unfold k; fun_prop) 0 s
+  have he (s : ℝ) : HasDerivAt E (2 * (1+c s) * u s * v s) s := by
+    apply (((hu s).pow 2).add ((hv s).pow 2)).congr_deriv
+    ring
+  have ez : E 0 = 0 := by simp [E,h0,h1]
+  have bound : E t ≤ 0 := by
+    rcases le_total t 0 with ht | ht
+    · have hm : Monotone (fun s => E s * Real.exp (F s)) := by
+        have hd (s : ℝ) : HasDerivAt (fun x => E x * Real.exp (F x))
+            ((2*(1+c s)*u s*v s + E s*k s)*Real.exp (F s)) s :=
+          ((he s).mul (hf s).exp).congr_deriv (by ring)
+        apply monotone_of_deriv_nonneg (fun s => (hd s).differentiableAt)
+        intro s
+        rw [(hd s).deriv]
+        apply mul_nonneg _ (Real.exp_pos _).le
+        unfold E k
+        nlinarith only [sq_nonneg (u s + (1+c s)*v s),sq_nonneg ((1+c s)*u s),sq_nonneg (v s)]
+      have h : E t * Real.exp (F t) ≤ E 0 * Real.exp (F 0) := hm ht
+      rw [ez,zero_mul] at h
+      exact le_of_not_gt fun hp => (mul_pos hp (Real.exp_pos _)).not_ge h
+    · have hm : Antitone (fun s => E s * Real.exp (-F s)) := by
+        have hd (s : ℝ) : HasDerivAt (fun x => E x * Real.exp (-F x))
+            ((2*(1+c s)*u s*v s - E s*k s)*Real.exp (-F s)) s :=
+          ((he s).mul (hf s).neg.exp).congr_deriv (by ring)
+        apply antitone_of_deriv_nonpos (fun s => (hd s).differentiableAt)
+        intro s
+        rw [(hd s).deriv]
+        apply mul_nonpos_of_nonpos_of_nonneg _ (Real.exp_pos _).le
+        unfold E k
+        nlinarith only [sq_nonneg (u s - (1+c s)*v s),sq_nonneg ((1+c s)*u s),sq_nonneg (v s)]
+      have h : E t * Real.exp (-F t) ≤ E 0 * Real.exp (-F 0) := hm ht
+      rw [ez,zero_mul] at h
+      exact le_of_not_gt fun hp => (mul_pos hp (Real.exp_pos _)).not_ge h
+  unfold E at bound
+  nlinarith [sq_nonneg (v t)]
+
+def qarA79D (m x : ℝ) := m - (1-x^2)^2
+def qarA79N (m x : ℝ) := m*x^2 - (1-x^2)*(x^2+m-1)
+def qarA79U (m x : ℝ) := 4*m*x*(m+x^4-1)
+def qarA79B (x : ℝ) := 4*x*(1-x^2)
+
+theorem qar_a79_energy (x v : ℝ → ℝ) (h m : ℝ)
+    (hd : ∀ t, HasDerivAt x (v t) t)
+    (hv : ∀ t, HasDerivAt v (h*x t*(2-m-2*x t^2)) t)
+    (hx : x 0 = 1) (hz : v 0 = 0) (t : ℝ) :
+    v t^2 = h*(1-x t^2)*(x t^2+m-1) := by
+  obtain ⟨E,he,_⟩ := qar_a73_squared_profile x v (-2*h) (h*(2-m)) hd
+    (fun s => (hv s).congr_deriv (by ring))
+  have h0 := he 0
+  rw [hx,hz] at h0
+  linear_combination he t - h0
+
+theorem qar_a79_positive (h m x v : ℝ) (hh : 0 < h) (hm : 0 < m) (hl : m < 1)
+    (he : v^2 = h*(1-x^2)*(x^2+m-1)) : 0 < qarA79D m x := by
+  have hp : 0 ≤ (1-x^2)*(x^2+m-1) := by
+    by_contra! hn
+    have hn' := mul_neg_of_pos_of_neg hh hn
+    rw [← mul_assoc,← he] at hn'
+    exact (sq_nonneg v).not_gt hn'
+  unfold qarA79D
+  by_cases hu : 1-x^2 < 0
+  · nlinarith [mul_neg_of_neg_of_pos hu (show 0 < x^2+m-1 by linarith)]
+  · have hw : 1-x^2 ≤ m := by
+      by_contra! H
+      nlinarith [mul_neg_of_pos_of_neg (show 0 < 1-x^2 by linarith)
+        (show x^2+m-1 < 0 by linarith)]
+    nlinarith [mul_nonneg (sub_nonneg.mpr hw) (show 0 ≤ m+(1-x^2) by linarith)]
+
+theorem qar_a79_den_deriv (x : ℝ → ℝ) (m t v : ℝ) (hd : HasDerivAt x v t) :
+    HasDerivAt (fun s => qarA79D m (x s)) (qarA79B (x t)*v) t := by
+  apply ((((hd.pow 2).const_sub 1).pow 2).const_sub m).congr_deriv
+  unfold qarA79B
+  ring
+
+theorem qar_a79_quot_deriv (x : ℝ → ℝ) (m t v : ℝ) (hd : HasDerivAt x v t)
+    (hp : qarA79D m (x t) ≠ 0) :
+    HasDerivAt (fun s => qarA79N m (x s) / qarA79D m (x s))
+      (qarA79U m (x t)*v / qarA79D m (x t)^2) t := by
+  have hn : HasDerivAt (fun s => qarA79N m (x s)) ((4*m*x t+4*x t^3-4*x t)*v) t := by
+    apply (((hd.pow 2).const_mul m).sub (((hd.pow 2).const_sub 1).mul
+      (((hd.pow 2).add_const m).sub_const 1))).congr_deriv
+    ring
+  apply (hn.div (qar_a79_den_deriv x m t v hd) hp).congr_deriv
+  unfold qarA79N qarA79D qarA79B qarA79U
+  ring
+
+theorem qar_a79_quot_second (x v : ℝ → ℝ) (h m t : ℝ)
+    (hd : HasDerivAt x (v t) t) (hv : HasDerivAt v (h*x t*(2-m-2*x t^2)) t)
+    (he : v t^2 = h*(1-x t^2)*(x t^2+m-1)) (hp : qarA79D m (x t) ≠ 0) :
+    HasDerivAt (fun s => qarA79U m (x s)*v s / qarA79D m (x s)^2)
+      (4*h*(qarA79N m (x t)/qarA79D m (x t))*
+        (2-m-2*(qarA79N m (x t)/qarA79D m (x t))^2)) t := by
+  have hu : HasDerivAt (fun s => qarA79U m (x s)) (4*m*(m+5*x t^4-1)*v t) t := by
+    apply ((hd.const_mul (4*m)).mul (((hd.pow 4).const_add m).sub_const 1)).congr_deriv
+    ring
+  apply ((hu.mul hv).div ((qar_a79_den_deriv x m t _ hd).pow 2) (pow_ne_zero 2 hp)).congr_deriv
+  calc
+    _ = ((4*m*(m+5*x t^4-1)*qarA79D m (x t) - 2*qarA79U m (x t)*qarA79B (x t))*v t^2 +
+        qarA79U m (x t)*qarA79D m (x t)*(h*x t*(2-m-2*x t^2))) / qarA79D m (x t)^3 := by
+      simp only [Pi.mul_apply]
+      field_simp [hp]
+      ring
+    _ = _ := by
+      rw [he]
+      field_simp [hp]
+      unfold qarA79D qarA79N qarA79U qarA79B
+      ring
+
+theorem qar_a79_double (x v : ℝ → ℝ) (h m : ℝ)
+    (hd : ∀ t, HasDerivAt x (v t) t)
+    (hv : ∀ t, HasDerivAt v (h*x t*(2-m-2*x t^2)) t)
+    (hx : x 0 = 1) (hz : v 0 = 0) (hm : 0 < m)
+    (hp : ∀ t, 0 < qarA79D m (x t)) (t : ℝ) :
+    x (2*t) = qarA79N m (x t) / qarA79D m (x t) := by
+  let y := fun s => qarA79N m (x s) / qarA79D m (x s)
+  let w := fun s => qarA79U m (x s)*v s / qarA79D m (x s)^2
+  let z := fun s : ℝ => x (2*s)
+  have hy (s : ℝ) : HasDerivAt y (w s) s := qar_a79_quot_deriv x m s _ (hd s) (hp s).ne'
+  have hw (s : ℝ) : HasDerivAt w (4*h*y s*(2-m-2*y s^2)) s :=
+    qar_a79_quot_second x v h m s (hd s) (hv s) (qar_a79_energy x v h m hd hv hx hz s) (hp s).ne'
+  have ht (s : ℝ) : HasDerivAt (fun u : ℝ => 2*u) 2 s := by
+    simpa using (hasDerivAt_id s).const_mul (2 : ℝ)
+  have hZ (s : ℝ) : HasDerivAt z (v (2*s)*2) s := (hd (2*s)).comp s (ht s)
+  have cy : Continuous y := continuous_iff_continuousAt.mpr fun s => (hy s).continuousAt
+  have cz : Continuous z := continuous_iff_continuousAt.mpr fun s => (hZ s).continuousAt
+  let c := fun s => 4*h*(2-m-2*(z s^2+z s*y s+y s^2))
+  apply sub_eq_zero.mp
+  refine qar_a79_zero (fun s => z s-y s) (fun s => v (2*s)*2-w s) c
+    (by unfold c; fun_prop) (fun s => (hZ s).sub (hy s)) ?_ ?_ ?_ t
+  · intro s
+    apply ((((hv (2*s)).comp s (ht s)).mul_const 2).sub (hw s)).congr_deriv
+    unfold c z
+    ring
+  · simp [z,y,hx,qarA79N,qarA79D,hm.ne']
+  · simp [w,hz]
+
+theorem qar_a79_log_second (x v : ℝ → ℝ) (h m t : ℝ)
+    (hd : HasDerivAt x (v t) t) (hv : HasDerivAt v (h*x t*(2-m-2*x t^2)) t)
+    (he : v t^2 = h*(1-x t^2)*(x t^2+m-1)) (hp : qarA79D m (x t) ≠ 0) :
+    HasDerivAt (fun s => qarA79B (x s)*v s / qarA79D m (x s))
+      (4*h*((qarA79N m (x t)/qarA79D m (x t))^2-x t^2)) t := by
+  have hb : HasDerivAt (fun s => qarA79B (x s)) ((4-12*x t^2)*v t) t := by
+    apply ((hd.const_mul 4).mul ((hd.pow 2).const_sub 1)).congr_deriv
+    ring
+  apply ((hb.mul hv).div (qar_a79_den_deriv x m t _ hd) hp).congr_deriv
+  calc
+    _ = (((4-12*x t^2)*qarA79D m (x t)-qarA79B (x t)^2)*v t^2 +
+        qarA79B (x t)*qarA79D m (x t)*(h*x t*(2-m-2*x t^2))) / qarA79D m (x t)^2 := by
+      simp only [Pi.mul_apply]
+      ring
+    _ = _ := by
+      rw [he]
+      field_simp [hp]
+      unfold qarA79D qarA79N qarA79B
+      ring
+
+theorem qar_a79_affine_zero (F G : ℝ → ℝ) (T : ℝ) (ht : 0 < T)
+    (hd : ∀ t, HasDerivAt F (G t) t) (hg : ∀ t, HasDerivAt G 0 t)
+    (h0 : F 0 = 0) (hT : F T = 0) (t : ℝ) : F t = 0 := by
+  have hc (s : ℝ) : G s = G 0 :=
+    is_const_of_deriv_eq_zero (fun u => (hg u).differentiableAt) (fun u => (hg u).deriv) s 0
+  have hz (s : ℝ) : HasDerivAt (fun u => F u - u*G 0) 0 s := by
+    apply ((hd s).sub ((hasDerivAt_id s).mul_const (G 0))).congr_deriv
+    rw [hc s,one_mul,sub_self]
+  have ha (s : ℝ) : F s - s*G 0 = F 0 - 0*G 0 :=
+    is_const_of_deriv_eq_zero (fun u => (hz u).differentiableAt) (fun u => (hz u).deriv) s 0
+  have hn : G 0 = 0 := (mul_eq_zero.mp (show T*G 0 = 0 by linarith [ha T])).resolve_left ht.ne'
+  simpa only [hn,h0,mul_zero,sub_zero] using ha t
+
+/-- Periodic normalization removes the affine ambiguity in log tau. -/
+theorem qar_a79_tau_double (x v q : ℝ → ℝ) (h m T : ℝ)
+    (hd : ∀ t, HasDerivAt x (v t) t)
+    (hv : ∀ t, HasDerivAt v (h*x t*(2-m-2*x t^2)) t)
+    (hx : x 0 = 1) (hz : v 0 = 0) (hm : 0 < m)
+    (hp : ∀ t, 0 < qarA79D m (x t)) (hT : 0 < T) (hX : x T = 1)
+    (hc : Continuous q) (hper : Function.Periodic q T) (hq : ∀ t, q t = 2*h*x t^2)
+    (t : ℝ) : qarA77Tau q T (2*t) = qarA77Tau q T t ^ 4 * (qarA79D m (x t)/m) := by
+  let L := qarA77Log q T
+  let J := qarA77D q T
+  let F := fun s => L (2*s) - 4*L s - (Real.log (qarA79D m (x s)) - Real.log m)
+  let G := fun s => J (2*s)*2 - 4*J s - qarA79B (x s)*v s / qarA79D m (x s)
+  have ht (s : ℝ) : HasDerivAt (fun u : ℝ => 2*u) 2 s := by
+    simpa using (hasDerivAt_id s).const_mul (2 : ℝ)
+  have hL (s : ℝ) : HasDerivAt L (J s) s := (qar_a77_log_derivatives q T hc s).1
+  have hJ (s : ℝ) : HasDerivAt J ((q s - qarA77Mean q T)/2) s :=
+    (qar_a77_log_derivatives q T hc s).2
+  have hF (s : ℝ) : HasDerivAt F (G s) s := by
+    have hb : HasDerivAt (fun u => Real.log (qarA79D m (x u)))
+        (qarA79B (x s)*v s / qarA79D m (x s)) s :=
+      (qar_a79_den_deriv x m s _ (hd s)).log (hp s).ne'
+    exact (((hL (2*s)).comp s (ht s)).sub ((hL s).const_mul 4)).sub (hb.sub_const (Real.log m))
+  have hG (s : ℝ) : HasDerivAt G 0 s := by
+    have hb := qar_a79_log_second x v h m s (hd s) (hv s)
+      (qar_a79_energy x v h m hd hv hx hz s) (hp s).ne'
+    rw [← qar_a79_double x v h m hd hv hx hz hm hp s] at hb
+    have hj := (((hJ (2*s)).comp s (ht s)).mul_const 2).sub ((hJ s).const_mul 4)
+    apply (hj.sub hb).congr_deriv
+    rw [hq (2*s),hq s]
+    ring
+  obtain ⟨h0,_,hP⟩ := qar_a77_tau_normalized q T hT hc hper
+  have hl0 : L 0 = 0 := Real.exp_injective (h0.trans Real.exp_zero.symm)
+  have hlT : L T = 0 := by
+    have h : L (0+T) = L 0 := Real.exp_injective (hP 0)
+    rwa [zero_add,hl0] at h
+  have hl2 : L (2*T) = 0 := by
+    rw [two_mul]
+    exact (show L (T+T) = L T from Real.exp_injective (hP T)).trans hlT
+  have h : F t = 0 := qar_a79_affine_zero F G T hT hF hG
+    (by simp [F,hl0,hx,qarA79D]) (by simp [F,hl2,hlT,hX,qarA79D]) t
+  unfold F at h
+  have he : L (2*t) = (L t+L t)+(L t+L t)+(Real.log (qarA79D m (x t))-Real.log m) := by linarith
+  change Real.exp (L (2*t)) = Real.exp (L t)^4 * _
+  rw [he,Real.exp_add,Real.exp_sub,Real.exp_log (hp t),Real.exp_log hm,Real.exp_add,Real.exp_add]
+  ring
+
+theorem qar_a79_pair (F G x y m : ℝ) (hd : qarA79D m x ≠ 0)
+    (hy : y = qarA79N m x / qarA79D m x) (hg : G = F^4 * (qarA79D m x/m)) :
+    ((G : ℂ), ((G*y : ℝ) : ℂ)) = qarA78Quartic (m : ℂ) ((F : ℂ), ((F*x : ℝ) : ℂ)) := by
+  have h1 : G = (m*F^4-(F^2-(F*x)^2)^2)/m := by rw [hg]; unfold qarA79D; ring
+  have h2 : G*y = (m*F^2*(F*x)^2-(F^2-(F*x)^2)*((F*x)^2-(1-m)*F^2))/m := by
+    rw [hg,hy]
+    calc
+      _ = F^4 / m * (qarA79D m x * (qarA79N m x / qarA79D m x)) := by ring
+      _ = _ := by rw [mul_comm (qarA79D m x),div_mul_cancel₀ _ hd]; unfold qarA79N; ring
+  apply Prod.ext
+  · change (G : ℂ) = ((m : ℂ)*F^4-((F : ℂ)^2-((F*x : ℝ) : ℂ)^2)^2)/m
+    rw [h1]
+    simp only [Complex.ofReal_div,Complex.ofReal_sub,Complex.ofReal_mul,Complex.ofReal_pow]
+  · change ((G*y : ℝ) : ℂ) = ((m : ℂ)*F^2*((F*x : ℝ) : ℂ)^2-
+      ((F : ℂ)^2-((F*x : ℝ) : ℂ)^2)*(((F*x : ℝ) : ℂ)^2-(1-(m : ℂ))*F^2))/m
+    rw [h2]
+    simp only [Complex.ofReal_div,Complex.ofReal_sub,Complex.ofReal_mul,Complex.ofReal_pow,Complex.ofReal_one]
+
+theorem qar_a79_normalize (a l r d k w : ℝ) (hd : 0 < d) (hr : d^2 = r)
+    (hk : k^2 = -2*a) :
+    (-(k^2)/2*w^3+k^2*(r+l)/4*w)/d =
+      (-a*r/2)*(w/d)*(2-(1-l/r)-2*(w/d)^2) ∧
+    -a*w^2 = 2*(-a*r/2)*(w/d)^2 := by
+  subst r
+  rw [hk]
+  constructor
+  · field_simp
+    all_goals ring
+  · field_simp
+    all_goals ring
+
+theorem qar_a79_seed (a l r : ℝ) (ha : a < 0) (hl : 0 < l) (hlr : l < r) :
+    qarA78LocalSeed a l r := by
+  refine ⟨qar_a79_orbit_germ a l r ha hl hlr,?_⟩
+  let k := Real.sqrt (-2*a)
+  let d := Real.sqrt r
+  let h := -a*r/2
+  let m := 1-l/r
+  let T := qarA77Period a l r
+  let x := fun t => qarA76Wave k l r t / d
+  let v := fun t => qarA76Velocity k l r t / d
+  let q := qarA76Seed a l r
+  have hr := hl.trans hlr
+  have hk : 0 < k := Real.sqrt_pos.mpr (by linarith)
+  have hd : 0 < d := Real.sqrt_pos.mpr hr
+  have hh : 0 < h := div_pos (mul_pos (neg_pos.mpr ha) hr) (by norm_num)
+  have hm : 0 < m := sub_pos.mpr ((div_lt_one hr).mpr hlr)
+  have hm' : m < 1 := sub_lt_self _ (div_pos hl hr)
+  have hn (t : ℝ) := qar_a79_normalize a l r d k (qarA76Wave k l r t) hd
+    (Real.sq_sqrt hr.le) (Real.sq_sqrt (by linarith))
+  have hw := qar_a76_wave_equation k l r hk hl hlr
+  have dx (t : ℝ) : HasDerivAt x (v t) t := (hw t).2.1.div_const d
+  have dv (t : ℝ) : HasDerivAt v (h*x t*(2-m-2*x t^2)) t :=
+    ((hw t).2.2.div_const d).congr_deriv (hn t).1
+  have hq (t : ℝ) : q t = 2*h*x t^2 := (hn t).2
+  obtain ⟨_,hper,hzero,_⟩ := qar_a76_wave_period k l r hk hl hlr
+  have hx : x 0 = 1 := by unfold x; rw [hzero]; exact div_self hd.ne'
+  have hz : v 0 = 0 := by
+    unfold v qarA76Velocity
+    rw [(qar_a76_clock_inverse k l r hk hl hlr).1,Real.sin_zero,mul_zero,zero_div]
+  have hT : x T = 1 := by
+    have hp : x (0+T) = x 0 := congrArg (fun u => u/d) (hper 0)
+    rwa [zero_add,hx] at hp
+  have hp (s : ℝ) : 0 < qarA79D m (x s) :=
+    qar_a79_positive h m _ (v s) hh hm hm' (qar_a79_energy x v h m dx dv hx hz s)
+  obtain ⟨hc,ht,hp'⟩ := qar_a77_seed_data a l r ha hl hlr
+  have hor (s : ℝ) : qarA78Orbit a l r s =
+      ((qarA77Tau q T s : ℂ), ((qarA77Tau q T s * x s : ℝ) : ℂ)) := by
+    unfold x
+    exact congrArg (fun z : ℝ => ((qarA77Tau q T s : ℂ), (z : ℂ)))
+      (mul_div_assoc (qarA77Tau q T s) (qarA76Wave k l r s) d)
+  intro t
+  have he := qar_a79_pair _ _ _ _ m (hp (t/2)).ne'
+    (qar_a79_double x v h m dx dv hx hz hm hp (t/2))
+    (qar_a79_tau_double x v q h m T dx dv hx hz hm hp ht hT hc hp' hq (t/2))
+  rw [show 2*(t/2) = t by ring] at he
+  rw [hor t,hor (t/2)]
+  exact he
+
+theorem qar_a79_seed_theta (a l r : ℝ) (ha : a < 0) (hl : 0 < l) (hlr : l < r) :
+    ThetaRealizable (qarA76Seed a l r) :=
+  (qar_a77_seed_trace a l r ha hl hlr).2.2.2.mpr
+    (qar_a78_seed_extension a l r (qar_a79_seed a l r ha hl hlr))
+
+theorem qar_a79_unit_theta (q w v j : ℝ → ℝ) (a b c μ s T : ℝ)
+    (hm : 0 < μ) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hq : q = fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s)
+    (ht : qarA6Tail q) : ThetaRealizable q :=
+  qar_a76_unit_theta_reduction q w v j a b c μ s T hm hT hp hw hd hv hj hq ht
+    (fun ha l r hl hlr _ => qar_a79_seed_theta a l r ha hl hlr)
+
+theorem qar_a79_cut_theta (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c μ s : ℝ) (hm : 0 < μ) (hp : Function.Periodic w M.L)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hq : M.q = fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s)
+    (hr : qarA76CutReturns M w) : ThetaRealizable M.q :=
+  qar_a78_local_cut_theta M hb w v j a b c μ s hm hp hw hd hv hj hq hr
+    (fun ha l r hl hlr _ => qar_a79_seed a l r ha hl hlr)
+
+end
+end A79
+end QAR
