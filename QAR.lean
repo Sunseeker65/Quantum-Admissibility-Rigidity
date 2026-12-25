@@ -87687,7 +87687,8 @@ theorem qar_a75_normalized_reciprocal (a l r x y : ℝ)
         (1+(r-l)/l*(l*(r-x)/((r-l)*x))) := by
   have hd : r-l≠0 := sub_ne_zero.mpr hlr.ne'
   calc
-    _ = (r*l)^2*y^2/((r-l)^2*x^4) := by ring
+    _ = (r*l)^2*y^2/((r-l)^2*x^4) := by
+      simp only [div_pow, mul_pow, ← pow_mul, Nat.reduceMul]
     _ = (r*l)^2*(2*a*x*(x-l)*(x-r))/((r-l)^2*x^4) := by rw [he]
     _ = _ := by field_simp [hd,hx.ne',hl.ne']; ring
 
@@ -87738,7 +87739,8 @@ theorem qar_a75_field_unit_selection (M : QARModelA18) (hb : Function.Periodic M
     (hA : ∀ t,A t≠0) (hk : k≠0)
     (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
     (he : ∀ t,G (t+M.L)-G t=k*qarA41SplitDifference M 1 (A t) t+(T (t+M.L)-T t)) :
-    a<0 ∧ b=0 ∧ -2*a≤μ ∧ ∃ i : ℕ,2≤i ∧ μ=(-a)*(qarA27Tri i-1) := by
+    a < 0 ∧ b = 0 ∧ -2 * a ≤ μ ∧
+      ∃ i : ℕ, 2 ≤ i ∧ μ = (-a) * (qarA27Tri i - 1) := by
   have hz := qar_a44_relative_field_energy_zero M A G T hA k hk hG hT he
   have hr : qarA39SubexpReturns (qarA41SampleEnergy M) := by
     intro ρ hρ ε hε N
