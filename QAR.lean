@@ -89459,7 +89459,7 @@ theorem qar_a79_orbit_germ (a l r : ℝ) (ha : a < 0) (hl : 0 < l) (hlr : l < r)
     (hF.mul hW).mul analyticAt_const
   refine ⟨_,hF.prod hd,?_⟩
   filter_upwards [hw,hf] with t h1 h2
-  simp only [qarA78Orbit,h1,h2,Complex.ofReal_div,Complex.ofReal_mul,div_eq_mul_inv]
+  simp only [qarA78Orbit,h1,h2,Complex.ofReal_inv,Complex.ofReal_mul,div_eq_mul_inv]
 
 /-- Zero initial data for a linear equation, with no global bound on its coefficient. -/
 theorem qar_a79_zero (u v c : ℝ → ℝ) (hc : Continuous c)
@@ -89491,7 +89491,7 @@ theorem qar_a79_zero (u v c : ℝ → ℝ) (hc : Continuous c)
     · have hm : Antitone (fun s => E s * Real.exp (-F s)) := by
         have hd (s : ℝ) : HasDerivAt (fun x => E x * Real.exp (-F x))
             ((2*(1+c s)*u s*v s - E s*k s)*Real.exp (-F s)) s :=
-          ((he s).mul (hf s).neg.exp).congr_deriv (by ring)
+          ((he s).mul (hf s).neg.exp).congr_deriv (by simp only [Pi.neg_apply]; ring)
         apply antitone_of_deriv_nonpos (fun s => (hd s).differentiableAt)
         intro s
         rw [(hd s).deriv]
@@ -89540,6 +89540,7 @@ theorem qar_a79_den_deriv (x : ℝ → ℝ) (m t v : ℝ) (hd : HasDerivAt x v t
     HasDerivAt (fun s => qarA79D m (x s)) (qarA79B (x t)*v) t := by
   apply ((((hd.pow 2).const_sub 1).pow 2).const_sub m).congr_deriv
   unfold qarA79B
+  simp only [Pi.pow_apply]
   ring
 
 theorem qar_a79_quot_deriv (x : ℝ → ℝ) (m t v : ℝ) (hd : HasDerivAt x v t)
@@ -89549,6 +89550,7 @@ theorem qar_a79_quot_deriv (x : ℝ → ℝ) (m t v : ℝ) (hd : HasDerivAt x v 
   have hn : HasDerivAt (fun s => qarA79N m (x s)) ((4*m*x t+4*x t^3-4*x t)*v) t := by
     apply (((hd.pow 2).const_mul m).sub (((hd.pow 2).const_sub 1).mul
       (((hd.pow 2).add_const m).sub_const 1))).congr_deriv
+    simp only [Pi.pow_apply]
     ring
   apply (hn.div (qar_a79_den_deriv x m t v hd) hp).congr_deriv
   unfold qarA79N qarA79D qarA79B qarA79U
@@ -89562,12 +89564,13 @@ theorem qar_a79_quot_second (x v : ℝ → ℝ) (h m t : ℝ)
         (2-m-2*(qarA79N m (x t)/qarA79D m (x t))^2)) t := by
   have hu : HasDerivAt (fun s => qarA79U m (x s)) (4*m*(m+5*x t^4-1)*v t) t := by
     apply ((hd.const_mul (4*m)).mul (((hd.pow 4).const_add m).sub_const 1)).congr_deriv
+    simp only [Pi.pow_apply]
     ring
   apply ((hu.mul hv).div ((qar_a79_den_deriv x m t _ hd).pow 2) (pow_ne_zero 2 hp)).congr_deriv
   calc
     _ = ((4*m*(m+5*x t^4-1)*qarA79D m (x t) - 2*qarA79U m (x t)*qarA79B (x t))*v t^2 +
         qarA79U m (x t)*qarA79D m (x t)*(h*x t*(2-m-2*x t^2))) / qarA79D m (x t)^3 := by
-      simp only [Pi.mul_apply]
+      simp only [Pi.mul_apply,Pi.pow_apply]
       field_simp [hp]
       ring
     _ = _ := by
@@ -89611,6 +89614,7 @@ theorem qar_a79_log_second (x v : ℝ → ℝ) (h m t : ℝ)
       (4*h*((qarA79N m (x t)/qarA79D m (x t))^2-x t^2)) t := by
   have hb : HasDerivAt (fun s => qarA79B (x s)) ((4-12*x t^2)*v t) t := by
     apply ((hd.const_mul 4).mul ((hd.pow 2).const_sub 1)).congr_deriv
+    simp only [Pi.pow_apply]
     ring
   apply ((hb.mul hv).div (qar_a79_den_deriv x m t _ hd) hp).congr_deriv
   calc
@@ -89710,9 +89714,8 @@ theorem qar_a79_normalize (a l r d k w : ℝ) (hd : 0 < d) (hr : d^2 = r)
   rw [hk]
   constructor
   · field_simp
-    all_goals ring
+    ring
   · field_simp
-    all_goals ring
 
 theorem qar_a79_seed (a l r : ℝ) (ha : a < 0) (hl : 0 < l) (hlr : l < r) :
     qarA78LocalSeed a l r := by
