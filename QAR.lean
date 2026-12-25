@@ -87621,3 +87621,55 @@ theorem qar_a73_field_static (M : QARModelA18) (hb : Function.Periodic M.b M.L)
 
 end A73DynamicBridge
 end QAR
+
+namespace QAR
+section A74Closure
+
+/-- The relative field equation gives exact inverse data at the original period. -/
+theorem qar_a74_field_inverse (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (A G T : ℝ → ℝ) (k : ℝ) (hA : ∀ t,A t≠0) (hk : k≠0)
+    (hG : Function.Periodic G M.L) (hT : Function.Periodic T M.L)
+    (he : ∀ t,G (t+M.L)-G t=k*qarA41SplitDifference M 1 (A t) t+(T (t+M.L)-T t)) :
+    ∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d=M.q := by
+  have hz := qar_a44_relative_field_energy_zero M A G T hA k hk hG hT he
+  apply qar_a69_returns_exact_inverse M hb
+  intro ρ hρ ε hε N
+  refine ⟨N,le_rfl,?_⟩
+  rw [qar_a43_one_cycle_all_energies M hb hz N]
+  positivity
+
+/-- The squared profile is confined by its two positive turning values. -/
+theorem qar_a74_turning_confinement (a c E l r x : ℝ)
+    (ha : a<0) (hl : 0<l) (hlr : l<r) (hx : 0<x)
+    (h1 : 2*a*l^3+4*c*l^2+4*E*l=0)
+    (h2 : 2*a*r^3+4*c*r^2+4*E*r=0)
+    (he : 0≤2*a*x^3+4*c*x^2+4*E*x) : l≤x ∧ x≤r := by
+  obtain ⟨hc,hE⟩ := qar_a73_turning_parameters a c E l r hl hlr h1 h2
+  have hf : 2*a*x^3+4*c*x^2+4*E*x= (2*a*x)*((x-l)*(x-r)) := by
+    rw [hc,hE]
+    ring
+  rw [hf] at he
+  have hn : 2*a*x<0 := mul_neg_of_neg_of_pos (by linarith) hx
+  have hp : (x-l)*(x-r)≤0 := by
+    by_contra! h
+    exact (not_lt_of_ge he) (mul_neg_of_neg_of_pos hn h)
+  constructor
+  · by_contra! h
+    exact (not_lt_of_ge hp) (mul_pos_of_neg_of_neg (sub_neg.mpr h) (sub_neg.mpr (h.trans hlr)))
+  · by_contra! h
+    exact (not_lt_of_ge hp) (mul_pos (sub_pos.mpr (hlr.trans h)) (sub_pos.mpr h))
+
+/-- Reciprocal squared profile obeys the standard Jacobi cubic with
+modulus 1-l/r, independently of the original time phase. -/
+theorem qar_a74_reciprocal_jacobi (a l r x y : ℝ)
+    (hl : 0<l) (hlr : l<r) (hx : 0<x)
+    (he : y^2=2*a*x*(x-l)*(x-r)) :
+    (r*y/x^2)^2 = (-2*a*r)*(r/x)*(r/x-1)*(1-l/r*(r/x)) := by
+  have hr : r≠0 := (hl.trans hlr).ne'
+  calc
+    (r*y/x^2)^2 = r^2*y^2/x^4 := by ring
+    _ = r^2*(2*a*x*(x-l)*(x-r))/x^4 := by rw [he]
+    _ = _ := by field_simp [hx.ne',hr] <;> ring
+
+end A74Closure
+end QAR
