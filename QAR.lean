@@ -87753,3 +87753,545 @@ theorem qar_a75_field_unit_selection (M : QARModelA18) (hb : Function.Periodic M
 
 end A75Closure
 end QAR
+
+namespace QAR
+section A76RealReconstruction
+noncomputable section
+open MeasureTheory Set Filter
+open scoped Topology
+set_option maxHeartbeats 4000000
+
+/-! Global real quadrature. The clock is defined on the entire real line,
+including both turning points. No division by the velocity is required. -/
+
+def qarA76Rad (l r x : ℝ) : ℝ :=
+  (r + l) / 2 + (r - l) / 2 * Real.cos x
+
+def qarA76Rate (k l r x : ℝ) : ℝ :=
+  (k * Real.sqrt (qarA76Rad l r x))⁻¹
+
+def qarA76Clock (k l r : ℝ) : ℝ → ℝ :=
+  primitive (qarA76Rate k l r) 0
+
+def qarA76Angle (k l r : ℝ) : ℝ → ℝ :=
+  Function.invFun (qarA76Clock k l r)
+
+def qarA76Wave (k l r t : ℝ) : ℝ :=
+  Real.sqrt (qarA76Rad l r (qarA76Angle k l r t))
+
+def qarA76Velocity (k l r t : ℝ) : ℝ :=
+  (-k * ((r - l) / 2) / 2) * Real.sin (qarA76Angle k l r t)
+
+theorem qar_a76_rad_bounds (l r x : ℝ) (hlr : l < r) :
+    l ≤ qarA76Rad l r x ∧ qarA76Rad l r x ≤ r := by
+  unfold qarA76Rad
+  constructor
+  · linarith only [mul_le_mul_of_nonneg_left (Real.neg_one_le_cos x) (sub_pos.mpr hlr).le]
+  · linarith only [mul_le_mul_of_nonneg_left (Real.cos_le_one x) (sub_pos.mpr hlr).le]
+
+theorem qar_a76_rate_continuous (k l r : ℝ) (hk : 0 < k) (hl : 0 < l) (hlr : l < r) :
+    Continuous (qarA76Rate k l r) := by
+  have hc : Continuous (qarA76Rad l r) := by
+    unfold qarA76Rad
+    fun_prop
+  have hd : Continuous (fun x => k * Real.sqrt (qarA76Rad l r x)) :=
+    continuous_const.mul hc.sqrt
+  exact hd.inv₀ (fun x => (mul_pos hk (Real.sqrt_pos.mpr
+    (hl.trans_le (qar_a76_rad_bounds l r x hlr).1))).ne')
+
+theorem qar_a76_clock_inverse (k l r : ℝ) (hk : 0 < k) (hl : 0 < l) (hlr : l < r) :
+    qarA76Angle k l r 0 = 0 ∧ StrictMono (qarA76Angle k l r) ∧
+    (∀ t, qarA76Clock k l r (qarA76Angle k l r t) = t) ∧
+    (∀ x, qarA76Angle k l r (qarA76Clock k l r x) = x) ∧
+    (∀ t, HasDerivAt (qarA76Angle k l r)
+      (k * Real.sqrt (qarA76Rad l r (qarA76Angle k l r t))) t) := by
+  have hc := qar_a76_rate_continuous k l r hk hl hlr
+  have hb (x : ℝ) : (k * Real.sqrt r)⁻¹ ≤ qarA76Rate k l r x := by
+    obtain ⟨h1,h2⟩ := qar_a76_rad_bounds l r x hlr
+    simpa only [one_div, qarA76Rate] using one_div_le_one_div_of_le
+      (mul_pos hk (Real.sqrt_pos.mpr (hl.trans_le h1)))
+      (mul_le_mul_of_nonneg_left (Real.sqrt_le_sqrt h2) hk.le)
+  obtain ⟨η,h0,hm,hr,hi,hd⟩ := ax97_primitive_inverse _ hc _ 0
+    (inv_pos.mpr (mul_pos hk (Real.sqrt_pos.mpr (hl.trans hlr)))) hb
+  have hs : Function.Surjective (qarA76Clock k l r) := fun t => ⟨η t, hr t⟩
+  have he : qarA76Angle k l r = η := by
+    funext t
+    have ht : qarA76Clock k l r (qarA76Angle k l r t) = t :=
+      Function.rightInverse_invFun hs t
+    exact (hi (qarA76Angle k l r t)).symm.trans (congrArg η ht)
+  rw [he]
+  refine ⟨h0,hm,hr,hi,?_⟩
+  intro t
+  simpa only [qarA76Rate, inv_inv] using hd t
+
+theorem qar_a76_wave_period (k l r : ℝ) (hk : 0 < k) (hl : 0 < l) (hlr : l < r) :
+    0 < qarA76Clock k l r (2 * Real.pi) ∧
+    Function.Periodic (qarA76Wave k l r) (qarA76Clock k l r (2 * Real.pi)) ∧
+    qarA76Wave k l r 0 = Real.sqrt r ∧
+    qarA76Wave k l r (qarA76Clock k l r Real.pi) = Real.sqrt l := by
+  obtain ⟨h0,hm,hr,hi,_⟩ := qar_a76_clock_inverse k l r hk hl hlr
+  have hc := qar_a76_rate_continuous k l r hk hl hlr
+  have hd (x : ℝ) : HasDerivAt (qarA76Clock k l r) (qarA76Rate k l r x) x :=
+    ax97_primitive_derivative _ hc 0 x
+  let D := fun x => qarA76Clock k l r (x + 2 * Real.pi) - qarA76Clock k l r x
+  have hD (x : ℝ) : HasDerivAt D 0 x := by
+    have ha : HasDerivAt (fun y : ℝ => y + 2 * Real.pi) 1 x :=
+      (hasDerivAt_id x).add_const _
+    apply (((hd (x + 2 * Real.pi)).comp x ha).sub (hd x)).congr_deriv
+    rw [mul_one, sub_eq_zero]
+    unfold qarA76Rate qarA76Rad
+    rw [Real.cos_add_two_pi]
+  have hshift (x : ℝ) :
+      qarA76Clock k l r (x + 2 * Real.pi) =
+        qarA76Clock k l r x + qarA76Clock k l r (2 * Real.pi) := by
+    have h := is_const_of_deriv_eq_zero (fun y => (hD y).differentiableAt)
+      (fun y => (hD y).deriv) x 0
+    have hz : qarA76Clock k l r 0 = 0 := ax97_primitive_diagonal _ 0
+    dsimp only [D] at h
+    rw [zero_add, hz] at h
+    linarith
+  refine ⟨?_,?_,?_,?_⟩
+  · apply hm.lt_iff_lt.mp
+    rw [h0, hi]
+    exact mul_pos (by norm_num) Real.pi_pos
+  · intro t
+    have he := hi (qarA76Angle k l r t + 2 * Real.pi)
+    rw [hshift, hr] at he
+    unfold qarA76Wave
+    rw [he]
+    unfold qarA76Rad
+    rw [Real.cos_add_two_pi]
+  · unfold qarA76Wave qarA76Rad
+    rw [h0, Real.cos_zero]
+    apply congrArg Real.sqrt
+    ring
+  · unfold qarA76Wave qarA76Rad
+    rw [hi, Real.cos_pi]
+    apply congrArg Real.sqrt
+    ring
+
+/-- Existence for every admissible pair of turning levels. -/
+theorem qar_a76_wave_equation (k l r : ℝ) (hk : 0 < k) (hl : 0 < l) (hlr : l < r)
+    (t : ℝ) :
+    0 < qarA76Wave k l r t ∧
+    HasDerivAt (qarA76Wave k l r) (qarA76Velocity k l r t) t ∧
+    HasDerivAt (qarA76Velocity k l r)
+      (-(k^2) / 2 * (qarA76Wave k l r t)^3 +
+        k^2 * (r + l) / 4 * qarA76Wave k l r t) t := by
+  have hd := (qar_a76_clock_inverse k l r hk hl hlr).2.2.2.2 t
+  have hr := hl.trans_le (qar_a76_rad_bounds l r (qarA76Angle k l r t) hlr).1
+  have hw := Real.sqrt_pos.mpr hr
+  have hc := (Real.hasDerivAt_cos (qarA76Angle k l r t)).comp t hd
+  have hs := (Real.hasDerivAt_sin (qarA76Angle k l r t)).comp t hd
+  have hR : HasDerivAt (fun u => qarA76Rad l r (qarA76Angle k l r u))
+      ((r - l) / 2 * (-Real.sin (qarA76Angle k l r t) *
+        (k * Real.sqrt (qarA76Rad l r (qarA76Angle k l r t))))) t :=
+    (hc.const_mul ((r - l) / 2)).const_add ((r + l) / 2)
+  refine ⟨hw,?_,?_⟩
+  · apply (hR.sqrt hr.ne').congr_deriv
+    unfold qarA76Velocity
+    apply (div_eq_iff (mul_ne_zero (by norm_num : (2 : ℝ) ≠ 0) hw.ne')).2
+    ring
+  · apply (hs.const_mul (-k * ((r - l) / 2) / 2)).congr_deriv
+    have he : (qarA76Wave k l r t)^2 =
+        (r + l) / 2 + (r - l) / 2 * Real.cos (qarA76Angle k l r t) :=
+      Real.sq_sqrt hr.le
+    change (-k * ((r - l) / 2) / 2) *
+      (Real.cos (qarA76Angle k l r t) * (k * qarA76Wave k l r t)) = _
+    linear_combination (k^2 / 2 * qarA76Wave k l r t) * he
+
+/-- Two discrepancies rotate as a pair. Their squared norm is conserved
+even at a turning point, where a first order energy equation degenerates. -/
+theorem qar_a76_rotation (w v : ℝ → ℝ) (k l r s : ℝ) (hk : 0 < k)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (-(k^2) / 2 * (w t)^3 + k^2 * (r + l) / 4 * w t) t)
+    (hr : (w s)^2 = r) (hs : v s = 0) :
+    ∀ t, (w t)^2 = qarA76Rad l r (primitive (fun u => k * w u) s t) := by
+  let θ := primitive (fun u => k * w u) s
+  let D := fun t => (w t)^2 - qarA76Rad l r (θ t)
+  let H := fun t => (2 / k) * v t + (r - l) / 2 * Real.sin (θ t)
+  have hc : Continuous w := continuous_iff_continuousAt.mpr (fun t => (hd t).continuousAt)
+  have ht (t : ℝ) : HasDerivAt θ (k * w t) t :=
+    ax97_primitive_derivative (fun u => k * w u) (continuous_const.mul hc) s t
+  have hk2 : k * (2 / k) = 2 := by field_simp
+  have hD (t : ℝ) : HasDerivAt D (k * w t * H t) t := by
+    have hcos := (Real.hasDerivAt_cos (θ t)).comp t (ht t)
+    apply (((hd t).pow 2).sub
+      ((hcos.const_mul ((r - l) / 2)).const_add ((r + l) / 2))).congr_deriv
+    unfold H
+    linear_combination -(w t * v t) * hk2
+  have hH (t : ℝ) : HasDerivAt H (-(k * w t) * D t) t := by
+    have hsin := (Real.hasDerivAt_sin (θ t)).comp t (ht t)
+    apply (((hv t).const_mul (2 / k)).add (hsin.const_mul ((r - l) / 2))).congr_deriv
+    unfold D qarA76Rad
+    linear_combination (-k / 2 * (w t)^3 + k * (r + l) / 4 * w t) * hk2
+  have hz (t : ℝ) : HasDerivAt (fun u => (D u)^2 + (H u)^2) 0 t := by
+    apply (((hD t).pow 2).add ((hH t).pow 2)).congr_deriv
+    ring
+  have ht0 : θ s = 0 := ax97_primitive_diagonal _ s
+  have hd0 : D s = 0 := by
+    unfold D qarA76Rad
+    rw [hr, ht0, Real.cos_zero]
+    ring
+  have hh0 : H s = 0 := by simp [H, ht0, hs]
+  intro t
+  have he : (D t)^2 + (H t)^2 = (D s)^2 + (H s)^2 :=
+    is_const_of_deriv_eq_zero (fun u => (hz u).differentiableAt) (fun u => (hz u).deriv) t s
+  rw [hd0, hh0] at he
+  have hzero : D t = 0 := by
+    apply sq_eq_zero_iff.mp
+    nlinarith only [he, sq_nonneg (H t), sq_nonneg (D t)]
+  exact sub_eq_zero.mp hzero
+
+/-- Identification with the canonical inverse clock, with phase fixed at s. -/
+theorem qar_a76_wave_unique (w v : ℝ → ℝ) (k l r s : ℝ)
+    (hk : 0 < k) (hl : 0 < l) (hlr : l < r) (hw : ∀ t, 0 < w t)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (-(k^2) / 2 * (w t)^3 + k^2 * (r + l) / 4 * w t) t)
+    (hr : (w s)^2 = r) (hs : v s = 0) :
+    ∀ t, w t = qarA76Wave k l r (t - s) := by
+  let θ := primitive (fun u => k * w u) s
+  have hroot (t : ℝ) : Real.sqrt (qarA76Rad l r (θ t)) = w t := by
+    have he : (w t)^2 = qarA76Rad l r (θ t) := qar_a76_rotation w v k l r s hk hd hv hr hs t
+    rw [← he, Real.sqrt_sq (hw t).le]
+  have hc : Continuous w := continuous_iff_continuousAt.mpr (fun t => (hd t).continuousAt)
+  have ht (t : ℝ) : HasDerivAt θ (k * w t) t :=
+    ax97_primitive_derivative (fun u => k * w u) (continuous_const.mul hc) s t
+  have hF (t : ℝ) : HasDerivAt (fun u => qarA76Clock k l r (θ u) - u) 0 t := by
+    have h := ax97_primitive_derivative _ (qar_a76_rate_continuous k l r hk hl hlr) 0 (θ t)
+    apply ((h.comp t (ht t)).sub (hasDerivAt_id t)).congr_deriv
+    rw [qarA76Rate, hroot, inv_mul_cancel₀ (mul_pos hk (hw t)).ne', sub_self]
+  have h0 : θ s = 0 := ax97_primitive_diagonal _ s
+  have hz : qarA76Clock k l r 0 = 0 := ax97_primitive_diagonal _ 0
+  intro t
+  have he : qarA76Clock k l r (θ t) - t = qarA76Clock k l r (θ s) - s :=
+    is_const_of_deriv_eq_zero (fun u => (hF u).differentiableAt) (fun u => (hF u).deriv) t s
+  rw [h0, hz] at he
+  have htime : t - s = qarA76Clock k l r (θ t) := by linarith
+  unfold qarA76Wave
+  rw [htime, (qar_a76_clock_inverse k l r hk hl hlr).2.2.2.1]
+  exact (hroot t).symm
+
+/-- No prescribed turning levels, phase, or elliptic parametrization. -/
+theorem qar_a76_periodic_reconstruction (w v : ℝ → ℝ) (a c T : ℝ)
+    (ha : a < 0) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a * (w t)^3 + c * w t) t)
+    (hn : ¬ ∀ t, w t = w 0) :
+    ∃ l r s : ℝ, 0 < l ∧ l < r ∧ c = -a * (l + r) / 2 ∧
+      (∀ t, w t = qarA76Wave (Real.sqrt (-2 * a)) l r (t - s)) := by
+  have hc : Continuous w := continuous_iff_continuousAt.mpr (fun t => (hd t).continuousAt)
+  obtain ⟨p,s,hmin,hmax⟩ := qar_ebp_n_periodic_attains_extrema w T hT hp hc
+  have hm : IsLocalMin w p := Eventually.of_forall hmin
+  have hM : IsLocalMax w s := Eventually.of_forall hmax
+  have h1 : v p = 0 := hm.hasDerivAt_eq_zero (hd p)
+  have h2 : v s = 0 := hM.hasDerivAt_eq_zero (hd s)
+  have hlt : w p < w s := by
+    by_contra! h
+    exact hn (fun t => by linarith only [h, hmin t, hmax t, hmin 0, hmax 0])
+  have hl : 0 < (w p)^2 := pow_pos (hw p) 2
+  have hlr : (w p)^2 < (w s)^2 := by nlinarith only [hlt, hw p]
+  obtain ⟨E,he⟩ := qar_a73_squared_energy w v a c hd hv
+  have hpar := (qar_a73_turning_parameters a c E _ _ hl hlr
+    (by rw [← he p, h1]; ring) (by rw [← he s, h2]; ring)).1
+  have hk : 0 < -2 * a := by linarith
+  refine ⟨_,_,s,hl,hlr,hpar,qar_a76_wave_unique w v _ _ _ s
+    (Real.sqrt_pos.mpr hk) hl hlr hw hd ?_ rfl h2⟩
+  intro t
+  apply (hv t).congr_deriv
+  rw [Real.sq_sqrt hk.le, hpar]
+  ring
+
+/-! From raw cutoffs to the spectrum. At a fixed cutoff the time smearing
+is performed before taking any limit in momentum. -/
+
+def qarA76RawSample (M : QARModelA18) (a : ℝ → ℝ) (n j : ℕ) : ℝ :=
+  ∫ t : ℝ, (M.w t * (a t)^4) *
+    (qarA42RawCut M (a (t + (n : ℝ) * M.L)) (t + (n : ℝ) * M.L) j -
+      qarA42RawCut M (a t) t j)
+
+/-- Exact cancellation and Fubini on each finite annulus. -/
+theorem qar_a76_raw_sample_identity (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0) (n j : ℕ) :
+    qarA76RawSample M a n j = ∫ p in qarA42Cut j, qarA41SampleDensity M n p := by
+  let S := qarA42Cut j
+  have hm : MeasurableSet S := qar_a42_cut_measurable j
+  let f := fun (t : ℝ) (p : avSpatial) => M.w t * qarA41StateDensity M n 1 t p
+  let g := fun (t : ℝ) => S.indicator (f t)
+  have hg : Integrable (Function.uncurry g)
+      ((volume : Measure ℝ).prod (volume : Measure avSpatial)) := by
+    have h := (qar_a41_state_joint_integrable M n).indicator
+      (show MeasurableSet (Prod.snd ⁻¹' S : Set (ℝ × avSpatial)) from measurable_snd hm)
+    apply h.congr
+    apply Eventually.of_forall
+    rintro ⟨t,p⟩
+    change (Prod.snd ⁻¹' S : Set (ℝ × avSpatial)).indicator
+      (fun z => M.w z.1 * qarA41StateDensity M n 1 z.1 z.2) (t,p) = S.indicator (f t) p
+    by_cases hp : p ∈ S
+    · simp only [Set.indicator_of_mem (show (t,p) ∈ (Prod.snd ⁻¹' S : Set (ℝ × avSpatial)) from hp),
+        Set.indicator_of_mem hp, f]
+    · rw [Set.indicator_of_notMem (show (t,p) ∉ (Prod.snd ⁻¹' S : Set (ℝ × avSpatial)) from hp),
+        Set.indicator_of_notMem hp]
+  calc
+    _ = ∫ t : ℝ, ∫ p : avSpatial, g t p := by
+      unfold qarA76RawSample
+      apply integral_congr_ae
+      filter_upwards with t
+      rw [qar_a50_raw_relative_cut_identity M hb a ha n t j,
+        ← MeasureTheory.integral_sub
+          (qar_a20_relative_density_integrable (qarA41CycleModel M n) (a t) t).integrableOn
+          (qar_a20_relative_density_integrable M (a t) t).integrableOn]
+      change (M.w t * (a t)^4) * (∫ p in S, qarA41StateDensity M n (a t) t p) =
+        ∫ p, S.indicator (f t) p
+      rw [integral_indicator hm, ← integral_const_mul]
+      apply setIntegral_congr_fun hm
+      intro p _
+      exact (mul_assoc _ _ _).trans
+        (congrArg (fun y => M.w t * y) (qar_a41_state_density_scale M n (a t) t (h0 t) p))
+    _ = ∫ p : avSpatial, ∫ t : ℝ, g t p := integral_integral_swap hg
+    _ = _ := by
+      rw [← integral_indicator hm]
+      apply integral_congr_ae
+      filter_upwards with p
+      by_cases hp : p ∈ S
+      · simp only [g, Set.indicator_of_mem hp, f, qarA41SampleDensity]
+      · simp only [g, Set.indicator_of_notMem hp, integral_zero]
+
+theorem qar_a76_raw_sample_limit (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0) (n : ℕ) :
+    Tendsto (qarA76RawSample M a n) atTop (𝓝 (qarA41SampleEnergy M n)) := by
+  rw [show qarA76RawSample M a n = (fun j => ∫ p in qarA42Cut j, qarA41SampleDensity M n p)
+    from funext (qar_a76_raw_sample_identity M hb a ha h0 n)]
+  exact qar_a42_cut_integral_limit _ (qar_a41_sample_density_integrable M n)
+    (qar_a41_sample_density_zero M n)
+
+/-- A single cutoff threshold works for every momentum in the band. -/
+theorem qar_a76_band_capture (l r : ℝ) (hl : 0 < l) :
+    ∃ J : ℕ, ∀ j ≥ J, qarA41Band l r ⊆ qarA42Cut j := by
+  have hsl := Real.sqrt_pos.mpr hl
+  obtain ⟨J,hJ⟩ := exists_nat_gt (max (Real.sqrt l)⁻¹ (Real.sqrt r))
+  refine ⟨J,?_⟩
+  intro j hj p hp
+  have hj' : (J : ℝ) ≤ (j : ℝ) := by exact_mod_cast hj
+  have hu : Real.sqrt r ≤ (j : ℝ) + 1 := by
+    linarith only [le_max_right (Real.sqrt l)⁻¹ (Real.sqrt r), hJ, hj']
+  have hd : (Real.sqrt l)⁻¹ ≤ (j : ℝ) + 1 := by
+    linarith only [le_max_left (Real.sqrt l)⁻¹ (Real.sqrt r), hJ, hj']
+  have hlow := (inv_le_inv₀ (show 0 < (j : ℝ) + 1 by positivity) (inv_pos.mpr hsl)).2 hd
+  rw [inv_inv] at hlow
+  have hpl : l < ‖p‖^2 := hp.1
+  have hpr : ‖p‖^2 < r := hp.2
+  have hlo := Real.sqrt_le_sqrt hpl.le
+  have hup := Real.sqrt_le_sqrt hpr.le
+  rw [Real.sqrt_sq (norm_nonneg p)] at hlo hup
+  exact ⟨hlow.trans hlo, hup.trans hu⟩
+
+/-- Growth on a fixed finite band already forces a uniform exponential
+lower bound for all larger cutoffs. Neither limit has been interchanged. -/
+theorem qar_a76_band_growth (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (l r : ℝ) (hl : 0 < l) (hlr : l < r)
+    (hg : ∀ E ∈ Ioo l r, 4 < (SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp E)^2) :
+    ∃ A R : ℝ, 0 < A ∧ 1 < R ∧ ∃ B : ℝ, ∀ n : ℕ,
+      A * R^n - B ≤ ∫ p in qarA41Band l r, qarA41SampleDensity M n p := by
+  let U := qarA41Band l r
+  have hU : MeasurableSet U := (qar_a41_band_open l r).measurableSet
+  have hgrowth : ∃ A R : ℝ,0<A ∧ 1<R ∧ ∀ n,A*R^n≤∫ p in U,qarA41MomentumRaw M n p := by
+    apply qar_a8_integrated_exponential_growth volume _ (qar_a41_momentum_raw_measurable M) U hU
+      (qar_a41_band_measure_ne_zero l r hl hlr) (qar_a41_band_measure_finite l r hl hlr)
+      (fun n => qar_a41_band_raw_integrable M n l r hl hlr)
+    · intro n p hp
+      have hk := qar_a41_band_positive_norm l r hl p hp
+      exact (qar_a9_pair_positive _ _ (qar_a18_K_positive M ‖p‖ hk)
+        (qar_a18_C_pure (qarA41CycleModel M n) ‖p‖ hk).1).le
+    · intro p hp
+      have hk := qar_a41_band_positive_norm l r hl p hp
+      let F := qarA18F M ‖p‖
+      have hgap : 4<(F.y M.L+F.r M.L)^2 := hg (‖p‖^2) hp
+      obtain ⟨A,R,hA,hR,h⟩ := qar_a11_sampled_hyperbolic_growth (F.y M.L) (F.z M.L) (F.p M.L) (F.r M.L)
+        (qarA18K M ‖p‖) (qarA18C M ‖p‖) (SAP.hill_frame_det F M.L) hgap
+        (qar_a18_K_positive M ‖p‖ hk) (qar_a18_C_pure M ‖p‖ hk).1
+      refine ⟨A,R,hA,hR,fun n => ?_⟩
+      unfold qarA41MomentumRaw
+      rw [qar_a41_cycle_covariance M hb n ‖p‖ hk]
+      exact h n
+  obtain ⟨A,R,hA,hR,hg'⟩ := hgrowth
+  refine ⟨A,R,hA,hR,∫ p in U,qarA41MomentumFloor M p,?_⟩
+  intro n
+  have hJ := qar_a41_band_floor_integrable M l r hl hlr
+  have hT := qar_a41_band_raw_integrable M n l r hl hlr
+  have he : (∫ p in U,qarA41SampleDensity M n p)=
+      (∫ p in U,qarA41MomentumRaw M n p)-(∫ p in U,qarA41MomentumFloor M p) := by
+    rw [← MeasureTheory.integral_sub hT hJ]
+    apply setIntegral_congr_fun hU
+    intro p hp
+    exact qar_a41_momentum_difference M n p (norm_pos_iff.mp (qar_a41_band_positive_norm l r hl p hp))
+  have hbound : A * R^n - (∫ p in U, qarA41MomentumFloor M p) ≤
+      ∫ p in U, qarA41SampleDensity M n p := by
+    linarith only [hg' n, he]
+  exact hbound
+
+theorem qar_a76_uniform_cut_growth (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (E : ℝ) (hE : 0 < E)
+    (hg : 4 < (SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp E)^2) :
+    ∃ A R : ℝ, 0 < A ∧ 1 < R ∧ ∃ (B : ℝ) (J : ℕ), ∀ n j : ℕ, J ≤ j →
+      A * R^n - B ≤ qarA76RawSample M a n j := by
+  obtain ⟨l,r,hl,hlE,hEr,hband⟩ :=
+    qar_a8_open_positive_gap M.q M.L M.hL M.hq.continuous M.hp E hE hg
+  obtain ⟨A,R,hA,hR,B,hg'⟩ := qar_a76_band_growth M hb l r hl (hlE.trans hEr) hband
+  obtain ⟨J,hJ⟩ := qar_a76_band_capture l r hl
+  refine ⟨A,R,hA,hR,B,J,?_⟩
+  intro n j hj
+  rw [qar_a76_raw_sample_identity M hb a ha h0]
+  exact (hg' n).trans (qar_a15_nonnegative_integral_mono volume (qarA42Cut j)
+    (qarA41Band l r) (qar_a42_cut_measurable j) (qar_a41_band_open l r).measurableSet
+    (hJ j hj) (qarA41SampleDensity M n) (qar_a41_sample_density_integrable M n).integrableOn
+    (fun p _ => qar_a41_sample_density_nonnegative M n p))
+
+/-- Only cofinal pairs of cycle counts and cutoffs are tested. -/
+def qarA76CutReturns (M : QARModelA18) (a : ℝ → ℝ) : Prop :=
+  ∀ ρ : ℝ, 1 < ρ → ∀ ε : ℝ, 0 < ε → ∀ N J : ℕ,
+    ∃ n j : ℕ, N ≤ n ∧ J ≤ j ∧ qarA76RawSample M a n j ≤ ε * ρ^n
+
+/-- Arbitrarily slow exhaustion and a one-sided subexponential error suffice. -/
+theorem qar_a76_diagonal_returns (M : QARModelA18) (a : ℝ → ℝ) (cut : ℕ → ℕ)
+    (hc : Tendsto cut atTop atTop) (R e : ℕ → ℝ)
+    (h : ∀ n, qarA76RawSample M a n (cut n) ≤ R n + e n)
+    (hR : qarA39SubexpReturns R) (he : qarA41SubexpError e) :
+    qarA76CutReturns M a := by
+  intro ρ hρ ε hε N J
+  obtain ⟨K,hK⟩ := eventually_atTop.1 (hc (eventually_ge_atTop J))
+  obtain ⟨n,hn,hs⟩ := qar_a41_returns_add_error R e hR he ρ hρ ε hε (max N K)
+  exact ⟨n,cut n,(le_max_left N K).trans hn,hK n ((le_max_right N K).trans hn),
+    (h n).trans hs⟩
+
+theorem qar_a76_cut_selection (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (hr : qarA76CutReturns M a) :
+    Ici (0 : ℝ) ⊆ SAP.hillRealSpectrum M.hq.continuous := by
+  apply qar_a8_positive_trace_halfline M.q M.L M.hL M.hq.continuous M.hp
+  intro E hE
+  by_contra! hg
+  obtain ⟨A,R,hA,hR,B,J,hg'⟩ := qar_a76_uniform_cut_growth M hb a ha h0 E hE hg
+  apply qar_a39_exponential_excludes_returns (fun n => A * R^n - B) A R B hA hR (fun _ => le_rfl)
+  intro ρ hρ ε hε N
+  obtain ⟨n,j,hn,hj,hu⟩ := hr ρ hρ ε hε N J
+  exact ⟨n,hn,(hg' n j hj).trans hu⟩
+
+theorem qar_a76_cut_inverse (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (hr : qarA76CutReturns M a) :
+    ∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d = M.q :=
+  qar_a41_spectrum_actual_data M (qar_a76_cut_selection M hb a ha h0 hr)
+
+theorem qar_a76_cut_tail (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (a : ℝ → ℝ) (ha : Function.Periodic a M.L) (h0 : ∀ t, a t ≠ 0)
+    (hr : qarA76CutReturns M a) : qarA6Tail M.q :=
+  (qar_a6_tail_spectral_iff M.q).2 ⟨M.L,M.hL,M.hq.continuous,M.hp,0,
+    qar_a76_cut_selection M hb a ha h0 hr⟩
+
+/-! Rigidity at unit coupling and the remaining elliptic seed. -/
+
+/-- Zero is itself on the extended mass grid at index one. Hence two
+positive observations suffice in this class, even with different offsets. -/
+theorem qar_a76_two_mass_rigidity (w v j : ℝ → ℝ) (a b c μ ν s u T : ℝ)
+    (hm : 0 < μ) (hn : 0 < ν) (hir : NoIntRatio (ν / μ))
+    (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hμ : qarA6Tail (fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s))
+    (hν : qarA6Tail (fun t => qarA12Coupled w j 1 t + ν * (w t)^2 + u)) :
+    ∀ t, w t = w 0 := by
+  by_contra h
+  obtain ⟨_,_,_,i,_,hi⟩ := qar_a72_unit_selection w v j a b c μ s T hm hT hp hw hd hv hj h hμ
+  obtain ⟨_,_,_,m,_,hm'⟩ := qar_a72_unit_selection w v j a b c ν u T hn hT hp hw hd hv hj h hν
+  apply qar_a58_grid_three a (-a) 0 μ ν hm.ne' (by simpa only [sub_zero] using hir)
+  · refine ⟨1,?_⟩
+    rw [show qarA27Tri 1 = 1 by norm_num [qarA27Tri], mul_one, add_neg_cancel]
+  · exact ⟨i, by rw [hi]; ring⟩
+  · exact ⟨m, by rw [hm']; ring⟩
+
+/-- The two experiments may have separate sampling functions, reference
+models, periods and cofinal sets of observed pairs. -/
+theorem qar_a76_cut_two_mass_static (M N : QARModelA18)
+    (hbM : Function.Periodic M.b M.L) (hbN : Function.Periodic N.b N.L)
+    (w v j : ℝ → ℝ) (a b c μ ν s u : ℝ)
+    (hm : 0 < μ) (hn : 0 < ν) (hir : NoIntRatio (ν / μ))
+    (hp : Function.Periodic w M.L) (hp' : Function.Periodic w N.L)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hqM : M.q = fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s)
+    (hqN : N.q = fun t => qarA12Coupled w j 1 t + ν * (w t)^2 + u)
+    (hrM : qarA76CutReturns M w) (hrN : qarA76CutReturns N w) :
+    ∀ t, w t = w 0 := by
+  have hμ := qar_a76_cut_tail M hbM w hp (fun t => (hw t).ne') hrM
+  have hν := qar_a76_cut_tail N hbN w hp' (fun t => (hw t).ne') hrN
+  rw [hqM] at hμ
+  rw [hqN] at hν
+  exact qar_a76_two_mass_rigidity w v j a b c μ ν s u M.L hm hn hir M.hL hp hw hd hv hj hμ hν
+
+def qarA76Seed (a l r t : ℝ) : ℝ :=
+  (-a) * (qarA76Wave (Real.sqrt (-2 * a)) l r t)^2
+
+/-- Joint reconstruction of the geometry and the potential from a tail.
+The integer is a resonance index. No genus equality is assumed. -/
+theorem qar_a76_unit_normal_form (q w v j : ℝ → ℝ) (a b c μ s T : ℝ)
+    (hm : 0 < μ) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hq : q = fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s)
+    (ht : qarA6Tail q) :
+    a < 0 ∧ b = 0 ∧ ∃ (i : ℕ) (l r τ : ℝ), 2 ≤ i ∧ 0 < l ∧ l < r ∧
+      μ = (-a) * (qarA27Tri i - 1) ∧ c = -a * (l + r) / 2 ∧
+      (∀ t, w t = qarA76Wave (Real.sqrt (-2 * a)) l r (t - τ)) ∧
+      q = fun t => qarA27Tri i * qarA76Seed a l r (t - τ) + (s - c) := by
+  rw [hq] at ht
+  obtain ⟨ha,hb,_,i,hi,hμ⟩ := qar_a72_unit_selection w v j a b c μ s T hm hT hp hw hd hv hj hn ht
+  have hacc (t : ℝ) : HasDerivAt v (a * (w t)^3 + c * w t) t := by
+    apply (hv t).congr_deriv
+    rw [hj t, hb, zero_mul, add_zero]
+  obtain ⟨l,r,τ,hl,hlr,hc,hW⟩ := qar_a76_periodic_reconstruction w v a c T ha hT hp hw hd hacc hn
+  refine ⟨ha,hb,i,l,r,τ,hi,hl,hlr,hμ,hc,hW,?_⟩
+  funext t
+  simp only [hq, qarA12Coupled, qarA8Minimal, qarA76Seed]
+  rw [hj t, hb, hμ, ← hW t]
+  field_simp [(hw t).ne']
+  ring
+
+/-- One canonical seed per pair of levels suffices for every resonance,
+phase and offset. This implication does not supply the entire witness. -/
+theorem qar_a76_unit_theta_reduction (q w v j : ℝ → ℝ) (a b c μ s T : ℝ)
+    (hm : 0 < μ) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hq : q = fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s)
+    (ht : qarA6Tail q)
+    (hseed : a < 0 → ∀ l r : ℝ, 0 < l → l < r → c = -a * (l + r) / 2 →
+      ThetaRealizable (qarA76Seed a l r)) : ThetaRealizable q := by
+  by_cases hn : ∀ t, w t = w 0
+  · have he : q = fun _ => q 0 := by
+      funext t
+      rw [hq]
+      simp only [qarA12Coupled, qarA8Minimal, hj, hn t]
+    rw [he]
+    exact qar_a56_theta_constant (q 0)
+  obtain ⟨ha,_,i,l,r,τ,_,hl,hlr,_,hc,_,he⟩ :=
+    qar_a76_unit_normal_form q w v j a b c μ s T hm hT hp hw hd hv hj hn hq ht
+  have hnat (m : ℕ) : ∃ n : ℕ, qarA27Tri m = (n : ℝ) := by
+    induction m with
+    | zero => exact ⟨0, by rw [qar_a27_tri_zero, Nat.cast_zero]⟩
+    | succ m ih =>
+      obtain ⟨n,hn'⟩ := ih
+      exact ⟨n + m + 1, by rw [qar_a27_tri_succ, hn', Nat.cast_add, Nat.cast_add, Nat.cast_one]⟩
+  obtain ⟨n,hn'⟩ := hnat i
+  rw [he, hn']
+  simpa only [sub_eq_add_neg] using qar_a56_theta_integer_ray _ (hseed ha l r hl hlr hc) n (s - c) (-τ)
+
+end
+end A76RealReconstruction
+end QAR
