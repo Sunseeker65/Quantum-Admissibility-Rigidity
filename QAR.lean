@@ -87282,3 +87282,261 @@ theorem qar_a71_genus_bound (a κ μ : ℝ) (i : ℕ) (ha : 0<a) (hm : 0<μ)
 
 end A71Parallel
 end QAR
+
+namespace QAR
+section A72CubicRigidity
+
+/-! A72. Rigidity for positive cubic profiles and consequences for sparse returns.
+Here μ is the mass squared. The integer in the triangular law is a resonance
+index. No identification with the minimal spectral genus is used. -/
+
+/-- A positive periodic solution of w'' = w g(w) is static if g is
+nondecreasing along the range. The multiplier v g(w) has a derivative
+which is a sum of two nonnegative terms. -/
+theorem qar_a72_periodic_multiplier (w v g d : ℝ → ℝ) (T : ℝ)
+    (hT : 0 < T) (hp : Function.Periodic w T) (hw : ∀ t, 0 < w t)
+    (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (w t * g (w t)) t)
+    (hg : ∀ t, HasDerivAt g (d (w t)) (w t))
+    (hc : Continuous (fun t => d (w t))) (hn : ∀ t, 0 ≤ d (w t)) :
+    (∀ t, g (w t) = 0) ∧ (∀ t, w t = w 0) := by
+  have hpv := qar_ebp_p_periodic_derivative_profile w v T hp hd
+  have hcw : Continuous w := continuous_iff_continuousAt.mpr fun t => (hd t).continuousAt
+  have hcv : Continuous v := continuous_iff_continuousAt.mpr fun t => (hv t).continuousAt
+  have hg' (t : ℝ) : HasDerivAt (fun u => g (w u)) (d (w t) * v t) t :=
+    (hg t).comp t (hd t)
+  have hcg : Continuous (fun t => g (w t)) :=
+    continuous_iff_continuousAt.mpr fun t => (hg' t).continuousAt
+  let F := fun t => v t * g (w t)
+  let f := fun t => w t * (g (w t))^2 + d (w t) * (v t)^2
+  have hpf : Function.Periodic F T := by
+    intro t
+    dsimp only [F]
+    rw [hpv t, hp t]
+  have hcf : Continuous f := by
+    exact (hcw.mul (hcg.pow 2)).add (hc.mul (hcv.pow 2))
+  have hdf (t : ℝ) : HasDerivAt F (f t) t := by
+    apply ((hv t).mul (hg' t)).congr_deriv
+    dsimp only [f]
+    ring
+  have hnf (t : ℝ) : 0 ≤ f t :=
+    add_nonneg (mul_nonneg (hw t).le (sq_nonneg _)) (mul_nonneg (hn t) (sq_nonneg _))
+  have hz := qar_ebp_n_periodic_primitive_nonnegative F f T hT hpf hcf hdf hnf
+  have hzero (t : ℝ) : g (w t) = 0 := by
+    by_contra h
+    have ht : 0 < f t := add_pos_of_pos_of_nonneg
+      (mul_pos (hw t) (sq_pos_of_ne_zero h)) (mul_nonneg (hn t) (sq_nonneg _))
+    exact ht.ne (hz t).symm
+  refine ⟨hzero, (qar_a6_periodic_positive_eigenprofile w v T 0 hT hp hw hd ?_).2⟩
+  intro t
+  apply (hv t).congr_deriv
+  rw [hzero t, mul_zero, zero_mul]
+
+/-- In the centred cubic branch the multiplier only requires a ≥ 0.
+The linear term has arbitrary sign. -/
+theorem qar_a72_centred_static (w v j : ℝ → ℝ) (a c T : ℝ)
+    (ha : 0 ≤ a) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + c * w t) :
+    ∀ t, w t = w 0 := by
+  have hcw : Continuous w := continuous_iff_continuousAt.mpr fun t => (hd t).continuousAt
+  refine (qar_a72_periodic_multiplier w v (fun x => a * x^2 + c) (fun x => 2 * a * x)
+    T hT hp hw hd ?_ ?_ ((show Continuous (fun _ : ℝ => 2 * a) from continuous_const).mul hcw)
+    (fun t => mul_nonneg (mul_nonneg (by norm_num) ha) (hw t).le)).2
+  · intro t
+    apply (hv t).congr_deriv
+    rw [hj t]
+    ring
+  · intro t
+    have hi : HasDerivAt (fun x : ℝ => x) 1 (w t) := hasDerivAt_id (w t)
+    apply (((hi.pow 2).const_mul a).add_const c).congr_deriv
+    ring
+
+/-- The two selection rules together with the dynamics exclude the whole
+nonnegative cubic half-line for nonstatic positive periodic profiles.
+The spectral period and the period of w need not agree. -/
+theorem qar_a72_tail_negative_cubic (w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (hm : 0 < μ) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hs : qarA6Tail (fun t => qarA12Coupled w j κ t + μ * (w t)^2 + s)) :
+    a < 0 := by
+  have hgrid := qar_a58_coupled_mass w v j a b c κ μ s hw hd hv hj hn hs
+  rcases lt_trichotomy a 0 with ha | ha | ha
+  · exact ha
+  · obtain ⟨i, hi⟩ := hgrid
+    rw [ha, zero_mul] at hi
+    exact (hm.ne hi.symm).elim
+  · have hsecond := qar_a66_mass_second w v j a b c κ μ s ha.ne' hw hd hv hj hn hs
+    have hb := (qar_a69_positive_mass_geometry a b κ μ ha hm ⟨hgrid, hsecond⟩).2
+    exfalso
+    apply hn
+    refine qar_a72_centred_static w v j a c T ha.le hT hp hw hd hv ?_
+    intro t
+    simpa only [hb, zero_mul, add_zero] using hj t
+
+/-- Even without assuming w periodic, a nonconstant profile in the
+nonnegative cubic sector can only leave the cancellation μ = κ a.
+In that case the observed potential is constant. -/
+theorem qar_a72_tail_cancellation (w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (ha : 0 ≤ a) (hm : 0 < μ)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hs : qarA6Tail (fun t => qarA12Coupled w j κ t + μ * (w t)^2 + s)) :
+    b = 0 ∧ μ = κ * a ∧
+      ∀ t, qarA12Coupled w j κ t + μ * (w t)^2 + s = s - κ * c := by
+  have hgrid := qar_a58_coupled_mass w v j a b c κ μ s hw hd hv hj hn hs
+  have hap : 0 < a := by
+    refine lt_of_le_of_ne ha ?_
+    intro he
+    obtain ⟨i, hi⟩ := hgrid
+    rw [← he, zero_mul] at hi
+    exact hm.ne hi.symm
+  have hsecond := qar_a66_mass_second w v j a b c κ μ s hap.ne' hw hd hv hj hn hs
+  have hb := (qar_a69_positive_mass_geometry a b κ μ hap hm ⟨hgrid, hsecond⟩).2
+  have heq (t : ℝ) : qarA12Coupled w j κ t + μ * (w t)^2 + s =
+      (μ - κ * a) * (w t)^2 + (s - κ * c) := by
+    unfold qarA12Coupled qarA8Minimal
+    rw [hj t, hb]
+    field_simp [(hw t).ne']
+    ring
+  have hcancel : μ = κ * a := by
+    by_contra hne
+    obtain ⟨T, hT, _, hp, _, _⟩ := (qar_a6_tail_spectral_iff _).mp hs
+    have hpw : Function.Periodic w T := by
+      intro t
+      have ht := hp t
+      change qarA12Coupled w j κ (t + T) + μ * (w (t + T))^2 + s =
+        qarA12Coupled w j κ t + μ * (w t)^2 + s at ht
+      rw [heq, heq] at ht
+      have hsq := mul_left_cancel₀ (sub_ne_zero.mpr hne) (add_right_cancel ht)
+      have hprod : (w (t + T) - w t) * (w (t + T) + w t) = 0 := by
+        linear_combination hsq
+      exact sub_eq_zero.mp ((mul_eq_zero.mp hprod).resolve_right
+        (add_pos (hw (t + T)) (hw t)).ne')
+    exact (not_lt_of_ge ha)
+      (qar_a72_tail_negative_cubic w v j a b c κ μ s T hm hT hpw hw hd hv hj hn hs)
+  refine ⟨hb, hcancel, fun t => ?_⟩
+  rw [heq, hcancel, sub_self, zero_mul, zero_add]
+
+/-- Unconditional theta witness within this spectral-tail sector.
+No general theta-realization hypothesis and no period of w are needed. -/
+theorem qar_a72_tail_theta (q w v j : ℝ → ℝ) (a b c κ μ s : ℝ)
+    (ha : 0 ≤ a) (hm : 0 < μ)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hq : q = fun t => qarA12Coupled w j κ t + μ * (w t)^2 + s)
+    (hs : qarA6Tail q) :
+    (∀ t, q t = q 0) ∧ ThetaRealizable q := by
+  have hconst : ∀ t, q t = q 0 := by
+    by_cases hn : ∀ t, w t = w 0
+    · intro t
+      rw [hq]
+      simp only [qarA12Coupled, qarA8Minimal, hj, hn t]
+    · rw [hq] at hs
+      have hc := (qar_a72_tail_cancellation w v j a b c κ μ s ha hm hw hd hv hj hn hs).2.2
+      intro t
+      rw [hq]
+      exact (hc t).trans (hc 0).symm
+  refine ⟨hconst, ?_⟩
+  rw [show q = fun _ => q 0 from funext hconst]
+  exact qar_a56_theta_constant (q 0)
+
+/-- The only possible nonzero quadratic coefficient lies on a discrete
+coupling set. At each such coupling the mass squared is fixed. -/
+theorem qar_a72_exceptional_coupling (a b κ μ : ℝ) (i : ℕ) (ha : a ≠ 0)
+    (hgrid : μ = a * (κ - qarA27Tri i)) (hsecond : b * (a * κ + 2 * μ) = 0) :
+    b = 0 ∨ (3 * κ = (i : ℝ) * ((i : ℝ) + 1) ∧ μ = -a * κ / 2) := by
+  rcases mul_eq_zero.mp hsecond with hb | h
+  · exact Or.inl hb
+  right
+  unfold qarA27Tri at hgrid
+  constructor
+  · apply mul_left_cancel₀ ha
+    linear_combination h - 2 * hgrid
+  · linarith only [h]
+
+/-- At unit coupling the first possible positive squared mass is bounded
+below by -2a. No noncentring term survives, at any spectral genus. -/
+theorem qar_a72_unit_selection (w v j : ℝ → ℝ) (a b c μ s T : ℝ)
+    (hm : 0 < μ) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hs : qarA6Tail (fun t => qarA12Coupled w j 1 t + μ * (w t)^2 + s)) :
+    a < 0 ∧ b = 0 ∧ -2 * a ≤ μ ∧
+      ∃ i : ℕ, 2 ≤ i ∧ μ = (-a) * (qarA27Tri i - 1) := by
+  have ha := qar_a72_tail_negative_cubic w v j a b c 1 μ s T hm hT hp hw hd hv hj hn hs
+  obtain ⟨i, hi⟩ := qar_a58_coupled_mass w v j a b c 1 μ s hw hd hv hj hn hs
+  have ht : 1 < qarA27Tri i := by
+    by_contra! h
+    have hz := mul_nonpos_of_nonpos_of_nonneg ha.le (sub_nonneg.mpr h)
+    linarith only [hz, hi, hm]
+  have hi2 : 2 ≤ i := (qar_a35_tri_lt_iff 1 i).mp (by rw [qar_a33_tri_one]; exact ht)
+  have ht2 := (qar_a27_tri_le_iff 2 i).mpr hi2
+  rw [qar_a33_tri_two] at ht2
+  have hbound : -2 * a ≤ μ := by
+    rw [hi]
+    linarith only [mul_nonpos_of_nonpos_of_nonneg ha.le (sub_nonneg.mpr ht2)]
+  have hsec := qar_a66_mass_second w v j a b c 1 μ s ha.ne hw hd hv hj hn hs
+  have hb : b = 0 := (mul_eq_zero.mp hsec).resolve_right (by linarith only [ha, hbound])
+  exact ⟨ha, hb, hbound, i, hi2, by rw [hi]; ring⟩
+
+/-- A measured upper envelope with subexponential returns and an eventual
+one-sided error gives both actual inverse data and the theta witness in
+the nonnegative cubic sector, with no period assumption on w. -/
+theorem qar_a72_robust_inverse_theta (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s : ℝ) (ha : 0 ≤ a) (hm : 0 < μ)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hq : M.q = fun t => qarA12Coupled w j κ t + μ * (w t)^2 + s)
+    (R e : ℕ → ℝ) (N : ℕ) (h : ∀ n ≥ N, qarA41SampleEnergy M n ≤ R n + e n)
+    (hR : qarA39SubexpReturns R) (he : qarA41SubexpError e) :
+    (∀ t, M.q t = M.q 0) ∧ ThetaRealizable M.q ∧
+      ∃! d : SAP.HillS300AdmissibleData M.L, SAP.hillS300DataPotential d = M.q := by
+  have hr := qar_a71_eventual_returns _ _ N h (qar_a41_returns_add_error R e hR he)
+  obtain ⟨hc, hθ⟩ := qar_a72_tail_theta M.q w v j a b c κ μ s ha hm hw hd hv hj hq
+    (qar_a68_returns_tail M hb hr)
+  exact ⟨hc, hθ, qar_a69_returns_exact_inverse M hb hr⟩
+
+/-- Nonstatic periodic geometry outside the selected sectors forces open
+gaps at arbitrarily high energies and exponential sampled-energy growth.
+The period of w can differ from the period of the model. -/
+theorem qar_a72_excluded_growth (M : QARModelA18) (hb : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (hm : 0 < μ) (hT : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a * (w t)^3 + b * (w t)^2 + c * w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hq : M.q = fun t => qarA12Coupled w j κ t + μ * (w t)^2 + s)
+    (hex : 0 ≤ a ∨ (κ = 1 ∧ (b ≠ 0 ∨ μ < -2 * a)) ∨
+      (b ≠ 0 ∧ ∀ i : ℕ, 3 * κ ≠ (i : ℝ) * ((i : ℝ) + 1))) :
+    (∀ B : ℝ, ∃ l r : ℝ, B < l ∧ l < r ∧ ∀ y ∈ Set.Ioo l r,
+      4 < (SAP.hillEnergyTrace M.q M.L M.hL M.hq.continuous M.hp y)^2) ∧
+    (∃ u R : ℝ, 0 < u ∧ 1 < R ∧ ∃ B : ℝ, ∀ n, u * R^n - B ≤ qarA41SampleEnergy M n) := by
+  have ht : ¬ qarA6Tail M.q := by
+    intro hs
+    rw [hq] at hs
+    have ha := qar_a72_tail_negative_cubic w v j a b c κ μ s T hm hT hp hw hd hv hj hn hs
+    rcases hex with h | ⟨hk, h⟩ | ⟨hbn, hoff⟩
+    · exact (not_lt_of_ge h) ha
+    · rw [hk] at hs
+      obtain ⟨_, hz, hl, _⟩ := qar_a72_unit_selection w v j a b c μ s T hm hT hp hw hd hv hj hn hs
+      exact h.elim (fun hne => hne hz) (not_lt_of_ge hl)
+    · obtain ⟨i, hi⟩ := qar_a58_coupled_mass w v j a b c κ μ s hw hd hv hj hn hs
+      have hsec := qar_a66_mass_second w v j a b c κ μ s ha.ne hw hd hv hj hn hs
+      exact hoff i ((qar_a72_exceptional_coupling a b κ μ i ha.ne hi hsec).resolve_left hbn).1
+  exact ⟨qar_a58_arbitrarily_high_gaps _ M.L M.hL M.hq.continuous M.hp ht,
+    qar_a58_no_tail_sample_growth M hb ht⟩
+
+end A72CubicRigidity
+end QAR
