@@ -87563,7 +87563,8 @@ theorem qar_a73_squared_profile (w v : ℝ → ℝ) (a c : ℝ)
     change (v t)^2-a/2*(w t)^4-c*(w t)^2=F 0 at h
     linarith only [h]
   refine ⟨F 0,he,fun t => ?_⟩
-  apply ((((hd t).mul (hv t)).const_mul 2)).congr_deriv
+  have h := (((hd t).const_mul 2).mul (hv t))
+  apply h.congr_deriv
   linear_combination 2*he t
 
 /-- The squared profile has a cubic energy polynomial with a fixed root at
