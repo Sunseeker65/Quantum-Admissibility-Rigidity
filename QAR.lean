@@ -88894,7 +88894,8 @@ theorem qar_a78_global_pair (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78P
         have hc : ((t / 2 : ℝ) : ℂ) = (t : ℂ) / 2 := by norm_cast
         have hh := qar_a78_half _ n r h
         rw [← hc] at hh
-        rw [qarA78Lift, ← hc, ih (t/2) hh]
+        change P (qarA78Lift P f n ((t : ℂ)/2)) = u t
+        rw [← hc, ih (t/2) hh]
         exact (hu t).symm
     intro t
     exact aux (N (t : ℂ)) t (hN _)
@@ -88905,7 +88906,7 @@ theorem qar_a78_global_pair (P : QARA78Pair → QARA78Pair) (f : ℂ → QARA78P
       rw [norm_div, qar_a78_norm_two] at hh
       rw [pow_succ]
       linarith
-    rw [← he (n+1) z hz, qarA78Lift, he n (z/2) hh]
+    exact (he (n+1) z hz).symm.trans (congrArg P (he n (z/2) hh))
 
 /-- Compactness on the unit ball supplies a uniform quartic bound. -/
 theorem qar_a78_quartic_bound (P : QARA78Pair → QARA78Pair)
@@ -88994,7 +88995,7 @@ theorem qar_a78_doubling_extension (q : ℝ → ℝ) (T : ℝ)
     intro w
     exact (hG w).differentiableAt.fst
   · intro t
-    rw [hR, h1]
+    exact (congrArg Prod.fst (hR t)).trans (h1 t)
 
 /-- Homogeneous numerator pair for the dn duplication formula.
 The denominator m is a fixed parameter, independent of the argument. -/
@@ -89004,9 +89005,20 @@ def qarA78Quartic (m : ℂ) (x : QARA78Pair) : QARA78Pair :=
 
 theorem qar_a78_quartic_analytic (m : ℂ) (x : QARA78Pair) :
     AnalyticAt ℂ (qarA78Quartic m) x := by
-  apply Differentiable.analyticAt
+  have hx : AnalyticAt ℂ (fun y : QARA78Pair => y.1) x :=
+    (ContinuousLinearMap.fst ℂ ℂ ℂ).analyticAt x
+  have hy : AnalyticAt ℂ (fun y : QARA78Pair => y.2) x :=
+    (ContinuousLinearMap.snd ℂ ℂ ℂ).analyticAt x
+  have hm : AnalyticAt ℂ (fun _ : QARA78Pair => m) x := analyticAt_const
+  have hc : AnalyticAt ℂ (fun _ : QARA78Pair => 1-m) x := analyticAt_const
+  have hi : AnalyticAt ℂ (fun _ : QARA78Pair => m⁻¹) x := analyticAt_const
+  have hd := (hx.pow 2).sub (hy.pow 2)
+  have h1 := ((hm.mul (hx.pow 4)).sub (hd.pow 2)).mul hi
+  have h2 := (((hm.mul (hx.pow 2)).mul (hy.pow 2)).sub
+    (hd.mul ((hy.pow 2).sub (hc.mul (hx.pow 2))))).mul hi
   unfold qarA78Quartic
-  fun_prop
+  simp only [div_eq_mul_inv]
+  exact h1.prod h2
 
 theorem qar_a78_quartic_homogeneous (m : ℂ) (s : ℝ) (x : QARA78Pair) :
     qarA78Quartic m (s • x) = (s^4) • qarA78Quartic m x := by
