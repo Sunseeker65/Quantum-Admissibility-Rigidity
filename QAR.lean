@@ -88319,7 +88319,7 @@ theorem qar_a77_linear_bound (τ : ℝ) (ht : τ^2 ≤ 4) (n : ℕ) :
       change y^2 + τ*y*(-x) + (-x)^2 = 1 at h
       linear_combination h
     have hb : |τ| ≤ 2 := by nlinarith only [ht, sq_abs τ]
-    have hprod : τ*y*x ≤ 2*|y|*|x| := by
+    have hprod : τ*y*x ≤ 2 * |y| * |x| := by
       apply (le_abs_self _).trans
       rw [abs_mul, abs_mul]
       exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right hb (abs_nonneg _)) (abs_nonneg _)
