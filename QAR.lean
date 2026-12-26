@@ -90122,7 +90122,7 @@ theorem qar_a81_bottom (P Q : ℝ[X]) (b : ℝ) :
   simp [qarA58Push]
 
 theorem qar_a81_dH (x z : ℝ) : derivative (qarA81H x z) = qarA58Push (C (2*x)) 0 := by
-  simp [qarA81H,qarA58Push,derivative_mul]
+  simp [qarA81H,qarA58Push,derivative_mul,map_ofNat]
   ring
 
 /-- The coefficient three places below the top. The forcing term survives
@@ -90148,19 +90148,16 @@ theorem qar_a81_third (P U : ℝ[X]) (e c f K x z : ℝ) (p : ℕ)
   | succ p =>
     cases p with
     | zero =>
-      simp only [Nat.succ_eq_add_one] at hz htop ⊢
       simp only [qar_a81_push,qar_a81_bottom,coeff_mul_C,coeff_derivative,htop,hz]
       norm_num
       ring
     | succ p =>
       cases p with
       | zero =>
-        simp only [Nat.succ_eq_add_one] at hz htop ⊢
         simp only [qar_a81_push,qar_a81_bottom,coeff_mul_C,coeff_derivative,htop,hz]
         norm_num
         ring
       | succ k =>
-        simp only [Nat.succ_eq_add_one] at hz htop ⊢
         simp only [qar_a81_push,coeff_mul_C,coeff_derivative,htop,hz]
         rw [show k+1+1+1-1 = k+1+1 by omega]
         push_cast
