@@ -90521,7 +90521,7 @@ theorem qar_a82_band (q P G J : ℝ → ℝ) (E L : ℝ) (hl : 0 < L)
       linear_combination J 0*h3
   have hdet : F.y L*F.r L-F.p L*F.z L = 1 := by
     linarith only [SAP.hill_frame_det F L]
-  apply (SAP.hill_real_spectrum_iff_band F hc hp hl).mpr
+  rw [SAP.hill_real_spectrum_eq_discriminant hc hp hl]
   exact qar_a44_fixed_trace_bound _ _ _ _ C hdet hpos hfix
 
 /-- h is inverse energy. R is the residual of the scaled third order equation. -/
@@ -90577,13 +90577,12 @@ theorem qar_a82_tail {q d : ℝ → ℝ} {L b : ℝ} (hl : 0 < L)
     obtain ⟨hP,_,k,hJ,hr⟩ := r t
     have hh : k+4*(E+q t)*G E⁻¹ t+2*d t*P E⁻¹ t = 0 := by
       field_simp [he.ne'] at hr
-      linarith only [hr]
+      simpa only [one_div,mul_zero] using hr
     apply ((hJ.div_const 2).add (((hd t).const_add E).mul hP)).congr_deriv
     linear_combination (1/2)*hh
   · have hu : E*D E⁻¹ = P E⁻¹ 0*W 0-(G E⁻¹ 0/2)^2 := by
       unfold D W
       field_simp [he.ne']
-      ring
     rw [← hu]
     exact mul_pos he hpos
 
@@ -90613,7 +90612,7 @@ theorem qar_a82_power (u v : ℝ → ℝ) (a c K : ℝ) (i : ℕ) (t : ℝ)
   cases i with
   | zero => norm_num
   | succ i =>
-    simp only [Nat.succ_eq_add_one,Nat.add_sub_cancel,Nat.cast_add,Nat.cast_one,pow_succ]
+    simp only [Nat.add_sub_cancel,Nat.cast_add,Nat.cast_one,pow_succ]
     linear_combination ((i:ℝ)+1+1)*((i:ℝ)+1)*u t^i*he
 
 theorem qar_a82_monomial (u v : ℝ → ℝ) (a c K x L : ℝ) (i : ℕ)
