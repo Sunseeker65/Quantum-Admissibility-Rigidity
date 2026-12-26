@@ -90102,3 +90102,360 @@ theorem qar_a80_measured_growth (P : QARModelA18) (a : ℝ → ℝ) (n j : ℕ �
 end
 end A80
 end QAR
+
+namespace QAR
+section A81
+noncomputable section
+open Polynomial
+set_option maxHeartbeats 8000000
+
+def qarA81E (e c f K : ℝ) := qarA58Push (qarA58Push (qarA58Push (qarA58Push (C e) 0) c) (2*f)) K
+def qarA81A (e c f : ℝ) := qarA58Push (qarA58Push (qarA58Push (C (2*e)) 0) c) f
+def qarA81H (x z : ℝ) := qarA58Push (qarA58Push (C x) 0) z
+
+theorem qar_a81_push (P Q : ℝ[X]) (b : ℝ) (n : ℕ) :
+    (P * qarA58Push Q b).coeff (n+1) = (P*Q).coeff n + P.coeff (n+1)*b := by
+  rw [qarA58Push,mul_add,← mul_assoc,coeff_add,coeff_mul_X,coeff_mul_C]
+
+theorem qar_a81_bottom (P Q : ℝ[X]) (b : ℝ) :
+    (P * qarA58Push Q b).coeff 0 = P.coeff 0*b := by
+  simp [qarA58Push]
+
+theorem qar_a81_dH (x z : ℝ) : derivative (qarA81H x z) = qarA58Push (C (2*x)) 0 := by
+  simp [qarA81H,qarA58Push,derivative_mul]
+  ring
+
+/-- The coefficient three places below the top. The forcing term survives
+even when the linear coefficient of the potential vanishes. -/
+theorem qar_a81_third (P U : ℝ[X]) (e c f K x z : ℝ) (p : ℕ)
+    (hp : P.natDegree ≤ p+2) (hz : P.coeff (p+1) = 0)
+    (hr : derivative U = qarA58R (qarA81E e c f K) (qarA81A e c f) (qarA81H x z) P) :
+    U.coeff (p+1)*((p:ℝ)+1) =
+      -(p:ℝ)*(x+e*((p:ℝ)-1)*((p:ℝ)+1)/4)*P.coeff (p-1)
+      - ((p:ℝ)+1)*((p:ℝ)+2)*(2*(p:ℝ)+3)/4*f*P.coeff (p+2) := by
+  have htop : P.coeff (p+1+1+1) = 0 := coeff_eq_zero_of_natDegree_lt (by omega)
+  have h := congrArg (fun Q : ℝ[X] => Q.coeff p) hr
+  change (derivative U).coeff p = (qarA58R (qarA81E e c f K) (qarA81A e c f) (qarA81H x z) P).coeff p at h
+  rw [coeff_derivative,qarA58R,qarA58J,coeff_C_mul,coeff_add,coeff_add,coeff_derivative,
+    coeff_add,coeff_C_mul,coeff_C_mul,qar_a81_dH] at h
+  rw [h]
+  unfold qarA81E qarA81A qarA81H
+  cases p with
+  | zero =>
+    simp only [qar_a81_push,qar_a81_bottom,coeff_derivative,htop,hz]
+    norm_num
+    ring
+  | succ p =>
+    cases p with
+    | zero =>
+      simp only [Nat.succ_eq_add_one] at hz htop ⊢
+      simp only [qar_a81_push,qar_a81_bottom,coeff_mul_C,coeff_derivative,htop,hz]
+      norm_num
+      ring
+    | succ p =>
+      cases p with
+      | zero =>
+        simp only [Nat.succ_eq_add_one] at hz htop ⊢
+        simp only [qar_a81_push,qar_a81_bottom,coeff_mul_C,coeff_derivative,htop,hz]
+        norm_num
+        ring
+      | succ k =>
+        simp only [Nat.succ_eq_add_one] at hz htop ⊢
+        simp only [qar_a81_push,coeff_mul_C,coeff_derivative,htop,hz]
+        rw [show k+1+1+1-1 = k+1+1 by omega]
+        push_cast
+        ring
+
+def qarA81Mix (i : ℕ) : ℝ := (2*(i:ℝ)+2)*(4*(i:ℝ)+3)/4
+
+theorem qar_a81_transfer (P U : ℝ[X]) (e c f K x z : ℝ) (n i : ℕ)
+    (he : e ≠ 0) (hf : f ≠ 0) (hx : x = -e*(n:ℝ)*((n:ℝ)+1))
+    (hp : P.natDegree ≤ 2*(i+1)) (hz : P.coeff (2*i+1) = 0)
+    (hr : derivative U = qarA58R (qarA81E e c f K) (qarA81A e c f) (qarA81H x z) P) :
+    -U.coeff (2*(i+1)-1)/e^(i+1)/f =
+      qarA59Odd n i*(-P.coeff (2*i-1)/e^i/f) +
+      qarA81Mix i*(P.coeff (2*(i+1))/e^(i+1)) := by
+  have h := qar_a81_third P U e c f K x z (2*i) (by omega) hz hr
+  rw [show 2*i+2 = 2*(i+1) by omega,hx] at h
+  push_cast at h
+  rw [show 2*(i+1)-1 = 2*i+1 by omega,
+    (eq_div_iff (show 2*(i:ℝ)+1 ≠ 0 by positivity)).2 h]
+  unfold qarA59Odd qarA81Mix
+  rw [pow_succ]
+  field_simp [he,hf]
+  ring
+
+theorem qar_a81_no_stop (n m : ℕ) (hn : 0 < n) (hm : n ≤ m) (U V : ℕ → ℝ)
+    (h0 : U 0 = 1) (hu : ∀ i ≤ m, U (i+1) = qarA59Even n i*U i)
+    (hv : ∀ i < m, V (i+1) = qarA59Odd n i*V i + qarA81Mix i*U (i+1)) :
+    V m ≠ 0 := by
+  have pos (i : ℕ) (hi : i ≤ n) : 0 < U i := by
+    induction i with
+    | zero => rw [h0]; exact one_pos
+    | succ i ih =>
+      rw [hu i (by omega)]
+      exact mul_pos (qar_a59_even_pos n i hi) (ih (by omega))
+  have van (i : ℕ) (hi : n < i) (hj : i ≤ m) : U i = 0 := by
+    induction i with
+    | zero => omega
+    | succ i ih =>
+      rw [hu i (by omega)]
+      by_cases h : i = n
+      · rw [h,qar_a59_even_zero,zero_mul]
+      · rw [ih (by omega) (by omega),mul_zero]
+  have vp (i : ℕ) (hi : 0 < i) (hj : i ≤ n) : 0 < V i := by
+    induction i with
+    | zero => omega
+    | succ i ih =>
+      rw [hv i (by omega)]
+      apply add_pos_of_nonneg_of_pos
+      · by_cases h : i = 0
+        · simp [h,qarA59Odd]
+        · exact (mul_pos (qar_a59_odd_pos n i (by omega) (by omega))
+            (ih (by omega) (by omega))).le
+      · exact mul_pos (by unfold qarA81Mix; positivity) (pos _ hj)
+  have ne (i : ℕ) (hi : n ≤ i) (hj : i ≤ m) : V i ≠ 0 := by
+    induction i with
+    | zero => omega
+    | succ i ih =>
+      by_cases h : i+1 = n
+      · exact (vp _ (by omega) (by omega)).ne'
+      rw [hv i (by omega),van (i+1) (by omega) hj,mul_zero,add_zero]
+      exact mul_ne_zero (qar_a59_odd_ne n i (by omega)) (ih (by omega) (by omega))
+  exact ne m hm le_rfl
+
+theorem qar_a81_chain {w v : ℝ → ℝ} {e c f K x z : ℝ} {m : ℕ} {p : ℕ → ℝ → ℝ}
+    (hw : qarA58Profile w v (qarA81E e c f K) (qarA81A e c f) 1 e)
+    (hn : ¬ ∀ t, w t = w 0) (he : e ≠ 0) (hx : x ≠ 0)
+    (hc : qarA58Chain (fun t => (qarA81H x z).eval (w t)) m p) : f = 0 := by
+  by_contra hf
+  have hh : qarA58Top (qarA81H x z) 2 x :=
+    qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top x) 0) z
+  have he3 : (qarA81E e c f K).coeff 3 = 0 := by simp [qarA81E,qarA58Push,coeff_mul_X]
+  have ha2 : (qarA81A e c f).coeff 2 = 0 := by simp [qarA81A,qarA58Push,coeff_mul_X]
+  have hh1 : (qarA81H x z).coeff 1 = 0 := by simp [qarA81H,qarA58Push,coeff_mul_X]
+  have ha : qarA58Top (qarA81A e c f) 3 (2*e) :=
+    qar_a58_push_top (qar_a58_push_top (qar_a58_push_top (qar_a58_constant_top (2*e)) 0) c) f
+  obtain ⟨n,hm,hx'⟩ := qar_a58_chain_quantization hw hn hh hc
+  have hq : x = -e*(n:ℝ)*((n:ℝ)+1) := by
+    rw [hx']; unfold qarA58Scale qarA27Tri; norm_num; ring
+  have hn' : 0 < n := by
+    by_contra! h
+    apply hx
+    rw [hq,show n = 0 by omega]
+    simp
+  obtain ⟨P,h0,hz,hb,hr⟩ := qar_a64_coherent_zero hw hn hh hc
+  have ho (i : ℕ) (hi : i ≤ m) : (P (i+1)).coeff (2*i+1) = 0 := by
+    induction i with
+    | zero =>
+      have h := hr 0 (by omega)
+      rw [h0] at h
+      simpa using qar_a65_first_odd _ _ _ _ 0 hh1 h
+    | succ i ih =>
+      have h := qar_a65_odd_transfer _ _ _ (P (i+1)) (P (i+1+1)) n (i+1) e x 0 (by omega) he hq
+        hw.1 he3 ha ha2 hh hh1 (hb (i+1) (by omega)) (hr (i+1) hi)
+      rw [show 2*(i+1)-1 = 2*i+1 by omega,ih (by omega),
+        show 2*(i+1+1)-1 = 2*(i+1)+1 by omega] at h
+      simpa [div_eq_zero_iff,he] using h
+  let U := fun i => (P i).coeff (2*i)/e^i
+  let V := fun i => -(P (i+1)).coeff (2*i-1)/e^i/f
+  have hu (i : ℕ) (hi : i ≤ m) : U (i+1) = qarA59Even n i*U i :=
+    qar_a65_even_transfer hw hh he n i hq (hb i (by omega)) (hr i hi)
+  have hv (i : ℕ) (hi : i < m) :
+      V (i+1) = qarA59Odd n i*V i + qarA81Mix i*U (i+1) :=
+    qar_a81_transfer _ _ e c f K x z n i he hf hq (hb (i+1) (by omega))
+      (ho i (by omega)) (hr (i+1) hi)
+  exact qar_a81_no_stop n m hn' hm U V (by simp [U,h0]) hu hv (by simp [V,hz])
+
+theorem qar_a81_force (w v : ℝ → ℝ) (a c f x z : ℝ)
+    (ha : a ≠ 0) (hx : x ≠ 0) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(w t)^3+c*w t+f) t)
+    (hn : ¬ ∀ t, w t = w 0) (hs : qarA6Tail (fun t => x*(w t)^2+z)) : f = 0 := by
+  obtain ⟨K,hK⟩ := qar_a32_cubic_energy w v a 0 c f hd (fun t => by simpa using hv t)
+  have hw : qarA58Profile w v (qarA81E (a/2) c f K) (qarA81A (a/2) c f) 1 (a/2) := by
+    refine ⟨qar_a58_push_top (qar_a58_push_top (qar_a58_push_top
+      (qar_a58_push_top (qar_a58_constant_top (a/2)) 0) c) (2*f)) K,?_,hd,?_,?_⟩
+    · rw [show a/2*(((1:ℕ):ℝ)+3)/2=2*(a/2) by norm_num; ring]
+      exact qar_a58_push_top (qar_a58_push_top (qar_a58_push_top
+        (qar_a58_constant_top (2*(a/2))) 0) c) f
+    · intro t
+      apply (hv t).congr_deriv
+      simp only [qarA81A,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+      ring
+    · intro t
+      rw [hK t]
+      simp only [qarA81E,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+      ring
+  obtain ⟨b,L,_,d,hD⟩ := qar_a31_tail_data _ hs
+  obtain ⟨p,hp⟩ := qar_a58_actual_chain d
+  have he : SAP.hillS300DataPotential d = fun t => (qarA81H x (z+b)).eval (w t) := by
+    rw [hD]
+    funext t
+    simp only [qarA81H,qarA58Push,eval_add,eval_mul,eval_X,eval_C]
+    ring
+  rw [he] at hp
+  exact qar_a81_chain hw hn (div_ne_zero ha (by norm_num)) hx hp
+
+theorem qar_a81_zero_at (u v : ℝ → ℝ) (a c s : ℝ)
+    (hd : ∀ t, HasDerivAt u (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(u t)^3+c*u t) t)
+    (hu : u s = 0) (hz : v s = 0) (t : ℝ) : u t = 0 := by
+  have hc : Continuous u := continuous_iff_continuousAt.mpr fun r => (hd r).continuousAt
+  have ht (r : ℝ) : HasDerivAt (fun y => y+s) 1 r := (hasDerivAt_id r).add_const s
+  have h := qar_a79_zero (fun r => u (r+s)) (fun r => v (r+s))
+    (fun r => a*(u (r+s))^2+c) (by fun_prop)
+    (fun r => ((hd (r+s)).comp r (ht r)).congr_deriv (by ring))
+    (fun r => ((hv (r+s)).comp r (ht r)).congr_deriv (by ring))
+    (by simpa using hu) (by simpa using hz) (t-s)
+  simpa only [sub_add_cancel] using h
+
+theorem qar_a81_side (u v : ℝ → ℝ) (a d T : ℝ)
+    (ha : a < 0) (ht : 0 < T) (hp : Function.Periodic u T)
+    (hw : ∀ t, d < u t) (hd : ∀ t, HasDerivAt u (v t) t)
+    (hv : ∀ t, HasDerivAt v (a*(u t)^3+(-a*d^2)*u t) t)
+    (hn : ¬ ∀ t, u t = u 0) : ∀ t, 0 < u t := by
+  have hc : Continuous u := continuous_iff_continuousAt.mpr fun r => (hd r).continuousAt
+  obtain ⟨p,s,hmin,hmax⟩ := qar_ebp_n_periodic_attains_extrema u T ht hp hc
+  have hm : IsLocalMin u p := Filter.Eventually.of_forall hmin
+  have hz := hm.hasDerivAt_eq_zero (hd p)
+  have hne : u p ≠ 0 := by
+    intro h
+    have he := qar_a81_zero_at u v a (-a*d^2) p hd hv h hz
+    exact hn fun t => (he t).trans (he 0).symm
+  have hlt : u p < u s := by
+    by_contra! h
+    exact hn fun t => by linarith only [h,hmin t,hmax t,hmin 0,hmax 0]
+  obtain ⟨E,he,_⟩ := qar_a73_squared_profile u v a (-a*d^2) hd hv
+  suffices h : 0 < u p from fun t => h.trans_le (hmin t)
+  by_contra! h
+  have hneg := lt_of_le_of_ne h hne
+  have hsq : u p ^ 2 < d^2 := by nlinarith [hw p]
+  have hex : ∃ r, u p < u r ∧ u r ≤ 0 := by
+    by_cases hs : u s ≤ 0
+    · exact ⟨s,hlt,hs⟩
+    let F : ℝ → ℝ := fun x => u (p+x*(s-p))
+    have hF : Continuous F := by unfold F; fun_prop
+    have hr : (0:ℝ) ∈ Set.Icc (F 0) (F 1) := by
+      simp only [F,zero_mul,add_zero,one_mul,show p+(s-p) = s by ring]
+      exact ⟨h,le_of_not_ge hs⟩
+    obtain ⟨r,_,hr'⟩ := intermediate_value_Icc (show (0:ℝ) ≤ 1 by norm_num) hF.continuousOn hr
+    exact ⟨p+r*(s-p),hneg.trans_eq hr'.symm,le_of_eq hr'⟩
+  obtain ⟨r,hl,hr⟩ := hex
+  have hs : u r ^ 2 < u p ^ 2 := by nlinarith
+  have hbad := mul_neg_of_neg_of_pos ha (mul_pos (sub_pos.mpr hs)
+    (show 0 < 2*d^2-u p^2-u r^2 by linarith))
+  have he0 := he p
+  rw [hz] at he0
+  nlinarith only [he0,he r,hbad,sq_nonneg (v r)]
+
+/-- Resolve the exceptional coupling by forcing the shifted constant to vanish. -/
+theorem qar_a81_resonance (q w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (ha : a < 0) (hb : b ≠ 0) (hm : 0 < μ) (hr : μ = -a*κ/2)
+    (ht : 0 < T) (hp : Function.Periodic w T) (hw : ∀ t, 0 < w t)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hq : q = fun t => qarA12Coupled w j κ t + μ*(w t)^2+s)
+    (hs : qarA6Tail q) :
+    9*a*c = 2*b^2 ∧ qarA80Profile q ∧ ThetaRealizable q := by
+  let d := b/(3*a)
+  let u := fun t => w t+d
+  let z := s-κ*c-3*μ*d^2
+  have hrel : 3*a*d = b := by unfold d; field_simp [ha.ne]
+  have hdn : d ≠ 0 := div_ne_zero hb (mul_ne_zero (by norm_num) ha.ne)
+  have hdu (t : ℝ) : HasDerivAt u (v t) t := (hd t).add_const d
+  have hvu (t : ℝ) : HasDerivAt v (a*(u t)^3+(c-3*a*d^2)*u t+(-c*d+2*a*d^3)) t := by
+    apply (hv t).congr_deriv
+    rw [hj t,← hrel]
+    unfold u
+    ring
+  have hnu : ¬ ∀ t, u t = u 0 := by
+    intro h
+    exact hn fun t => add_right_cancel (show w t+d = w 0+d from h t)
+  have he : q = fun t => (3*μ)*(u t)^2+z := by
+    rw [hq]
+    funext t
+    unfold qarA12Coupled qarA8Minimal u z
+    rw [hj t,← hrel,hr]
+    field_simp [(hw t).ne']
+    ring
+  have hs' := hs
+  rw [he] at hs'
+  have hf := qar_a81_force u v a (c-3*a*d^2) (-c*d+2*a*d^3) (3*μ) z ha.ne
+    (by positivity) hdu hvu hnu hs'
+  have hc : c = 2*a*d^2 := by
+    apply mul_right_cancel₀ hdn
+    linear_combination -hf
+  have hv' (t : ℝ) : HasDerivAt v (a*(u t)^3+(-a*d^2)*u t) t := by
+    apply (hvu t).congr_deriv
+    rw [hf,hc]
+    ring
+  have hu : Function.Periodic u T := by
+    intro t
+    change w (t+T)+d = w t+d
+    rw [hp t]
+  have hp' := qar_a81_side u v a d T ha ht hu (fun t => by unfold u; linarith [hw t]) hdu hv' hnu
+  have hpq : qarA80Profile q := by
+    refine ⟨u,v,a,-a*d^2,3*μ,0,z,T,ht,hu,hp',hdu,hv',?_⟩
+    simpa only [zero_mul,add_zero] using he
+  refine ⟨?_,hpq,qar_a80_theta q hpq hs⟩
+  rw [hc,← hrel]
+  ring
+
+theorem qar_a81_theta (q w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (hm : 0 < μ) (ht : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3+b*(w t)^2+c*w t)
+    (hq : q = fun t => qarA12Coupled w j κ t + μ*(w t)^2+s)
+    (hs : qarA6Tail q) : ThetaRealizable q := by
+  by_cases hn : ∀ t, w t = w 0
+  · have he : q = fun _ => q 0 := by
+      funext t
+      rw [hq]
+      simp only [qarA12Coupled,qarA8Minimal,hj,hn t]
+    rw [he]
+    exact qar_a56_theta_constant _
+  rcases qar_a80_coupling q w v j a b c κ μ s T hm ht hp hw hd hv hj hq hs with
+    h | ⟨ha,hb,hr,_⟩
+  · exact h
+  · exact (qar_a81_resonance q w v j a b c κ μ s T ha hb hm hr ht hp hw hd hv hj hn hq hs).2.2
+
+theorem qar_a81_observed_theta (M : QARModelA18) (h : qarA80Observed M)
+    (w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (hm : 0 < μ) (ht : 0 < T) (hp : Function.Periodic w T)
+    (hw : ∀ t, 0 < w t) (hd : ∀ t, HasDerivAt w (v t) t)
+    (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3+b*(w t)^2+c*w t)
+    (hq : M.q = fun t => qarA12Coupled w j κ t + μ*(w t)^2+s) :
+    ThetaRealizable M.q :=
+  qar_a81_theta M.q w v j a b c κ μ s T hm ht hp hw hd hv hj hq (qar_a80_tail M h)
+
+
+/-- Off the forced coefficient locus every nonstatic, noncentred model
+has an open positive spectral gap and hence uniform sample growth. -/
+theorem qar_a81_runaway (M : QARModelA18) (hB : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (hb : b ≠ 0) (hbad : 9*a*c ≠ 2*b^2) (hm : 0 < μ)
+    (ht : 0 < T) (hp : Function.Periodic w T) (hw : ∀ t, 0 < w t)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hq : M.q = fun t => qarA12Coupled w j κ t + μ*(w t)^2+s)
+    (g : ℝ → ℝ) (hg : Function.Periodic g M.L) (hg0 : ∀ t, g t ≠ 0) :
+    qarA78Runaway M g := by
+  apply qar_a78_unstable M hB g hg hg0
+  intro hs
+  have htq : qarA6Tail M.q :=
+    (qar_a6_tail_spectral_iff M.q).2 ⟨M.L,M.hL,M.hq.continuous,M.hp,0,hs⟩
+  have h := htq
+  rw [hq] at h
+  have ha := qar_a72_tail_negative_cubic w v j a b c κ μ s T hm ht hp hw hd hv hj hn h
+  have h2 := qar_a66_mass_second w v j a b c κ μ s ha.ne hw hd hv hj hn h
+  have he := (mul_eq_zero.mp h2).resolve_left hb
+  have hr : μ = -a*κ/2 := by linarith only [he]
+  exact hbad (qar_a81_resonance M.q w v j a b c κ μ s T ha hb hm hr ht hp hw hd hv hj hn hq htq).1
+
+end
+end A81
+end QAR
