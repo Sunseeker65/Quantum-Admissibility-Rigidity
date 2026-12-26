@@ -90456,3 +90456,383 @@ theorem qar_a81_runaway (M : QARModelA18) (hB : Function.Periodic M.b M.L)
 end
 end A81
 end QAR
+
+namespace QAR
+section A82
+noncomputable section
+open Filter Set
+open scoped Topology
+set_option maxHeartbeats 12000000
+
+/-- Bilinear first integral for two real Hill solutions. -/
+theorem qar_a82_integral (q P G J : ℝ → ℝ) (E : ℝ)
+    (hP : ∀ t, HasDerivAt P (G t) t)
+    (hG : ∀ t, HasDerivAt G (2*(J t-(E+q t)*P t)) t)
+    (hJ : ∀ t, HasDerivAt J (-(E+q t)*G t) t)
+    (y p z r : ℝ → ℝ) (hy : SAP.HillSolution q E y p) (hz : SAP.HillSolution q E z r)
+    (L : ℝ) :
+    P L*p L*r L-G L/2*(y L*r L+p L*z L)+J L*y L*z L =
+    P 0*p 0*r 0-G 0/2*(y 0*r 0+p 0*z 0)+J 0*y 0*z 0 := by
+  let B := fun t => P t*p t*r t-G t/2*(y t*r t+p t*z t)+J t*y t*z t
+  have hb (t : ℝ) : HasDerivAt B 0 t := by
+    have h := ((((hP t).mul (hy.2 t)).mul (hz.2 t)).sub (((hG t).div_const 2).mul
+      (((hy.1 t).mul (hz.2 t)).add ((hy.2 t).mul (hz.1 t))))).add
+        (((hJ t).mul (hy.1 t)).mul (hz.1 t))
+    apply h.congr_deriv
+    simp only [Pi.mul_apply,Pi.add_apply]
+    ring
+  exact is_const_of_deriv_eq_zero (fun t => (hb t).differentiableAt) (fun t => (hb t).deriv) L 0
+
+theorem qar_a82_band (q P G J : ℝ → ℝ) (E L : ℝ) (hl : 0 < L)
+    (hc : Continuous q) (hp : Function.Periodic q L)
+    (hP : ∀ t, HasDerivAt P (G t) t)
+    (hG : ∀ t, HasDerivAt G (2*(J t-(E+q t)*P t)) t)
+    (hJ : ∀ t, HasDerivAt J (-(E+q t)*G t) t)
+    (pL : P L = P 0) (gL : G L = G 0) (jL : J L = J 0)
+    (hd : 0 < P 0*J 0-(G 0/2)^2) :
+    E ∈ SAP.hillRealSpectrum hc := by
+  let F := SAP.hillEnergyFrame q L hl hc hp E
+  have h := qar_a82_integral q P G J E hP hG hJ
+  have h1 := h F.y F.p F.y F.p F.first F.first L
+  have h2 := h F.y F.p F.z F.r F.first F.second L
+  have h3 := h F.z F.r F.z F.r F.second F.second L
+  rw [pL,gL,jL,F.y0,F.p0] at h1
+  rw [pL,gL,jL,F.y0,F.p0,F.z0,F.r0] at h2
+  rw [pL,gL,jL,F.z0,F.r0] at h3
+  have hj : J 0 ≠ 0 := by
+    intro he
+    rw [he,mul_zero] at hd
+    nlinarith [sq_nonneg (G 0/2)]
+  let C := (J 0*J 0,J 0*(-G 0/2),J 0*P 0)
+  have hpos : qarA8Positive C := by
+    constructor
+    · simpa only [pow_two] using sq_pos_of_ne_zero hj
+    · change 0 < J 0*J 0*(J 0*P 0)-(J 0*(-G 0/2))^2
+      convert mul_pos (sq_pos_of_ne_zero hj) hd using 1
+      ring
+  have hfix : qarA8Step (F.y L) (F.p L) (F.z L) (F.r L) C = C := by
+    unfold qarA8Step C
+    refine Prod.ext ?_ (Prod.ext ?_ ?_)
+    · dsimp only
+      linear_combination J 0*h1
+    · dsimp only
+      linear_combination J 0*h2
+    · dsimp only
+      linear_combination J 0*h3
+  have hdet : F.y L*F.r L-F.p L*F.z L = 1 := by
+    linarith only [SAP.hill_frame_det F L]
+  apply (SAP.hill_real_spectrum_iff_band F hc hp hl).mpr
+  exact qar_a44_fixed_trace_bound _ _ _ _ C hdet hpos hfix
+
+/-- h is inverse energy. R is the residual of the scaled third order equation. -/
+def qarA82Jet (q d : ℝ → ℝ) (L b : ℝ) (R : ℝ → ℝ → ℝ) : Prop :=
+  ∃ P G J : ℝ → ℝ → ℝ, P 0 0 = b ∧
+    Continuous (fun h => P h 0) ∧ Continuous (fun h => G h 0) ∧ Continuous (fun h => J h 0) ∧
+    ∀ h, P h L = P h 0 ∧ G h L = G h 0 ∧ J h L = J h 0 ∧
+      ∀ t, HasDerivAt (P h) (G h t) t ∧ HasDerivAt (G h) (J h t) t ∧
+        ∃ k, HasDerivAt (J h) k t ∧
+          h*k+4*(1+h*q t)*G h t+2*h*d t*P h t = R h t
+
+theorem qar_a82_combine {q d : ℝ → ℝ} {L b c : ℝ} {R S : ℝ → ℝ → ℝ}
+    (hr : qarA82Jet q d L b R) (hs : qarA82Jet q d L c S)
+    (A : ℝ → ℝ) (ha : Continuous A) :
+    qarA82Jet q d L (b+A 0*c) (fun h t => R h t+A h*S h t) := by
+  obtain ⟨P,G,J,hp,cp,cg,cj,h1⟩ := hr
+  obtain ⟨U,V,W,hu,cu,cv,cw,h2⟩ := hs
+  refine ⟨fun h t => P h t+A h*U h t,fun h t => G h t+A h*V h t,
+    fun h t => J h t+A h*W h t,by simp only [hp,hu],cp.add (ha.mul cu),cg.add (ha.mul cv),
+    cj.add (ha.mul cw),?_⟩
+  intro h
+  obtain ⟨p,g,j,r⟩ := h1 h
+  obtain ⟨u,v,w,s⟩ := h2 h
+  refine ⟨by simp only [p,u],by simp only [g,v],by simp only [j,w],?_⟩
+  intro t
+  obtain ⟨p',g',k,j',e⟩ := r t
+  obtain ⟨u',v',l,w',f⟩ := s t
+  refine ⟨p'.add (u'.const_mul _),g'.add (v'.const_mul _),k+A h*l,j'.add (w'.const_mul _),?_⟩
+  linear_combination e + A h*f
+
+theorem qar_a82_tail {q d : ℝ → ℝ} {L b : ℝ} (hl : 0 < L)
+    (hp : Function.Periodic q L) (hd : ∀ t, HasDerivAt q (d t) t) (hb : b ≠ 0)
+    (h : qarA82Jet q d L b (fun _ _ => 0)) : qarA6Tail q := by
+  obtain ⟨P,G,J,hb',cp,cg,cj,hj⟩ := h
+  let D := fun r : ℝ => P r 0*(r*(J r 0/2)+(1+r*q 0)*P r 0)-r*(G r 0/2)^2
+  have cd : Continuous D := by unfold D; fun_prop
+  have h0 : 0 < D 0 := by
+    simpa [D,hb',pow_two] using sq_pos_of_ne_zero hb
+  have ev : ∀ᶠ E : ℝ in atTop, 0 < D E⁻¹ :=
+    ((cd.continuousAt (x := 0)).tendsto.comp tendsto_inv_atTop_zero).eventually (Ioi_mem_nhds h0)
+  obtain ⟨B,hB⟩ := eventually_atTop.1 (ev.and (eventually_gt_atTop (0:ℝ)))
+  have hc : Continuous q := continuous_iff_continuousAt.mpr fun t => (hd t).continuousAt
+  refine (qar_a6_tail_spectral_iff q).2 ⟨L,hl,hc,hp,B,?_⟩
+  intro E hE
+  obtain ⟨hpos,he⟩ := hB E hE
+  obtain ⟨p,g,j,r⟩ := hj E⁻¹
+  let W := fun t => J E⁻¹ t/2+(E+q t)*P E⁻¹ t
+  have hq : q L = q 0 := by simpa only [zero_add] using hp 0
+  refine qar_a82_band q (P E⁻¹) (G E⁻¹) W E L hl hc hp (fun t => (r t).1)
+    (fun t => (r t).2.1.congr_deriv (by unfold W; ring)) ?_ p g
+    (by unfold W; rw [j,hq,p]) ?_
+  · intro t
+    obtain ⟨hP,_,k,hJ,hr⟩ := r t
+    have hh : k+4*(E+q t)*G E⁻¹ t+2*d t*P E⁻¹ t = 0 := by
+      field_simp [he.ne'] at hr
+      linarith only [hr]
+    apply ((hJ.div_const 2).add (((hd t).const_add E).mul hP)).congr_deriv
+    linear_combination (1/2)*hh
+  · have hu : E*D E⁻¹ = P E⁻¹ 0*W 0-(G E⁻¹ 0/2)^2 := by
+      unfold D W
+      field_simp [he.ne']
+      ring
+    rw [← hu]
+    exact mul_pos he hpos
+
+def qarA82Alpha (a x : ℝ) (i : ℕ) : ℝ :=
+  (2*(i:ℝ)+1)*(a*(i:ℝ)*((i:ℝ)+1)+2*x)
+
+def qarA82Beta (c : ℝ) (i : ℕ) (h : ℝ) : ℝ :=
+  4*((i:ℝ)+1)*(1+h*((i:ℝ)+1)^2*c)
+
+def qarA82Gamma (K : ℝ) (i : ℕ) : ℝ :=
+  ((i:ℝ)+1)*(4*(i:ℝ)+2)*K*(i:ℝ)
+
+def qarA82Term (u v : ℝ → ℝ) (a x : ℝ) (i : ℕ) (h t : ℝ) : ℝ :=
+  h^(i+1)*qarA82Alpha a x i*u t^i*v t
+
+def qarA82J (a c K : ℝ) (i : ℕ) (y : ℝ) : ℝ :=
+  ((i:ℝ)+1)*((2*(i:ℝ)+3)*a*y^(i+2)+(4*(i:ℝ)+4)*c*y^(i+1)+(4*(i:ℝ)+2)*K*y^i)
+
+theorem qar_a82_power (u v : ℝ → ℝ) (a c K : ℝ) (i : ℕ) (t : ℝ)
+    (hu : HasDerivAt u (v t) t)
+    (hv : HasDerivAt v (3*a*(u t)^2+4*c*u t+2*K) t)
+    (he : v t^2 = 2*a*(u t)^3+4*c*(u t)^2+4*K*u t) :
+    HasDerivAt (fun s => ((i:ℝ)+1)*u s^i*v s) (qarA82J a c K i (u t)) t := by
+  apply (((hu.pow i).const_mul ((i:ℝ)+1)).mul hv).congr_deriv
+  simp only [Pi.pow_apply]
+  unfold qarA82J
+  cases i with
+  | zero => norm_num
+  | succ i =>
+    simp only [Nat.succ_eq_add_one,Nat.add_sub_cancel,Nat.cast_add,Nat.cast_one,pow_succ]
+    linear_combination ((i:ℝ)+1+1)*((i:ℝ)+1)*u t^i*he
+
+theorem qar_a82_monomial (u v : ℝ → ℝ) (a c K x L : ℝ) (i : ℕ)
+    (hp : Function.Periodic u L) (hd : ∀ t, HasDerivAt u (v t) t)
+    (hv : ∀ t, HasDerivAt v (3*a*(u t)^2+4*c*u t+2*K) t)
+    (he : ∀ t, v t^2 = 2*a*(u t)^3+4*c*(u t)^2+4*K*u t) :
+    qarA82Jet (fun t => x*u t) (fun t => x*v t) L 0 (fun h t =>
+      qarA82Term u v a x (i+1) h t + h^(i+1)*qarA82Beta c i h*u t^i*v t +
+      h^(i+2)*qarA82Gamma K i*u t^(i-1)*v t) := by
+  have hu : u L = u 0 := by simpa only [zero_add] using hp 0
+  have hw : v L = v 0 := by
+    simpa only [zero_add] using qar_a14_KClosure_derivative_periodic u v L hd hp 0
+  refine ⟨fun h t => h^(i+1)*u t^(i+1),
+    fun h t => h^(i+1)*(((i:ℝ)+1)*u t^i*v t),
+    fun h t => h^(i+1)*qarA82J a c K i (u t),by simp,by fun_prop,by fun_prop,by fun_prop,?_⟩
+  intro h
+  refine ⟨by simp only [hu],by simp only [hu,hw],by simp only [hu],?_⟩
+  intro t
+  refine ⟨?_,(qar_a82_power u v a c K i t (hd t) (hv t) (he t)).const_mul _,?_⟩
+  · apply (((hd t).pow (i+1)).const_mul (h^(i+1))).congr_deriv
+    simp only [Nat.add_sub_cancel,Nat.cast_add,Nat.cast_one]
+  · have hJ := ((((((hd t).pow (i+2)).const_mul ((2*(i:ℝ)+3)*a)).add
+        (((hd t).pow (i+1)).const_mul ((4*(i:ℝ)+4)*c))).add
+        (((hd t).pow i).const_mul ((4*(i:ℝ)+2)*K))).const_mul ((i:ℝ)+1)).const_mul (h^(i+1))
+    refine ⟨_,hJ,?_⟩
+    unfold qarA82Term qarA82Alpha qarA82Beta qarA82Gamma
+    rw [show i+2-1 = i+1 by omega,show i+1-1 = i by omega]
+    push_cast
+    simp only [pow_succ]
+    ring
+
+theorem qar_a82_build (u v : ℝ → ℝ) (a c K x L : ℝ)
+    (hp : Function.Periodic u L) (hd : ∀ t, HasDerivAt u (v t) t)
+    (hv : ∀ t, HasDerivAt v (3*a*(u t)^2+4*c*u t+2*K) t)
+    (he : ∀ t, v t^2 = 2*a*(u t)^3+4*c*(u t)^2+4*K*u t)
+    (n : ℕ) (hn : ∀ i < n, qarA82Alpha a x i ≠ 0) :
+    ∃ b : ℝ, b ≠ 0 ∧ qarA82Jet (fun t => x*u t) (fun t => x*v t) L b
+      (qarA82Term u v a x n) := by
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    cases n with
+    | zero =>
+      refine ⟨1,one_ne_zero,fun _ _ => 1,fun _ _ => 0,fun _ _ => 0,rfl,
+        continuous_const,continuous_const,continuous_const,?_⟩
+      intro h
+      refine ⟨rfl,rfl,rfl,fun t => ⟨hasDerivAt_const t 1,hasDerivAt_const t 0,
+        0,hasDerivAt_const t 0,?_⟩⟩
+      simp [qarA82Term,qarA82Alpha]
+      ring
+    | succ i =>
+      obtain ⟨b,hb,hB⟩ := ih i (by omega) (fun k hk => hn k (by omega))
+      have hi := hn i (by omega)
+      let A := fun h => -qarA82Beta c i h / qarA82Alpha a x i
+      have hA : Continuous A := by unfold A qarA82Beta; fun_prop
+      have ha : A 0 ≠ 0 := by
+        apply div_ne_zero _ hi
+        apply neg_ne_zero.mpr
+        unfold qarA82Beta
+        rw [zero_mul,zero_mul,add_zero,mul_one]
+        positivity
+      have hM := qar_a82_monomial u v a c K x L i hp hd hv he
+      have hC := qar_a82_combine hM hB A hA
+      have hcancel (h t : ℝ) : h^(i+1)*qarA82Beta c i h*u t^i*v t +
+          A h*qarA82Term u v a x i h t = 0 := by
+        unfold A qarA82Term
+        field_simp [hi]
+        ring
+      have hD : qarA82Jet (fun t => x*u t) (fun t => x*v t) L (0+A 0*b)
+          (fun h t => qarA82Term u v a x (i+1) h t +
+            h^(i+2)*qarA82Gamma K i*u t^(i-1)*v t) := by
+        convert hC using 1
+        funext h t
+        linear_combination -hcancel h t
+      have hne : 0+A 0*b ≠ 0 := by rw [zero_add]; exact mul_ne_zero ha hb
+      by_cases hz : i = 0
+      · refine ⟨_,hne,?_⟩
+        have hg : qarA82Gamma K i = 0 := by simp [qarA82Gamma,hz]
+        simpa only [hg,mul_zero,zero_mul,add_zero] using hD
+      obtain ⟨d,_,hd'⟩ := ih (i-1) (by omega) (fun k hk => hn k (by omega))
+      have hl := hn (i-1) (by omega)
+      let B := fun h : ℝ => -(h^2*qarA82Gamma K i)/qarA82Alpha a x (i-1)
+      have hE := qar_a82_combine hD hd' B (by unfold B; fun_prop)
+      refine ⟨0+A 0*b+B 0*d,by simpa [B] using hne,?_⟩
+      convert hE using 1
+      funext h t
+      unfold B qarA82Term
+      rw [show i-1+1 = i by omega,pow_add h i 2]
+      field_simp [hl]
+      ring
+
+theorem qar_a82_lame (u v : ℝ → ℝ) (a c K L : ℝ) (n : ℕ)
+    (ha : a ≠ 0) (hl : 0 < L) (hp : Function.Periodic u L)
+    (hd : ∀ t, HasDerivAt u (v t) t)
+    (hv : ∀ t, HasDerivAt v (3*a*(u t)^2+4*c*u t+2*K) t)
+    (he : ∀ t, v t^2 = 2*a*(u t)^3+4*c*(u t)^2+4*K*u t) :
+    qarA6Tail (fun t => (-a*qarA27Tri n)*u t) := by
+  let x := -a*qarA27Tri n
+  have hα (i : ℕ) : qarA82Alpha a x i = (2*(i:ℝ)+1)*2*a*(qarA27Tri i-qarA27Tri n) := by
+    unfold qarA82Alpha x qarA27Tri
+    ring
+  have hn (i : ℕ) (hi : i < n) : qarA82Alpha a x i ≠ 0 := by
+    rw [hα]
+    exact mul_ne_zero (mul_ne_zero (by positivity) ha)
+      (sub_ne_zero.mpr (qar_a27_tri_strictMono hi).ne)
+  obtain ⟨b,hb,h⟩ := qar_a82_build u v a c K x L hp hd hv he n hn
+  have hz : qarA82Term u v a x n = fun _ _ => 0 := by
+    funext r t
+    simp [qarA82Term,hα n]
+  rw [hz] at h
+  exact qar_a82_tail hl (fun t => congrArg (fun y => x*y) (hp t))
+    (fun t => (hd t).const_mul x) hb h
+
+theorem qar_a82_square (w v : ℝ → ℝ) (a c L : ℝ) (n : ℕ) (z : ℝ)
+    (ha : a ≠ 0) (hl : 0 < L) (hp : Function.Periodic w L)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (a*(w t)^3+c*w t) t) :
+    qarA6Tail (fun t => (-a*qarA27Tri n)*(w t)^2+z) := by
+  obtain ⟨K,hK,hv'⟩ := qar_a73_squared_profile w v a c hd hv
+  apply (qar_a6_tail_shift_iff (fun t => (-a*qarA27Tri n)*(w t)^2) z).mpr
+  refine qar_a82_lame (fun t => (w t)^2) (fun t => 2*w t*v t) a c K L n ha hl
+    (fun t => congrArg (fun y : ℝ => y^2) (hp t)) ?_ ?_ ?_
+  · intro t
+    apply ((hd t).pow 2).congr_deriv
+    norm_num
+  · intro t
+    apply (hv' t).congr_deriv
+    ring
+  · intro t
+    linear_combination 4*(w t)^2*hK t
+
+/-- Arithmetic and geometry alone, with no spectral hypothesis. -/
+def qarA82Selection (a b c κ μ : ℝ) : Prop :=
+  a < 0 ∧ (∃ n : ℕ, μ = a*(κ-qarA27Tri n)) ∧
+    (b = 0 ∨ (μ = -a*κ/2 ∧ 9*a*c = 2*b^2))
+
+theorem qar_a82_sufficient (q w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (ht : 0 < T) (hp : Function.Periodic w T) (hw : ∀ t, 0 < w t)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3+b*(w t)^2+c*w t)
+    (hq : q = fun t => qarA12Coupled w j κ t + μ*(w t)^2+s)
+    (h : qarA82Selection a b c κ μ) : qarA6Tail q := by
+  obtain ⟨ha,⟨n,hm⟩,hb⟩ := h
+  let d := b/(3*a)
+  let u := fun t => w t+d
+  have hrel : 3*a*d = b := by unfold d; field_simp [ha.ne]
+  have hf : -c*d+2*a*d^3 = 0 := by
+    rcases hb with h0 | ⟨_,h1⟩
+    · simp [d,h0]
+    · rw [← hrel] at h1
+      apply mul_left_cancel₀ (show (9:ℝ)*a ≠ 0 from mul_ne_zero (by norm_num) ha.ne)
+      linear_combination -d*h1
+  have hdu (t : ℝ) : HasDerivAt u (v t) t := (hd t).add_const d
+  have hvu (t : ℝ) : HasDerivAt v (a*(u t)^3+(c-3*a*d^2)*u t) t := by
+    apply (hv t).congr_deriv
+    rw [hj t,← hrel]
+    unfold u
+    linear_combination hf
+  have hu : Function.Periodic u T := by
+    intro t
+    change w (t+T)+d = w t+d
+    rw [hp t]
+  have hlin : -κ*b = 2*(μ-κ*a)*d := by
+    rcases hb with h0 | ⟨h1,_⟩
+    · simp [d,h0]
+    · rw [h1,← hrel]
+      ring
+  have hpoly : q = fun t => (μ-κ*a)*(w t)^2+(-κ*b)*w t+(s-κ*c) := by
+    rw [hq]
+    funext t
+    unfold qarA12Coupled qarA8Minimal
+    rw [hj t]
+    field_simp [(hw t).ne']
+    ring
+  have he : q = fun t => (-a*qarA27Tri n)*(u t)^2+(s-κ*c-(μ-κ*a)*d^2) := by
+    rw [hpoly]
+    funext t
+    rw [hlin,hm]
+    unfold u
+    ring
+  rw [he]
+  exact qar_a82_square u v a (c-3*a*d^2) T n _ ha.ne ht hu hdu hvu
+
+/-- Exact classification of spectral tails for positive nonconstant periodic
+cubic trajectories at positive squared mass and arbitrary real coupling. -/
+theorem qar_a82_iff (q w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (hm : 0 < μ) (ht : 0 < T) (hp : Function.Periodic w T) (hw : ∀ t, 0 < w t)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hq : q = fun t => qarA12Coupled w j κ t + μ*(w t)^2+s) :
+    qarA6Tail q ↔ qarA82Selection a b c κ μ := by
+  refine ⟨?_,qar_a82_sufficient q w v j a b c κ μ s T ht hp hw hd hv hj hq⟩
+  intro hs
+  have h := hs
+  rw [hq] at h
+  have ha := qar_a72_tail_negative_cubic w v j a b c κ μ s T hm ht hp hw hd hv hj hn h
+  refine ⟨ha,qar_a58_coupled_mass w v j a b c κ μ s hw hd hv hj hn h,?_⟩
+  by_cases hb : b = 0
+  · exact Or.inl hb
+  have h2 := qar_a66_mass_second w v j a b c κ μ s ha.ne hw hd hv hj hn h
+  have he := (mul_eq_zero.mp h2).resolve_left hb
+  have hr : μ = -a*κ/2 := by linarith only [he]
+  exact Or.inr ⟨hr,(qar_a81_resonance q w v j a b c κ μ s T ha hb hm hr ht hp hw hd hv hj hn hq hs).1⟩
+
+theorem qar_a82_excluded (M : QARModelA18) (hB : Function.Periodic M.b M.L)
+    (w v j : ℝ → ℝ) (a b c κ μ s T : ℝ)
+    (hm : 0 < μ) (ht : 0 < T) (hp : Function.Periodic w T) (hw : ∀ t, 0 < w t)
+    (hd : ∀ t, HasDerivAt w (v t) t) (hv : ∀ t, HasDerivAt v (j t) t)
+    (hj : ∀ t, j t = a*(w t)^3+b*(w t)^2+c*w t)
+    (hn : ¬ ∀ t, w t = w 0)
+    (hq : M.q = fun t => qarA12Coupled w j κ t + μ*(w t)^2+s)
+    (hbad : ¬ qarA82Selection a b c κ μ)
+    (g : ℝ → ℝ) (hg : Function.Periodic g M.L) (hg0 : ∀ t, g t ≠ 0) :
+    qarA78Runaway M g := by
+  apply qar_a78_unstable M hB g hg hg0
+  intro hs
+  apply hbad
+  apply (qar_a82_iff M.q w v j a b c κ μ s T hm ht hp hw hd hv hj hn hq).mp
+  exact (qar_a6_tail_spectral_iff M.q).2 ⟨M.L,M.hL,M.hq.continuous,M.hp,0,hs⟩
+
+end
+end A82
+end QAR
